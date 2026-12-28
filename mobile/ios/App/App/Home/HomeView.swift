@@ -84,11 +84,11 @@ struct HomeView: View {
         let envies = Envies.available(in: store.cafes), active = filter.tags.sorted { (envies.firstIndex(of: $0) ?? .max, $0) < (envies.firstIndex(of: $1) ?? .max, $1) }
         return ScrollViewReader { proxy in ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: T.s2) {
-                HStack(spacing: T.s2) {
+                if !active.isEmpty || filter.quartier != nil { HStack(spacing: T.s2) { // vide, il décalait la rangée de 8 pt
                     if let q = filter.quartier { FilterChip(label: q, on: true) { set { filter.quartier = nil } }.accessibilityHint("Retire ce filtre") }
                     ForEach(active, id: \.self) { tag in FilterChip(label: Envies.label(tag) ?? tag, on: true) { set { filter.tags.remove(tag) } }.accessibilityHint("Retire ce filtre") }
                 }
-                .id("actifs")
+                .id("actifs") }
                 // Le compte est celui qu'on obtient en touchant : ouverts, avec la recherche et les filtres du moment.
                 let open = { var f = filter; f.openNow = true; return f.apply(to: store.cafes, now: now).count }()
                 FilterChip(label: open == 0 ? "Ouverts maintenant" : "Ouverts maintenant · \(open)", on: filter.openNow) { set { filter.openNow.toggle() } }
@@ -173,7 +173,7 @@ struct ListScreen: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(list.title.poster).font(.poster).minimumScaleFactor(0.5)
+                        PosterText(text: list.title, font: .poster)
                         Text((shown.count == 1 ? "1 café" : "\(shown.count) cafés") + (open == 0 ? "" : open == 1 ? ", 1 ouvert" : ", \(open) ouverts")).font(.subheadline.weight(.semibold))
                     }
                     .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)

@@ -75,6 +75,12 @@
 		C0FFEE219400000000000107 /* MapLibre-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE219400000000000007 /* MapLibre-LICENSE.txt */; };
 		C0FFEE219400000000000106 /* MapContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219400000000000006 /* MapContext.swift */; };
 		C0FFEE219400000000000111 /* MapLibre in Frameworks */ = {isa = PBXBuildFile; productRef = C0FFEE219400000000000011 /* MapLibre */; };
+		C0FFEE219300000000000117 /* FicheKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219300000000000017 /* FicheKit.swift */; };
+		C0FFEE219300000000000118 /* Galerie.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219300000000000018 /* Galerie.swift */; };
+		C0FFEE219300000000000119 /* Infos.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219300000000000019 /* Infos.swift */; };
+		C0FFEE21930000000000011A /* Prix.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE21930000000000001A /* Prix.swift */; };
+		C0FFEE21930000000000011B /* JournalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE21930000000000001B /* JournalView.swift */; };
+		C0FFEE21930000000000011C /* Fiche.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE21930000000000001C /* Fiche.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -176,6 +182,12 @@
 		C0FFEE219400000000000004 /* carte-style.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "carte-style.json"; sourceTree = "<group>"; };
 		C0FFEE219400000000000007 /* MapLibre-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "MapLibre-LICENSE.txt"; sourceTree = "<group>"; };
 		C0FFEE219400000000000006 /* MapContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MapContext.swift"; sourceTree = "<group>"; };
+		C0FFEE219300000000000017 /* FicheKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FicheKit.swift"; sourceTree = "<group>"; };
+		C0FFEE219300000000000018 /* Galerie.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Galerie.swift"; sourceTree = "<group>"; };
+		C0FFEE219300000000000019 /* Infos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Infos.swift"; sourceTree = "<group>"; };
+		C0FFEE21930000000000001A /* Prix.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Prix.swift"; sourceTree = "<group>"; };
+		C0FFEE21930000000000001B /* JournalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "JournalView.swift"; sourceTree = "<group>"; };
+		C0FFEE21930000000000001C /* Fiche.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Fiche.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -255,6 +267,18 @@
 			path = Home;
 			sourceTree = "<group>";
 		};
+		C0FFEE21930000000000001D /* Fiche */ = {
+			isa = PBXGroup;
+			children = (
+				C0FFEE219300000000000017 /* FicheKit.swift */,
+				C0FFEE219300000000000018 /* Galerie.swift */,
+				C0FFEE219300000000000019 /* Infos.swift */,
+				C0FFEE21930000000000001A /* Prix.swift */,
+				C0FFEE21930000000000001B /* JournalView.swift */,
+			);
+			path = Fiche;
+			sourceTree = "<group>";
+		};
 		C0FFEE0000000000000000C5 /* Stickers */ = {
 			isa = PBXGroup;
 			children = (
@@ -293,6 +317,7 @@
 				C0FFEE219300000000000010 /* Shell */,
 				C0FFEE219300000000000014 /* Home */,
 				C0FFEE219400000000000005 /* Map */,
+				C0FFEE21930000000000001D /* Fiche */,
 				9575E846302683BC004C1ED7 /* CapacitorView.swift */,
 				9575E844302683A6004C1ED7 /* App.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
@@ -327,6 +352,7 @@
 				C0FFEE219300000000000015 /* Nav.swift */,
 				C0FFEE219300000000000016 /* Feed.swift */,
 				C0FFEE219400000000000006 /* MapContext.swift */,
+				C0FFEE21930000000000001C /* Fiche.swift */,
 				C0FFEE0000000000000000F1 /* CoffeeTour.swift */,
 				C0FFEE0000000000000000B2 /* StickerBook.swift */,
 				C0FFEE0000000000000000BA /* Extension.entitlements */,
@@ -543,6 +569,12 @@
 				C0FFEE219400000000000102 /* MapCanvas.swift in Sources */,
 				C0FFEE219400000000000103 /* MapPanel.swift in Sources */,
 				C0FFEE219400000000000106 /* MapContext.swift in Sources */,
+				C0FFEE219300000000000117 /* FicheKit.swift in Sources */,
+				C0FFEE219300000000000118 /* Galerie.swift in Sources */,
+				C0FFEE219300000000000119 /* Infos.swift in Sources */,
+				C0FFEE21930000000000011A /* Prix.swift in Sources */,
+				C0FFEE21930000000000011B /* JournalView.swift in Sources */,
+				C0FFEE21930000000000011C /* Fiche.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

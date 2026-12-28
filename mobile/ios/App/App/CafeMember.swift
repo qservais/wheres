@@ -8,6 +8,19 @@ final class CafeMember: ObservableObject {
     @Published var liked: Bool?
     @Published var likes: Int?
     @Published var favorite: Bool?
+    /// Ce que le site ne montre qu'à ce membre, pour ce café. En mémoire seulement : rien ne s'écrit sur l'appareil.
+    @Published private(set) var bon: Bon?
+    @Published private var said = Reponses()
+    var readable: Set<String>? { said.readable }
+    var reviewsFailed: Bool { said.reviewsFailed }
+    var journalFailed: Bool { said.journalFailed }
+    /// Le membre a déjà donné son avis ici.
+    @Published private(set) var reviewed = false
+    @Published private(set) var journal: Journal?
+    @Published private(set) var shots: [String: UIImage] = [:]
+    /// Change quand le membre change : une réponse demandée pour le précédent n'est pas gardée.
+    private var life = 0
+    private var more = false
     /// Une requête est partie : le toucher suivant attend sa réponse (pas de double envoi).
     private var sending: Set<AppRouter.SiteAPI> = []
     private var likeEpoch = MemberState.Epoch(), favEpoch = MemberState.Epoch()
@@ -16,15 +29,50 @@ final class CafeMember: ObservableObject {
 
     init(route: CafeRoute, router: AppRouter) { self.route = route; self.router = router }
 
+    /// Une page du site s'ouvre : on y bloque un auteur, on y corrige un passage. Les avis se cachent jusqu'à la relecture, et une réponse déjà en
+    /// route, d'avant ce geste, ne compte plus.
+    func doubt() {
+        life += 1; reading.drop(); more = false
+        said = Reponses()
+    }
     /// Le membre a changé : ce qu'on savait était à lui, une réponse encore en route aussi.
-    func forget() { likeEpoch.toggled(); favEpoch.toggled(); liked = nil; favorite = nil }
+    func forget() {
+        doubt()
+        likeEpoch.toggled(); favEpoch.toggled(); liked = nil; favorite = nil
+        bon = nil; reviewed = false; journal = nil; shots = [:]; shotsFailed = []
+    }
 
     private static let failed = "Impossible pour le moment. Réessaie."
     private var onScreen: Bool { router.shows(route) }
 
+    /// La fiche est à l'écran : on apprend ce qu'il faut savoir, en réessayant tant que le site ne répond pas (Relire). Après quelques échecs elle le
+    /// dit, et « Réessayer » reste.
+    func follow() async {
+        await Relire.follow(clock: { ProcessInfo.processInfo.systemUptime }, sleep: { try? await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) },
+                            read: { await refresh(again: $0) }, warn: unreachable)
+    }
+    func retry() async {
+        said.retrying()
+        let mine = life
+        if await !refresh(), mine == life { unreachable() }
+    }
+
+    /// Tout ce que le site sait du membre ici. Une relecture à la fois : apprendre que quelqu'un est connecté réveille la fiche pendant la lecture même
+    /// qui l'a appris ; elle partage celle-ci. Une relecture demandée (AppRouter.reread) en veut une neuve (Lecture). `again` : seulement ce qui manque encore.
+    @discardableResult func refresh(again: Bool = false) async -> Bool {
+        await reading.run(turn: router.rereads) { [self] in
+            let mine = life
+            let likes = await read()
+            guard mine == life else { return false } // une page du site s'est ouverte entre-temps : cette lecture ne compte plus
+            if !again || !said.answered { await readMine() }
+            return Relire.done(likes: likes, signedIn: router.signedIn, answered: said.answered)
+        }
+    }
+    private let reading = Lecture()
+
     /// Cœurs, le mien, signet et connexion, lus sur le site en un aller-retour. Une lecture partie avant une bascule n'écrase pas son
-    /// résultat (MemberState.Epoch).
-    @discardableResult func read() async -> Bool {
+    /// résultat (MemberState.Epoch). Vrai : les cœurs sont connus.
+    @discardableResult private func read() async -> Bool {
         guard let id = router.cafe(route)?.id else { return false }
         let (likeAt, favAt) = (likeEpoch.count, favEpoch.count)
         guard let state = await router.memberState(cafeId: id) else { return false }
@@ -32,6 +80,78 @@ final class CafeMember: ObservableObject {
         if state.signedIn != nil, favEpoch.accepts(readStartedAt: favAt) { favorite = state.favorite }
         return state.likes != nil
     }
+
+    /// Toujours rien : la fiche le dit au lieu d'attendre sans fin.
+    private func unreachable() { said.unreachable(signedIn: router.signedIn, journal: journal != nil) }
+
+    /// Bon, avis lisibles et journal, en même temps. Une panne garde ce qu'on montrait, sauf les avis : dans le doute, aucun.
+    private func readMine() async {
+        guard router.signedIn == true, let id = router.cafe(route)?.id else { return }
+        let mine = life
+        async let bons = router.read("/api/me/bons/?cafeId=\(id)")
+        async let reviews = router.read("/api/reviews/?cafeId=\(id)")
+        async let first = router.read(Self.journalPath(id, after: nil))
+        let (b, r, j) = await (bons, reviews, first)
+        guard mine == life else { return }
+        if b?.status == 200, let body = b?.body { bon = Bon(body, cafeId: id, today: Heure.key(Clock.now())) }
+        said.heard(reviews: r, others: b != nil && j != nil)
+        if let body = r?.body, readable != nil { reviewed = !(body["mine"] is NSNull) && body["mine"] != nil }
+        await keep(first: j, id, mine)
+    }
+
+    private static func journalPath(_ id: String, after: String?) -> String {
+        var c = URLComponents(); c.queryItems = [URLQueryItem(name: "cafeId", value: id)] + (after.map { [URLQueryItem(name: "apres", value: $0)] } ?? [])
+        return "/api/me/journal/?" + (c.percentEncodedQuery ?? "").replacingOccurrences(of: "+", with: "%2B")
+    }
+    /// Le journal repart de sa première tranche, puis reprend autant de passages qu'on en montrait : la position tient, et une correction se voit.
+    private func keep(first answer: (status: Int, body: [String: Any])?, _ id: String, _ mine: Int) async {
+        shotsFailed = []; shotsRead = []; round += 1 // une photo a pu être remplacée, à la même adresse
+        guard let answer else { return } // pas de réponse du tout : on réessaie avant de le dire
+        guard answer.status == 200 else { said.journalFailed = true; return }
+        let body = answer.body
+        if body["signedIn"] as? Bool == false { return router.learned(signedIn: false) } // seul un 200 le dit
+        guard var fresh = Journal(body) else { said.journalFailed = true; return }
+        while let after = fresh.missing(from: journal?.passages.count ?? 0) {
+            let had = fresh.passages.count, more = await router.read(Self.journalPath(id, after: after))
+            guard mine == life else { return }
+            guard more?.status == 200, let page = Journal(more?.body ?? [:]) else { break } // « Voir la suite » reste
+            fresh.append(page, after: after)
+            if fresh.passages.count == had { break }
+        }
+        said.journalFailed = false
+        journal = fresh
+    }
+
+    /// La suite du journal. Repère devenu illisible pour le site (400) : on repart du début, jamais une tranche à la place d'une autre.
+    func readMore() async {
+        guard !more, let after = journal?.next, let id = router.cafe(route)?.id else { return }
+        more = true
+        let mine = life
+        defer { if mine == life { more = false } }
+        let answer = await router.read(Self.journalPath(id, after: after))
+        guard mine == life else { return }
+        if answer?.status == 200, let page = Journal(answer?.body ?? [:]) { journal?.append(page, after: after); return }
+        if answer?.status == 400 {
+            let first = await router.read(Self.journalPath(id, after: nil))
+            guard mine == life else { return }
+            if first?.status == 200, let page = Journal(first?.body ?? [:]) { journal = page; return }
+        }
+        router.say(Self.failed)
+    }
+
+    /// Une photo du journal : elle demande la session, et ne reste qu'en mémoire. Relue après chaque lecture du journal ; d'ici là, l'ancienne tient.
+    func readShot(_ passage: Passage) async {
+        guard let path = passage.photo, shotsRead.insert(passage.id).inserted else { return }
+        shotsFailed.remove(passage.id)
+        let mine = life, at = round, image = await router.readPhoto(path)
+        guard mine == life, at == round else { return }
+        if Task.isCancelled { shotsRead.remove(passage.id); return } // sortie de l'écran : elle se redemandera
+        if let image { shots[passage.id] = image } else { shotsRead.remove(passage.id); if shots[passage.id] == nil { shotsFailed.insert(passage.id) } }
+    }
+    /// Change à chaque lecture du journal.
+    @Published private(set) var round = 0
+    @Published private(set) var shotsFailed: Set<String> = []
+    private var shotsRead: Set<String> = []
 
     /// Interrupteur du site (POST /api/likes/), ouvert à tous. État inconnu : on le relit d'abord, pour ne pas retirer un cœur qu'on voulait
     /// donner. L'affichage change tout de suite ; la réponse le confirme, un refus l'annule, une réponse perdue le rend inconnu

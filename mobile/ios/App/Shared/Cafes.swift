@@ -42,8 +42,8 @@ struct Cafe: Decodable {
 
     struct Hours: Decodable { let weekday: Int, opens: String, closes: String } // 0 = lundi
     /// `unconfirmed` : férié sans annonce du café (appTimes, src/domain/cafes.ts). isOpen le lit fermé ; status(at:) dit « à confirmer ».
-    struct Exception: Decodable { let date: String, closed: Bool, opens: String?, closes: String?; var unconfirmed: Bool? = nil, note: String? = nil }
-    struct Photo: Decodable { var url: String? = nil, thumb: String? = nil, large: String? = nil, author: String? = nil, platform: String? = nil }
+    struct Exception: Decodable { let date: String, closed: Bool, opens: String?, closes: String?; var unconfirmed: Bool? = nil, note: String? = nil, source: String? = nil }
+    struct Photo: Decodable { var url: String? = nil, thumb: String? = nil, large: String? = nil, author: String? = nil, platform: String? = nil, alt: String? = nil }
 
     /// Sans l'antenne entre parenthèses, comme splitCafeName (src/lib/names.ts) : la place manque, et l'adresse suit.
     var shortName: String { name.replacingOccurrences(of: #"\s*\([^()]+\)\s*$"#, with: "", options: .regularExpression) }

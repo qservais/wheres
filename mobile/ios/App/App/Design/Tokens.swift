@@ -44,6 +44,8 @@ extension Font {
     /// Une section, et le titre d'une racine dans la barre.
     static let section = custom(displayName, size: DesignTokens.fsSection, relativeTo: .title3)
     /// Le titre compact d'un écran qui a défilé.
+    /// Le titre compact d'une fiche : la barre du système ne grandit pas avec le texte, son titre non plus.
+    static let barTitle = custom(displayName, fixedSize: DesignTokens.fsBar)
     static let bar = custom(displayName, size: DesignTokens.fsBar, relativeTo: .headline)
 
     /// Bowlby One (SIL OFL 1.1, public/fonts/LICENSES.md), le fichier déjà embarqué par le widget. Inscrite à l'exécution : Info.plist reste tel quel.
@@ -58,7 +60,7 @@ extension String {
     var poster: String { uppercased(with: Locale(identifier: "fr")) }
 }
 
-/// Mouvements : des noms, aucun rebond. « Réduire les animations » garde le changement et retire le déplacement.
+/// Mouvements : des noms, aucun rebond, sauf le cœur. « Réduire les animations » garde le changement et retire le déplacement.
 enum Motion {
     private static func house(_ seconds: Double) -> Animation { let c = DesignTokens.easeOut; return .timingCurve(c.x1, c.y1, c.x2, c.y2, duration: seconds) }
     /// L'appui d'un doigt.
@@ -67,6 +69,8 @@ enum Motion {
     static let change = house(DesignTokens.tChange)
     /// La barre qui devient grain, la pastille qui glisse. Un ressort critique : interrompu, il repart d'où il est, à la vitesse où il est.
     static let morph = Animation.spring(response: DesignTokens.tMorph, dampingFraction: 1)
+    /// Le cœur qu'on donne : le seul rebond de la maison (demande #219, point 6).
+    static let beat = Animation.spring(response: DesignTokens.tMorph, dampingFraction: 0.5)
 }
 
 /// Vibrations : une par signification, et une seule façon de la demander.

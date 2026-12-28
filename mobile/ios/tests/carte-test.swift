@@ -149,8 +149,8 @@ import Foundation
     @MainActor static func reseau() {
         let m = MapModel(); m.network(up: true); precondition(m.reloads == 0, "premier état : rien à refaire")
         m.network(up: false); m.backdrop.timedOut(); m.network(up: true); precondition(m.reloads == 1 && !m.backdrop.lost, "réseau revenu : un essai")
-        m.network(up: true); precondition(m.reloads == 1, "un seul")
-        m.backdrop.got(network: true); m.network(up: false); m.network(up: true); precondition(m.reloads == 1, "le fond est là : on ne refait pas la carte")
+        precondition(!m.network(up: true) && m.reloads == 1, "un seul")
+        m.backdrop.got(network: true); precondition(!m.network(up: false) && m.network(up: true) && m.reloads == 1, "le fond est là : on ne refait pas la carte")
         // Hors ligne, cache à moitié rempli : tuiles du cache et ratées se mêlent sans fin, la carte ne se refait jamais.
         for _ in 0..<50 { m.backdrop.got(network: false); m.backdrop.missed() }
         precondition(m.reloads == 1 && m.backdrop.lost)

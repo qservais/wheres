@@ -152,6 +152,10 @@ import Foundation
             let text = String(data: try! JSONEncoder().encode(r), encoding: .utf8)!
             precondition(!text.contains("SECRET") && !text.contains("quelquun") && r.nav[.home] == [.cafe(kawa)] && sites(r.nav) == ["/fr/classement/"] && r.ys.count == 3, text)
         }
+        for path in ["/fr/passport/portefeuille/#bon-1", "/fr/passport/journal/?cafe=x", "/fr/passport/mois/?m=2026-12", "/fr/passport/annee/", "/fr/passport/planche/", "/fr/passport/remplir/?ville=liege", "/fr/passport/document/", "/fr/profil/amis/?ami=CODE", "/fr/belgique/liege/kawa/?visite=confirmed&ticket=1-2-ID#ticket"] {
+            precondition(SitePath.isPrivate(path), "dit quelque chose du membre : \(path)")
+        }
+        precondition(!["/fr/passport/", "/fr/profil/", "/fr/carte/?q=matcha", "/fr/belgique/liege/kawa/"].contains(where: SitePath.isPrivate))
         var after = read.nav; after.push(site: "/fr/classement/")
         precondition(Set(after.pages.map(\.id)).count == after.pages.count, "une page ouverte après la reprise a son propre numéro")
     }

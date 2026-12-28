@@ -47,7 +47,12 @@ enum Heure {
     static func long(_ date: Date) -> String {
         let f = DateFormatter()
         f.calendar = Cafe.calendar; f.timeZone = Cafe.calendar.timeZone; f.locale = Locale(identifier: "fr_BE"); f.dateFormat = "EEEE d MMMM"
-        return f.string(from: date)
+        return f.string(from: date).replacingOccurrences(of: " 1 ", with: " 1er ")
+    }
+    /// « 20 décembre », avec l'année seulement si ce n'est pas celle de `now`.
+    static func day(_ date: Date, now: Date) -> String {
+        let year = Cafe.calendar.component(.year, from: date)
+        return long(date).drop { $0 != " " }.dropFirst() + (year == Cafe.calendar.component(.year, from: now) ? "" : " \(year)")
     }
 }
 
@@ -118,9 +123,9 @@ extension Cafe {
     }
 
     /// Jours particuliers à venir : jours fermés qui se suivent réunis (« du 25 au 31 décembre »), comme groupClosed (src/lib/hours.ts).
-    func specialDays(from now: Date) -> [(when: String, text: String)] {
+    func specialDays(from now: Date) -> [(when: String, text: String, first: String, source: String?)] {
         let today = Heure.key(now)
-        var out: [(first: String, last: String, text: String)] = []
+        var out: [(first: String, last: String, text: String, source: String?)] = []
         for e in (exceptions ?? []).filter({ $0.date >= today }).sorted(by: { $0.date < $1.date }) {
             var text = "Horaires à confirmer"
             if e.unconfirmed == true { text = "Jour férié : horaires à confirmer" }
@@ -131,16 +136,23 @@ extension Cafe {
                Heure.key(Cafe.calendar.date(byAdding: .day, value: 1, to: d)!) == e.date {
                 out[out.count - 1].last = e.date
             } else if out.last?.last != e.date || out.last?.text != text {
-                out.append((e.date, e.date, text))
+                out.append((e.date, e.date, text, e.source))
             }
         }
         return out.compactMap { r in
             guard let a = Heure.date(r.first), let b = Heure.date(r.last) else { return nil }
-            if r.first == r.last { return (Heure.long(a), r.text) }
+            if r.first == r.last { return (Heure.long(a), r.text, r.first, r.source) }
             let sameMonth = r.first.prefix(7) == r.last.prefix(7)
-            let start = sameMonth ? String(Cafe.calendar.component(.day, from: a)) : String(Heure.long(a).drop { $0 != " " }.dropFirst())
-            return ("du \(start) au \(Heure.long(b).drop { $0 != " " }.dropFirst())", r.text)
+            let one = Cafe.calendar.component(.day, from: a), start = sameMonth ? one == 1 ? "1er" : String(one) : String(Heure.long(a).drop { $0 != " " }.dropFirst())
+            return ("du \(start) au \(Heure.long(b).drop { $0 != " " }.dropFirst())", r.text, r.first, r.source)
         }
+    }
+
+    /// Le prochain jour particulier, s'il tombe dans les deux semaines : « Jeudi 1er janvier : Fermé ». Il accompagne la ligne d'ouverture.
+    func comingUp(from now: Date) -> String? {
+        guard let next = specialDays(from: now).first, let limit = Self.calendar.date(byAdding: .day, value: 14, to: now), next.first <= Heure.key(limit) else { return nil }
+        let when = next.first == Heure.key(now) && !next.when.hasPrefix("du ") ? "aujourd’hui" : next.when
+        return "\(when.prefix(1).uppercased())\(when.dropFirst()) : \(next.text.replacingOccurrences(of: "Jour férié : ", with: ""))"
     }
 }
 
@@ -168,14 +180,13 @@ enum Screen: Hashable, Codable {
     var cafe: CafeRoute? { if case .cafe(let r) = self { return r } else { return nil } }
 }
 
-/// Les vues de la fiche, comme le `Seg` du site : « Infos », « Les prix » si une carte est relevée, « Journal » pour un membre connecté.
+/// Les vues de la fiche : « Infos », « Les prix », et « Journal » pour un membre connecté.
 enum FicheTab: String, Codable, Equatable {
     case infos, prix, journal
 
-    static func available(menu: CafeDetail.Menu?, signedIn: Bool) -> [FicheTab] {
-        let hasMenu = menu?.sections?.contains { !($0.items ?? []).isEmpty } == true
-        return [.infos] + (hasMenu ? [.prix] : []) + (signedIn ? [.journal] : [])
-    }
+    /// « Les prix » reste là sans carte relevée : la vue le dit, et le sélecteur ne change pas d'un café à l'autre. Fermé pour de bon : plus de prix,
+    /// mais les passages d'un membre restent les siens.
+    static func available(closed: Bool, signedIn: Bool) -> [FicheTab] { [.infos] + (closed ? [] : [.prix]) + (signedIn ? [.journal] : []) }
     /// « Au menu » quand aucun prix n'est connu, comme le site.
     func label(priced: Bool) -> String { self == .infos ? "Infos" : self == .journal ? "Journal" : priced ? "Les prix" : "Au menu" }
 }
@@ -270,10 +281,21 @@ struct CafeDetail: Decodable {
     var generatedAt: Date?
     var cafe: Body
 
-    struct Tag: Decodable { var tag: String?; var label: String? }
+    struct Tag: Decodable, Equatable { var tag: String?; var label: String? }
     struct Sticker: Decodable { var url: String? }
     struct Open: Decodable { var state: String?; var lead: String?; var rest: String? }
     struct Links: Decodable { var website: String?; var instagram: String?; var facebook: String?; var phone: String? }
+    struct Distinction: Decodable { var kind: String?; var label: String }
+    /// Une adresse de la même maison : un café à part entière.
+    struct Address: Decodable { var id: String, slug: String, citySlug: String, label: String; var detail: String?; var current: Bool? }
+    struct Source: Decodable { var url: String? }
+    struct Regular: Decodable { var rank: Int?; var handle: String; var url: String?; var days: Int }
+    struct Regulars: Decodable { var crown: Regular?; var rows: [Regular]? }
+    struct Liked: Decodable { var tag: String; var label: String; var count: Int }
+    struct Review: Decodable, Equatable { var id: String, author: String; var url: String?; var body: String?; var createdAt: String?; var tags: [Tag]?; var reply: String? }
+    struct Reviews: Decodable { var liked: [Liked]?; var items: [Review]? }
+    /// Un café voisin (`meters`) ou du même esprit (`common`) : photo et horaires se lisent dans la liste, par `id`.
+    struct Near: Decodable { var id: String; var meters: Double?; var common: String? }
     struct Menu: Decodable {
         var priced: Bool?
         /// Prix relevés sur une carte de livraison : à dire.
@@ -311,10 +333,18 @@ struct CafeDetail: Decodable {
         var open: Open?
         var menu: Menu?
         var links: Links?
+        var distinctions: [Distinction]?
+        var addresses: [Address]?
+        var hoursSource: Source?
+        var regulars: Regulars?
+        var reviews: Reviews?
+        var nearby: [Near]?
+        var sameSpirit: [Near]?
 
         private enum K: String, CodingKey {
             case id, slug, name, shortName, branch, address, postalCode, cityName, citySlug, countrySlug, quartier, status, description, priceNote, hoursVerifiedAt, url
             case lat, lon, toConfirm, tags, specialties, photos, sticker, hours, exceptions, open, menu, links
+            case distinctions, addresses, hoursSource, regulars, reviews, nearby, sameSpirit
         }
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: K.self)
@@ -325,6 +355,8 @@ struct CafeDetail: Decodable {
             priceNote = opt(.priceNote); hoursVerifiedAt = opt(.hoursVerifiedAt); url = opt(.url); lat = opt(.lat); lon = opt(.lon); toConfirm = opt(.toConfirm)
             tags = opt(.tags); specialties = opt(.specialties); photos = opt(.photos); sticker = opt(.sticker); hours = opt(.hours); exceptions = opt(.exceptions)
             open = opt(.open); menu = opt(.menu); links = opt(.links)
+            distinctions = opt(.distinctions); addresses = opt(.addresses); hoursSource = opt(.hoursSource); regulars = opt(.regulars)
+            reviews = opt(.reviews); nearby = opt(.nearby); sameSpirit = opt(.sameSpirit)
         }
     }
 
@@ -392,8 +424,10 @@ extension Cafe {
     /// La fiche avec les horaires du détail quand il est arrivé : mêmes règles d'ouverture, données plus fraîches.
     func merged(with d: CafeDetail.Body?) -> Cafe {
         guard let d else { return self }
+        // Le détail ne connaît pas les fériés sans annonce, la liste si : ils restent, sauf si le détail dit ce jour-là.
+        let sure = d.exceptions.map { sure in sure + (exceptions ?? []).filter { e in e.unconfirmed == true && !sure.contains { $0.date == e.date } } }
         return Cafe(id: id, status: d.status ?? status, slug: slug, name: d.name, address: d.address ?? address, lat: d.lat ?? lat, lon: d.lon ?? lon,
-                    citySlug: citySlug, countrySlug: countrySlug, hours: d.hours ?? hours, exceptions: d.exceptions ?? exceptions,
+                    citySlug: citySlug, countrySlug: countrySlug, hours: d.hours ?? hours, exceptions: sure ?? exceptions,
                     postalCode: d.postalCode ?? postalCode, cityName: d.cityName ?? cityName, quartier: d.quartier ?? quartier,
                     tags: d.tags?.compactMap(\.tag) ?? tags, photo: photo)
     }

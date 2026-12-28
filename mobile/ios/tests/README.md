@@ -26,6 +26,8 @@ Navigation de la V3 et composition d'Accueil :
 
 ```sh
 swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext,Feed}.swift ios/tests/nav-test.swift -o /tmp/nav && /tmp/nav
+# la fiche : position de chaque vue, avis d'un membre bloqué, bon valable ici, journal et sa suite, carte
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche}.swift ios/tests/fiche-test.swift -o /tmp/fiche && /tmp/fiche
 ```
 
 Attendu : `navigation V3 : ok`. Piles par onglet, onglet retouché, liens dans l'app, parent d'un lien direct, page du site qui bouge seule, retour de connexion, reprise après un arrêt, rangement des cafés, fin de page et grain.
@@ -90,7 +92,7 @@ Arguments de lancement, lus seulement par un build Debug :
 | `-WCNow 2026-12-28T09:00:00Z` | Fige l'heure des états d'ouverture de la liste |
 | `-WCOpen <url>` | Ouvre un lien comme le ferait un lien universel |
 | `-WCScript "wait:1500;tags:matcha;opennow;query:carré;scroll:kawa-liege;open:<url>;back;tab:Passeport;stamp;explore;js:<code>"` | Enchaîne des étapes sans toucher l'écran. `scroll` prend le slug d'un café (liste) ou `horaires`, `prix`, `liens` (fiche) |
-| (suite de `-WCScript`) | `push:matcha`, `push:q=Le Carré` (liste d'une envie ou d'un quartier), `pushcafe:<slug>`, `back` (un écran), `scroll:vue:prix`, `scroll:vue:infos`, `scroll:act:fav` (signet), `scroll:act:like` (cœur), `scroll:act:journal`, `scroll:demo:actifs` (cœur et signet actifs à l'affichage, sans rien écrire sur le site), `scroll:demo:echec` (le message d'échec), `scroll:act:horaires` (ligne d'ouverture), `stamp` (tampon central), `tamponner` (bouton de la fiche), `link:<url>` (lien reçu du système, app ouverte) |
+| (suite de `-WCScript`) | `push:matcha`, `push:q=Le Carré` (liste d'une envie ou d'un quartier), `pushcafe:<slug>`, `back` (un écran), `scroll:vue:prix`, `scroll:vue:infos`, `scroll:act:fav` (signet), `scroll:act:like` (cœur), `scroll:demo:actifs` (cœur et signet actifs à l'affichage, sans rien écrire sur le site), `scroll:demo:echec` (le message d'échec), `scroll:act:horaires` (ligne d'ouverture), `scroll:act:photo` (plein écran), `scroll:photo:2`, `scroll:act:bon`, `scroll:vue:journal`, `scroll:avis`, `scroll:habitues`, `scroll:carte-<rang>` (la partie, dans l’ordre du café, à partir de 0), `scroll:cherche:<mot>` (la carte), `scroll:y:600` (défiler), `stamp` (tampon central), `tamponner` (bouton de la fiche), `link:<url>` (lien reçu du système, app ouverte) |
 | `-WCDumpViews YES` | Écrit dans les journaux le nombre de webviews présentes dans la hiérarchie de vues, au lancement et à chaque changement d'écran |
 | `-WCOldBars YES` | Force le rendu des boutons du haut d'avant iOS 26 (ronds Crema, voile sur la photo) |
 | `-WCPerf YES` | Date la fin de chaque toucher |

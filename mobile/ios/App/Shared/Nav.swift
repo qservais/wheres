@@ -31,8 +31,12 @@ enum SitePath {
     static func sansAncre(_ path: String) -> String { let p = path.prefix { $0 != "#" }, q = p.drop { $0 != "?" }; return page(String(p)) + q }
     /// La connexion et ses allers-retours (lien magique, Google).
     static func isLogin(_ path: String) -> Bool { page(path) == "/fr/connexion" || path.hasPrefix("/api/auth/") }
-    /// Ce qui ne s'écrit jamais sur le disque : une adresse qui porte un jeton (connexion, désabonnement) ou qui nomme un membre.
-    static func isPrivate(_ path: String) -> Bool { isLogin(path) || page(path) == "/fr/desabonnement" || path.hasPrefix("/fr/membres/") }
+    /// Ce qui ne s'écrit jamais sur le disque : une adresse qui porte un jeton (connexion, désabonnement), qui nomme un membre, ou qui dit quelque
+    /// chose de celui-ci : les sous-pages du passeport (`?cafe=`, `#bon-…`), celles de Moi (`?ami=`), un ticket de visite.
+    static func isPrivate(_ path: String) -> Bool {
+        isLogin(path) || page(path) == "/fr/desabonnement" || ["/fr/membres/", "/fr/passport/", "/fr/profil/"].contains { page(path).hasPrefix($0) }
+            || path.contains("ticket=") || path.contains("visite=")
+    }
     /// L'onglet dont cette adresse est la racine. Une demande qu'Accueil ou la Carte ne savent pas servir (« non visités », un tri) garde la page du site.
     static func root(_ path: String) -> AppTab? {
         let p = page(path)

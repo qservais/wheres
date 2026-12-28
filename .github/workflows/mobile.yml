@@ -179,6 +179,9 @@ jobs:
       - name: Carte native, logique
         run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext}.swift ios/tests/carte-test.swift -o "$RUNNER_TEMP/carte" && "$RUNNER_TEMP/carte"
 
+      - name: Fiche, logique (positions, avis, bon, journal, carte)
+        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche}.swift ios/tests/fiche-test.swift -o "$RUNNER_TEMP/fiche" && "$RUNNER_TEMP/fiche"
+
       - name: Build simulateur (sans signature)
         working-directory: mobile/ios/App
         run: |

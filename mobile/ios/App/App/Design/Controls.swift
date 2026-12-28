@@ -5,10 +5,11 @@ import SwiftUI
 /// `.act` et `.act act-main` : une pilule de 54 pt, contour Cobalt ou aplat Miel. Une seule action principale par écran.
 struct ActStyle: ButtonStyle {
     var main = false
+    @Environment(\.dynamicTypeSize) private var size
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var still
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        Group { if size.isAccessibilitySize { configuration.label.labelStyle(.titleOnly) } else { configuration.label } } // très grand texte : la place va aux mots
             .font(.body.bold())
             .foregroundStyle(T.cobalt)
             .multilineTextAlignment(.center)
@@ -183,9 +184,29 @@ struct OpenLine: View {
 struct SectionTitle: View {
     let text: String
     var body: some View {
-        Text(text.poster).font(.section).foregroundStyle(T.cobalt)
-            .minimumScaleFactor(0.5) // très grand texte : un mot long rétrécit plutôt que de se couper
+        PosterText(text: text, font: .section).foregroundStyle(T.cobalt)
             .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Un titre en Bowlby. En très grand texte, il prend la plus grande taille où aucun mot ne se coupe.
+struct PosterText: View {
+    let text: String
+    let font: Font
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        if size > .xLarge {
+            ViewThatFits(in: .horizontal) { at(size); at(.accessibility4); at(.accessibility2); at(.accessibility1); at(.xLarge) }
+        } else { Text(text.poster).font(font) }
+    }
+    /// Le mot le plus long donne la largeur ; le titre entier, lui, passe à la ligne.
+    private func at(_ limit: DynamicTypeSize) -> some View {
+        let words = text.poster.split(separator: " ").map(String.init)
+        return ZStack(alignment: .leading) {
+            ForEach(words, id: \.self) { Text($0).lineLimit(1).fixedSize().frame(height: 0).hidden() }.accessibilityHidden(true)
+            Text(text.poster).frame(idealWidth: 0, alignment: .leading)
+        }
+        .font(font).dynamicTypeSize(...limit)
     }
 }
 

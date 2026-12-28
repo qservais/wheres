@@ -1,5 +1,6 @@
 import Capacitor
 import CoreLocation
+import Network
 import os
 import SwiftUI
 import WebKit
@@ -87,11 +88,27 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     }
     /// Cette fiche est l'écran affiché.
     func shows(_ route: CafeRoute) -> Bool { path.last == .cafe(route) && !showsWeb }
+    /// La fiche affichée relit cœurs, signet, bon, avis et journal : feuille refermée, retour au premier plan, réseau revenu.
+    func reread() { rereads += 1 }
+    @Published private(set) var rereads = 0
+    /// Le réseau du téléphone, une seule écoute pour toute l'app. Revenu après une coupure : la Carte relit son fond s'il manque, la fiche ce qu'elle sait.
+    private let network = NWPathMonitor()
+    func watchNetwork() {
+        network.pathUpdateHandler = { path in
+            let up = path.status == .satisfied
+            Task { @MainActor in if AppRouter.shared.map.network(up: up) { AppRouter.shared.reread() } }
+        }
+        network.start(queue: .main)
+    }
+    /// Une page du site est à l'écran : ce que les fiches ouvertes savent des avis se vérifie au retour.
+    func doubtMembers() { members.values.forEach { $0.doubt() } }
     /// Le membre est parti, ou un autre est là : rien du précédent ne reste, ni à l'écran, ni dans les images gardées, ni dans une intention.
     private func forgetMember() {
         woffees = nil; initial = nil; wish = nil
         members.values.forEach { $0.forget() }
         if Self.isV3 { nav.dropOthersPages(); stage.forget(); map.visited = [] }
+        // Une page du site garde ses images sur le disque, photos du journal comprises. Ni cookies ni stockage local : une connexion qui vient de s'ouvrir tient.
+        WKWebsiteDataStore.default().removeData(ofTypes: [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache], modifiedSince: .distantPast) { Perf.mark("cache-vide") }
     }
     /// Un envoi au site est en route (visite, cœur, signet) : recharger la page le couperait.
     var writing: Bool { stampBusy || writes > 0 }
@@ -238,9 +255,6 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// Le ticket complet du site (stickers, note, photo, avis, bon), ouvert depuis le ticket natif. Son retour ramène à l'écran natif.
     func showTicket(_ cafe: Cafe, _ url: URL) { leave(for: cafe, to: url, endsOnCafe: false) }
 
-    /// « Journal » : la vue authentifiée du site, jamais des données privées dans l'API publique.
-    func journal(_ cafe: Cafe) { leave(for: cafe, to: URL(string: cafe.url.absoluteString + "?vue=journal#vues"), endsOnCafe: false) }
-
     /// Une action de membre touchée sans session : la connexion du site, qui revient sur la page du café ; l'app rend alors la fiche native.
     /// `stamp` : l'invité voulait tamponner ; l'intention suit ce détour (Detour) et sa feuille se rouvre au retour.
     /// Tampon demandé hors de la fiche (café proche, depuis Explorer) : la fiche se pose d'abord, c'est sur elle que la reprise se fait.
@@ -299,6 +313,35 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         return state
     }
 
+    /// Une lecture privée du site (GET, même origine, session du site). nil : pas de réponse. Un 503 est une panne, pas une déconnexion.
+    func read(_ path: String) async -> (status: Int, body: [String: Any])? {
+        #if DEBUG
+        if Debug.stampBase != nil { return await Debug.site(String(path.dropFirst()), post: nil) }
+        #endif
+        let out = await call("""
+        try { const r = await fetch(path, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) }); let body = {}; try { body = await r.json(); } catch (e) {} return { status: r.status, body: body }; } catch (e) { return null; }
+        """, arguments: ["path": path])
+        guard let out, let status = out["status"] as? Int else { return nil }
+        return (status, out["body"] as? [String: Any] ?? [:])
+    }
+
+    /// Une photo privée du membre, réduite dans la page avant de passer le pont.
+    func readPhoto(_ path: String) async -> UIImage? {
+        #if DEBUG
+        if let base = Debug.stampBase, let url = URL(string: String(path.dropFirst()), relativeTo: base) { return (try? await URLSession(configuration: .ephemeral).data(from: url)).flatMap { UIImage(data: $0.0) } }
+        #endif
+        let out = await call("""
+        try {
+          const r = await fetch(path, { cache: 'no-store', signal: AbortSignal.timeout(15000) }); if (!r.ok) return null;
+          const image = await createImageBitmap(await r.blob()), k = Math.min(1, 1080 / Math.max(image.width, image.height));
+          const c = document.createElement('canvas'); c.width = Math.round(image.width * k); c.height = Math.round(image.height * k);
+          c.getContext('2d').drawImage(image, 0, 0, c.width, c.height);
+          return { data: c.toDataURL('image/jpeg', 0.85).split(',')[1] };
+        } catch (e) { return null; }
+        """, arguments: ["path": path], within: 20)
+        return (out?["data"] as? String).flatMap { Data(base64Encoded: $0) }.flatMap(UIImage.init(data:))
+    }
+
     /// Une bascule du site (POST, formulaire `cafeId`) : le cœur ou le signet.
     func toggle(_ api: SiteAPI, cafeId: String) async -> (status: Int, body: [String: Any])? {
         let js = """
@@ -329,6 +372,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         if let url, url.scheme != "https" || url.host != Site.base.host || url.path.hasPrefix("//") { return }
         web.loadViewIfNeeded()
         webOver = true
+        doubtMembers()
         guard let url, let webView = web.webView else { return }
         // Page périmée (l'app vient d'écrire sur le site) : elle est relue, même adresse ou non, sans passer par le routeur du site.
         let stale = webStale && !fromSystem

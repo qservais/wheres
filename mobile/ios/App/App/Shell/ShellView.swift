@@ -52,6 +52,7 @@ struct ShellView: View {
             guard !restored else { return }
             restored = true
             rows.restore = router.restore()
+            router.watchNetwork()
         }
         .onChange(of: phase) { now in // iOS 16 : la forme à un paramètre est la seule disponible
             if now == .active { router.activeAt = Date() } else { router.keep(top: router.store.cafes.isEmpty ? nil : rows.note()) }
@@ -82,21 +83,27 @@ private struct TabStack: View {
         NavigationStack(path: $path) {
             Group {
                 if let root = tab.root { WebScreen(page: root, root: tab, stage: router.stage) }
-                else if tab == .map { CarteView(store: router.store, filter: $router.filter, map: router.map, active: router.nav.tab == .map && path.isEmpty, toTop: router.toTop, signedIn: router.signedIn == true, filtering: router.sheet?.id == AppRouter.Sheet.filters.id) }
-                else { HomeView(store: router.store, filter: $router.filter, rows: rows, active: router.nav.tab == .home && path.isEmpty, toTop: router.toTop, anchor: path.isEmpty ? router.anchor : nil) }
+                else if tab == .map { CarteView(store: router.store, filter: $router.filter, map: router.map, active: router.nav.tab == .map && path.isEmpty, toTop: router.toTop, signedIn: router.signedIn == true, filtering: router.sheet?.id == AppRouter.Sheet.filters.id).modifier(DockRoom()) }
+                else { HomeView(store: router.store, filter: $router.filter, rows: rows, active: router.nav.tab == .home && path.isEmpty, toTop: router.toTop, anchor: path.isEmpty ? router.anchor : nil).modifier(DockRoom()) }
             }
             .modifier(RootBar(tab: tab))
             .navigationDestination(for: Screen.self) { screen in
                 switch screen {
-                case .cafe(let route): CafeView(route: route, member: router.member(route), store: router.store).id(route).modifier(PhotoZoom(id: route)) // un autre café : un autre écran
-                case .list(let list): ListScreen(list: list, store: router.store)
+                case .cafe(let route): CafeView(route: route, member: router.member(route), store: router.store).id(route).modifier(DockRoom()).modifier(PhotoZoom(id: route)) // un autre café : un autre écran
+                case .list(let list): ListScreen(list: list, store: router.store).modifier(DockRoom())
                 case .web(let page): WebScreen(page: page, root: nil, stage: router.stage)
                 }
             }
         }
-        // La place de la barre, toujours la même, repliée ou non : rien ne bouge quand elle change, et rien ne finit dessous.
-        .safeAreaInset(edge: .bottom, spacing: 0) { Spacer(minLength: 0).frame(height: DesignTokens.dockRoom) }
         .environment(\.photoSpace, photos)
+    }
+}
+
+/// La place de la barre, toujours la même, repliée ou non : rien ne bouge quand elle change, et rien ne finit dessous. Posée dans chaque écran natif :
+/// autour de la pile, elle ne descend pas jusqu'aux écrans. Une page du site reçoit la sienne par `--shell-bottom`.
+private struct DockRoom: ViewModifier {
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: DesignTokens.dockRoom).allowsHitTesting(false).accessibilityHidden(true) }
     }
 }
 

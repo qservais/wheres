@@ -43,8 +43,9 @@ import Foundation
         precondition(c.week.count == 7 && c.week[0].text == "8\u{202F}h\u{202F}30–18\u{202F}h" && c.week[6].text == "Fermé" && cafe(hours: "[]").week.isEmpty)
         let noel = cafe(exceptions: #"[{"date":"2026-12-20","closed":true,"opens":null,"closes":null},{"date":"2026-12-25","closed":true,"opens":null,"closes":null},{"date":"2026-12-26","closed":true,"opens":null,"closes":null},{"date":"2026-12-27","closed":true,"opens":null,"closes":null},{"date":"2026-12-31","closed":false,"opens":"08:00","closes":"14:00","note":"Réveillon"},{"date":"2027-01-01","closed":true,"opens":null,"closes":null,"unconfirmed":true}]"#)
         let days = noel.specialDays(from: at("2026-12-21T09:00:00Z"))
-        precondition(days.map(\.when) == ["du 25 au 27 décembre", "jeudi 31 décembre", "vendredi 1 janvier"], "\(days)")
+        precondition(days.map(\.when) == ["du 25 au 27 décembre", "jeudi 31 décembre", "vendredi 1er janvier"], "\(days)")
         precondition(days.map(\.text) == ["Fermé", "8\u{202F}h–14\u{202F}h · Réveillon", "Jour férié : horaires à confirmer"], "\(days)")
+        precondition(noel.comingUp(from: at("2027-01-01T09:00:00Z")) == "Aujourd’hui : horaires à confirmer", "\(noel.comingUp(from: at("2027-01-01T09:00:00Z")) ?? "")") // un seul deux-points
 
         // Filtres : rien de coché garde tout ; envies cumulées ; recherche sans accents ; ouvert maintenant.
         let list = [c, cafe("b", name: "Matcha Bar", tags: #"["matcha","chiens"]"#, hours: "[]"), cafe("c", name: "Torréfacteur Élan", tags: #"["matcha"]"#)]
@@ -83,12 +84,9 @@ import Foundation
         g.scrolled(to: 445, end: 2600); precondition(g.collapsed, "la hauteur estimée d'une liste qui se construit n'empêche pas le repli")
 
         // Vues de la fiche : selon le menu et la connexion.
-        let menu = { (json: String) in try! JSONDecoder().decode(CafeDetail.self, from: Data(#"{"cafe":{"id":"x","slug":"x","name":"X","menu":\#(json)}}"#.utf8)).cafe.menu }
-        let carte = menu(#"{"priced":true,"sections":[{"name":"Cafés","items":[{"name":"Espresso","price":2.8}]}]}"#)
-        precondition(FicheTab.available(menu: nil, signedIn: false) == [.infos], "un seul onglet : pas de sélecteur")
-        precondition(FicheTab.available(menu: carte, signedIn: false) == [.infos, .prix] && FicheTab.available(menu: carte, signedIn: true) == [.infos, .prix, .journal])
-        precondition(FicheTab.available(menu: nil, signedIn: true) == [.infos, .journal])
-        precondition(FicheTab.available(menu: menu(#"{"priced":true,"sections":[{"name":"Vide","items":[]}]}"#), signedIn: false) == [.infos], "une carte sans article n'est pas une carte")
+        precondition(FicheTab.available(closed: false, signedIn: false) == [.infos, .prix], "invité : pas de journal ; sans carte, la vue des prix le dit")
+        precondition(FicheTab.available(closed: false, signedIn: true) == [.infos, .prix, .journal])
+        precondition(FicheTab.available(closed: true, signedIn: true) == [.infos, .journal] && FicheTab.available(closed: true, signedIn: false) == [.infos], "fermé pour de bon : ni prix, ni sélecteur pour un invité")
         precondition(FicheTab.prix.label(priced: true) == "Les prix" && FicheTab.prix.label(priced: false) == "Au menu" && FicheTab.journal.label(priced: true) == "Journal")
 
         // État du membre lu sur le site : cœurs, signet, connexion. Rien de présumé quand une route manque.
@@ -121,7 +119,7 @@ import Foundation
         let during = epoch.count // lecture partie pendant la bascule : la réponse de la bascule la périme aussi
         epoch.toggled()
         precondition(!epoch.accepts(readStartedAt: during))
-        precondition(FicheTab.available(menu: nil, signedIn: old.signedIn == true) == [.infos], "sans réponse : pas d'onglet Journal")
+        precondition(FicheTab.available(closed: false, signedIn: old.signedIn == true) == [.infos, .prix], "sans réponse : pas d'onglet Journal")
 
         // Tampon central : le café de la fiche à l'écran, sinon le sélecteur général.
         let here = CafeRoute(city: "liege", slug: "a"), states = ["a": "published", "ferme": "closed", "pause": "temp_closed"]
