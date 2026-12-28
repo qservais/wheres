@@ -10,7 +10,7 @@ struct ClubDestination: View {
         case .member(let handle): MemberView(handle: handle, active: active)
         case .ranking(let filter): RankingView(filter: filter, active: active)
         case .text(let page, let anchor): TextPageView(page: page, anchor: anchor, active: active)
-        case .city(let city): CityView(city: city, active: active)
+        case .city(let city): CityView(city: city, active: active, store: store)
         case .theme(let city, let path): ThemeView(city: city, path: path, active: active, store: store)
         case .openDay(_, let day): OpenDayView(day: day, active: active, store: store)
         case .owner: OwnerHomeView(active: active)
@@ -124,10 +124,10 @@ struct DeskGate<Value: Decodable & Equatable, Content: View>: View {
             case .guest:
                 StateMessage(title: "Ton passeport t’attend", text: guest) { Button("Me connecter") { Haptic.action(); router.openLogin(.sheet(next: nil), follow: false) }.buttonStyle(ActStyle(main: true)) }.padding(.vertical, T.s4)
             case .failed:
-                StateMessage(title: "Pas de réponse du site", text: "Rien n’est perdu. Vérifie ta connexion, puis réessaie.", drawing: "Pluie") { Button("Réessayer") { desk.retry() }.buttonStyle(ActStyle()) }.padding(.vertical, T.s4)
+                Unavailable(kept: "Rien n’est perdu.") { desk.retry() }.padding(.vertical, T.s4)
             case .ready(let value):
                 VStack(alignment: .leading, spacing: T.s5) { // pas la pile paresseuse de PageFrame : une feuille ou une saisie posée plus bas doit exister dès l'ouverture
-                    if desk.heard.late { OfflineBanner(text: "Le site ne répond pas. Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
+                    if desk.heard.late { OfflineBanner(text: "Le service ne répond pas. Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
                     content(value)
                 }
             }
@@ -168,8 +168,8 @@ struct ShelfGate<Value: Decodable & Equatable, Content: View>: View {
             if shelf.old { OfflineBanner(text: "Hors ligne : voici la dernière version reçue.") }
             content(value)
         } else if shelf.state == .waiting { Waiting(label: "Chargement").frame(height: 240) }
-        else if shelf.state == .absent { StateMessage(title: "Cette page n’est plus là", text: "Elle a peut-être changé d’adresse.", drawing: "Vide") { EmptyView() }.padding(.vertical, T.s4) }
-        else { StateMessage(title: "Pas de réponse du site", text: "Vérifie ta connexion, puis réessaie.", drawing: "Pluie") { Button("Réessayer") { router.reread() }.buttonStyle(ActStyle()) }.padding(.vertical, T.s4) }
+        else if shelf.state == .absent { Unavailable(cause: .gone) { EmptyView() }.padding(.vertical, T.s4) }
+        else { Unavailable { router.reread() }.padding(.vertical, T.s4) }
     }
 }
 
@@ -182,4 +182,28 @@ struct SiteRow: View {
     let path: String
     @EnvironmentObject private var router: AppRouter
     var body: some View { Button { router.go(path) } label: { NavRow(title: title, icon: icon, detail: detail, value: value) }.buttonStyle(PressStyle()) }
+}
+
+/// Une place dans un classement : le rang, le nom, puis la mesure, nommée. La mienne se voit d'un coup d'œil : papier plus soutenu, trait Cobalt.
+struct RankLine: View {
+    let rank: Int
+    let name: String
+    let cafes: Int
+    let me: Bool
+    var detail: String?
+    var body: some View {
+        SideBySide(alignment: .center, stacked: 2) {
+            Text("\(rank)").font(rank <= 3 ? .lead : .body.bold().monospacedDigit()).frame(minWidth: 36, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(me ? "Toi" : name).font(me ? .body.bold() : .body)
+                if let detail { Text(detail).font(.subheadline).foregroundStyle(T.muted) }
+            }
+            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+            Text(plural(cafes, "café", "cafés")).font(.body.bold().monospacedDigit())
+        }
+        .foregroundStyle(T.cobalt).padding(.vertical, T.s2).frame(minHeight: T.rowH).contentShape(Rectangle()).overlay(alignment: .bottom) { Hairline() }
+        .background { if me { T.paperLo.overlay(alignment: .leading) { Rectangle().fill(T.cobalt).frame(width: 5) }.padding(.horizontal, -T.s4) } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(["Rang \(rank)", me ? "toi" : name, plural(cafes, "café", "cafés"), detail].compactMap { $0 }.joined(separator: ", "))
+    }
 }
