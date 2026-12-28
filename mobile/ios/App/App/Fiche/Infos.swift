@@ -181,7 +181,7 @@ struct FicheInfos: View {
     /// Un membre : son profil s'il est public, son nom sinon.
     @ViewBuilder private func who(_ name: String, _ url: String?) -> some View {
         if let url = url.flatMap(URL.init(string:)) {
-            Button { router.visit(url) } label: { Text(name).font(.body.bold()).underline().foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle()) }
+            Button { router.visit(url) } label: { Text(name).font(.body.bold()).foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle()) }
                 .buttonStyle(PressStyle()).padding(.vertical, -T.s2).accessibilityHint("Ouvre son profil")
         } else { Text(name).font(.body.bold()).foregroundStyle(T.cobalt) }
     }
@@ -249,6 +249,8 @@ struct FicheInfos: View {
             if let phone = d?.links?.phone, let url = URL(string: "tel:" + phone.filter { $0.isNumber || $0 == "+" }) { OutRow(title: "Appeler le \(Phone.label(phone))", icon: "phone", url: url) }
             Button { router.visit(Site.base.appendingPathComponent("fr/contribuer/").appending(queryItems: [URLQueryItem(name: "cafe", value: cafe.id)])) } label: { NavRow(title: "Signaler une modification", icon: "pencil") }
                 .buttonStyle(PressStyle())
+            Button { router.visit(cafe.url.appendingPathComponent("revendiquer/")) } label: { NavRow(title: "Tu tiens cet établissement\u{00A0}?", icon: "storefront") }
+                .buttonStyle(PressStyle())
         }
         .id("liens")
     }
@@ -266,7 +268,7 @@ struct FicheInfos: View {
                     Text("Emplacement : © les contributeurs d’OpenStreetMap (ODbL).")
                 }
                 .font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
-                Button { router.visit(Site.base.appendingPathComponent("fr/methode/horaires/")) } label: { Text("Comment vérifions-nous les horaires ?").font(.footnote.bold()).underline().foregroundStyle(T.cobalt).multilineTextAlignment(.leading).frame(minHeight: T.tap) }
+                Button { router.visit(Site.base.appendingPathComponent("fr/methode/horaires/")) } label: { Text("Comment vérifions-nous les horaires ?").font(.footnote.bold()).foregroundStyle(T.cobalt).multilineTextAlignment(.leading).frame(minHeight: T.tap) }
                     .buttonStyle(PressStyle())
             }
         }

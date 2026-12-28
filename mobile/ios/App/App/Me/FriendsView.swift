@@ -135,7 +135,7 @@ struct FriendsView: View {
     /// Le pseudo mène à la page publique, s'il y en a une.
     @ViewBuilder private func name(_ text: String, _ url: String?) -> some View {
         if let url {
-            Button { router.visit(url) } label: { Text(text).underline().font(.body.bold()).foregroundStyle(T.cobalt).frame(minHeight: T.tap) }.buttonStyle(PressStyle()).accessibilityHint("Ouvre sa page")
+            Button { router.visit(url) } label: { HStack(spacing: T.s1) { Text(text).font(.body.bold()); Image(systemName: "chevron.right").font(.footnote.bold()).accessibilityHidden(true) }.foregroundStyle(T.cobalt).frame(minHeight: T.tap) }.buttonStyle(PressStyle()).accessibilityHint("Ouvre sa page")
         } else { Text(text).font(.body.bold()).foregroundStyle(T.cobalt).frame(minHeight: T.tap) }
     }
 }
@@ -170,7 +170,7 @@ struct ContributionsView: View {
     private func row(_ c: Contributions.Item) -> some View {
         VStack(alignment: .leading, spacing: T.s1) {
             if let url = c.url {
-                Button { router.route(SitePath.url(url), fromWeb: true) } label: { Text(c.name).underline().font(.headline).frame(minHeight: T.tap).multilineTextAlignment(.leading) }.buttonStyle(PressStyle()).accessibilityHint("Ouvre la fiche")
+                Button { router.route(SitePath.url(url), fromWeb: true) } label: { Text(c.name).font(.headline).frame(minHeight: T.tap).multilineTextAlignment(.leading) }.buttonStyle(PressStyle()).accessibilityHint("Ouvre la fiche")
             } else { Text(c.name).font(.headline) }
             Text([c.kindLabel, Heure.date(c.day).map { Heure.day($0, now: Clock.now()) } ?? c.day].joined(separator: " · ")).font(.subheadline).foregroundStyle(T.muted)
             Label(c.statusLabel, systemImage: c.status == "accepted" ? "checkmark.circle.fill" : c.open ? "clock" : "minus.circle").font(.subheadline.bold()).padding(.top, T.s1)

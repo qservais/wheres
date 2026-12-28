@@ -39,7 +39,7 @@ struct MeHome: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(me.name).font(.title2.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                 if let page = me.profileUrl {
-                    Button { router.visit(page) } label: { Text("Voir ma page publique").multilineTextAlignment(.leading) }.font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).underline().frame(minHeight: T.tap).contentShape(Rectangle())
+                    Button { router.visit(page) } label: { HStack(spacing: T.s1) { Text("Voir ma page publique").multilineTextAlignment(.leading); Image(systemName: "chevron.right").font(.footnote.bold()).accessibilityHidden(true) } }.font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle())
                 } else { Text("Profil privé").font(.subheadline).foregroundStyle(T.muted) }
             }
             Spacer(minLength: 0)
