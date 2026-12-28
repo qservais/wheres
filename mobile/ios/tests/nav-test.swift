@@ -121,6 +121,10 @@ import Foundation
         precondition(v.moved(v.page!, to: "/fr/favorites/", pushed: true, native: native) == .popped && v.path == [.me(.toVisit)], "connecté depuis À visiter : l'écran natif, sans la connexion")
         var j = open("/fr/passport/"); j.push(site: "/fr/connexion/?next=/fr/passport/journal/")
         precondition(j.moved(j.page!, to: "/fr/passport/journal/", pushed: true, native: native) == .popped && j.tab == .passport && j.path.isEmpty, "le site rend son journal : la racine native reprend")
+        for back in ["/fr/passport/portefeuille/#releve", "/fr/passport/portefeuille/"] { // l'ancre peut se perdre en route
+            var w = Nav(); w.push(.me(.me)); w.push(.me(.woffees)); w.push(site: "/fr/connexion/?next=%2Ffr%2Fpassport%2Fportefeuille%2F%23releve")
+            precondition(w.moved(w.page!, to: back, pushed: true, native: native) == .popped && w.path == [.me(.me), .me(.woffees)], "connecté depuis Mes woffees : le relevé, un seul Moi dessous")
+        }
     }
 
     static func deconnexion() {

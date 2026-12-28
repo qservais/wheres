@@ -189,6 +189,8 @@ struct Nav: Codable, Equatable {
         if !self.path.isEmpty, shows(self.path.dropLast().last, path, in: tab) { self.path.removeLast(); return .popped }
         // Connecté depuis le Passeport : le site rend son journal, qui n'attribue rien à l'ouverture ; l'écran natif reprend (AppRouter.passportSignIn).
         if SitePath.isLogin(old), tab == .passport, PassportScreen(path) != nil { self.path.removeLast(); return .popped }
+        // Connecté depuis le relevé, dont l'adresse a pu perdre son ancre en route (lien par e-mail, Google) : c'est la même page.
+        if SitePath.isLogin(old), case .me(let s)? = self.path.dropLast().last, SitePath.page(s.rawValue) == SitePath.page(path) { self.path.removeLast(); return .popped }
         // Déconnecté, ou envoyé sur une racine : l'onglet de cette racine, et rien ne reste de la pile qu'on quitte. Une connexion n'emporte qu'elle.
         if let t = SitePath.root(path) {
             self.path = SitePath.isLogin(old) ? self.path.dropLast() : []
