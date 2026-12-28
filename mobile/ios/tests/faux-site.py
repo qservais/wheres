@@ -9,13 +9,13 @@ en cours de route en écrivant un mot dans le fichier `scenario` à côté de ce
 réponse, mais la visite est enregistrée : une réponse perdue), retour (les 2 h de « Rebonjour ! » sont tenues pour écoulées),
 indispo (connecté, mais bons, avis et journal répondent 503), neuf (connecté, aucun passage), favoris (les cœurs répondent, les favoris
 503 : on ne sait pas qui regarde), lent (chaque lecture attend 4 s), sourd (aucune lecture ne répond),
-vieux (connexion de plus d'un jour), limite (connexion : 429),
+vieux (connexion de plus d'un jour), limite (connexion : 429 par IP),
 sansphoto (la photo du journal manque), gerant (membre, gérant et administrateur). Ceux du Passeport : faux_passeport.py ; de l'écriture : faux_ecrire.py ; de la Boutique et de ses bons : faux_boutique.py ; des membres, du gérant et de la Gestion : faux_club.py.
 Moi et ses écrans (/api/me/, friends, contributions, woffees, settings, favorites) et leurs gestes répondent aussi ; l'état vit le temps du script. Membres, bons, avis et passages sont inventés.
 Comme le serveur : une visite par café et par jour, un doublon fusionne et garde la confirmation et l'heure du premier tampon ; une
 position ne compte que pour le jour même (`past` sinon) ; `visitedOn` vide vaut aujourd'hui.
 """
-import json, sys, time, pathlib, urllib.parse
+import json, math, sys, time, pathlib, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.dont_write_bytecode = True
 
@@ -32,6 +32,16 @@ toggled = set()
 
 # Le compte (App/Account/) : ce que les gestes de l'app en ont fait. Changer de scénario l'oublie.
 account = {"in": None, "since": None, "under": None}
+mails = {}  # adresse -> [demandes, heure de la première] : cinq e-mails de connexion par heure, codes et liens ensemble (src/auth/auth.ts)
+
+
+def mail_wait(email):
+    """Secondes à attendre, 0 si l'e-mail part. « plein@… » a déjà reçu les siens, il y a 18 minutes."""
+    now = time.time()
+    if email not in mails or now - mails[email][1] >= 3600:
+        mails[email] = [5, now - 18 * 60] if email.startswith("plein@") else [0, now]
+    mails[email][0] += 1
+    return 0 if mails[email][0] <= 5 else max(1, math.ceil(mails[email][1] + 3600 - now))
 
 
 def scenario():
@@ -54,7 +64,11 @@ def account_act(path, body, s):
             return 503, {}
         if s == "limite":
             return 429, {"message": "Too many requests."}, {"X-Retry-After": "40"}
-        if path.endswith("send-verification-otp"):
+        if path.endswith(("send-verification-otp", "sign-in/magic-link")):
+            wait = mail_wait(json.loads(body or "{}").get("email", "").strip().lower())
+            if wait:
+                m = math.ceil(wait / 60)
+                return 429, {"code": "TOO_MANY_MAILS", "message": f"Trop de demandes pour cette adresse. Réessaie dans {m}\u00a0minute{'s' if m > 1 else ''}."}, {"Retry-After": str(wait)}
             return 200, {"success": True}
         sent = json.loads(body or "{}")
         wrong = {"000000": (400, {"code": "INVALID_OTP"}), "111111": (400, {"code": "OTP_EXPIRED"}), "222222": (403, {"code": "TOO_MANY_ATTEMPTS"})}.get(sent.get("otp"))

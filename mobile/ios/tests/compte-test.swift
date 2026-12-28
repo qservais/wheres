@@ -30,6 +30,7 @@ import Foundation
         precondition(CodeMail.email(" essai@example.test\n") == "essai@example.test" && CodeMail.email("essai@example") == nil && CodeMail.email("a b@example.test") == nil)
         precondition(CodeMail.pause(retryAfter: nil) == 30 && CodeMail.pause(retryAfter: 42) == 42 && CodeMail.pause(retryAfter: 0) == 1)
         precondition(LoginAsk.verify.said(400, code: "INVALID_OTP") != LoginAsk.verify.said(400, code: "OTP_EXPIRED") && LoginAsk.verify.said(429, code: "").hasPrefix("Trop de tentatives"))
+        precondition(LoginAsk.full(wait: 2520).contains("dans 42\u{00A0}minutes.") && LoginAsk.full(wait: 61).contains("dans 2\u{00A0}minutes.") && LoginAsk.full(wait: 1).contains("dans 1\u{00A0}minute.") && LoginAsk.full(wait: 1).contains("dernier code reçu"))
         precondition(LoginAsk.code.said(nil, code: "").contains("peut-être parti"), "un envoi sans réponse a pu partir")
     }
 

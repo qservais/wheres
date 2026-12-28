@@ -23,10 +23,13 @@ final class LoginModel: ObservableObject {
     @Published private(set) var error: String?
     @Published private(set) var notice: String?
     /// Avant cette heure, pas d'autre code.
-    var nextCode: Date { codeFor.flatMap { waits[$0.lowercased()] } ?? .distantPast }
+    var nextCode: Date { codeFor.flatMap { waits[$0.lowercased()]?.until } ?? .distantPast }
     /// L'attente de chaque adresse, gardée si l'on change d'adresse puis revient.
-    @Published private var waits: [String: Date] = [:]
-    /// Le site a dit d'attendre (429) : aucune adresse n'y échappe.
+    /// `full` : elle a reçu tous ses e-mails de l'heure, plus rien ne part ; les autres adresses n'attendent pas.
+    @Published private var waits: [String: (until: Date, full: Bool)] = [:]
+    /// L'adresse saisie, ou celle du code, est au plafond : il lui reste le dernier code reçu.
+    var full: Bool { (codeFor ?? CodeMail.email(email)).flatMap { waits[$0.lowercased()]?.full } ?? false }
+    /// Le site a dit d'attendre (429 sans adresse en cause) : aucune adresse n'y échappe.
     private var limit = Date.distantPast
     @Published var email = ""
     @Published var code = ""
@@ -107,22 +110,30 @@ final class LoginModel: ObservableObject {
         guard let to = again ? codeFor : CodeMail.email(email) else { return fail(LoginAsk.badEmail) }
         let left = Int(limit.timeIntervalSinceNow.rounded(.up))
         guard left <= 0 else { return fail("Trop de demandes. Réessaie dans \(left) s.") }
-        if waits[to.lowercased()] ?? .distantPast > Date() { // un code vient de partir vers cette adresse : on y revient
+        if let wait = waits[to.lowercased()], wait.until > Date() {
+            if wait.full { return fail(LoginAsk.full(wait: wait.until.timeIntervalSinceNow)) }
+            // Un code vient de partir vers cette adresse : on y revient.
             if codeFor == nil { codeFor = to; code = ""; error = nil }
             return
         }
         run(.code) { [self] mine in
             let r = await router.send("/api/auth/email-otp/send-verification-otp", ["email": to, "type": "sign-in"])
             guard mine == turn else { return }
+            let pause = CodeMail.pause(retryAfter: r?.retryAfter), until = Date().addingTimeInterval(pause)
+            if r?.status == 429, r?.body["code"] as? String == "TOO_MANY_MAILS" {
+                waits[to.lowercased()] = (until, true)
+                return fail(LoginAsk.full(wait: pause))
+            }
             if r?.status != 200 { fail(LoginAsk.code.said(r?.status, code: r?.body["code"] as? String ?? "")) }
-            let until = Date().addingTimeInterval(CodeMail.pause(retryAfter: r?.retryAfter))
-            if r == nil || r?.status == 200 || (again && r?.status == 429) { waits[to.lowercased()] = until }
+            if r == nil || r?.status == 200 || (again && r?.status == 429) { waits[to.lowercased()] = (until, false) }
             if r?.status == 429 { limit = until }
             guard r == nil || r?.status == 200 else { return }
             codeFor = to; code = ""
             if again, r != nil { notice = "Un nouveau code est parti. L’ancien ne marche plus."; announce(notice) }
         }
     }
+    /// Au plafond, le dernier code reçu se tape quand même.
+    func useLastCode() { codeFor = CodeMail.email(email); code = ""; error = nil }
     func changeEmail() { codeFor = nil; code = ""; error = nil; notice = nil }
 
     func verify() {
