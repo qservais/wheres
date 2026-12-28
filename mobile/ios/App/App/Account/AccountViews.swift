@@ -65,10 +65,9 @@ struct ReglageRow: View {
 /// Pseudo et nom public : deux champs, un bouton. Ce qu'on a tapé reste si le site refuse.
 struct IdentityView: View {
     @ObservedObject var model: MeModel
+    @EnvironmentObject private var router: AppRouter
     var body: some View {
-        MePage(screen: .identity, title: "Pseudo et nom", parts: [.settings]) {
-            MeData(part: .settings, value: model.reglages, guest: "Connecte-toi pour choisir ton pseudo.", model: model) { IdentityForm(settings: $0, model: model) }
-        }
+        if router.signedIn != false, let settings = model.reglages { IdentityForm(settings: settings, model: model) } else { MePage(screen: .identity, title: IdentityForm.title, parts: [.settings]) { MeData(part: .settings, value: nil as Reglages?, guest: "Connecte-toi pour choisir ton pseudo.", model: model) { _ in EmptyView() } } }
     }
 }
 
@@ -81,6 +80,7 @@ private struct IdentityForm: View {
     @FocusState private var typing: Line?
     private enum Line { case handle, name }
     private static let key = "identite"
+    static let title = "Pseudo et nom"
 
     init(settings: Reglages, model: MeModel) {
         self.settings = settings; self.model = model
@@ -96,6 +96,14 @@ private struct IdentityForm: View {
     }
 
     var body: some View {
+        MePage(screen: .identity, title: Self.title, parts: [.settings]) { MeData(part: .settings, value: settings, guest: "", model: model) { _ in lines } }
+            .onChange(of: [handle, name]) { _ in model.rewrote(Self.key) }
+            .actionFooter {
+                Button(action: save) { HStack(spacing: T.s2) { if model.busy.contains(Self.key) { ProgressView().tint(T.cobalt).accessibilityLabel("Un instant") }; Text("Enregistrer") } }
+                    .buttonStyle(ActStyle(main: true)).disabled(fields.isEmpty || model.busy.contains(Self.key))
+            }
+    }
+    private var lines: some View {
         VStack(alignment: .leading, spacing: T.s5) {
             VStack(alignment: .leading, spacing: T.s2) {
                 Field(label: "Pseudo", focused: typing == .handle) {
@@ -103,6 +111,7 @@ private struct IdentityForm: View {
                         .textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.asciiCapable)
                         .focused($typing, equals: .handle).submitLabel(.next).onSubmit { typing = .name }
                 }
+                problem(.handle)
                 hint("3 à 24 caractères\u{00A0}: minuscules, chiffres, tirets. Il apparaît sur ta page membre et tes avis si ton profil est public, et au classement si tu y participes. Un pseudo n’est pas anonyme par nature.")
             }
             VStack(alignment: .leading, spacing: T.s2) {
@@ -111,13 +120,13 @@ private struct IdentityForm: View {
                         .textContentType(.nickname).focused($typing, equals: .name).submitLabel(.done)
                         .onChange(of: name) { if $0.count > 40 { name = String($0.prefix(40)) } }
                 }
+                problem(.name)
                 hint("Affiché sur ton passeport. Le classement et tes avis utilisent ton pseudo.")
             }
-            if let problem = model.refused[Self.key] { Problem(text: problem) }
-            Button(action: save) { HStack(spacing: T.s2) { if model.busy.contains(Self.key) { ProgressView().tint(T.cobalt).accessibilityLabel("Un instant") }; Text("Enregistrer") } }
-                .buttonStyle(ActStyle(main: true)).disabled(fields.isEmpty || model.busy.contains(Self.key))
+            problem(nil)
         }
     }
+    @ViewBuilder private func problem(_ field: IdentityField?) -> some View { if let said = model.refused[Self.key], IdentityField(refusal: said) == field { Problem(text: said) } }
     private func hint(_ text: String) -> some View { Text(text).font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
     private func save() {
         typing = nil
@@ -163,9 +172,11 @@ struct BlockedView: View {
 struct RemindersView: View {
     @ObservedObject var reminders: Reminders
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.scenePhase) private var phase
+    @State private var notices = ""
     var body: some View {
         MePage(screen: .reminders, title: "Rappels et alertes") {
-            if reminders.on == nil { Text("Le site ne répond pas encore. Les interrupteurs s’allument dès qu’il est là.").font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
+            if reminders.on == nil { Text("Le service ne répond pas encore. Les interrupteurs s’allument dès qu’il est là.").font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
             MeGroup(title: "Le café, à l’heure") {
                 row(.weekend, "Rappel du week-end", "Le samedi à 10\u{202F}h, pour te donner envie d’un nouveau café. Rien d’autre.")
                 row(.daily, "La pause café du jour", "Chaque jour à 10\u{202F}h, une petite phrase drôle pour ne pas oublier ton café. Si tu n’ouvres plus l’app pendant deux semaines, elle se tait.")
@@ -181,11 +192,12 @@ struct RemindersView: View {
                     .padding(.vertical, T.s3)
                 }
             }
-            MeGroup(title: "Vérifier") {
+            MeGroup(title: "Autorisation d’iOS", note: "Refusée, elle l’emporte sur les interrupteurs de l’app.") {
+                Button { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) } } label: { NavRow(title: "Notifications", icon: "bell", value: notices) }.buttonStyle(PressStyle()).accessibilityHint("Ouvre Réglages d’iOS")
                 Button { Haptic.action(); Task { router.say(await reminders.test()) } } label: { NavRow(title: "Tester mes notifications", icon: "bell.badge", detail: "Une vraie notification, dans dix secondes") }.buttonStyle(PressStyle())
-                Button { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) } } label: { NavRow(title: "Réglages d’iOS", icon: "gearshape", detail: "Autoriser, couper ou changer la forme des notifications") }.buttonStyle(PressStyle())
             }
         }
+        .task(id: phase) { if phase == .active { notices = await SettingsView.notices() } } // au retour de Réglages d'iOS aussi
         .task(id: router.rereads) { await reminders.read() }
     }
     private func row(_ r: Rappel, _ title: String, _ detail: String) -> some View {
@@ -254,7 +266,7 @@ struct EraseView: View {
     private func check() {
         run {
             let who = await router.whoIs(tries: 3)
-            guard let id = who.id else { return fail(who == .guest ? "Ta session est fermée. Rien n’a été supprimé." : "Pas de réponse du site. Rien n’a été supprimé.") }
+            guard let id = who.id else { return fail(who == .guest ? "Ta session est fermée. Rien n’a été supprimé." : "Le service ne répond pas. Rien n’a été supprimé.") }
             if mine == nil { mine = id }
             guard id == mine else { return other() }
             if who.recent(at: Date()) { asking = true } else { router.confirmLogin(of: id) }

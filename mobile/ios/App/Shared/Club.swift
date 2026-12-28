@@ -33,7 +33,12 @@ enum Sent: Equatable {
         default: self = .refused(message ?? error.flatMap { $0 == "not_found" ? nil : $0 } ?? "Impossible pour le moment. Réessaie.")
         }
     }
-    static let lost = "Pas de réponse du site. L’envoi a peut-être abouti : vérifie avant de recommencer."
+    static let lost = "Le service ne répond pas. L’envoi a peut-être abouti : vérifie avant de recommencer."
+}
+
+extension Passport {
+    /// Pour la tête de Moi : les derniers stickers collés. Un sticker gagné mais pas encore découvert ne se montre pas ici.
+    var latest: [Sticker] { Array(stickers.filter { $0.seen && $0.art != nil }.sorted { ($0.awardedOn ?? "") > ($1.awardedOn ?? "") }.prefix(3)) }
 }
 
 /// La page publique d'un membre (GET /api/members/{pseudo}/), et où en est l'amitié pour qui la lit.
@@ -100,6 +105,9 @@ struct CityGuide: Decodable, Equatable {
     let faq: [Question]
     let pages: [Page]
     func pages(_ kind: Page.Kind) -> [Page] { pages.filter { $0.kind == kind } }
+    /// Les cafés de la ville déjà vus, comptés dans le guide comme ceux de ses quartiers : jamais dans la liste de l'Accueil, qui peut être vide ou d'un autre jour.
+    /// shortcut: un café qu'aucune page du guide ne cite n'est pas compté ; donner au guide la liste entière des cafés si cela arrive.
+    func visited(_ seen: Set<String>) -> Int { seen.intersection(pages.flatMap(\.cafes).map(\.id)).count }
 }
 
 /// « Ouverts aujourd'hui », calculé sur le téléphone avec la règle de la fiche (Cafe.slots, Cafe.status), comme dayLine (src/lib/open-status.ts).

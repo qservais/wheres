@@ -22,7 +22,7 @@ extension AppRouter {
             guard await siteBack(), let out = await call("""
             const r = await fetch('/api/account/export/', { cache: 'no-store', signal: AbortSignal.timeout(20000) });
             return { status: r.status, text: r.ok ? await r.text() : '' };
-            """, arguments: [:], within: 25), life == passport.life else { return say("Pas de réponse du site. Réessaie.") }
+            """, arguments: [:], within: 25), life == passport.life else { return say("Le service ne répond pas. Réessaie.") }
             if out["status"] as? Int == 401 { learned(signedIn: false); return say("Reconnecte-toi pour exporter tes données.") }
             guard out["status"] as? Int == 200, let text = out["text"] as? String,
                   (try? Data(text.utf8).write(to: Self.exported, options: [.atomic, .completeFileProtection])) != nil,

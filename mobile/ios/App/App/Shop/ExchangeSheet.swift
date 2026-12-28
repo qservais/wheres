@@ -25,7 +25,7 @@ struct ExchangeSheet: View {
                 } else if model.shop != nil {
                     StateMessage(title: "Plus en vente", text: "Elle vient de quitter la Boutique.") { EmptyView() }
                 } else if model.failed {
-                    StateMessage(title: "Pas de réponse du site", text: "Rien n’est parti. Réessaie dans un moment.") { Button("Réessayer") { model.retry() }.buttonStyle(ActStyle()) }
+                    Unavailable(kept: "Rien n’est parti.") { model.retry() }
                 } else { Waiting(label: "Chargement").frame(height: 160) }
                 Button(got == nil && why == nil ? "Annuler" : "Fermer") { dismiss() }.buttonStyle(ActStyle()).disabled(model.busy == id)
             }

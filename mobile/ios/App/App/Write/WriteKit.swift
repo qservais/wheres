@@ -7,6 +7,8 @@ import SwiftUI
 struct WriteFrame<Content: View, Foot: View>: View {
     let title: String
     var detail: String?
+    /// Un champ à revoir : la phrase s'y affiche, et l'écran y va.
+    var fault: Fault?
     @ViewBuilder let content: Content
     @ViewBuilder let foot: Foot
     @Environment(\.dismiss) private var dismiss
@@ -25,7 +27,7 @@ struct WriteFrame<Content: View, Foot: View>: View {
                 }
                 .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s5).frame(maxWidth: .infinity, alignment: .leading)
             }
-            .scrollDismissesKeyboard(.interactively)
+            .scrollDismissesKeyboard(.interactively).modifier(FaultScroll(fault: .constant(fault), filled: 0)) // la feuille l'efface : elle seule sait ce qu'un brouillon a d'écrit
             .safeAreaInset(edge: .bottom, spacing: 0) { WriteFoot(model: router.write) { foot } }
             .background(T.crema.ignoresSafeArea())
             .toolbar {
@@ -54,6 +56,7 @@ struct WriteFoot<Actions: View>: View {
             }
             actions.disabled(model.busy)
         }
+        .onReceive(model.$drafts.dropFirst()) { _ in if !model.busy, model.problem != nil { model.warn(nil) } } // on corrige : l'erreur s'efface
         .padding(.horizontal, T.s4).padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading)
         .background(T.crema).overlay(alignment: .top) { GeometryReader { g in if g.size.height > T.s3 * 2 { PaperEdge() } } } // sans action, pas de coupe
     }
@@ -83,7 +86,7 @@ struct WritePart<Content: View>: View {
             content
             if let hint { FineText(text: hint) }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading).modifier(FaultMark(label: title))
     }
 }
 struct FineText: View {
@@ -121,6 +124,7 @@ struct LineField: View {
             TextField("", text: $text, prompt: Text(prompt).foregroundColor(T.muted)).focused($focused).autocorrectionDisabled().submitLabel(.done)
                 .keyboardType(web ? .URL : .default).textInputAutocapitalization(web ? .never : .words)
         }
+        .modifier(FaultMark(label: label))
         .onChange(of: text) { if $0.utf16.count > max { text = String(decoding: $0.utf16.prefix(max), as: UTF16.self) } }
     }
 }
@@ -146,6 +150,7 @@ struct DayPick: View {
         PickLine(label: label, empty: day.isEmpty, choose: { day = min(max(start ?? Heure.key(Clock.now()), from), to) }, clear: clears ? { day = "" } : nil) {
             DatePicker(label, selection: Binding(get: { Heure.date(day) ?? Clock.now() }, set: { day = Heure.key($0) }), in: (Heure.date(from) ?? .distantPast)...(Heure.date(to) ?? .distantFuture), displayedComponents: .date)
         }
+        .modifier(FaultMark(label: label))
     }
 }
 /// Une heure, « 08:30 » pour le site.
@@ -214,13 +219,19 @@ struct PhotoField: View {
         return await Task.detached(priority: .userInitiated) { PhotoPrep.jpeg(raw) }.value
     }
 }
-private struct Thumb: View {
+/// L'image choisie, décodée une fois. `whole` : entière, dans cette hauteur ; sinon une bande recadrée.
+struct Thumb: View {
     let data: Data
+    var whole: CGFloat?
+    var label = "Photo choisie"
     @State private var image: UIImage?
     var body: some View {
-        T.paperLo.frame(maxWidth: .infinity).frame(height: 180).overlay { if let image { Image(uiImage: image).resizable().scaledToFill() } }.clipped()
+        Group {
+            if let whole { if let image { Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: whole) } else { Color.clear.frame(height: whole) } }
+            else { T.paperLo.frame(maxWidth: .infinity).frame(height: 180).overlay { if let image { Image(uiImage: image).resizable().scaledToFill() } }.clipped() }
+        }
             .task(id: data) { image = UIImage(data: data) }
-            .accessibilityElement().accessibilityLabel("Photo choisie").accessibilityAddTraits(.isImage)
+            .accessibilityElement().accessibilityLabel(label).accessibilityAddTraits(.isImage)
     }
 }
 

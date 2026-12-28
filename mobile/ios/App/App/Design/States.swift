@@ -112,3 +112,32 @@ struct Notice: View {
             .accessibilityHidden(true)
     }
 }
+
+// MARK: L'erreur d'un formulaire, au champ en cause (`Fault`, Shared/Manage.swift)
+
+extension EnvironmentValues { @Entry var fault: Fault? }
+struct FaultMark: ViewModifier {
+    let label: String
+    @Environment(\.fault) private var fault
+    func body(content: Content) -> some View {
+        VStack(alignment: .leading, spacing: T.s2) { content; if let fault, fault.at == label { Problem(text: fault.text) } }.id(label)
+    }
+}
+/// À poser autour d'un défilement : il va au champ en cause. `filled` : ce qui est rempli ; dès qu'il change, l'erreur s'efface. Une règle, ici, pour tous les formulaires.
+struct FaultScroll<Filled: Equatable>: ViewModifier {
+    @Binding var fault: Fault?
+    let filled: Filled
+    @Environment(\.accessibilityReduceMotion) private var still
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            content.environment(\.fault, fault).onChange(of: filled) { _ in fault = nil }
+                .onChange(of: fault) { now in if let now { withAnimation(still ? nil : Motion.change) { proxy.scrollTo(now.at ?? FaultEnd.id, anchor: .center) }; announce(now.text) } }
+        }
+    }
+}
+/// La phrase qui ne vise aucun champ, en fin de contenu.
+struct FaultEnd: View {
+    static let id = "fin"
+    @Environment(\.fault) private var fault
+    var body: some View { if let fault, fault.at == nil { Problem(text: fault.text).id(Self.id) } }
+}

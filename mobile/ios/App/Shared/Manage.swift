@@ -8,6 +8,25 @@ typealias FormFields = [(String, String)]
 
 // MARK: Horaires
 
+/// Ce qui empêche d'envoyer, et le champ concerné, par son intitulé : la phrase s'affiche dessous, et l'écran y va. Sans champ, elle est en fin de page.
+struct Fault: Equatable {
+    let text: String
+    var at: String?
+    /// Chaque essai compte : la même erreur, touchée deux fois, ramène encore à son champ et se redit.
+    private let essai = UUID()
+    init(_ text: String, at: String? = nil) { self.text = text; self.at = at }
+}
+
+/// Un jour particulier : férié, congé, horaire d'exception. Rien n'est choisi d'avance, sauf la date du jour.
+struct SpecialDay: Equatable {
+    var day: String, closed: Bool?, slot = Slot(), note = ""
+    init(day: String) { self.day = day }
+    var problem: String? { closed == nil ? "Ouvert ou fermé ce jour-là ?" : closed == false ? Slot.problem([slot]) : nil }
+    var fields: FormFields {
+        [("section", "exception"), ("date", day)] + (closed == true ? [("closed", "on")] : [("opens", Slot.field(slot.opens)), ("closes", Slot.field(slot.closes))]) + (note.isEmpty ? [] : [("note", note)])
+    }
+}
+
 /// Un créneau, en minutes. Une fermeture avant l'ouverture tombe le lendemain.
 struct Slot: Hashable, Identifiable {
     var id = UUID()
@@ -45,12 +64,14 @@ struct OwnerCafe: Decodable, Equatable {
     struct Pending: Decodable, Equatable { let name, address: String?; let photos: Int }
     struct Hours: Decodable, Equatable { let weekday: Int; let opens, closes: String }
     struct Special: Decodable, Equatable { let date: String; let closed: Bool; let opens, closes, note: String? }
-    struct Review: Decodable, Equatable, Identifiable { let id, author, body: String; let reply: String? }
+    struct Review: Decodable, Equatable, Identifiable { let id, author, body: String; var reply: String? }
     let cafe: Facts
     let pending: Pending
     let hours: [Hours]
     let exceptions: [Special]
-    let reviews: [Review]
+    private(set) var reviews: [Review]
+    /// Réponse confirmée par le site : l'avis quitte « Avis sans réponse » tout de suite, même si la relecture n'aboutit pas.
+    mutating func answered(_ id: String, _ text: String) { if let i = reviews.firstIndex(where: { $0.id == id }) { reviews[i].reply = text } }
     /// L'état lu, à renvoyer tel quel (`vu`) : le site refuse d'écraser autre chose. nil : un site qui ne le dit pas encore.
     struct Seen: Decodable, Equatable { let infos, hours: String }
     let seen: Seen?
@@ -68,15 +89,16 @@ struct Week: Equatable {
     init(_ hours: [OwnerCafe.Hours]) {
         days = (0..<7).map { d in hours.isEmpty ? nil : hours.filter { $0.weekday == d }.compactMap { Slot($0.opens, $0.closes) }.sorted { $0.opens < $1.opens } }
     }
-    /// Le site n'accepte que deux créneaux par jour : au-delà, l'app n'envoie rien plutôt que d'en perdre un.
-    var problem: String? {
+    /// Le premier jour à revoir. Le site n'accepte que deux créneaux par jour : au-delà, l'app n'envoie rien plutôt que d'en perdre un.
+    var faulty: (day: Int, why: String)? {
         for (d, slots) in days.enumerated() {
-            guard let slots else { return "Il manque \(Heure.jours[d]) : donne ses horaires, ou « Fermé »." }
-            if slots.count > 2 { return "\(Heure.jours[d].capitalized) a plus de deux créneaux : garde-en deux." }
-            if let p = Slot.problem(slots) { return "\(Heure.jours[d].capitalized) : \(p.prefix(1).lowercased())\(p.dropFirst())" }
+            guard let slots else { return (d, "Il manque \(Heure.jours[d]) : donne ses horaires, ou « Fermé ».") }
+            if slots.count > 2 { return (d, "\(Heure.jours[d].capitalized) a plus de deux créneaux : garde-en deux.") }
+            if let p = Slot.problem(slots) { return (d, "\(Heure.jours[d].capitalized) : \(p.prefix(1).lowercased())\(p.dropFirst())") }
         }
         return nil
     }
+    var problem: String? { faulty?.why }
     /// Vide tant que la semaine n'est pas complète et juste.
     var fields: FormFields {
         if problem != nil { return [] }
@@ -236,6 +258,10 @@ struct GestionVerdict: Equatable {
         return v
     }
 
+    /// Quelque chose est écrit ou coché. Repris après une reconnexion, le texte compte encore.
+    var touched: Bool { self != GestionVerdict(act, about) }
+    /// Prendre cette autre décision ferait perdre ce qui est écrit : on demande d'abord.
+    func lost(to other: GestionCase.Act) -> Bool { touched && other != act }
     var needsSource: Bool { act == .accept || act == .correct }
     var needsManager: Bool { about.decision.managerMustKnow && (needsSource || act == .undo && about.value.kind != "photo") }
     var openTwins: [GestionCase.Twin] { needsSource || act == .refuse ? about.twins.filter(\.open) : [] }

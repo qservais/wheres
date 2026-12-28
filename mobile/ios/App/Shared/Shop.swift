@@ -191,14 +191,14 @@ extension Exchange.Outcome {
         case .refused(let why): why
         case .slow: "Trop d’essais d’affilée. Attends une minute, puis réessaie."
         case .notDone: "L’échange n’est pas passé, tes woffees sont toujours là. Réessaie : il ne sera compté qu’une fois."
-        case .unknown: "Pas de réponse du site. Réessaie : l’échange ne sera compté qu’une fois."
+        case .unknown: "Le service ne répond pas. Réessaie : l’échange ne sera compté qu’une fois."
         }
     }
     /// Le même doute, pour « Je l’ai utilisé » : déclaré deux fois, un bon garde sa première date.
     var saidOfUse: String? {
         switch self {
         case .notDone: "Pas enregistré. Réessaie."
-        case .unknown: "Pas de réponse du site. Réessaie : le redire ne change rien si c’était déjà noté."
+        case .unknown: "Le service ne répond pas. Réessaie : le redire ne change rien si c’était déjà noté."
         default: said
         }
     }

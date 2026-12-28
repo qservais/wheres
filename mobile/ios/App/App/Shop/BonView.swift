@@ -20,7 +20,7 @@ struct BonView: View {
             } else {
                 switch model.bonState {
                 case .missing: StateMessage(title: "Bon introuvable", text: "Il n’est pas dans tes bons.", drawing: "Vide") { Button("Voir mes bons") { router.nav.path = Stack.onTop(.shop(.bons), in: Array(router.nav.path.dropLast())) }.buttonStyle(ActStyle()) }.padding(.vertical, T.s4)
-                case .failed: StateMessage(title: "Pas de réponse du site", text: "Le code vient du site au moment de le présenter. Vérifie ta connexion, puis réessaie : ton bon est toujours à toi.", drawing: "Pluie") { Button("Réessayer") { model.retry() }.buttonStyle(ActStyle(main: true)) }.padding(.vertical, T.s4)
+                case .failed: Unavailable(kept: "Ton bon est toujours à toi.") { model.retry() }.padding(.vertical, T.s4)
                 case .waiting, .read: Waiting(label: "Chargement de ton bon").frame(height: 240)
                 }
             }

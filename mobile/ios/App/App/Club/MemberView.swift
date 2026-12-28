@@ -9,16 +9,14 @@ struct MemberView: View {
     @State private var slot: Passport.Slot?
 
     var body: some View {
-        PageFrame(title: desk.heard.value?.handle ?? "Membre", active: active, read: { await desk.follow("/api/members/\(handle)/") }, titled: false) {
+        PageFrame(title: "Profil", active: active, read: { await desk.follow("/api/members/\(handle)/") }, compact: true) {
             DeskGate(desk: desk, absent: ("Page introuvable", "Ce profil est privé, ou ce pseudo n’existe pas.")) { member in
                 MemberHead(member: member)
                 MemberFriendship(member: member, model: router.mine)
-                if !member.crowns.isEmpty { MemberCrowns(crowns: member.crowns) }
-                if !member.visas.isEmpty { MemberVisas(visas: member.visas) }
                 if !member.stickers.isEmpty { MemberStickers(stickers: member.stickers) { slot = $0 } }
-                if !member.stamps.isEmpty {
-                    MeGroup(title: "Tampons", note: "Ses cafés confirmés sur place.") { ForEach(member.stamps, id: \.url) { SiteRow(title: $0.name, path: $0.url) } }
-                }
+                if !member.visas.isEmpty { MemberVisas(visas: member.visas) }
+                if !member.crowns.isEmpty { MemberCrowns(crowns: member.crowns) }
+                if !member.stamps.isEmpty { MemberStamps(stamps: member.stamps) }
                 if !member.reviews.isEmpty { MemberReviews(reviews: member.reviews) }
                 SiteRow(title: "Voir le classement", icon: "trophy", path: "/fr/classement/")
             }
@@ -30,13 +28,22 @@ struct MemberView: View {
 private struct MemberHead: View {
     let member: ClubMember
     var body: some View {
-        VStack(alignment: .leading, spacing: T.s3) {
-            PageTitle(text: member.handle)
-            Flow(spacing: T.s2) {
-                if let rank = member.rank { AttrChip(label: "Rang \(rank)") }
-                AttrChip(label: plural(member.cafes, "café confirmé", "cafés confirmés"))
-                AttrChip(label: plural(member.stickerCount, "sticker", "stickers"))
-            }
+        VStack(alignment: .leading, spacing: T.s1) {
+            PosterText(text: member.handle, font: .poster).foregroundStyle(T.cobalt).accessibilityAddTraits(.isHeader)
+            Text([member.rank.map { "Rang \($0)" }, plural(member.cafes, "café confirmé", "cafés confirmés"), plural(member.stickerCount, "sticker", "stickers")].compactMap { $0 }.joined(separator: " · "))
+                .font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// Ses cafés confirmés : les premiers, puis tous à la demande.
+private struct MemberStamps: View {
+    let stamps: [ClubMember.Stamp]
+    @State private var all = false
+    var body: some View {
+        MeGroup(title: "Tampons", note: "Ses cafés confirmés sur place.") {
+            ForEach(all || stamps.count <= 7 ? stamps : Array(stamps.prefix(5)), id: \.url) { SiteRow(title: $0.name, path: $0.url) }
+            if !all, stamps.count > 7 { Button("Voir les \(stamps.count) cafés") { all = true }.buttonStyle(SmallAct()).padding(.top, T.s3) }
         }
     }
 }
@@ -92,7 +99,7 @@ private struct MemberCrowns: View {
             ForEach(crowns, id: \.url) { c in
                 Button { router.go(c.url) } label: {
                     HStack(spacing: T.s3) {
-                        StickerArt(path: c.art, side: 48)
+                        if let art = c.art { StickerArt(path: art, side: 48) }
                         NavRow(title: c.name, detail: "\(c.address), \(c.cityName)")
                     }
                 }
@@ -109,7 +116,7 @@ private struct MemberVisas: View {
         MeGroup(title: "Villes") {
             ForEach(visas, id: \.slug) { v in
                 HStack(spacing: T.s3) {
-                    StickerArt(path: v.stamp, side: 64)
+                    if let stamp = v.stamp { StickerArt(path: stamp, side: 64) }
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(v.name) · \(v.countryName)").font(.body.bold())
                         Text(plural(v.cafes, "café", "cafés") + (v.complete ? ", Local Legend" : "")).font(.subheadline).foregroundStyle(T.muted)

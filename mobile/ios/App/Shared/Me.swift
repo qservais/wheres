@@ -42,8 +42,14 @@ struct Contributions: Decodable, Equatable {
         let canWithdraw: Bool
         var decided: Bool { ["accepted", "refused", "duplicate"].contains(status) }
         var open: Bool { ["pending", "review"].contains(status) }
+        /// Le titre du groupe dit déjà « En attente » ou « Validées » ; tout autre état, « À vérifier » compris, s'écrit sur la ligne.
+        var saysStatus: Bool { !["pending", "accepted"].contains(status) }
     }
     let contributions: [Item]
+    /// Par état, dans l'ordre où l'on s'en soucie ; un état inconnu se range avec ce qui est refermé.
+    var groups: [(title: String, items: [Item])] {
+        [("En attente", contributions.filter(\.open)), ("Validées", contributions.filter { $0.status == "accepted" }), ("Refermées", contributions.filter { !$0.open && $0.status != "accepted" })].filter { !$0.1.isEmpty }
+    }
 
     /// Une réponse de la rédaction à montrer dans Moi : la proposition a moins de deux semaines, donc la réponse aussi.
     /// shortcut: l'API ne date pas la décision ; une vieille proposition décidée hier n'est dite que dans la liste, jusqu'à ce qu'elle porte `decidedAt`.
@@ -120,7 +126,7 @@ enum FriendAct: String {
     case request, accept, drop, block
     /// `name` : le pseudo concerné. La demande ne dit jamais si le pseudo existe.
     static func said(_ answer: (status: Int, body: [String: Any])?, name: String) -> (ok: Bool, text: String) {
-        guard let answer else { return (false, "Pas de réponse du site. Regarde ta liste avant de recommencer.") }
+        guard let answer else { return (false, "Le service ne répond pas. Regarde ta liste avant de recommencer.") }
         switch answer.status {
         case 200:
             switch answer.body["ok"] as? String {
