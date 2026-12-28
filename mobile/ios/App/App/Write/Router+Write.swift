@@ -31,41 +31,16 @@ extension AppRouter {
         if let base = Debug.stampBase { return await Self.submitTest(path, fields, json: json, photo: photo, base: base) }
         #endif
         guard await siteBack(tries: 10) else { return SiteAnswer(status: Verdict.notSent) }
-        writes += 1
-        defer { writes -= 1 }
         let watch = photo == nil ? nil : Task {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 250_000_000)
-                if let n = await call("return { n: globalThis.__wcUp ? globalThis.__wcUp.done : 0 };", arguments: [:], within: 2)?["n"] as? Double, !Task.isCancelled { progress(n) }
+                if let n = await uploaded(), !Task.isCancelled { progress(n) }
             }
         }
         defer { watch?.cancel() }
-        let wait = photo == nil ? 15.0 : 60
-        guard let out = await call("""
-        if (!navigator.onLine) return { status: 0 };
-        const b = new FormData(); for (const [k, v] of fields) b.append(k, v);
-        if (photo) { const s = atob(photo), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); b.append('photo', new Blob([u], { type: 'image/jpeg' }), 'photo.jpg'); }
-        const x = new XMLHttpRequest(), up = globalThis.__wcUp = { x: x, done: 0, sent: false };
-        return await new Promise((ok) => {
-          x.open('POST', path); x.timeout = ms; x.setRequestHeader('accept', 'application/json');
-          if (json) x.setRequestHeader('content-type', 'application/json');
-          x.upload.onprogress = (e) => { if (e.lengthComputable) up.done = e.loaded / e.total; };
-          x.upload.onload = () => { up.sent = true; up.done = 1; };
-          x.onload = () => {
-            let j = null; try { j = JSON.parse(x.responseText); } catch (e) {}
-            ok({ status: x.status, body: j && typeof j === 'object' && !Array.isArray(j) ? j : { text: x.responseText.slice(0, 200) }, retry: Number(x.getResponseHeader('retry-after')) || 0 });
-          };
-          x.onerror = x.ontimeout = () => ok({ lost: true });
-          x.onabort = () => ok(up.sent ? { lost: true } : { status: -1 });
-          x.send(json || b);
-        });
-        """, arguments: ["path": path, "fields": fields.map { [$0.0, $0.1] }, "json": json, "photo": photo?.base64EncodedString() ?? "", "ms": wait * 1000], within: wait + 5), let status = out["status"] as? Int else { return nil }
-        if 200..<300 ~= status { webStale = true }
-        return SiteAnswer(status: status, body: out["body"] as? [String: Any] ?? [:], retryAfter: (out["retry"] as? Double).flatMap { $0 > 0 ? $0 : nil })
+        return await post(path, fields, json: json.isEmpty ? nil : json, file: photo.map { FormFile(field: "photo", name: "photo.jpg", type: "image/jpeg", data: $0) }, tracked: true, stales: true, within: photo == nil ? 15 : 60)
+            .map { SiteAnswer(status: $0.status, body: $0.body, retryAfter: $0.retryAfter) }
     }
-    /// Couper un envoi, tant que la photo n'est pas partie en entier. Après, le site l'a : on attend sa réponse.
-    func cutUpload() async { _ = await call("const u = globalThis.__wcUp; if (u && !u.sent) u.x.abort(); return {};", arguments: [:], within: 2) }
-
     /// Le site a changé : Passeport, journal, fiche et solde se relisent.
     func wrote() { passport.outdated(); reread(); Task { await readMe() } }
 

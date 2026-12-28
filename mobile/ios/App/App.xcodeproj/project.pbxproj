@@ -61,7 +61,8 @@
 		C0FFEE21930000000000010B /* DockBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE21930000000000000B /* DockBar.swift */; };
 		C0FFEE21930000000000010C /* Router+Shell.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE21930000000000000C /* Router+Shell.swift */; };
 		C0FFEE21930000000000010D /* ShellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE21930000000000000D /* ShellView.swift */; };
-		C0FFEE21930000000000010E /* WebScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE21930000000000000E /* WebScreen.swift */; };
+		C0FFEE21930000000000010E /* UnknownPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE21930000000000000E /* UnknownPage.swift */; };
+		C0FFEE21930000000000015E /* SiteSend.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE21930000000000005E /* SiteSend.swift */; };
 		C0FFEE21930000000000010F /* WebStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE21930000000000000F /* WebStage.swift */; };
 		C0FFEE219300000000000111 /* CafeFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219300000000000011 /* CafeFeed.swift */; };
 		C0FFEE219300000000000112 /* FilterSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219300000000000012 /* FilterSheet.swift */; };
@@ -224,7 +225,8 @@
 		C0FFEE21930000000000000B /* DockBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DockBar.swift"; sourceTree = "<group>"; };
 		C0FFEE21930000000000000C /* Router+Shell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Router+Shell.swift"; sourceTree = "<group>"; };
 		C0FFEE21930000000000000D /* ShellView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ShellView.swift"; sourceTree = "<group>"; };
-		C0FFEE21930000000000000E /* WebScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WebScreen.swift"; sourceTree = "<group>"; };
+		C0FFEE21930000000000000E /* UnknownPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UnknownPage.swift"; sourceTree = "<group>"; };
+		C0FFEE21930000000000005E /* SiteSend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SiteSend.swift"; sourceTree = "<group>"; };
 		C0FFEE21930000000000000F /* WebStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WebStage.swift"; sourceTree = "<group>"; };
 		C0FFEE219300000000000011 /* CafeFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CafeFeed.swift"; sourceTree = "<group>"; };
 		C0FFEE219300000000000012 /* FilterSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FilterSheet.swift"; sourceTree = "<group>"; };
@@ -349,7 +351,8 @@
 				C0FFEE21930000000000000B /* DockBar.swift */,
 				C0FFEE21930000000000000C /* Router+Shell.swift */,
 				C0FFEE21930000000000000D /* ShellView.swift */,
-				C0FFEE21930000000000000E /* WebScreen.swift */,
+				C0FFEE21930000000000000E /* UnknownPage.swift */,
+				C0FFEE21930000000000005E /* SiteSend.swift */,
 				C0FFEE21930000000000000F /* WebStage.swift */,
 			);
 			path = Shell;
@@ -788,7 +791,8 @@
 				C0FFEE21930000000000010B /* DockBar.swift in Sources */,
 				C0FFEE21930000000000010C /* Router+Shell.swift in Sources */,
 				C0FFEE21930000000000010D /* ShellView.swift in Sources */,
-				C0FFEE21930000000000010E /* WebScreen.swift in Sources */,
+				C0FFEE21930000000000010E /* UnknownPage.swift in Sources */,
+				C0FFEE21930000000000015E /* SiteSend.swift in Sources */,
 				C0FFEE21930000000000010F /* WebStage.swift in Sources */,
 				C0FFEE219300000000000111 /* CafeFeed.swift in Sources */,
 				C0FFEE219300000000000112 /* FilterSheet.swift in Sources */,

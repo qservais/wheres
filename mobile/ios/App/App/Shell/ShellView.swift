@@ -114,7 +114,7 @@ private struct TabStack: View {
                 case .cafe(let route): CafeView(route: route, member: router.member(route), store: router.store).id(route).modifier(DockRoom()).modifier(PhotoZoom(id: route)) // un autre café : un autre écran
                 case .list(let list): ListScreen(list: list, store: router.store).modifier(DockRoom())
                 case .passport(let screen): PassportDestination(screen: screen, active: router.nav.tab == tab && path.last == .passport(screen), model: router.passport).modifier(DockRoom())
-                case .web(let page): WebScreen(page: page, stage: router.stage)
+                case .web(let page): UnknownPage(path: router.nav.address(page)).modifier(DockRoom())
                 case .me(let screen): MeDestination(screen: screen, model: router.mine, store: router.store).modifier(DockRoom())
                 case .shop(let screen): ShopDestination(screen: screen, active: router.nav.tab == tab && path.last == .shop(screen), model: router.shop).modifier(DockRoom())
                 case .club(let screen): ClubDestination(screen: screen, active: router.nav.tab == tab && path.last == .club(screen), store: router.store).modifier(DockRoom())

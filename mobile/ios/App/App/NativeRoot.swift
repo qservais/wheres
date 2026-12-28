@@ -347,14 +347,13 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         #if DEBUG
         if let base = Debug.stampBase { return await Debug.fetch(path, post: post, base: base).map { SiteAnswer(status: $0.1.statusCode, body: (try? JSONSerialization.jsonObject(with: $0.0)) as? [String: Any] ?? [:], retryAfter: $0.1.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init)) } }
         #endif
-        guard await siteBack(tries: post ? 1 : tries) else { return nil }
-        if post { writes += 1 }
-        defer { if post { writes -= 1 } }
+        if post { return await posted(path).map { SiteAnswer(status: $0.status, body: $0.body, retryAfter: $0.retryAfter) } }
+        guard await siteBack(tries: tries) else { return nil }
         guard let out = await call("""
-        const r = await fetch(path, { method: post ? 'POST' : 'GET', cache: 'no-store', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(post ? 15000 : 8000) });
+        const r = await fetch(path, { cache: 'no-store', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
         let body = {}; try { body = await r.json(); } catch (e) {}
         return { status: r.status, body: body, retry: Number(r.headers.get('retry-after')) || 0 };
-        """, arguments: ["path": path, "post": post], within: post ? 20 : 10), let status = out["status"] as? Int else { return nil }
+        """, arguments: ["path": path]), let status = out["status"] as? Int else { return nil }
         return SiteAnswer(status: status, body: out["body"] as? [String: Any] ?? [:], retryAfter: (out["retry"] as? Double).flatMap { $0 > 0 ? $0 : nil })
     }
 
@@ -396,20 +395,10 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
 
     /// Un formulaire du site. `at` : l'adresse où il a mené, seule réponse d'une route qui redirige. nil : pas de réponse, l'écriture a pu avoir lieu.
     func write(_ api: SiteAPI, _ form: [String: String]) async -> (status: Int, body: [String: Any], at: String)? {
-        let js = """
-        const b = new FormData(); for (const k in form) b.append(k, form[k]);
-        const r = await fetch('\(api.rawValue)', { method: 'POST', body: b, headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
-        let body = {}; try { body = await r.json(); } catch (e) {}
-        return { status: r.status, body: body, at: r.url };
-        """
         #if DEBUG
         if Debug.stampBase != nil { return await Debug.site(String(api.rawValue.dropFirst()), post: form) } // faux site : rien ne part vers le vrai
         #endif
-        writes += 1
-        defer { writes -= 1 }
-        guard let out = await call(js, arguments: ["form": form]), let status = out["status"] as? Int else { return nil }
-        if status == 200 { webStale = true }
-        return (status, out["body"] as? [String: Any] ?? [:], out["at"] as? String ?? "")
+        return await posted(api.rawValue, form.map { ($0.key, $0.value) }, stales: true, within: 8).map { ($0.status, $0.body, $0.at) }
     }
 
     /// Les seules routes d'écriture que l'app relaie ainsi (src/pages/api/likes.ts, favorites.ts, friends.ts, contributions/retirer.ts, me/settings.ts, shop/).

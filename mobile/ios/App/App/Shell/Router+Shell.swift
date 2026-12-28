@@ -4,7 +4,7 @@ import UIKit
 /// La V3 : les gestes de la navigation. Les règles sont dans Nav (Shared/Nav.swift), prouvées sans simulateur.
 extension AppRouter {
     /// Sous un pays du guide, une adresse de cette forme est toujours un café (SiteLink) : dans la liste ou non, sa fiche se lit par son détail.
-    func isNativeCafe(_ r: CafeRoute) -> Bool { !store.cafes.isEmpty || store.knownDetail(r) != nil }
+    func isNativeCafe(_ r: CafeRoute) -> Bool { true }
 
     // MARK: Onglets et tampon
 
@@ -40,10 +40,7 @@ extension AppRouter {
         if case .map(let wanted?) = SiteLink(url) { filter = wanted; map.refit = true } // le même contexte que sur le site : ses filtres, et ce qu'ils donnent à l'écran
         // « Je suis sur place » (raccourci de l'icône) est un geste, pas une page.
         if !fromWeb, SitePath.page(path) == "/fr/passport", path.contains("scan=1") { return stampHere() }
-        let was = nav
         if fromWeb { nav.follow(path, native: isNativeCafe) } else { nav.open(path, native: isNativeCafe) }
-        // Une racine rouverte sur une autre adresse (« /fr/carte/?q=… ») : même écran, la page doit y aller.
-        if nav.page == was.page, let page = nav.page, nav.address(page) != was.address(page) { stage.show(page, at: nav.address(page)) }
     }
 
     /// Un lien rendu par une page du site : touché, ouvert par la page, ou une notification que le site relaie (Nav.touch).
@@ -66,8 +63,6 @@ extension AppRouter {
         if nav.tab != old.tab, !opened.contains(nav.tab) { opened.insert(nav.tab) }
         if wish != nil, !stage.following, !nav.signingIn { wish = nil } // l'invité est parti sans se connecter : rien ne se rejouera plus tard
         if nav.page != nil, nav.page != old.page { doubtMembers() } // avant le geste de retour, qui laisse déjà voir la fiche dessous
-        if let page = nav.page, page != old.page { stage.show(page, at: nav.address(page)) }
-        stage.hush()
         if old.page != nil, nav.page == nil { passport.outdated() } else { passport.shown() } // une page du site a pu changer ce qu'il montre
         if nav.path != old.path || nav.tab != old.tab { UIAccessibility.post(notification: .screenChanged, argument: nil) }
         Debug.dump("nav")

@@ -9,6 +9,7 @@ import WebKit
 @MainActor
 final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
     /// L'écran qui tient la webview. Il la garde quand un écran natif passe au-dessus : au retour, la page n'a pas bougé.
+    /// shortcut: plus aucun écran ne montre la webview (UnknownPage), donc nil partout ; ce qui en dépend ici part avec elle, quand session, tour et consentement seront natifs.
     @Published private(set) var owner: WebPage?
     /// La page montrée est bien celle de l'écran ; avant, son image (ou un papier) la couvre.
     @Published private(set) var ready = false
@@ -73,8 +74,6 @@ final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
     /// Le compte vient de changer par un geste natif : la page gardée, même hors écran, nomme encore celui d'avant, et tout passe par elle. Elle repart.
     func renew() {
         guard router.web.isViewLoaded else { return }
-        if router.nav.page != nil { return forget() }
-        stale = Set(router.nav.pages.map(\.id))
         whenQuiet { [weak self] in self?.alive = false; self?.webView?.load(URLRequest(url: SitePath.url("/fr/"))) }
     }
 
@@ -166,9 +165,7 @@ final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
     /// fait rien gagner : l'attente est le démarrage de WebKit.
     private var opening: String?
     func start() -> String {
-        guard let path = router.nav.page.map(router.nav.address) else { return "/fr/explore/" }
-        opening = path
-        return path
+        "/fr/explore/"
     }
 
     private func send(_ path: String, first: Bool) {

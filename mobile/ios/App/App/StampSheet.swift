@@ -476,17 +476,8 @@ extension AppRouter {
         #if DEBUG
         if Debug.stampBase != nil { return await Debug.site("api/visits/", post: fields).map { .answer(status: $0.status, body: $0.body) } ?? .lost }
         #endif
-        let js = """
-        if (navigator.onLine === false) return { status: 0 };
-        const b = new FormData(); for (const k in fields) b.append(k, fields[k]);
-        const r = await fetch('/api/visits/', { method: 'POST', body: b, headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
-        let body = {}; try { body = await r.json(); } catch (e) {}
-        return { status: r.status, body: body };
-        """
-        guard siteReady != nil else { return .notSent }
-        guard let out = await call(js, arguments: ["fields": fields], within: 20), let status = out["status"] as? Int else { return .lost }
-        if status == 0 { return .notSent } // hors ligne, page pourtant chargée : rien n'est parti
-        return .answer(status: status, body: out["body"] as? [String: Any] ?? [:])
+        guard let r = await post("/api/visits/", fields.map { ($0.key, $0.value) }) else { return .lost }
+        return r.status > 0 ? .answer(status: r.status, body: r.body) : .notSent // hors ligne ou page pas prête : rien n'est parti
     }
 
     /// Le site émet « wc:visit » après une visite (CafeActions.astro) : un Coffee Tour en cours avance, la mesure la compte. Le même

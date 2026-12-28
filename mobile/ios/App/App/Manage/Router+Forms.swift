@@ -23,18 +23,6 @@ extension AppRouter {
             return SiteAnswer(status: http.statusCode, body: (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:])
         }
         #endif
-        writes += 1
-        defer { writes -= 1 }
-        var arguments: [String: Any] = ["path": path, "fields": fields.map { [$0.0, $0.1] }, "wait": file == nil ? 15000 : 60000]
-        arguments["file"] = file.map { ["field": $0.field, "name": $0.name, "type": $0.type, "data": $0.data.base64EncodedString()] } ?? NSNull()
-        guard let out = await call("""
-        const b = new FormData(); for (const [k, v] of fields) b.append(k, v);
-        if (file) b.append(file.field, new File([Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0))], file.name, { type: file.type }));
-        const r = await fetch(path, { method: 'POST', body: b, headers: { accept: 'application/json' }, signal: AbortSignal.timeout(wait) });
-        let body = {}; try { body = await r.json(); } catch (e) {}
-        return { status: r.status, body: body };
-        """, arguments: arguments, within: file == nil ? 20 : 70), let status = out["status"] as? Int else { return nil }
-        if 200..<300 ~= status { webStale = true }
-        return SiteAnswer(status: status, body: out["body"] as? [String: Any] ?? [:])
+        return await posted(path, fields, file: file, stales: true, within: file == nil ? 15 : 60).map { SiteAnswer(status: $0.status, body: $0.body) }
     }
 }

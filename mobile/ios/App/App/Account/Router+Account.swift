@@ -16,22 +16,17 @@ extension AppRouter {
         #if DEBUG
         if let base = Debug.stampBase { return await Self.sendTest(path, json, follow: follow, base: base) }
         #endif
+        guard follow else {
+            let text = (try? JSONSerialization.data(withJSONObject: json)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+            return await posted(path, json: text, only: only, bare: true, within: within).map { AccountAnswer(status: $0.status, body: $0.body, at: $0.at, retryAfter: $0.retryAfter) }
+        }
         writes += 1
         defer { writes -= 1 }
         guard let out = await call("""
-        if (only) {
-          const s = await fetch('/api/auth/get-session', { cache: 'no-store', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
-          const u = s.ok ? await s.json() : null;
-          if (!s.ok || !u || !u.user) return { status: s.ok ? 401 : 503, body: {}, at: '', retry: 0 };
-          if (u.user.id.slice(0, 8) !== only) return { status: 409, body: { error: 'autre_compte' }, at: '', retry: 0 };
-        }
-        const r = await fetch(path, follow ? { cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(ms) }
-          : { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(json), signal: AbortSignal.timeout(ms) });
-        let j = {}; if (!follow) try { j = await r.json() || {}; } catch (e) {}
-        const text = (v) => typeof v === 'string' ? v : '';
-        return { status: r.status, body: { code: text(j.code), error: text(j.error), deleted: j.deleted === true }, at: r.url, retry: Number(r.headers.get('x-retry-after') || r.headers.get('retry-after')) || 0 };
-        """, arguments: ["path": path, "json": json, "follow": follow, "only": only, "ms": within * 1000], within: within + (only.isEmpty ? 3 : 11)), let status = out["status"] as? Int else { return nil }
-        return AccountAnswer(status: status, body: out["body"] as? [String: Any] ?? [:], at: out["at"] as? String ?? "", retryAfter: (out["retry"] as? Double).flatMap { $0 > 0 ? $0 : nil })
+        const r = await fetch(path, { cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(ms) });
+        return { status: r.status, at: r.url };
+        """, arguments: ["path": path, "ms": within * 1000], within: within + 3), let status = out["status"] as? Int else { return nil }
+        return AccountAnswer(status: status, body: [:], at: out["at"] as? String ?? "", retryAfter: nil)
     }
 
     /// Qui le site reconnaît, là, maintenant. Seuls le repère court du compte et l'heure de connexion sortent de la page.
