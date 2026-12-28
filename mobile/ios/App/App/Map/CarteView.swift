@@ -5,6 +5,8 @@ struct CarteView: View {
     @ObservedObject var store: ExploreStore
     @Binding var filter: ExploreFilter
     @ObservedObject var map: MapModel
+    /// Pour `life` : un autre membre, d'autres ronds. Ceux d'avant s'effacent au départ (forgetMember).
+    @ObservedObject var passport: PassportModel
     /// La Carte est l'écran affiché.
     let active: Bool
     let toTop: Int
@@ -59,7 +61,7 @@ struct CarteView: View {
         .onChange(of: toTop) { _ in if active { searching = false; set { map.context.step = .half } } }
         .onChange(of: map.context.step) { _ in AppRouter.shared.dock.open() } // le grain ne suit que la liste dépliée, jamais la carte
         .task { await store.refreshIfOld() }
-        .task(id: active && signedIn) { if active, signedIn, let seen = await AppRouter.shared.visitedCafes(), !Task.isCancelled { map.visited = seen } else if !signedIn { map.visited = [] } }
+        .task(id: [active && signedIn ? 1 : 0, passport.life]) { if active, signedIn, let seen = await AppRouter.shared.visitedCafes(), !Task.isCancelled { map.visited = seen } else if !signedIn { map.visited = [] } }
         .onChange(of: phase) { now in if now == .active { if map.backdrop.lost { map.reload() }; Task { await store.refreshIfOld() } } }
         .onChange(of: active) { on in if on, map.backdrop.lost { map.reload() } } // revenir sur la Carte vaut un nouvel essai
         .alert("Localisation refusée", isPresented: $refused) {

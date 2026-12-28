@@ -61,6 +61,14 @@ swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Pa
 
 Attendu : `compte : ok`. Panne jamais prise pour une déconnexion ni pour une suppression, collage du code, adresses de retour limitées au site, connexion récente, dates des rappels.
 
+Le routeur :
+
+```sh
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Compte,Rappels}.swift ios/App/App/Shell/Router+Shell.swift ios/tests/routeur-test.swift -o /tmp/routeur && /tmp/routeur
+```
+
+Attendu : `routeur : ok`. Le vrai `Router+Shell.swift` avec un faux routeur : un lien touché dans un texte mène à l'onglet, à la fiche ou à la page qu'il nomme, le retour rend le texte, et les cafés visités ne vont qu'au membre qui les a demandés.
+
 Le Passeport natif :
 
 ```sh

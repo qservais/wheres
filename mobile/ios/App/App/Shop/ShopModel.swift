@@ -78,23 +78,29 @@ final class ShopModel: ObservableObject {
     /// Connecté pour un échange : sa feuille se rouvre une fois la Boutique relue en membre. Elle se confirme de nouveau. Un premier envoi de ce
     /// membre a pu aboutir : ses bons d'abord.
     func reopen(_ id: String) async {
-        if let was = doubts.removeValue(forKey: id), was.isEmpty || router.who == nil || was == router.who {
+        if doubtful(id) {
             guard router.nav.tab == .shop, router.path.isEmpty, router.sheet == nil else { return }
-            unsure = true
-            return router.nav.push(.shop(.bons))
+            return checkBons(id)
         }
         await follow()
         if shop?.signedIn == true, shop?.item(id) != nil, router.nav.tab == .shop, router.path.isEmpty, router.sheet == nil { router.sheet = .exchange(id) }
     }
+
+    /// Un débit incertain, et c'est peut-être le sien.
+    private func doubtful(_ id: String) -> Bool { doubts[id].map { $0.isEmpty || router.who == nil || $0 == router.who } ?? false }
+    /// « Mes bons » d'abord. Une fois vus, l'échange redevient ordinaire.
+    private func checkBons(_ id: String) { doubts[id] = nil; unsure = true; router.nav.push(.shop(.bons)) }
 
     // MARK: Échanger
 
     /// Ce qu'un échange a donné : le bon, et le sticker du café s'il vient avec.
     struct Got { let bon: String?, sticker: (id: String, name: String, art: String?)? }
 
-    /// nil : le membre a changé entre-temps, ou un échange est déjà en route.
+    /// nil : le membre a changé entre-temps, un échange est déjà en route, ou « Mes bons » s'ouvre à la place.
     func exchange(_ item: Shop.Item) async -> (outcome: Exchange.Outcome, got: Got)? {
         guard busy == nil else { return nil }
+        // La clé du premier envoi est partie avec la session : une neuve pourrait débiter deux fois. Tant qu'elle est là, la renvoyer est sans risque.
+        if doubtful(item.id), !intents.holds(item.id) { router.sheet = nil; checkBons(item.id); return nil }
         busy = item.id
         Haptic.action()
         let mine = life, who = router.who
@@ -112,7 +118,7 @@ final class ShopModel: ObservableObject {
         guard mine == life else { return nil }
         busy = nil
         switch outcome {
-        case .done, .refused: intents.settled(item.id); doubts[item.id] = nil // le site a tranché : le prochain échange sera une autre intention
+        case .done, .refused: intents.settled(item.id); if doubtful(item.id) { doubts[item.id] = nil } // le site a tranché : le prochain échange sera une autre intention
         case .guest, .slow, .notDone, .unknown: break
         }
         if outcome == .done { Haptic.success(); router.passport.outdated() } // la planche et les widgets suivent

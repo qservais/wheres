@@ -77,6 +77,19 @@ enum Haptic { static func action() {}; static func success() {} }
         await m.reopen("O")
         precondition(r.sheet == nil && r.path == [.shop(.bons)], "le doute tient même quand la relecture dit invité")
 
+        // Reconnecté par Moi, la feuille s'ouvre à la main : la confirmation n'envoie rien, Mes bons d'abord. Vus, l'échange redevient ordinaire.
+        for who in ["MEMBRE-A", nil] {
+            (r, m, item) = await make()
+            r.sheet = .exchange("O"); r.writes = [nil]; r.reads[shopPath] = [(503, [:])]
+            _ = await m.exchange(item)
+            r.sheet = nil; m.forget(); r.who = who; r.reads[shopPath] = [shop(["BON"])]; await m.follow()
+            r.sheet = .exchange("O"); r.writes = [(200, [:])]
+            out = await m.exchange(item)
+            precondition(out == nil && r.sent.count == 1 && r.sheet == nil && r.path == [.shop(.bons)] && m.unsure && m.busy == nil, "pas de clé neuve sur un débit incertain")
+            r.sheet = .exchange("O"); out = await m.exchange(item)
+            precondition(r.sent.count == 2 && r.sent[1]["key"] != r.sent[0]["key"])
+        }
+
         // Session expirée sans débit incertain : la feuille se rouvre.
         (r, m, item) = await make()
         r.sheet = .exchange("O"); r.writes = [(401, [:])]
@@ -95,6 +108,9 @@ enum Haptic { static func action() {}; static func success() {} }
         precondition(r.sheet?.id == "echange-O" && !m.unsure, "le doute du précédent ne le regarde pas")
         r.writes = [(200, [:])]; _ = await m.exchange(item)
         precondition(r.sent.last!["key"] != r.sent[0]["key"], "jamais la clé d'un autre")
+        r.who = "MEMBRE-A"; m.forget(); let before = r.sent.count
+        out = await m.exchange(item)
+        precondition(out == nil && r.sent.count == before && m.unsure, "l'échange d'un autre n'efface pas le doute du premier")
 
         // Du bon A au bon B : l'écran de A se ferme après l'arrivée de B, et ne ferme que le sien.
         (r, m, item) = await make()

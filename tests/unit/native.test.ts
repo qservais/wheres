@@ -525,6 +525,14 @@ it('le départ d’un membre emporte ses notifications (forgetMember, prouvé pa
   expect(routeur.match(/func forgetMember\(\) \{[\s\S]*?\n    \}/)?.[0]).toContain('reminders.forget()');
 });
 
+it('un lien d’un texte passe par le routeur, et les cafés visités suivent le membre (prouvé par mobile/ios/tests/routeur-test.swift)', () => {
+  const swift = import.meta.glob<string>('../../mobile/ios/App/App/{Reading/TextPageView,Map/CarteView,Club/CityView}.swift', { query: '?raw', import: 'default', eager: true });
+  const [ville, carte, texte] = Object.keys(swift).sort().map((f) => swift[f]);
+  expect(texte).toMatch(/OpenURLAction \{ url in[\s\S]*?router\.visit\(url\)/);
+  expect(carte).toContain('.task(id: [active && signedIn ? 1 : 0, passport.life])');
+  expect(ville).toContain('.onReceive(router.passport.$life.dropFirst()) { _ in seen = nil;');
+});
+
 describe('app iPhone : pour qui elle écrit', () => {
   const swift = import.meta.glob<string>('../../mobile/ios/App/App/**/*.swift', { query: '?raw', import: 'default', eager: true });
   const file = (name: string) => Object.entries(swift).find(([f]) => f.endsWith(`/${name}`))![1];
