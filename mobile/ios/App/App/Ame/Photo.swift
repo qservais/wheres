@@ -96,7 +96,7 @@ struct PhotoTag: View {
     let mark: PhotoMark
     var body: some View {
         Text(mark.label.poster).font(.bar).foregroundStyle(ink)
-            .lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.leading)
+            .lineLimit(mark == .popular ? 2 : 1).minimumScaleFactor(0.7).multilineTextAlignment(.leading)
             .padding(.horizontal, T.s3).padding(.vertical, 6)
             .background { ground }
             .rotationEffect(.degrees(mark == .institution ? 0 : -3))

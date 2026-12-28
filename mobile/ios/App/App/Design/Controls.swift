@@ -26,7 +26,7 @@ private struct ActFace<Name: View>: View {
 
     private var off: Bool { !enabled && !busy }
     /// Dans la capsule d'actions, pas de semelle : son bord la couperait.
-    private var soled: Bool { main && !danger && !seated }
+    private var soled: Bool { main && !danger && !seated && !off }
     private var down: Bool { pressed || busy }
     /// La semelle garde sa place, le dessus descend sur elle.
     private var sink: CGFloat { soled && down && !still ? T.sole - 1 : 0 }
@@ -34,18 +34,19 @@ private struct ActFace<Name: View>: View {
     private var height: CGFloat { seated ? DesignTokens.grain : T.actionH }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: height / 2, style: .circular) } // une pilule ; sur plusieurs lignes, les lettres gardent leur coin
 
-    private var fill: Color { danger ? T.tomateText : main ? T.miel : seated ? .clear : T.paperHi }
-    private var words: Color { danger ? T.paperHi : off && !main ? T.muted : T.cobalt }
-    private var edge: Color { danger ? T.tomateText : off && !main ? T.muted.opacity(0.45) : ink }
+    /// Inactif : le papier pas encore imprimé, opaque. Une transparence virait au kaki sur le Cobalt.
+    private var fill: Color { off && (main || danger) ? T.paperLo : danger ? T.tomateText : main ? T.miel : seated ? .clear : T.paperHi }
+    private var words: Color { off ? T.muted : danger ? T.paperHi : T.cobalt }
+    private var edge: Color { off ? T.muted : danger ? T.tomateText : ink }
     private var stroke: CGFloat { seated ? (main ? T.stroke : 0) : T.strokeBold }
 
     var body: some View {
         top.background { if soled { shape.fill(ink).offset(y: sole) } }
             .offset(y: sink)
-            .padding(.bottom, soled ? T.sole : 0)
+            .padding(.bottom, main && !danger && !seated ? T.sole : 0) // la place reste quand il devient actif
             .contentShape(shape)
             .compositingGroup() // l'opacité d'une pièce : la semelle ne se voit pas à travers
-            .opacity(off && (main || danger) ? 0.55 : pressed && still ? 0.8 : 1)
+            .opacity(pressed && still ? 0.8 : 1)
             .scaleEffect(pressed && !soled && !still ? 0.96 : 1)
             .animation(Motion.touch, value: down)
             .allowsHitTesting(!busy)
