@@ -337,5 +337,7 @@ L'attribut ne compte qu'avec l'User-Agent de l'app (`data-app`). Sans lui, rien 
 | Liens | L'app intercepte un lien dont le chemin (`pathname`) change et pousse un écran. Même chemin, autre `?` ou `#` : elle laisse faire le site (vues, filtres, ancres). Un formulaire reste au site, redirection comprise. |
 | Transitions | Le site anime une vue de la même page et la suite d'un formulaire. Un écran ouvert ou refermé par l'app à travers le routeur (`appUrlOpen`, `history.back()`) arrive sans animation. Le geste `wc:swipe` est ignoré : c'est celui d'iOS. |
 | Feuilles du site | Elles montent au-dessus de la page et gardent leurs commandes au-dessus de la barre native. `document.querySelector('[data-stamp]').click()` ouvre toujours « Où es-tu ? ». |
+| Accord de mesure | La question suit le contenu, en fin de page, au lieu de le couvrir. Elle n'est ni montrée ni lue sur la Carte et sur l'année en cafés, qui remplissent l'écran : elle attend une autre page. Sans réponse, rien n'est mesuré, nulle part. |
+| Solde | La pastille de woffees du Passeport est masquée : la barre native la porte. |
 
 Code : `src/styles/app.css` (« Page embarquée »), `src/layouts/Base.astro` (titre), `src/scripts/router.ts` (`embedded`). Tests : `tests/e2e/app-mode.spec.ts`, « page embarquée ». Pour tout nouvel élément collé en bas de l'écran, partir de `var(--safe-bottom)`, jamais de `env(safe-area-inset-bottom)`.
