@@ -25,7 +25,14 @@ Décision du 28/12/2026 : plus aucune page du site dans le cadre de l'app iPhone
 | Se désinscrire du récap | `emailRecap` des réglages ; lien d'un e-mail, sans connexion : `POST /fr/desabonnement/?t={jeton}`, 200 si c'est coupé, 400 si le lien est abîmé. Demander avant d'envoyer, jamais à l'ouverture | rien |
 | Passeport et accueil d'un invité | écrans fixes, cafés de `GET /api/cafes.json` | rien |
 
-## Deux protections à l'envoi
+## Trois protections à l'envoi
+
+**Toute écriture sous `/api/`**, en-tête `x-wc-who`, facultatif : les 8 premiers caractères de l'identifiant du membre pour qui l'app écrit, comme la balise `wc-me`, retenus au moment du geste.
+
+- Un autre compte est connecté, ou plus personne : 409 `{ "error": "autre_compte" }`. La route n'est pas atteinte, rien n'est écrit.
+- Session illisible : 503 `{ "error": "indisponible" }`. Ce n'est ni une déconnexion, ni un autre compte.
+- Sans l'en-tête, rien ne change. `/api/auth/` et les lectures l'ignorent.
+- Le contrôle est unique, dans `src/middleware.ts` : une nouvelle route en profite sans rien faire.
 
 **Supprimer mon compte**, corps JSON `{ "who": "…" }`, facultatif : les 8 premiers caractères de l'identifiant du membre, comme la balise `wc-me`. Si c'est un autre compte qui est connecté : 409 `{ "error": "autre_compte" }`, rien n'est supprimé. Sans `who`, rien ne change. Un `who` envoyé dans un formulaire est ignoré.
 

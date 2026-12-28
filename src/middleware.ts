@@ -3,7 +3,8 @@ import { env } from 'cloudflare:workers';
 import { getAuth } from './auth/auth';
 import { HttpError, requireRole } from './auth/guards';
 import { getDb } from './db/client';
-import { headerData } from './lib/once';
+import { memberError } from './lib/member-json';
+import { accountTag, headerData } from './lib/once';
 import { AHEAD, LIVE, NAV } from './lib/nav';
 import { evaluateSecrets, recordActivityDay, todayInBrussels } from './domain/secret-stickers';
 
@@ -39,6 +40,13 @@ export const onRequest: MiddlewareHandler = async (ctx, next) => {
       ctx.locals.sessionStart = s.response?.session.createdAt;
       authCookies = s.headers.getSetCookie();
     }
+  }
+
+  // L'app envoie avec le cookie du moment, qui peut avoir changé de compte depuis le geste : elle dit pour qui elle écrit (accountTag), et rien n'est lu ni écrit pour un autre.
+  const who = ctx.request.headers.get('x-wc-who');
+  if (who !== null && path.startsWith('/api/') && !path.startsWith('/api/auth/') && !['GET', 'HEAD', 'OPTIONS'].includes(ctx.request.method)) {
+    if (ctx.locals.authDown) return memberError(503, 'indisponible'); // session illisible : ni le bon compte, ni un autre
+    if (who !== accountTag(ctx.locals)) return relay(memberError(409, 'autre_compte'));
   }
 
   try {
