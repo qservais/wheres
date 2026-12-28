@@ -288,7 +288,7 @@ struct CafeView: View {
         .background(T.cobalt)
         .overlay(alignment: .topTrailing) {
             // Sticker du café partenaire : à cheval sur la photo et le bandeau. Décoratif.
-            if let sticker { StickerImage(url: sticker).frame(width: 88, height: 88).offset(x: -T.s4, y: bare ? 0 : -52).accessibilityHidden(true).allowsHitTesting(false) }
+            if let sticker { FicheStickerImage(url: sticker).frame(width: 88, height: 88).offset(x: -T.s4, y: bare ? 0 : -52).accessibilityHidden(true).allowsHitTesting(false) }
         }
     }
 
@@ -431,7 +431,7 @@ struct CafeView: View {
 }
 
 /// Le sticker garde ses proportions et sa transparence, sans fond de remplacement.
-private struct StickerImage: View {
+private struct FicheStickerImage: View {
     let url: URL
     @State private var image: UIImage?
     var body: some View {
