@@ -1040,7 +1040,7 @@ for (const where of ['app actuelle', 'navigateur', 'navigateur avec l’attribut
     await page.goto(path);
     const card = page.locator('[data-consent]');
     await expect(card).toBeVisible();
-    expect(await card.evaluate((c) => { const s = getComputedStyle(c), r = c.getBoundingClientRect(); return [s.position, s.zIndex, s.left, s.right, s.bottom, s.transitionProperty, r.width]; }), path).toEqual(['fixed', '55', '12px', '12px', '104px', 'translate, display', 366]);
+    expect(await card.evaluate((c) => { const s = getComputedStyle(c), r = c.getBoundingClientRect(); return [s.position, s.zIndex, s.left, s.right, s.bottom, s.transitionProperty, r.width]; }), path).toEqual(['fixed', '55', '12px', '12px', '88px', 'translate, display', 366]);
   }
   if (cookie) { await page.goto('/fr/passport/'); await expect(page.locator('main .wpill')).toBeVisible({ visible: app }); }
   await ctx.close();
