@@ -147,6 +147,8 @@ private struct ConsentChoice: View {
     @State private var said: String?
     @State private var choice: Bool?
     @State private var busy = false
+    /// Pas de réponse de la page du site : le choix reste inconnu, on ne le présente pas comme refusé.
+    @State private var failed = false
     var body: some View {
         VStack(alignment: .leading, spacing: T.s3) {
             Text(said ?? "Ton choix se charge.").font(.body.bold()).foregroundStyle(T.cobalt)
@@ -154,7 +156,8 @@ private struct ConsentChoice: View {
                 Button("Refuser") { set(false) }.buttonStyle(SmallAct(main: choice == false)).accessibilityAddTraits(choice == false ? .isSelected : [])
                 Button("Accepter") { set(true) }.buttonStyle(SmallAct(main: choice == true)).accessibilityAddTraits(choice == true ? .isSelected : [])
             }
-            .disabled(said == nil || busy)
+            .disabled(said == nil || failed || busy)
+            if failed { Button("Réessayer") { busy = true; Task { show(await router.measure(nil)); busy = false } }.buttonStyle(SmallAct()).disabled(busy) }
         }
         .task { show(await router.measure(nil)) }
     }
@@ -164,8 +167,9 @@ private struct ConsentChoice: View {
         Task { show(await router.measure(ok)); busy = false; if let said { UIAccessibility.post(notification: .announcement, argument: said) } }
     }
     private func show(_ now: String?) {
+        failed = now == nil
         choice = now == "oui" ? true : now == "non" ? false : nil
-        said = switch now { case "oui": "Tu as accepté."; case "non": "Tu as refusé."; case "": "Tu n’as pas encore choisi."; default: "Ton choix n’a pas pu être lu. Reviens sur cette page dans un instant." }
+        said = switch now { case "oui": "Tu as accepté."; case "non": "Tu as refusé."; case "": "Tu n’as pas encore choisi."; default: "Ton choix n’a pas pu être lu. Réessaie dans un instant." }
     }
 }
 

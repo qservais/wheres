@@ -68,6 +68,8 @@ private struct ClaimForm: View {
     @State private var proof: ClaimProof?
     @State private var phone = ""
     @State private var paper: FormFile?
+    @State private var paperName = ""
+    @State private var loading = false
     @State private var item: PhotosPickerItem?
     @State private var picking = false
     @State private var problem: String?
@@ -88,18 +90,26 @@ private struct ClaimForm: View {
         case .phone: DeskField(label: "Numéro du café", text: $phone, limit: 25, keyboard: .phonePad, content: .telephoneNumber); hint("On appelle ce numéro pour vérifier.")
         case .document:
             hint("Extrait BCE, facture d’énergie ou bail au nom du café. Examiné à la main, supprimé 90 jours après la décision.")
-            if paper != nil { Label("Document prêt", systemImage: "checkmark.circle.fill").font(.body.bold()).foregroundStyle(T.cobalt) }
+            if loading { ProgressView().tint(T.cobalt).accessibilityLabel("Lecture de la photo") }
+            if let paper {
+                Label(paperName, systemImage: "checkmark.circle.fill").font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityLabel("Document choisi : \(paperName)")
+                if let image = UIImage(data: paper.data) { Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 200).accessibilityLabel("Aperçu du document") }
+            }
             Button("Choisir un fichier") { picking = true }.buttonStyle(ActStyle())
             PhotosPicker(selection: $item, matching: .images) { Text("Choisir une photo du document") }.buttonStyle(ActStyle())
         case nil: EmptyView()
         }
         if let problem { Problem(text: problem) }
-        Button(action: send) { if desk.sending { ProgressView().tint(T.cobalt).accessibilityLabel("Envoi") } else { Text("Envoyer la demande") } }.buttonStyle(ActStyle(main: true)).disabled(desk.sending)
+        Button(action: send) { if desk.sending { ProgressView().tint(T.cobalt).accessibilityLabel("Envoi") } else { Text("Envoyer la demande") } }.buttonStyle(ActStyle(main: true)).disabled(desk.sending || loading && proof == .document)
         hint("Revendiquer ne donne accès ni au classement ni aux visites des membres.")
             .fileImporter(isPresented: $picking, allowedContentTypes: [.pdf, .jpeg, .png]) { read($0) }
             .task(id: item) {
-                guard let item else { return }
-                if let data = await Shot.load(item) { paper = FormFile(field: "document", name: "document.jpg", type: "image/jpeg", data: data); problem = nil } else if !Task.isCancelled { problem = "Cette photo n’a pas pu être lue." }
+                guard let item else { loading = false; return }
+                loading = true; paper = nil; problem = nil // jamais l'ancien document à la place de celui qu'on vient de choisir
+                let data = await Shot.load(item)
+                guard !Task.isCancelled else { return } // un autre choix l'a remplacée
+                loading = false
+                if let data { paper = FormFile(field: "document", name: "document.jpg", type: "image/jpeg", data: data); paperName = "Photo du document" } else { problem = "Cette photo n’a pas pu être lue." }
             }
     }
     private func hint(_ text: String) -> some View { Text(text).font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
@@ -112,7 +122,8 @@ private struct ClaimForm: View {
         guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 8 << 20 else { problem = "Ce fichier dépasse 8 Mo, ou ne se lit pas."; return }
         guard let data = try? Data(contentsOf: url) else { problem = "Ce fichier n’a pas pu être lu."; return }
         let type = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/pdf"
-        paper = FormFile(field: "document", name: "document.\(url.pathExtension)", type: type, data: data); problem = nil
+        paper = FormFile(field: "document", name: "document.\(url.pathExtension)", type: type, data: data); paperName = url.lastPathComponent; problem = nil
+        item = nil; loading = false // une photo encore en lecture ne prend plus sa place
     }
     private func send() {
         let blank = { (s: String) in s.trimmingCharacters(in: .whitespaces).isEmpty }

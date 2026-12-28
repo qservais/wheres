@@ -29,9 +29,9 @@ struct OwnerCafeView: View {
                     .sheet(item: $form) { form in // dans le contenu protégé : une session finie ferme aussi la feuille
                         Group {
                             switch form {
-                            case .hours: HoursForm(desk: desk, api: api, old: owner.week)
+                            case .hours: HoursForm(desk: desk, api: api, owner: owner)
                             case .special: SpecialForm(desk: desk, api: api)
-                            case .infos: InfosForm(desk: desk, api: api, old: OwnerInfos(owner.cafe))
+                            case .infos: InfosForm(desk: desk, api: api, owner: owner)
                             case .photo: PhotoForm(desk: desk, api: api, name: owner.cafe.name)
                             case .reply(let review): ReplyForm(desk: desk, review: review)
                             }
@@ -135,8 +135,8 @@ private struct OwnerReviews: View {
 // MARK: Les feuilles
 
 /// Un envoi de l'espace gérant : la feuille ne se ferme que si le site a dit oui.
-@MainActor private func save(_ desk: Desk<OwnerCafe>, _ path: String, _ fields: FormFields, file: FormFile? = nil, done: String? = nil, dismiss: DismissAction) async -> String? {
-    guard let (sent, body) = await desk.send(path, fields, file: file) else { return nil }
+@MainActor private func save(_ desk: Desk<OwnerCafe>, _ path: String, _ fields: FormFields, file: FormFile? = nil, done: String? = nil, unless: ((OwnerCafe) -> String?)? = nil, dismiss: DismissAction) async -> String? {
+    guard let (sent, body) = await desk.send(path, fields, file: file, unless: unless) else { return nil }
     switch sent {
     case .done:
         Haptic.success(); dismiss()
@@ -152,12 +152,14 @@ private struct OwnerReviews: View {
 private struct HoursForm: View {
     @ObservedObject var desk: Desk<OwnerCafe>
     let api: String
-    let old: Week
+    /// La fiche telle qu'à l'ouverture : l'écran derrière se relit, pas ce que la personne a sous les yeux.
+    @State private var old: Week
+    @State private var seen: String?
     @State private var week: Week
     @State private var review = false
     @State private var problem: String?
     @Environment(\.dismiss) private var dismiss
-    init(desk: Desk<OwnerCafe>, api: String, old: Week) { self.desk = desk; self.api = api; self.old = old; _week = State(initialValue: old) }
+    init(desk: Desk<OwnerCafe>, api: String, owner: OwnerCafe) { self.desk = desk; self.api = api; _old = State(initialValue: owner.week); _seen = State(initialValue: owner.seen?.hours); _week = State(initialValue: owner.week) }
 
     var body: some View {
         FormSheet(title: review ? "Ta semaine" : "Horaires habituels", button: review ? "Publier cette semaine" : "Relire la semaine", busy: desk.sending, problem: problem, send: next) {
@@ -175,7 +177,7 @@ private struct HoursForm: View {
         problem = week.problem ?? (week == old ? "Rien n’a changé." : nil)
         if let problem { return announce(problem) }
         guard review else { review = true; return }
-        Task { problem = await save(desk, api, week.fields, dismiss: dismiss) }
+        Task { problem = await save(desk, api, week.fields + (seen.map { [("vu", $0)] } ?? []), unless: { [old] in $0.week.moved(since: old) }, dismiss: dismiss) }
     }
 }
 
@@ -207,11 +209,12 @@ private struct SpecialForm: View {
 private struct InfosForm: View {
     @ObservedObject var desk: Desk<OwnerCafe>
     let api: String
-    let old: OwnerInfos
+    @State private var old: OwnerInfos
+    @State private var seen: String?
     @State private var infos: OwnerInfos
     @State private var problem: String?
     @Environment(\.dismiss) private var dismiss
-    init(desk: Desk<OwnerCafe>, api: String, old: OwnerInfos) { self.desk = desk; self.api = api; self.old = old; _infos = State(initialValue: old) }
+    init(desk: Desk<OwnerCafe>, api: String, owner: OwnerCafe) { self.desk = desk; self.api = api; let now = OwnerInfos(owner.cafe); _old = State(initialValue: now); _seen = State(initialValue: owner.seen?.infos); _infos = State(initialValue: now) }
     var body: some View {
         FormSheet(title: "Coordonnées", button: "Enregistrer", busy: desk.sending, problem: problem, send: send) {
             DeskField(label: "Téléphone", text: $infos.phone, keyboard: .phonePad, content: .telephoneNumber)
@@ -227,7 +230,7 @@ private struct InfosForm: View {
         let fields = infos.fields(since: old)
         problem = infos.problem ?? (fields.isEmpty ? "Rien n’a changé." : nil)
         if let problem { return announce(problem) }
-        Task { problem = await save(desk, api, fields, dismiss: dismiss) }
+        Task { problem = await save(desk, api, fields + (seen.map { [("vu", $0)] } ?? []), unless: { [old] in OwnerInfos($0.cafe).moved(since: old) }, dismiss: dismiss) }
     }
 }
 

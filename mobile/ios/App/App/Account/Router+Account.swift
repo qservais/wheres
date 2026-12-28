@@ -70,14 +70,14 @@ extension AppRouter {
         case .magic(let path, let next):
             var confirming: String?
             if case .login = sheet { confirming = login.confirming }
-            login.open(next: next, confirming: confirming, link: path) // rien ne s'ouvre sans l'accord de la personne
+            login.open(next: next, confirming: confirming, reason: login.reason, link: path) // rien ne s'ouvre sans l'accord de la personne
         }
         presentLogin()
     }
     /// L'adresse du compte ouvert, pour la dire à l'écran après un lien.
     func accountEmail() async -> String? { (await relay("/api/me/settings/"))?.body["email"] as? String }
-    /// Le site veut une connexion de moins d'un jour avant d'effacer un compte.
-    func confirmLogin(of id: String) { login.open(next: nil, confirming: id); presentLogin() }
+    /// Le site veut une connexion de moins d'un jour avant d'effacer un compte, ou de décider dans la Gestion.
+    func confirmLogin(of id: String, to reason: LoginReason = .erase) { login.open(next: nil, confirming: id, reason: reason); presentLogin() }
 
     /// Une page du site a mené à sa connexion : elle quitte la pile, la feuille prend sa place et y ramène ensuite.
     func loginLanded() {

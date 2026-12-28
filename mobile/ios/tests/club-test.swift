@@ -58,9 +58,11 @@ import Foundation
     }
 
     static func textes() {
-        let json = #"{"title":"T","updated":null,"blocks":[{"type":"p","text":[{"text":"a"}]},{"type":"inconnu","x":1}]}"#
-        let page = try? JSONDecoder().decode(TextPage.self, from: Data(json.utf8))
-        precondition(page?.blocks.count == 2 && page?.blocks.last?.body == nil, "un bloc que cette version ne connaît pas ne casse pas la page")
+        let json = #"{"title":"T","updated":null,"blocks":[{"type":"heading","id":"a","spans":[{"text":"H"}]},{"type":"text","spans":[{"text":"a","href":"/fr/methode/"}]},{"type":"list","items":[[{"text":"un"}],[{"text":"deux"}]]},{"type":"table","caption":"C","head":[],"rows":[[[{"text":"Mardi"}],[{"text":"Fermé"}]]]},{"type":"consent"},{"type":"inconnu","x":1}]}"#
+        let page = try! JSONDecoder().decode(TextPage.self, from: Data(json.utf8)), bodies = page.blocks.map(\.body)
+        precondition(bodies.count == 6 && bodies.dropLast().allSatisfy { $0 != nil } && bodies[5] == nil, "les cinq blocs du site se lisent ; un inconnu se saute sans casser la page")
+        guard case .heading(let h)? = bodies[0], case .text(let t)? = bodies[1], case .list(let l)? = bodies[2], case .table(let caption, _, let rows)? = bodies[3], case .consent? = bodies[4] else { preconditionFailure("\(bodies)") }
+        precondition(h.first?.text == "H" && t.first?.href == "/fr/methode/" && l.count == 2 && caption == "C" && rows[0][1][0].text == "Fermé")
     }
 
     static func cafe(_ id: String, _ hours: String, exceptions: String = "[]") -> Cafe {
@@ -77,6 +79,15 @@ import Foundation
         precondition(TourStart.warning([ouvert, ferme], seen: [], now: monday)?.hasPrefix("Une adresse du tour est fermée") == true)
         precondition(TourStart.warning([ouvert, ferme], seen: ["c"], now: monday) == nil, "une adresse déjà visitée ne compte plus")
         precondition(TourStart.warning([ouvert, ferme, matin], seen: ["a"], now: monday)?.hasPrefix("Toutes les adresses") == true)
+        // Férié sans annonce : « à confirmer », et la nuit qui le suit aussi.
+        let nuit = cafe("n", #"[{"weekday":4,"opens":"18:00","closes":"02:00"}]"#, exceptions: #"[{"date":"2026-12-25","closed":true,"opens":null,"closes":null,"unconfirmed":true}]"#)
+        let apres = Cafe.calendar.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 1))!
+        precondition(OpenDay.row(nuit, on: apres, now: apres).group == .unsure, "le créneau de la veille court peut-être encore")
+        let ete = Heure.date("2026-06-15")!, jours = OpenDay.days(from: ete)
+        precondition(jours.count == 8 && Heure.key(jours[7]) == "2026-07-21", "\(jours.map(Heure.key))")
+        precondition(OpenDay.row(ouvert, on: jours[7], now: ete).group == .unsure, "au-delà de trente jours, la liste du site ne dit rien du férié")
+        precondition(OpenDay.row(cafe("o", "[\(tout)]", exceptions: #"[{"date":"2026-07-21","closed":false,"opens":"09:00","closes":"12:00"}]"#), on: jours[7], now: ete).group == .open, "une annonce du café l'emporte")
+        precondition(["2026-04-06", "2026-05-14", "2026-05-25", "2027-03-29", "2027-01-01"].allSatisfy { Feries.name(Heure.date($0)!) != nil } && Feries.name(Heure.date("2026-04-05")!) == nil)
         precondition(TourStart.length(847) == "850 m" && TourStart.length(1234) == "1,2 km")
     }
 
@@ -91,6 +102,7 @@ import Foundation
         precondition(new.problem != nil && new.fields.isEmpty && new.changed(1, from: old) && !new.changed(0, from: old))
         precondition(Slot.problem([Slot(opens: 480, closes: 800), Slot(opens: 780, closes: 1000)]) != nil && Slot.problem([Slot(opens: 480, closes: 720), Slot(opens: 1080, closes: 60)]) == nil, "seul le dernier créneau passe minuit")
         precondition(Slot.problem([Slot(opens: 1080, closes: 60), Slot(opens: 1200, closes: 1300)]) != nil)
+        precondition(old.moved(since: old) == nil && new.moved(since: old)?.contains("mardi (") == true && new.moved(since: old)?.contains("lundi") == false, "dit ce qui a bougé en ligne, et rien d'autre")
         new.days[1] = [Slot(), Slot(), Slot()]
         precondition(new.fields.isEmpty, "un troisième créneau n'est jamais perdu en silence")
     }
@@ -100,6 +112,7 @@ import Foundation
         let old = OwnerInfos(c); var new = old
         precondition(new.fields(since: old).isEmpty, "rien n'a changé, rien ne part")
         new.website = ""; new.phone = " 04 "
+        precondition(old.moved(since: old) == nil && new.moved(since: old)?.contains("site (effacé)") == true)
         precondition(new.fields(since: old).map(\.0) == ["section", "phone", "website"] && new.fields(since: old)[1].1 == "04", "vide efface, absent ne change rien")
         new.name = " "
         precondition(new.problem != nil)
@@ -126,6 +139,11 @@ import Foundation
         precondition(ok.problem == nil && ok.fields.map { "\($0.0)=\($0.1)" } == ["id=P", "action=accept", "source=appelé", "gerant=oui", "avec=T1"], "\(ok.fields)")
         var no = GestionVerdict(.refuse, hours); precondition(no.problem != nil); no.reason = "Faux"
         precondition(no.problem == nil && no.fields.contains { $0 == ("raison", "Faux") } && !no.fields.contains { $0.0 == "gerant" })
+        // Reprise après une reconnexion : le texte reste ; un signalement disparu, ou une fiche changée, ne se reprend pas.
+        ok.fix = fix
+        precondition(ok.again(hours) == ok)
+        let sans = ok.again(proposal(#"{"kind":"hours","days":{"0":[]}}"#, manager: true))
+        precondition(sans.source == "appelé" && sans.managerKnows && sans.twins.isEmpty && sans.fix == Correction(sans.about))
         precondition(GestionVerdict(.duplicate, hours).problem != nil && GestionVerdict(.undo, proposal(#"{"kind":"photo","use":"gallery","credit":"L"}"#, manager: true)).problem == nil)
 
         let close = Correction(proposal(#"{"kind":"closure","state":"temporary","from":"2026-12-20","to":"2026-12-10"}"#))

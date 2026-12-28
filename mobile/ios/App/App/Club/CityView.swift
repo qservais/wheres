@@ -172,6 +172,8 @@ private struct TourPanel: View {
     @State private var busy = false
     /// Des adresses fermées aujourd'hui : on le dit une fois, le toucher suivant part quand même.
     @State private var warning: String?
+    /// La personne sait qu'un autre tour s'arrêtera.
+    @State private var replacing = false
     @State private var problem: String?
 
     private var ids: [String] { page.cafes.map(\.id) }
@@ -187,14 +189,14 @@ private struct TourPanel: View {
             }
             if let warning { Text(warning).font(.subheadline) }
             if let problem { Problem(text: problem) }
-            if Self.possible, running || done.map({ $0 < ids.count }) == true {
+            if Self.possible, done.map({ $0 < ids.count }) ?? running { // la dernière visite finit le tour : plus rien à arrêter
                 Button { touch() } label: { if busy { ProgressView().tint(T.cobalt).accessibilityLabel("Un instant") } else { Text(running ? "Arrêter le tour" : warning == nil ? "Commencer le tour" : "Commencer quand même") } }
                     .buttonStyle(ActStyle(main: !running)).disabled(busy)
             }
             Button("Voir sur la Carte") { router.go("/fr/carte/" + SiteQuery.of([("q", page.label)])) }.buttonStyle(ActStyle())
         }
         .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-        .task(id: [active, router.signedIn == true]) { if active, router.signedIn == true { let now = await router.tour(.state, path: page.url); if now != .failed { running = now == .on } } else if router.signedIn == false { running = false } }
+        .task(id: "\(active) \(router.signedIn == true) \(done ?? -1)") { if active, router.signedIn == true { let now = await router.tour(.state, path: page.url); if now != .failed { running = now == .on } } else if router.signedIn == false { running = false } }
     }
 
     private func touch() {
@@ -204,15 +206,27 @@ private struct TourPanel: View {
         }
         Haptic.action()
         busy = true; problem = nil
+        let replace = replacing
         let act: TourAct = running ? .stop : .start
         Task {
-            let now = await router.tour(act, path: page.url, label: page.label, ids: ids)
-            busy = false; warning = nil
+            let now = await router.tour(act, path: page.url, label: page.label, ids: ids, replace: replace)
+            if now == .unsure { // l'attente est finie, pas forcément le départ : seule la relecture le dit
+                let real = await router.tour(.state, path: page.url)
+                if real != .failed { running = real == .on }
+                busy = false; warning = nil; replacing = false
+                if act == .start, real == .on { Haptic.success(); return router.say("C’est parti ! Ton tour s’affiche sur l’écran verrouillé.") }
+                if act == .stop, real == .off { return router.say("Tour arrêté.") }
+                return say(act == .start ? "On ne sait pas si le tour a commencé : la réponse n’est pas arrivée. Regarde l’écran verrouillé avant de réessayer." : "On ne sait pas si le tour est arrêté : la réponse n’est pas arrivée. Regarde l’écran verrouillé avant de réessayer.")
+            }
+            busy = false; warning = nil; replacing = false
             switch now {
+            case .other:
+                warning = "Un autre tour est en cours. Si tu commences celui-ci, l’autre s’arrête."; replacing = true
+                UIAccessibility.post(notification: .announcement, argument: warning)
             case .on: running = true; Haptic.success(); router.say("C’est parti ! Ton tour s’affiche sur l’écran verrouillé.")
             case .off: running = false; router.say("Tour arrêté.")
             case .denied: say("Impossible de l’afficher : autorise les activités en direct dans Réglages, Where’s Coffee?, puis réessaie.")
-            case .failed: say(act == .stop ? "Le tour n’a pas pu s’arrêter. Réessaie." : "Le tour n’a pas pu commencer. Vérifie ta connexion, puis réessaie.")
+            case .failed, .unsure: say(act == .stop ? "Le tour n’a pas pu s’arrêter. Réessaie." : "Le tour n’a pas pu commencer. Vérifie ta connexion, puis réessaie.")
             }
         }
     }
@@ -235,14 +249,15 @@ struct OpenDayView: View {
             let now = Clock.now(tick.date), days = OpenDay.days(from: now), date = days.first { Heure.key($0) == day } ?? now
             PageFrame(title: "Ouverts", active: active, read: { await store.refresh() }) {
                 VStack(alignment: .leading, spacing: T.s2) {
-                    PosterText(text: Heure.key(date) == Heure.key(now) ? "Ouverts aujourd’hui" : "Ouverts \(Heure.jours[Heure.weekday(date)])", font: .poster).accessibilityAddTraits(.isHeader)
+                    PosterText(text: Heure.key(date) == Heure.key(now) ? "Ouverts aujourd’hui" : (days.prefix(7).contains(date) ? "Ouverts \(Heure.jours[Heure.weekday(date)])" : "Ouverts le \(Heure.day(date, now: now))"), font: .poster).accessibilityAddTraits(.isHeader)
                     Text(Heure.long(date).prefix(1).uppercased() + Heure.long(date).dropFirst()).font(.subheadline.weight(.semibold))
+                    if let name = Feries.name(date) { Text("\(name) : les horaires habituels sont à vérifier auprès du café.").font(.subheadline).fixedSize(horizontal: false, vertical: true) }
                 }
                 .foregroundStyle(T.cobalt)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: T.s2) {
                         ForEach(Array(days.enumerated()), id: \.offset) { i, d in
-                            FilterChip(label: i == 0 ? "Aujourd’hui" : i == 1 ? "Demain" : Heure.jours[Heure.weekday(d)].capitalized, on: Heure.key(d) == Heure.key(date)) { day = i == 0 ? nil : Heure.key(d) }
+                            FilterChip(label: (i == 0 ? "Aujourd’hui" : i == 1 ? "Demain" : i < 7 ? Heure.jours[Heure.weekday(d)].capitalized : Heure.day(d, now: now)) + (Feries.name(d).map { " · \($0)" } ?? ""), on: Heure.key(d) == Heure.key(date)) { day = i == 0 ? nil : Heure.key(d) }
                         }
                     }
                     .padding(.horizontal, T.s4)

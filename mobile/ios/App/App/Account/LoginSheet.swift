@@ -59,7 +59,7 @@ struct LoginSheet: View {
     @ViewBuilder private var start: some View {
         if model.confirming != nil {
             title("C’est bien toi\u{00A0}?")
-            text("Reconnecte-toi avec le même compte pour confirmer sa suppression. Ta connexion date de plus d’un jour. Rien ne s’efface maintenant.")
+            text(model.reason.ask)
         } else {
             title("Chaque café, une page de plus")
             text("Ouvre ou crée ton passeport\u{00A0}: tamponne tes visites au comptoir, gagne des stickers et des woffees. Pas de mot de passe à retenir.")

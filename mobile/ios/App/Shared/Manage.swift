@@ -49,7 +49,13 @@ struct OwnerCafe: Decodable, Equatable {
     let hours: [Hours]
     let exceptions: [Special]
     let reviews: [Review]
+    /// L'état lu, à renvoyer tel quel (`vu`) : le site refuse d'écraser autre chose. nil : un site qui ne le dit pas encore.
+    struct Seen: Decodable, Equatable { let infos, hours: String }
+    let seen: Seen?
     var week: Week { Week(hours) }
+}
+extension OwnerCafe {
+    static func moved(_ news: [String]) -> String { "La fiche a changé depuis que tu l’as ouverte : \(news.joined(separator: ", ")). Rien n’est parti. Ferme, relis la fiche, puis recommence." }
 }
 extension OwnerCafe.Special { var said: String { (closed ? "Fermé" : Slot(opens, closes)?.said ?? "Horaires à confirmer") + (note.flatMap { $0.isEmpty ? nil : ", \($0)" } ?? "") } }
 
@@ -80,15 +86,25 @@ struct Week: Equatable {
         }
     }
     func changed(_ day: Int, from old: Week) -> Bool { days[day] != old.days[day] }
+    /// Ce qui a bougé en ligne depuis `old` ; nil : rien.
+    func moved(since old: Week) -> String? {
+        let news = (0..<7).filter { changed($0, from: old) }.map { "\(Heure.jours[$0]) (\(days[$0].map(Slot.said) ?? "sans horaires"))" }
+        return news.isEmpty ? nil : OwnerCafe.moved(news)
+    }
 }
 
 /// Les coordonnées : seul ce qui a changé part. Nom et adresse sont vérifiés avant d'être publiés.
 struct OwnerInfos: Equatable {
     var phone, website, instagram, facebook, name, address: String
     init(_ c: OwnerCafe.Facts) { phone = c.phone ?? ""; website = c.website ?? ""; instagram = c.instagram ?? ""; facebook = c.facebook ?? ""; name = c.name; address = c.address }
+    private static let all: [(String, String, KeyPath<OwnerInfos, String>)] = [("phone", "téléphone", \.phone), ("website", "site", \.website), ("instagram", "Instagram", \.instagram), ("facebook", "Facebook", \.facebook), ("name", "nom", \.name), ("address", "adresse", \.address)]
+    /// Ce qui a bougé en ligne depuis `old` ; nil : rien.
+    func moved(since old: OwnerInfos) -> String? {
+        let news = Self.all.filter { self[keyPath: $0.2] != old[keyPath: $0.2] }.map { "\($0.1) (\(self[keyPath: $0.2].isEmpty ? "effacé" : self[keyPath: $0.2]))" }
+        return news.isEmpty ? nil : OwnerCafe.moved(news)
+    }
     func fields(since old: OwnerInfos) -> FormFields {
-        let all: [(String, KeyPath<OwnerInfos, String>)] = [("phone", \.phone), ("website", \.website), ("instagram", \.instagram), ("facebook", \.facebook), ("name", \.name), ("address", \.address)]
-        let new = all.compactMap { k, p -> (String, String)? in let v = self[keyPath: p].trimmingCharacters(in: .whitespacesAndNewlines); return v == old[keyPath: p] ? nil : (k, v) }
+        let new = Self.all.compactMap { k, _, p -> (String, String)? in let v = self[keyPath: p].trimmingCharacters(in: .whitespacesAndNewlines); return v == old[keyPath: p] ? nil : (k, v) }
         return new.isEmpty ? [] : [("section", "infos")] + new
     }
     var problem: String? { [name, address].contains { $0.trimmingCharacters(in: .whitespaces).isEmpty } ? "Le nom et l’adresse ne peuvent pas rester vides." : nil }
@@ -209,6 +225,14 @@ struct GestionVerdict: Equatable {
     var twins: Set<String> = []
     var fix: Correction
     init(_ act: GestionCase.Act, _ about: GestionCase) { self.act = act; self.about = about; fix = Correction(about) }
+    /// La même décision, reprise sur la proposition relue : ce qui était écrit reste, sauf ce que la relecture a rendu faux.
+    func again(_ now: GestionCase) -> GestionVerdict {
+        var v = GestionVerdict(act, now)
+        let known = Set(now.twins.map(\.id))
+        v.source = source; v.reason = reason; v.managerKnows = managerKnows; v.twins = twins.intersection(known); v.keep = keep.flatMap { known.contains($0) ? $0 : nil }
+        if now.value == about.value, now.cafe == about.cafe { v.fix = fix }
+        return v
+    }
 
     var needsSource: Bool { act == .accept || act == .correct }
     var needsManager: Bool { about.decision.managerMustKnow && (needsSource || act == .undo && about.value.kind != "photo") }

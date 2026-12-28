@@ -113,7 +113,9 @@ struct DecisionsView: View {
         loading = true
         Task {
             defer { loading = false }
-            guard let answer = await router.relay("\(api)?avant=\(next)", tries: 5), answer.status == 200, let page: GestionHistory = decoded(answer.body) else { return router.say("Pas de réponse du site. Réessaie.") }
+            let answer = await router.relay("\(api)?avant=\(next)", tries: 5)
+            if let answer, Lu(status: answer.status) != .heard { return router.reread() } // session finie ou droit retiré : la relecture le montre
+            guard let answer, answer.status == 200, let page: GestionHistory = decoded(answer.body) else { return router.say("Pas de réponse du site. Réessaie.") }
             desk.grow { if $0.next == next { $0.decisions += page.decisions; $0.next = page.next } } // la liste a pu être relue entre-temps
         }
     }

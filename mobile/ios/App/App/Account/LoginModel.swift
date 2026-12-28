@@ -1,5 +1,18 @@
 import SwiftUI
 
+/// Pourquoi se reconnecter au même compte. Les textes disent ce qui attend, et ce qui n'a pas été fait.
+enum LoginReason {
+    case erase, decide
+    var ask: String {
+        switch self {
+        case .erase: "Reconnecte-toi avec le même compte pour confirmer sa suppression. Ta connexion date de plus d’un jour. Rien ne s’efface maintenant."
+        case .decide: "Reconnecte-toi avec le même compte pour décider. Ta connexion date de plus d’un jour. Aucune décision n’est prise maintenant."
+        }
+    }
+    var done: String { self == .erase ? "C’est confirmé. Tu peux supprimer ton compte." : "C’est confirmé. Tu peux reprendre ta décision." }
+    var other: String { "C’est un autre compte. " + (self == .erase ? "Rien n’a été supprimé." : "Rien n’a été décidé.") }
+}
+
 /// Une connexion en cours. Le succès ne se déduit jamais d'une réponse seule : on redemande au site qui il reconnaît. L'adresse et le code restent en
 /// mémoire le temps de la feuille.
 @MainActor
@@ -17,8 +30,9 @@ final class LoginModel: ObservableObject {
     private var limit = Date.distantPast
     @Published var email = ""
     @Published var code = ""
-    /// Le compte qui doit se reconnecter avant sa suppression ; nil : une connexion ordinaire.
+    /// Le compte qui doit se reconnecter avant sa suppression ou une décision (`reason`) ; nil : une connexion ordinaire.
     @Published private(set) var confirming: String?
+    private(set) var reason = LoginReason.erase
     /// Un lien reçu, pas encore ouvert : n'importe qui peut en envoyer un, vers son propre compte. Seule la personne décide.
     @Published private(set) var link: String?
     /// Le compte qu'un lien vient d'ouvrir, à lire à l'écran ; « » : le site n'a pas dit son adresse.
@@ -36,9 +50,9 @@ final class LoginModel: ObservableObject {
 
     /// `link` : un lien reçu par e-mail. L'app n'en demande jamais (elle reçoit des codes) : rien de ce qui attendait une connexion ne s'exécute dans
     /// le compte qu'il ouvre.
-    func open(next: String?, confirming: String? = nil, link: String? = nil) {
+    func open(next: String?, confirming: String? = nil, reason: LoginReason = .erase, link: String? = nil) {
         turn += 1 // une connexion en cours ne dira plus rien ici
-        self.next = next; self.confirming = confirming; self.link = link; opened = nil
+        self.next = next; self.confirming = confirming; self.reason = reason; self.link = link; opened = nil
         codeFor = nil; doing = nil; error = nil; notice = nil; email = ""; code = ""; waits = [:]; done = false
         guard link != nil else { return }
         router.wish = nil
@@ -116,7 +130,7 @@ final class LoginModel: ObservableObject {
     func keepOpened() {
         guard opened != nil else { return }
         router.sheet = nil
-        if confirming != nil { router.nav.path = []; return router.say("C’est un autre compte. Rien n’a été supprimé.") }
+        if confirming != nil { router.nav.path = []; return router.say(reason.other) }
         goNext()
     }
     func refuseOpened() {
@@ -162,7 +176,7 @@ final class LoginModel: ObservableObject {
         router.reminders.keep()
         Task { await router.readMe() }
         guard mine == turn else { return } // feuille refermée entre-temps : on est connecté, rien ne se rejoue
-        let next = next, confirmed = confirming != nil
+        let next = next, confirmed = confirming != nil, reason = reason
         done = true
         Haptic.success()
         if link, !confirmed || other {
@@ -173,8 +187,8 @@ final class LoginModel: ObservableObject {
         }
         router.sheet = nil
         try? await Task.sleep(nanoseconds: 500_000_000) // la feuille finit de se fermer avant qu'une autre s'ouvre
-        if other { router.nav.path = []; return router.say("C’est un autre compte. Rien n’a été supprimé.") }
-        if confirmed { return router.say("C’est confirmé. Tu peux supprimer ton compte.") }
+        if other { router.nav.path = []; return router.say(reason.other) }
+        if confirmed { return router.say(reason.done) }
         announce("Ton passeport est ouvert.")
         goNext()
         router.signedInAgain()

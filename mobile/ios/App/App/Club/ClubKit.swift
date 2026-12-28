@@ -79,13 +79,22 @@ struct ClubDestination: View {
     }
 
     /// Un envoi à la fois, puis une relecture : elle seule dit ce qui est vrai. nil : un autre envoi est en route, ou le membre a changé.
-    func send(_ path: String, _ fields: FormFields, file: FormFile? = nil) async -> (sent: Sent, body: [String: Any])? {
+    /// `unless` : relit l'écran juste avant, et n'envoie rien si la réponse manque ou si elle dit pourquoi ne pas envoyer.
+    func send(_ path: String, _ fields: FormFields, file: FormFile? = nil, unless: ((Value) -> String?)? = nil) async -> (sent: Sent, body: [String: Any])? {
         guard !sending else { return nil }
         sending = true
         defer { sending = false }
         Haptic.action()
         let mine = member
         guard await router.siteThere() else { return (.refused("Pas de réseau. Rien n’est parti."), [:]) }
+        if let unless, let page = self.path {
+            let now = await router.relay(page, tries: 4)
+            guard mine == member else { return nil }
+            guard let now, Lu(status: now.status) != .heard || now.status == 200 else { return (.refused("La fiche n’a pas pu être relue. Rien n’est parti : réessaie."), [:]) }
+            life += 1; take(now) // l'écran montre ce qui vient d'être lu ; une lecture plus ancienne ne l'écrase pas
+            guard now.status == 200, let value: Value = decoded(now.body) else { return (.refused("La fiche n’a pas pu être relue. Rien n’est parti."), [:]) }
+            if let why = unless(value) { return (.refused(why), [:]) }
+        }
         let answer = await router.form(path, fields, file: file)
         guard mine == member else { return nil }
         let sent = Sent(answer)

@@ -37,6 +37,8 @@ struct VoucherCheck<Value: Decodable & Equatable>: View {
     @State private var asking = false
     @State private var good: String?
     @State private var problem: String?
+    /// Le code d'un envoi resté sans réponse : un « déjà utilisé » vient alors sans doute de lui.
+    @State private var lost: String?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -68,11 +70,11 @@ struct VoucherCheck<Value: Decodable & Equatable>: View {
             guard let (sent, body) = await desk.send("/api/shop/validate/", [("code", code)]) else { return }
             switch sent {
             case .done where body["title"] is String:
-                code = ""; good = "Code valide : « \(body["title"] as? String ?? "") ». Tu peux servir l’offre."
+                code = ""; lost = nil; good = "Code valide : « \(body["title"] as? String ?? "") ». Tu peux servir l’offre."
                 Haptic.success(); announce(good!)
-            case .refused(let text): fail(text)
+            case .refused(let text): fail(lost == code && text.contains("déjà utilisé") ? "\(text) C’est sans doute ton premier envoi, resté sans réponse, qui l’a validé : regarde avec ton client avant de refuser l’offre." : text)
             case .signIn: break
-            default: fail("Pas de réponse du site. Ce bon est peut-être déjà validé : essaie encore, le site dira s’il a servi.")
+            default: lost = code; fail("Pas de réponse du site. Ce bon est peut-être déjà validé : essaie encore, le site dira s’il a servi.")
             }
         }
     }

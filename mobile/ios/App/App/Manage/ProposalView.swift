@@ -7,6 +7,8 @@ struct ProposalView: View {
     @StateObject private var desk = Desk<GestionCase>()
     @EnvironmentObject private var router: AppRouter
     @State private var deciding: Deciding?
+    /// Ce qui était écrit quand le site a demandé de se reconnecter : en mémoire, le temps de l'écran et du membre.
+    @State private var draft: GestionVerdict?
     @State private var asking: GestionCase.Act?
 
     var body: some View {
@@ -17,14 +19,15 @@ struct ProposalView: View {
                 CaseChange(c: c)
                 if let photo = c.photo { ProofPhoto(path: photo, label: "Photo jointe à la proposition") }
                 CaseAround(c: c)
-                CaseDecision(c: c, busy: desk.sending, confirm: confirmLogin) { act in if act == .review || act == .reopen { asking = act } else { deciding = Deciding(act: act) } }
-                    .sheet(item: $deciding) { VerdictForm(desk: desk, act: $0.act, about: c, confirm: confirmLogin).environmentObject(router) }
+                CaseDecision(c: c, busy: desk.sending, confirm: { confirmLogin() }) { act in if act == .review || act == .reopen { asking = act } else { deciding = Deciding(verdict: draft?.act == act ? draft!.again(c) : GestionVerdict(act, c)); draft = nil } }
+                    .sheet(item: $deciding) { VerdictForm(desk: desk, verdict: $0.verdict, confirm: confirmLogin).environmentObject(router) }
                     .confirmationDialog(asking?.title ?? "", isPresented: Binding { asking != nil } set: { if !$0 { asking = nil } }, titleVisibility: .visible, presenting: asking) { act in
                         Button(act.title) { send(act, c.id) }
                     }
                 CaseHistory(c: c)
             }
         }
+        .onChange(of: desk.heard.value == nil) { if $0 { draft = nil } }
     }
     private func send(_ act: GestionCase.Act, _ id: String) {
         Task {
@@ -39,13 +42,13 @@ struct ProposalView: View {
         }
     }
     /// Une connexion de plus d'un jour ne décide pas : on se reconnecte au même compte, sans quitter l'écran.
-    private func confirmLogin() {
-        deciding = nil
-        Task { if let id = await router.whoIs(tries: 3).id { router.confirmLogin(of: id) } else { router.say("Pas de réponse du site. Réessaie.") } }
+    private func confirmLogin(keeping verdict: GestionVerdict? = nil) {
+        draft = verdict; deciding = nil
+        Task { if let id = await router.whoIs(tries: 3).id { router.confirmLogin(of: id, to: .decide) } else { router.say("Pas de réponse du site. Réessaie.") } }
     }
 }
 
-private struct Deciding: Identifiable { let act: GestionCase.Act; var id: String { act.rawValue } }
+private struct Deciding: Identifiable { let verdict: GestionVerdict; var id: String { verdict.act.rawValue } }
 
 extension GestionCase.Act {
     var title: String {
@@ -162,12 +165,12 @@ private struct CaseHistory: View {
 
 private struct VerdictForm: View {
     @ObservedObject var desk: Desk<GestionCase>
-    let confirm: () -> Void
+    let confirm: (GestionVerdict) -> Void
     @State private var verdict: GestionVerdict
     @State private var problem: String?
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dismiss) private var dismiss
-    init(desk: Desk<GestionCase>, act: GestionCase.Act, about: GestionCase, confirm: @escaping () -> Void) { self.desk = desk; self.confirm = confirm; _verdict = State(initialValue: GestionVerdict(act, about)) }
+    init(desk: Desk<GestionCase>, verdict: GestionVerdict, confirm: @escaping (GestionVerdict) -> Void) { self.desk = desk; self.confirm = confirm; _verdict = State(initialValue: verdict) }
 
     var body: some View {
         FormSheet(title: verdict.act.title, button: verdict.act.title, danger: verdict.act == .refuse || verdict.act == .undo, busy: desk.sending, problem: problem, send: send) {
@@ -207,7 +210,7 @@ private struct VerdictForm: View {
             guard let (sent, body) = await desk.send("/api/gestion/contributions/", verdict.fields) else { return }
             switch sent {
             case .done: Haptic.success(); dismiss(); router.say(body["message"] as? String ?? "C’est fait.")
-            case .confirm: confirm()
+            case .confirm: confirm(verdict)
             case .refused(let text): problem = text; announce(text)
             case .unknown:
                 if let now = desk.heard.value, now.status != verdict.about.status { dismiss(); return router.say("Le statut a changé. Relis la décision avant de continuer.") }
