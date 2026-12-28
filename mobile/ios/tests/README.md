@@ -48,6 +48,14 @@ swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Feed,Me}.swift ios/test
 
 Attendu : `Moi : ok`. Décodage de `/api/me/…` (champs `null`), panne jamais prise pour une déconnexion, réponse récente de la rédaction, phrases des gestes d'ami, tri d'« À visiter », bascule du signet qui finit dans l'état voulu.
 
+La connexion, les réglages, la suppression et les rappels :
+
+```sh
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext,Compte,Rappels}.swift ios/tests/compte-test.swift -o /tmp/compte && /tmp/compte
+```
+
+Attendu : `compte : ok`. Panne jamais prise pour une déconnexion ni pour une suppression, collage du code, adresses de retour limitées au site, connexion récente, dates des rappels.
+
 Le Passeport natif :
 
 ```sh
@@ -92,20 +100,27 @@ Une adresse nue de la première colonne ouvre l'écran natif. Avec un `?` ou une
 | Natif | Page du site |
 |---|---|
 | Moi (`/fr/profil/`) | Page publique, classement, espace gérant, Gestion (`/fr/profil/gestion/`, admin) |
-| Mes amis (`/fr/profil/amis/`) : accepter, refuser, demander, annuler, retirer, bloquer | Lien d'invitation (`?ami=`), page d'un ami, choix du pseudo |
+| Mes amis (`/fr/profil/amis/`) : accepter, refuser, demander, annuler, retirer, bloquer | Lien d'invitation (`?ami=`), page d'un ami |
 | Mes contributions (`/fr/profil/contributions/`), retrait compris | Proposer un café |
 | Mon portefeuille (`/fr/passport/portefeuille/`, `#woffees`, `#releve`) : solde, bons à utiliser, relevé | |
-| Réglages (`/fr/profil/parametres/`) : état lu, autorisations de l'iPhone | Modifier un réglage (`/fr/profil/parametres/#…`), export, déconnexion, suppression du compte |
+| Réglages (`/fr/profil/parametres/`, ancres comprises) : interrupteurs, pseudo et nom, membres bloqués, rappels, export, déconnexion, suppression (`App/Account/`) | |
+| Connexion (`/fr/connexion/`, lien reçu par e-mail) : une feuille par-dessus l'écran affiché | |
 | À visiter (`/fr/favorites/`) : retirer, annuler, fiche, Carte | |
-| Aide et infos, licences, version | Méthode, confidentialité, conditions, mentions légales, connexion |
+| Aide et infos, licences, version | Méthode, confidentialité, conditions, mentions légales |
 
-À rejouer après toute retouche : ouvrir un réglage, le changer sur la page, revenir (la ligne a changé) ; se déconnecter (Accueil, puis Moi en invité) ; scénario `lent`, passer à `invite` pendant l'attente (rien de l'ancien membre n'apparaît). Pilote : `moi`, `visiter`, `aide`, `montrer:<slug>` (« Voir sur la carte »).
+À rejouer après toute retouche : changer un réglage, quitter l'écran, revenir (la ligne a changé) ; se déconnecter (Moi en invité) ; scénario `lent`, passer à `invite` pendant l'attente (rien de l'ancien membre n'apparaît). Pilote : `moi`, `visiter`, `aide`, `montrer:<slug>` (« Voir sur la carte »).
+
+### Le compte et la connexion (`App/Account/`)
+
+Une seule session : le cookie HttpOnly de la webview. L'app appelle Better Auth depuis elle, en même origine, puis relit `GET /api/auth/get-session` : ni une connexion, ni une déconnexion, ni une suppression ne s'annoncent sur la seule réponse à l'envoi. Aucun jeton de session ne passe le pont.
+
+Avec le faux site : `invite` (Tamponner ou le signet sur une fiche, se connecter avec un code quelconque, l'action reprend ; `000000` code faux, `111111` périmé, `222222` trop d'essais), `limite` (429, compte à rebours de 40 s), `vieux` (la suppression demande de se reconnecter), `muet` (réponse perdue : l'état relu décide), `panne` (rien ne change, personne n'est déconnecté) ; pseudo `pris` : refusé. Pilote : `connexion`, `compte:identite`, `compte:bloques`, `compte:rappels`, `compte:supprimer`. Apple, Google et le cookie lui-même ne se prouvent que contre le vrai site.
 
 ### Boutique et bons : natif ou page du site
 
 | Natif | Page du site |
 |---|---|
-| Boutique (`/fr/boutique/`) : solde, bons, stickers, offres, échange | Connexion, qui revient à l'échange choisi ; il se confirme de nouveau |
+| Boutique (`/fr/boutique/`) : solde, bons, stickers, offres, échange ; un invité se connecte dans la feuille, puis confirme de nouveau | |
 | Mes bons (`/fr/passport/portefeuille/#bons`) | |
 | Un bon et son code (`#bon-<id>`), « Je l’ai utilisé » pour un code comptoir | Validation d'un code unique par le café |
 

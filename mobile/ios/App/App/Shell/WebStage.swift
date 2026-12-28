@@ -70,6 +70,14 @@ final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
     }
     private var landing = false
 
+    /// Le compte vient de changer par un geste natif : la page gardée, même hors écran, nomme encore celui d'avant, et tout passe par elle. Elle repart.
+    func renew() {
+        guard router.web.isViewLoaded else { return }
+        if router.nav.page != nil { return forget() }
+        stale = Set(router.nav.pages.map(\.id))
+        whenQuiet { [weak self] in self?.alive = false; self?.webView?.load(URLRequest(url: SitePath.url("/fr/"))) }
+    }
+
     /// Un autre onglet est devant : la page quitte la fenêtre, comme sous une fiche. Son contenu vit dans un autre processus : VoiceOver le
     /// lirait sous une vue transparente, cachée ou marquée comme telle.
     func hush() {
@@ -275,6 +283,7 @@ final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
         if router.nav.tab == .home, router.nav.path.isEmpty, case .explore(let wanted?) = SiteLink(SitePath.url(path)) { router.filter = wanted }
         if router.nav.tab == .map, router.nav.path.isEmpty, case .map(let wanted?) = SiteLink(SitePath.url(path)) { router.filter = wanted; router.map.refit = true }
         if SitePath.isLogin(old), !SitePath.isLogin(path) { router.signedInAgain() }
+        if SitePath.isLogin(path) { return router.loginLanded() } // page réservée ouverte par un invité : la feuille native prend le relais
         if let now = router.nav.page { // connexion finie, page poussée par un script : la webview est déjà sur la bonne
             if owner != now { owner = now; past = false }
             if SitePath.page(router.nav.address(now)) == SitePath.page(path) { settle() } else { show(now, at: router.nav.address(now)) }

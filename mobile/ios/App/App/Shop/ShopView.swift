@@ -57,7 +57,7 @@ struct ShopView: View {
     private var guest: some View {
         VStack(alignment: .leading, spacing: T.s3) {
             Text("Tes visites rapportent des woffees. Connecte-toi pour les échanger.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-            Button("Me connecter") { Haptic.action(); router.signIn(next: "/fr/boutique/") }.buttonStyle(SmallAct(main: true))
+            Button("Me connecter") { Haptic.action(); router.signIn() }.buttonStyle(SmallAct(main: true))
         }
     }
 
@@ -188,7 +188,7 @@ struct BonsView: View {
     var body: some View {
         ShopPage(title: "Mes bons", active: active, read: model.follow) {
             if router.signedIn == false || model.shop?.signedIn == false {
-                StateMessage(title: "Ton passeport t’attend", text: "Connecte-toi pour retrouver tes bons.") { Button("Me connecter") { Haptic.action(); router.signIn(next: ShopScreen.bons.site) }.buttonStyle(ActStyle(main: true)) }.padding(.vertical, T.s4)
+                StateMessage(title: "Ton passeport t’attend", text: "Connecte-toi pour retrouver tes bons.") { Button("Me connecter") { Haptic.action(); router.signIn() }.buttonStyle(ActStyle(main: true)) }.padding(.vertical, T.s4)
             } else if let shop = model.shop {
                 TimelineView(.everyMinute) { tick in list(shop, now: Clock.now(tick.date)) }
             } else if model.failed {

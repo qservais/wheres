@@ -49,9 +49,9 @@ import Foundation
         precondition(follow("/fr/explore/", from: moi).path.isEmpty, "Explorer du site est l'Accueil de l'app")
         precondition(follow("/fr/profil/parametres/", from: moi).path.count == 2, "un lien vers la page affichée n'empile rien")
         var modif = moi; modif.push(site: "/fr/profil/parametres/#public")
-        precondition(sites(modif) == ["natif", "natif", "/fr/profil/parametres/#public"], "modifier un réglage : la page du site, au bon endroit")
-        precondition(modif.moved(modif.page!, to: "/fr/profil/parametres/", pushed: true, native: native) == .same && modif.path.count == 3, "enregistré : on reste sur la page, qui le dit")
-        precondition(follow("/fr/profil/parametres/", from: modif).path == moi.path, "et le lien vers les réglages est un retour")
+        precondition(modif.path == moi.path, "un réglage montré par une ancre : l'écran déjà là")
+        modif.push(site: "/fr/profil/parametres/#identite")
+        precondition(modif.path == moi.path + [.me(.identity)] && follow("/fr/profil/parametres/", from: modif).path == moi.path, "choisir son pseudo : l'écran natif, et les réglages sont un retour")
         precondition(sites(follow("/fr/belgique/liege/kawa/?tampon=1", from: Nav())).count == 1, "une fiche avec un geste (tampon) reste la page du site")
     }
 
@@ -82,8 +82,11 @@ import Foundation
         for (path, screen) in [("/fr/profil/", MeScreen.me), ("/fr/profil", .me), ("/fr/profil/amis/", .friends), ("/fr/profil/contributions/", .contributions), ("/fr/profil/parametres/", .settings), ("/fr/favorites/", .toVisit), ("/fr/passport/portefeuille/#releve", .woffees)] {
             precondition(open(path).path.last == .me(screen), path)
         }
-        for path in ["/fr/profil/?onglet=club", "/fr/profil/amis/?ami=envoyee", "/fr/profil/parametres/#public", "/fr/profil/gestion/", "/fr/passport/portefeuille/#bons", "/fr/proprietaire/", "/fr/classement/", "aide"] {
+        for path in ["/fr/profil/?onglet=club", "/fr/profil/amis/?ami=envoyee", "/fr/profil/gestion/", "/fr/passport/portefeuille/#bons", "/fr/proprietaire/", "/fr/classement/", "aide"] {
             precondition(MeScreen(site: path) == nil, "reste sur le site : \(path)")
+        }
+        for (path, screen) in [("#public", MeScreen.settings), ("#identite", .identity), ("#bloques", .blocked), ("#prefs", .reminders), ("#donnees", .settings), ("?compte=x", .settings)] {
+            precondition(MeScreen(site: "/fr/profil/parametres/" + path) == screen, "réglages natifs en entier : \(path)")
         }
         precondition(open("/fr/passport/", from: busy).tab == .passport && open("/fr/passport/").path.isEmpty, "raccourci Passeport")
         let scan = open("/fr/passport/?scan=1")
@@ -132,7 +135,7 @@ import Foundation
     }
 
     static func deconnexion() {
-        var q = Nav(); _ = q.tap(.passport); q.push(site: "/fr/profil/"); q.push(.me(.settings)); q.push(site: "/fr/profil/parametres/#donnees")
+        var q = Nav(); _ = q.tap(.passport); q.push(site: "/fr/profil/"); q.push(.me(.settings)); q.push(site: "/fr/profil/gestion/")
         precondition(q.moved(q.page!, to: "/fr/", pushed: true, native: native) == .replaced && q.tab == .home && q.path.isEmpty && q[.passport].isEmpty, "déconnecté : Accueil, et plus rien de Moi ni des réglages")
         var r = open("/fr/passport/document/")
         _ = r.moved(r.page!, to: "/fr/carte/?q=matcha", pushed: true, native: native)

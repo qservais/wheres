@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COFFEE_LINES } from '../../src/lib/coffee-lines';
+import rappels from '../../mobile/ios/App/Shared/Rappels.swift?raw';
 import { WEEKEND_REMINDER, bonNotifications, bonsOn, setBons, dailyNotifications, dailyOn, setDaily, deepLinkPath, haptic, hapticFor, initNative, nearbyOn, nearbyProblem, setNearby, testNotification, setWeekendReminder, weekendReminderOn } from '../../src/scripts/native';
 
 // Faux Capacitor : chaque appel de plugin est noté « Plugin.méthode », avec son premier argument.
@@ -145,6 +146,7 @@ describe('la pause café du jour', () => {
   });
   it('phrases uniques, courtes, sans tiret cadratin', () => {
     expect(new Set(COFFEE_LINES).size).toBe(COFFEE_LINES.length);
+    expect([...rappels.split('static let lines = [')[1].matchAll(/^ +"(.*)",?$/gm)].map((m) => m[1])).toEqual([...COFFEE_LINES]); // l'app iPhone porte les mêmes
     for (const l of COFFEE_LINES) { expect(l).not.toMatch(/[—–]/); expect(l.length).toBeLessThanOrEqual(110); }
   });
   it('coupée par défaut ; refus : rien ; accord : programmée ; coupée : les 14 annulées', async () => {

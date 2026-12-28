@@ -105,6 +105,14 @@
 		C0FFEE219600000000000106 /* ToVisitView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219600000000000006 /* ToVisitView.swift */; };
 		C0FFEE219600000000000107 /* Licences.txt in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE219600000000000007 /* Licences.txt */; };
 		C0FFEE219600000000000108 /* Me.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219600000000000008 /* Me.swift */; };
+		C0FFEE219800000000000101 /* Router+Account.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219800000000000001 /* Router+Account.swift */; };
+		C0FFEE219800000000000102 /* LoginModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219800000000000002 /* LoginModel.swift */; };
+		C0FFEE219800000000000103 /* LoginSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219800000000000003 /* LoginSheet.swift */; };
+		C0FFEE219800000000000104 /* AccountKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219800000000000004 /* AccountKit.swift */; };
+		C0FFEE219800000000000105 /* Reminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219800000000000005 /* Reminders.swift */; };
+		C0FFEE219800000000000106 /* AccountViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219800000000000006 /* AccountViews.swift */; };
+		C0FFEE219800000000000107 /* Compte.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219800000000000007 /* Compte.swift */; };
+		C0FFEE219800000000000108 /* Rappels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219800000000000008 /* Rappels.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -236,6 +244,14 @@
 		C0FFEE219600000000000006 /* ToVisitView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ToVisitView.swift"; sourceTree = "<group>"; };
 		C0FFEE219600000000000007 /* Licences.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Licences.txt"; sourceTree = "<group>"; };
 		C0FFEE219600000000000008 /* Me.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Me.swift"; sourceTree = "<group>"; };
+		C0FFEE219800000000000001 /* Router+Account.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Router+Account.swift"; sourceTree = "<group>"; };
+		C0FFEE219800000000000002 /* LoginModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LoginModel.swift"; sourceTree = "<group>"; };
+		C0FFEE219800000000000003 /* LoginSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LoginSheet.swift"; sourceTree = "<group>"; };
+		C0FFEE219800000000000004 /* AccountKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AccountKit.swift"; sourceTree = "<group>"; };
+		C0FFEE219800000000000005 /* Reminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Reminders.swift"; sourceTree = "<group>"; };
+		C0FFEE219800000000000006 /* AccountViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AccountViews.swift"; sourceTree = "<group>"; };
+		C0FFEE219800000000000007 /* Compte.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Compte.swift"; sourceTree = "<group>"; };
+		C0FFEE219800000000000008 /* Rappels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Rappels.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -396,6 +412,7 @@
 				C0FFEE21930000000000001D /* Fiche */,
 				C0FFEE2197000000000000F0 /* Shop */,
 				C0FFEE2196000000000000F0 /* Me */,
+				C0FFEE2198000000000000F0 /* Account */,
 				9575E846302683BC004C1ED7 /* CapacitorView.swift */,
 				9575E844302683A6004C1ED7 /* App.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
@@ -434,6 +451,8 @@
 				C0FFEE21930000000000001C /* Fiche.swift */,
 				C0FFEE219700000000000007 /* Shop.swift */,
 				C0FFEE219600000000000008 /* Me.swift */,
+				C0FFEE219800000000000007 /* Compte.swift */,
+				C0FFEE219800000000000008 /* Rappels.swift */,
 				C0FFEE0000000000000000F1 /* CoffeeTour.swift */,
 				C0FFEE0000000000000000B2 /* StickerBook.swift */,
 				C0FFEE0000000000000000BA /* Extension.entitlements */,
@@ -454,6 +473,19 @@
 				C0FFEE000000000000000017 /* Info.plist */,
 			);
 			path = Widget;
+			sourceTree = "<group>";
+		};
+		C0FFEE2198000000000000F0 /* Account */ = {
+			isa = PBXGroup;
+			children = (
+				C0FFEE219800000000000001 /* Router+Account.swift */,
+				C0FFEE219800000000000002 /* LoginModel.swift */,
+				C0FFEE219800000000000003 /* LoginSheet.swift */,
+				C0FFEE219800000000000004 /* AccountKit.swift */,
+				C0FFEE219800000000000005 /* Reminders.swift */,
+				C0FFEE219800000000000006 /* AccountViews.swift */,
+			);
+			path = Account;
 			sourceTree = "<group>";
 		};
 		C0FFEE2196000000000000F0 /* Me */ = {
@@ -695,6 +727,14 @@
 				C0FFEE219600000000000105 /* SettingsView.swift in Sources */,
 				C0FFEE219600000000000106 /* ToVisitView.swift in Sources */,
 				C0FFEE219600000000000108 /* Me.swift in Sources */,
+				C0FFEE219800000000000101 /* Router+Account.swift in Sources */,
+				C0FFEE219800000000000102 /* LoginModel.swift in Sources */,
+				C0FFEE219800000000000103 /* LoginSheet.swift in Sources */,
+				C0FFEE219800000000000104 /* AccountKit.swift in Sources */,
+				C0FFEE219800000000000105 /* Reminders.swift in Sources */,
+				C0FFEE219800000000000106 /* AccountViews.swift in Sources */,
+				C0FFEE219800000000000107 /* Compte.swift in Sources */,
+				C0FFEE219800000000000108 /* Rappels.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

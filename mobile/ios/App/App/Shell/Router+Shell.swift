@@ -31,6 +31,7 @@ extension AppRouter {
 
     func shellRoute(_ url: URL, fromWeb: Bool) {
         guard let path = SitePath.of(url) else { return }
+        if let login = LoginLink(path) { return openLogin(login, follow: true) }
         if case .cafe(let route) = SiteLink(url) { origin[route] = url }
         if case .explore(let wanted?) = SiteLink(url) { filter = wanted }
         if case .map(let wanted?) = SiteLink(url) { filter = wanted; map.refit = true } // le même contexte que sur le site : ses filtres, et ce qu'ils donnent à l'écran
@@ -52,7 +53,10 @@ extension AppRouter {
     }
 
     /// Une page du site par-dessus l'écran affiché : À visiter, Moi, le journal, un ticket.
-    func visit(_ url: URL) { if let path = SitePath.of(url) { nav.push(site: path) } }
+    func visit(_ url: URL) {
+        guard let path = SitePath.of(url) else { return }
+        if let login = LoginLink(path) { openLogin(login, follow: true) } else { nav.push(site: path) }
+    }
 
     /// L'écran affiché a changé, d'où que ça vienne : la webview suit.
     func shellMoved(from old: Nav) {
@@ -68,20 +72,16 @@ extension AppRouter {
 
     // MARK: Connexion
 
-    /// La connexion du site, posée sur l'écran d'où l'on vient. Elle revient à cette adresse, l'app la retire de la pile et reprend l'action.
+    /// La connexion, posée sur l'écran d'où l'on vient ; l'action reprend dessus (signedInAgain).
     /// Tampon demandé hors d'une fiche (Accueil, Carte) : la fiche se pose d'abord, dans l'onglet d'où l'on vient ; la reprise se fait sur elle.
     func shellSignIn(_ wanted: Wish) {
         learned(signedIn: false) // session expirée : le départ du membre se règle avant l'intention, qu'il effacerait sinon à l'arrivée de la page
         if case .stamp(let cafe) = wanted { nav.path = Stack.onTop(.cafe(cafe.route), in: nav.path) }
-        let back = if case .exchange = wanted { "/fr/boutique/" } else if nav.path.last?.cafe != nil, let cafe = wanted.cafe { cafe.url.path + "/" } else { nav.page.map(nav.address) ?? "/fr/explore/" }
-        var login = URLComponents(url: Site.base.appendingPathComponent("fr/connexion/"), resolvingAgainstBaseURL: false)
-        login?.queryItems = [URLQueryItem(name: "next", value: back.replacingOccurrences(of: "//", with: "/"))]
-        guard let url = login?.url else { return }
-        visit(url)
+        openLogin(.sheet(next: nil), follow: false)
         wish = wanted
     }
 
-    /// Connecté : la connexion a quitté la pile. Le tampon rouvre sa feuille, l'échange la sienne ; le signet, c'est la fiche qui le pose (CafeView).
+    /// Connecté. Le tampon rouvre sa feuille, l'échange la sienne ; le signet, c'est la fiche qui le pose (CafeView).
     func signedInAgain() {
         switch wish {
         case .stamp(let cafe): wish = nil; reopenStamp(cafe)

@@ -186,10 +186,12 @@ enum Screen: Hashable, Codable {
     var cafe: CafeRoute? { if case .cafe(let r) = self { return r } else { return nil } }
 }
 
-/// Les écrans natifs de Moi, et l'adresse du site que chacun remplace. L'aide n'en a pas : elle rassemble plusieurs pages.
+/// Les écrans natifs de Moi, et l'adresse du site que chacun remplace. L'aide n'en a pas : elle rassemble plusieurs pages. Les écrans du compte
+/// (App/Account/) sont des morceaux de la page des réglages.
 enum MeScreen: String, Hashable, Codable, CaseIterable {
     case me = "/fr/profil/", friends = "/fr/profil/amis/", contributions = "/fr/profil/contributions/", settings = "/fr/profil/parametres/"
     case toVisit = "/fr/favorites/", woffees = "/fr/passport/portefeuille/#releve", help = "aide"
+    case identity = "identite", blocked = "bloques", reminders = "rappels", erase = "supprimer"
 }
 
 /// Les écrans natifs du Passeport, et l'adresse du site qu'ils remplacent. Le portefeuille est à Moi et à la Boutique ; le reste de /fr/passport/ (document, corrections, visites

@@ -2,14 +2,16 @@ import CoreLocation
 import SwiftUI
 import UserNotifications
 
-/// Réglages : où j'en suis, d'un coup d'œil. Il n'y a pas de route d'écriture : une ligne ouvre la page du site au bon endroit, et l'écran se relit
-/// au retour. Les autorisations de l'iPhone disent leur état réel ; elles se changent dans Réglages d'iOS.
+/// Réglages : chaque interrupteur part au site dès qu'on le touche, le reste ouvre son écran (App/Account/). Les autorisations de l'iPhone disent leur
+/// état réel ; elles se changent dans Réglages d'iOS.
 struct SettingsView: View {
     @ObservedObject var model: MeModel
     @EnvironmentObject private var router: AppRouter
     @Environment(\.scenePhase) private var phase
     @State private var place = ""
     @State private var notices = ""
+    @State private var leavingNow = false
+    @State private var goodbye = false
 
     var body: some View {
         MePage(screen: .settings, title: "Réglages", parts: [.settings]) {
@@ -17,11 +19,16 @@ struct SettingsView: View {
             MeData(part: .settings, value: model.reglages, guest: "Connecte-toi pour régler ton profil, tes messages et ta confidentialité.", model: model) { account($0) }
             if router.signedIn != false { leaving }
         }
+        .alert("Te déconnecter\u{00A0}?", isPresented: $goodbye) {
+            Button("Me déconnecter") { leavingNow = true; Task { await router.signOut(); leavingNow = false } }
+            Button("Annuler", role: .cancel) {}
+        } message: { Text("Ton passeport reste en sécurité. Tu le retrouves en te reconnectant.") }
         .task(id: phase) { if phase == .active { await readPhone() } } // au retour de Réglages d'iOS aussi
     }
 
     private var phone: some View {
-        MeGroup(title: "Cet iPhone", note: "Se change dans Réglages d’iOS.") {
+        MeGroup(title: "Cet iPhone") {
+            MeLink(title: "Rappels et alertes", icon: "alarm", detail: "Week-end, pause café, bons, café tout près", to: .screen(.reminders))
             system("Position", place, icon: "location", UIApplication.openSettingsURLString)
             system("Notifications", notices, icon: "bell", UIApplication.openNotificationSettingsURLString)
         }
@@ -44,39 +51,58 @@ struct SettingsView: View {
         }
     }
 
-    private static func said(_ on: Bool) -> String { on ? "Activé" : "Désactivé" }
-    private func row(_ title: String, _ value: String?, _ anchor: String, detail: String? = nil) -> some View { MeLink(title: title, detail: detail, value: value, to: .site("/fr/profil/parametres/#" + anchor)) }
-
     @ViewBuilder private func account(_ r: Reglages) -> some View {
         MeGroup(title: "Profil") {
-            row("Pseudo", r.handle ?? "À choisir", "identite")
-            row("Nom public", r.publicName.flatMap { $0.isEmpty ? nil : $0 } ?? "Aucun", "identite")
+            MeLink(title: "Pseudo", value: r.handle ?? "À choisir", to: .screen(.identity))
+            MeLink(title: "Nom public", value: r.publicName.flatMap { $0.isEmpty ? nil : $0 } ?? "Aucun", to: .screen(.identity))
         }
         MeGroup(title: "Confidentialité") {
-            row("Profil public", Self.said(r.profilePublic), "public")
-            row("Apparaître au classement", Self.said(r.rankingOptIn), "classement")
-            row("Cacher mes passages à mes amis", Self.said(r.friendsHideVisits), "amis")
-            if !r.blocked.isEmpty { row("Membres bloqués", "\(r.blocked.count)", "bloques") }
+            rows([.profilePublic, .rankingOptIn, .friendsHideVisits], r)
+            if !r.blocked.isEmpty { MeLink(title: "Membres bloqués", value: "\(r.blocked.count)", to: .screen(.blocked)) }
         }
-        MeGroup(title: "Messages et suggestions") {
-            row("Rappels et alertes", nil, "prefs", detail: "Week-end, pause café, bons, café à deux pas")
-            row("Récap du mois par e-mail", Self.said(r.emailRecap), "recap")
-            row("Question après une visite", Self.said(r.visitQuestions), "questions")
-            row("Comme d’hab ?", Self.said(r.device.dhab), "comme-dhab")
-            row("Mes petites manies", Self.said(r.device.manies), "manies")
-            row("À deux pas", Self.said(r.device.pres), "a-deux-pas")
+        MeGroup(title: "E-mails et questions") {
+            rows([.emailRecap, .visitQuestions], r)
+            language(r)
         }
+        MeGroup(title: "Suggestions") {
+            rows([.dhab], r)
+            if r.device.dhab { habits(r.device.dhabSince) }
+            rows([.manies, .pres], r)
+        }
+    }
+    private func rows(_ list: [Reglage], _ r: Reglages) -> some View { ForEach(list) { ReglageRow(setting: $0, settings: r, model: model) } }
+
+    private static let languages = [("fr", "Français"), ("nl", "Nederlands"), ("en", "English"), ("es", "Español")]
+    private func language(_ r: Reglages) -> some View {
+        VStack(alignment: .leading, spacing: T.s2) {
+            Menu {
+                Picker("Langue préférée", selection: Binding(get: { r.lang }, set: { new in Haptic.choice(); Task { await model.change("lang", ["lang": new]) { $0.lang == new } } })) { ForEach(Self.languages, id: \.0) { Text($0.1).tag($0.0) } }
+            } label: { NavRow(title: "Langue préférée", detail: "Le guide est publié en français.", value: Self.languages.first { $0.0 == r.lang }?.1 ?? r.lang, busy: model.busy.contains("lang")) }
+                .disabled(model.busy.contains("lang"))
+            if let problem = model.refused["lang"] { Problem(text: problem) }
+        }
+    }
+
+    /// Les suggestions peuvent oublier les passages d'avant ; le passeport, lui, ne bouge pas.
+    private func habits(_ since: String?) -> some View {
+        VStack(alignment: .leading, spacing: T.s2) {
+            Text(since.flatMap { Heure.date(String($0.prefix(10))) }.map { "Seuls tes passages après le \(Heure.day($0, now: Clock.now())) comptent pour tes suggestions." } ?? "Tes habitudes ont changé\u{00A0}? Les suggestions peuvent oublier tes passages d’avant. Ton passeport ne bouge pas.")
+                .font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
+            Button(since == nil ? "Repartir de zéro" : "Annuler la remise à zéro") { Haptic.action(); Task { await model.change("since", ["since": since == nil ? "zero" : "tout"]) { ($0.device.dhabSince == nil) != (since == nil) } } }
+                .buttonStyle(SmallAct()).disabled(model.busy.contains("since"))
+            if let problem = model.refused["since"] { Problem(text: problem) }
+        }
+        .padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Hairline() }
     }
 
     /// Toujours là pour un membre, même quand le site tarde : partir ne doit pas dépendre d'une lecture.
     private var leaving: some View {
         MeGroup(title: "Compte") {
             Button { router.exportData() } label: { NavRow(title: "Exporter mes données", icon: "square.and.arrow.down", detail: "Un fichier avec tes visites, avis, favoris et woffees") }.buttonStyle(PressStyle())
-            MeLink(title: "Se déconnecter", icon: "rectangle.portrait.and.arrow.right", to: .site(Self.data))
-            MeLink(title: "Supprimer mon compte", icon: "trash", detail: "Efface ton passeport, tes visites, tes photos et tes woffees.", to: .site(Self.data))
+            Button { goodbye = true } label: { NavRow(title: "Se déconnecter", icon: "rectangle.portrait.and.arrow.right", busy: leavingNow) }.buttonStyle(PressStyle()).disabled(leavingNow)
+            MeLink(title: "Supprimer mon compte", icon: "trash", detail: "Efface ton passeport, tes visites, tes photos et tes woffees.", to: .screen(.erase))
         }
     }
-    private static let data = "/fr/profil/parametres/#donnees"
 }
 
 /// Aide et infos : sans compte, et sans rien lire du membre.

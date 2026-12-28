@@ -15,6 +15,10 @@ struct MeDestination: View {
         case .settings: SettingsView(model: model)
         case .toVisit: ToVisitView(model: model, store: store)
         case .help: HelpView()
+        case .identity: IdentityView(model: model)
+        case .blocked: BlockedView(model: model)
+        case .reminders: RemindersView(reminders: model.reminders)
+        case .erase: EraseView()
         }
     }
 }

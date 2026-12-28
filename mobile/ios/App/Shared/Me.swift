@@ -68,10 +68,11 @@ struct Releve: Decodable, Equatable {
 }
 
 struct Reglages: Decodable, Equatable {
-    struct Device: Decodable, Equatable { let dhab, manies, pres: Bool }
-    struct Blocked: Decodable, Equatable { let id: String }
+    struct Device: Decodable, Equatable { let dhab, manies, pres: Bool; let dhabSince: String? }
+    struct Blocked: Decodable, Equatable, Identifiable { let id, name, since: String }
     let handle: String?
     let publicName: String?
+    let lang: String
     let profilePublic, rankingOptIn, friendsHideVisits, emailRecap, visitQuestions: Bool
     let device: Device
     let blocked: [Blocked]

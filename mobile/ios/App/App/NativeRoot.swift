@@ -58,6 +58,9 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     private(set) lazy var passport = PassportModel(router: self)
     /// La Boutique et les bons (App/Shop/).
     private(set) lazy var shop = ShopModel(router: self)
+    /// Le compte (App/Account/) : la connexion en cours, et les rappels de cet iPhone.
+    private(set) lazy var login = LoginModel(router: self)
+    private(set) lazy var reminders = Reminders(router: self)
     @Published var woffees: Int?
     @Published var initial: String?
     @Published var wish: Wish?
@@ -75,6 +78,8 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// et à savoir où mène le signet. Aucun cookie n'est inspecté.
     @Published private var account = Account()
     var signedIn: Bool? { account.signedIn }
+    /// Le repère du compte ouvert ; « » : un invité ; nil : on ne sait pas.
+    var who: String? { account.signedIn == false ? "" : account.who }
     /// Tout ce que le site dit de la connexion passe par ici. `who` : un repère du compte, en mémoire seulement.
     func learned(signedIn: Bool?, who: String? = nil) {
         var next = account
@@ -131,8 +136,8 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// La feuille du tampon et le choix des cafés proches, présentés par la racine : ils s'ouvrent aussi depuis Explorer. Une seule feuille
     /// à la fois : passer du choix au tampon remplace l'une par l'autre, sans présenter pendant qu'une autre se ferme.
     enum Sheet: Identifiable {
-        case stamp(Cafe, Stamp.Day), nearby([(cafe: Cafe, meters: Double)]), choose, filters, exchange(String)
-        var id: String { switch self { case .stamp(let cafe, _): "tampon-\(cafe.id)"; case .nearby: "proches"; case .choose: "choix"; case .filters: "filtres"; case .exchange(let id): "echange-\(id)" } }
+        case stamp(Cafe, Stamp.Day), nearby([(cafe: Cafe, meters: Double)]), choose, filters, exchange(String), login(Int)
+        var id: String { switch self { case .stamp(let cafe, _): "tampon-\(cafe.id)"; case .nearby: "proches"; case .choose: "choix"; case .filters: "filtres"; case .exchange(let id): "echange-\(id)"; case .login(let turn): "connexion-\(turn)" } }
     }
     @Published var sheet: Sheet?
     /// Le tampon attend une lecture (position, passage du jour) : elle se voit. `stampAsk` : la demande en cours ; une nouvelle l'annule.
@@ -396,8 +401,8 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         return (status, out["body"] as? [String: Any] ?? [:], out["at"] as? String ?? "")
     }
 
-    /// Les seules routes d'écriture que l'app relaie ainsi (src/pages/api/likes.ts, favorites.ts, friends.ts, contributions/retirer.ts, shop/).
-    enum SiteAPI: String { case like = "/api/likes/", favorite = "/api/favorites/", friends = "/api/friends/", withdraw = "/api/contributions/retirer/", redeem = "/api/shop/redeem/", sticker = "/api/shop/sticker/", used = "/api/shop/used/" }
+    /// Les seules routes d'écriture que l'app relaie ainsi (src/pages/api/likes.ts, favorites.ts, friends.ts, contributions/retirer.ts, me/settings.ts, shop/).
+    enum SiteAPI: String { case like = "/api/likes/", favorite = "/api/favorites/", friends = "/api/friends/", withdraw = "/api/contributions/retirer/", settings = "/api/me/settings/", redeem = "/api/shop/redeem/", sticker = "/api/shop/sticker/", used = "/api/shop/used/" }
 
     func backToExplore() { if Self.isV3 { nav.open("/fr/explore/", native: { _ in true }); return }; detour = nil; cameFromWeb = false; path = []; webOver = false }
 
@@ -555,7 +560,7 @@ struct NativeRoot: View {
             switch sheet {
             case .stamp(let cafe, let day): StampSheet(cafe: cafe, before: day).environmentObject(router)
             case .nearby(let near): NearbySheet(near: near).environmentObject(router)
-            case .choose, .filters, .exchange: EmptyView() // V3 seulement
+            case .choose, .filters, .exchange, .login: EmptyView() // V3 seulement
             }
         }
         .environmentObject(router)
@@ -788,6 +793,8 @@ extension AppRouter {
             case "visiter": open(.toVisit)
             case "aide": open(.help)
             case "echange": sheet = arg.isEmpty ? nil : .exchange(arg)
+            case "compte": if let screen = MeScreen(rawValue: arg) { open(screen) }
+            case "connexion": openLogin(.sheet(next: nil), follow: false)
             case "stamp": Self.isV3 ? stampHere() : select(.stamp)
             case "query": filter.query = arg
             case "tags": filter.tags = Set(arg.split(separator: ",").map(String.init))

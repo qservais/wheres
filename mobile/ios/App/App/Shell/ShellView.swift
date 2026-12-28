@@ -40,6 +40,7 @@ struct ShellView: View {
                 case .choose: CafePicker(store: router.store)
                 case .filters: FilterSheet(store: router.store, filter: $router.filter)
                 case .exchange(let id): ExchangeSheet(id: id, model: router.shop)
+                case .login(let turn): LoginSheet(model: router.login, turn: turn)
                 }
             }
             .environmentObject(router)
@@ -58,7 +59,7 @@ struct ShellView: View {
             AppRouter.dropExport()
         }
         .onChange(of: phase) { now in // iOS 16 : la forme à un paramètre est la seule disponible
-            if now == .active { router.activeAt = Date(); router.passport.outdated() } else { router.keep(top: router.store.cafes.isEmpty ? nil : rows.note()) }
+            if now == .active { router.activeAt = Date(); router.passport.outdated(); router.reminders.keep() } else { router.keep(top: router.store.cafes.isEmpty ? nil : rows.note()) }
         }
         .onReceive(router.$nav) { _ in rows.note() } // avant que l'écran change : ensuite Accueil n'est plus dans la fenêtre
         .onReceive(router.store.$phase) { if $0 != .loading { LaunchIntro.shared.ready() } }

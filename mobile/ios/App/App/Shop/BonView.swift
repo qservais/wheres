@@ -14,7 +14,7 @@ struct BonView: View {
     var body: some View {
         ShopPage(title: "Mon bon", active: active, read: { await model.present(id) }) {
             if router.signedIn == false {
-                StateMessage(title: "Ton passeport t’attend", text: "Connecte-toi pour présenter ton bon.") { Button("Me connecter") { Haptic.action(); router.signIn(next: ShopScreen.bon(id).site) }.buttonStyle(ActStyle(main: true)) }.padding(.vertical, T.s4)
+                StateMessage(title: "Ton passeport t’attend", text: "Connecte-toi pour présenter ton bon.") { Button("Me connecter") { Haptic.action(); router.signIn() }.buttonStyle(ActStyle(main: true)) }.padding(.vertical, T.s4)
             } else if let open = model.bon, active {
                 TimelineView(.everyMinute) { tick in ticket(open, now: Clock.now(tick.date)) }
             } else {

@@ -185,6 +185,9 @@ jobs:
       - name: Moi et À visiter, logique
         run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Feed,Me}.swift ios/tests/me-test.swift -o "$RUNNER_TEMP/me" && "$RUNNER_TEMP/me"
 
+      - name: Compte natif, logique (connexion, réglages, suppression, rappels)
+        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext,Compte,Rappels}.swift ios/tests/compte-test.swift -o "$RUNNER_TEMP/compte" && "$RUNNER_TEMP/compte"
+
       - name: Passeport natif, logique
         run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Passport}.swift ios/tests/passport-test.swift -o "$RUNNER_TEMP/passeport" && "$RUNNER_TEMP/passeport"
 

@@ -50,7 +50,7 @@ struct FriendsView: View {
 
     @ViewBuilder private func add(_ all: Friends) -> some View {
         if all.handle == nil {
-            MeGroup(title: "Ajouter un ami") { MeLink(title: "Choisir mon pseudo", icon: "at", detail: "Tes amis te voient sous ton pseudo.", to: .site("/fr/profil/parametres/#identite")) }
+            MeGroup(title: "Ajouter un ami") { MeLink(title: "Choisir mon pseudo", icon: "at", detail: "Tes amis te voient sous ton pseudo.", to: .screen(.identity)) }
         } else {
             MeGroup(title: "Ajouter un ami") {
                 VStack(alignment: .leading, spacing: T.s3) {
