@@ -76,9 +76,38 @@ typealias UIImage = NSImage
         m.won(["un"])
         let none = await m.bring(["un"])
         precondition(none.isEmpty, "Passeport muet : rien d'inventé, il les révélera")
+        withExtendedLifetime((r, m)) {}
+
+        // La réponse les nomme déjà : on les dessine sans relire le Passeport, et il ne les rejoue pas quand il se relit.
+        (r, m) = make(.home)
+        r.answers[me] = [passport(["un", "deux"], unseen: ["un", "deux"])]
+        let body: [String: Any] = ["newBadges": ["deux", "un"], "stickers": [sticker("un", seen: false), sticker("deux", seen: false)]]
+        m.won(["deux", "un"], given: Passport.gains(body))
+        let named = await m.bring(["deux", "un"])
+        precondition(named.map(\.id) == ["deux", "un"] && r.count(me) == 0, "aucune relecture pour dessiner")
+        // Un seul a eu le temps d'être vu : l'autre reste au Passeport.
+        var seen1 = 0
+        await oneByOne(named, while: { seen1 < 1 }, pause: {}) { m.stuck($0.id); seen1 += 1 }
+        await settle(); precondition(r.count(seen) == 0 && m.reveal.queue.map(\.id) == ["un"], "feuille fermée : le reste n'est pas vu")
+        await m.refresh()
+        precondition(m.stickers.map(\.id) == ["deux"] && m.take()?.id == "un" && m.take() == nil, "chacun une seule fois")
+        withExtendedLifetime((r, m)) {}
+        // La feuille se ferme au milieu : sa tâche est annulée, rien d'autre n'est posé.
+        var laid: [Int] = []
+        let scene = Task { @MainActor in await oneByOne([1, 2, 3], while: { true }, pause: { try? await Task.sleep(nanoseconds: 5_000_000_000) }) { laid.append($0) } }
+        await settle(); scene.cancel(); await scene.value
+        precondition(laid == [1], "annulée : pas un de plus")
+        (r, m) = make(.home)
+
         let today = Date(timeIntervalSince1970: 1_798_450_000)
         m.keep(Stamp.Trace(Stamp.Day(["signedIn": true, "today": ["id": "01J", "confirmation": "declared"]]), now: today), "cafe")
         precondition(m.trace("cafe", now: today) != nil && m.trace("autre", now: today) == nil && m.trace("cafe", now: today.addingTimeInterval(86400)) == nil)
+        m.keep(nil, "cafe"); precondition(m.trace("cafe", now: today) != nil, "une visite d'hier n'efface pas celle d'aujourd'hui")
+        m.moved(visit: "autre", to: nil); m.moved(visit: "01J", to: Heure.key(today)); precondition(m.trace("cafe", now: today) != nil)
+        let mark = Stamp.Trace(Stamp.Day(["signedIn": true, "today": ["id": "01J", "confirmation": "declared"]]), now: today)
+        m.moved(visit: "01J", to: "2026-12-01"); precondition(m.trace("cafe", now: today) == nil, "redaté : il n'est plus d'aujourd'hui")
+        m.keep(mark, "cafe"); m.moved(visit: "01J", to: nil); precondition(m.trace("cafe", now: today) == nil, "supprimé : plus de trace")
+        m.keep(mark, "cafe")
         m.forget(); precondition(m.trace("cafe", now: today) == nil, "la trace part avec le membre")
         await settle()
         withExtendedLifetime((r, m)) {}

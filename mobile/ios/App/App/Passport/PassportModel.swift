@@ -12,7 +12,10 @@ final class PassportModel: ObservableObject {
     /// Ce que le site a dit d'aujourd'hui, par café : la trace du jour sur sa fiche. En mémoire, pour ce membre.
     @Published private var traces: [String: Stamp.Trace] = [:]
     func trace(_ cafe: String, now: Date) -> Stamp.Trace? { traces[cafe].flatMap { $0.holds(now) ? $0 : nil } }
-    func keep(_ trace: Stamp.Trace?, _ cafe: String) { traces[cafe] = trace }
+    /// nil : la visite est d'un autre jour, elle ne dit rien d'aujourd'hui.
+    func keep(_ trace: Stamp.Trace?, _ cafe: String) { if let trace { traces[cafe] = trace } }
+    /// Ce passage est supprimé (nil), ou porte maintenant cette date : sa trace part s'il n'est plus de ce jour-là.
+    func moved(visit id: String, to day: String?) { traces = traces.filter { $0.value.id != id || $0.value.day == day } }
     /// Un sticker est à l'écran (RevealLayer).
     @Published var revealing = false
     private var claim = Claim()
@@ -129,15 +132,16 @@ final class PassportModel: ObservableObject {
 
     // MARK: Révélation
 
-    func won(_ ids: [String]) { reveal.expect(ids) }
-    /// Ceux qu'un tampon vient de donner, avec leur nom et leur image. Sa réponse n'a que leurs identifiants : le Passeport relu fait le reste.
+    /// `given` : la réponse les nomme et les dessine déjà (Passport.gains).
+    func won(_ ids: [String], given: [Passport.Sticker]? = nil) { reveal.expect(ids); reveal.add(given ?? []) }
+    /// Ceux qu'un tampon vient de donner, avec leur nom et leur image. Si sa réponse n'avait que leurs identifiants, le Passeport relu fait le reste.
     /// Vide : il n'a pas répondu ; ils attendent dans la collection.
     func bring(_ ids: [String]) async -> [Passport.Sticker] {
-        guard !ids.isEmpty else { return [] }
+        let known = { ids.compactMap { id in self.reveal.queue.first { $0.id == id } } }
+        guard known().count < ids.count else { return known() }
         let mine = life
         await refresh()
-        guard mine == life else { return [] }
-        return ids.compactMap { id in reveal.queue.first { $0.id == id } }
+        return mine == life ? known() : []
     }
     /// Collé sur la feuille du tampon.
     func stuck(_ id: String) { reveal.take(id); revealed() }

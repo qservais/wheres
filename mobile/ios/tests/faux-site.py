@@ -26,6 +26,12 @@ from faux_boutique import Boutique  # noqa: E402
 HERE = pathlib.Path(__file__).parent
 seen = {}  # (cafeId, jour) -> {"c": confirmation, "at": heure du premier tampon confirmé}
 won_back = set()
+def gains(ids):
+    """Comme newStickersView (src/domain/me.ts) : les mêmes que newBadges, nommés et dessinés. Un inconnu du Passeport n'a pas de dessin."""
+    known = {x["id"]: x for x in faux_passeport.STICKERS}
+    return [{**known.get(i, {"id": i, "name": "Rebonjour !", "description": "Revenu le même jour.", "family": "habitudes", "art": None}), "seen": False} for i in ids]
+
+
 boutique = Boutique(faux_passeport.state)  # un seul solde
 toggled = set()
 
@@ -349,7 +355,7 @@ class Site(BaseHTTPRequestHandler):
             return
         self.reply(200, {
             "visit": {"id": "01DEMOVISITE", "cafeId": cafe, "visitedOn": day, "confirmation": v["c"], "confirmedAt": v["at"]},
-            "back": back, "newBadges": badges, "woffees": total, "confirmed": confirmed, "secrets": 0,
+            "back": back, "newBadges": badges, **({} if s == "ancien" else {"stickers": gains(badges)}), "woffees": total, "confirmed": confirmed, "secrets": 0,
             "ticket": {"status": status, "from": now - 400, "to": now, "lines": lines, "total": total, "back": sticker,
                        "context": [] if was or sticker else ["Ton 1er café à Liège, nouvelle ville au passeport." if s == "neuf" else "Ton 13e café à Liège."], "week": [], "quest": None, "next": None, "review": 20,
                        "visitsHere": sum(1 for c, _ in seen if c == cafe), "visit": {"id": "01DEMOVISITE", "drink": None}},
