@@ -14,6 +14,7 @@ import { badgeArtSrc, ownedSticker, partnerStickerOf, stickerPng, stickerSrc } f
 import { evaluateBadges, type BadgeInfo } from './badges';
 import { albumStatus, DRINKS, journalCafes, journalChoices, journalCount, journalPage, listFavorites, loadToVisit, type Drink, type JournalFilters } from './collection';
 import { contributionLine, decisionMessage, myContributions } from './contributions';
+import { passportDocument } from './document';
 import { FRIEND_SEES, friendBoard, listFriends, pendingRequests } from './friends';
 import { waitingCount } from './gestion';
 import { loadJournal, monthStory, shareText } from './manies';
@@ -180,6 +181,20 @@ export async function monthView(db: Db, me: SessionUser, { asked, off, now }: { 
     figures: s.figures.map(([value, unit]) => ({ value, unit })), lines: s.lines.map((l) => ({ id: l.id, title: l.t, name: l.v, note: l.d })),
     shareText: s.m.passages ? shareText(s.m) : null,
   };
+}
+
+/** Couverture et feuillet d'identité. */
+export async function documentView(db: Db, me: SessionUser) {
+  const [pp, pub] = await Promise.all([loadPassport(db, me.id), db.select({ handle: users.handle }).from(users).where(eq(users.id, me.id)).get()]);
+  const d = passportDocument(me, pp.history);
+  return { handle: pub?.handle ?? null, given: d.given || null, surname: d.surname || null, signature: d.holder, city: d.homeCity ?? null, memberNo: d.memberNo, stickers: pp.ownedCount, image: me.image ?? null, since: civilDay(new Date(me.createdAt)), mrz: d.mrz };
+}
+
+/** Des stickers qui viennent d'être attribués, nommés et dessinés pour l'annonce. */
+export async function newStickersView(db: Db, userId: string, ids: string[]): Promise<StickerView[]> {
+  if (!ids.length) return [];
+  const { info } = await evaluateBadges(db, userId, new Date(), { award: false });
+  return ids.filter((id) => info[id]).map((id) => badgeView(id, info));
 }
 
 /** Attribue ce qui est déjà mérité, exactement comme le passeport du site à son ouverture (`loadPassport`, `award`). Rejouée, elle ne donne ni n'annonce rien de plus. */

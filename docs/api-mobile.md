@@ -173,6 +173,7 @@ Deux écritures communes au site ont lieu avant la route, dans `src/middleware.t
 | `GET /api/me/friends/` | Mes amis | 0, 5 |
 | `GET /api/me/contributions/` | Mes contributions | 0, 1 |
 | `GET /api/me/settings/` | Mes réglages | 0, 2 |
+| `GET /api/me/document/` | Mon document : couverture et feuillet d'identité | 0, 12 |
 
 S'y ajoute la lecture de la session, commune à toutes les routes. Le détail public d'un café (`/api/cafes/{ville}/{café}.json`) en fait 14. `/api/me/bons/` sans `cafeId` : 400.
 
@@ -282,6 +283,14 @@ Au-delà de 20 appels par minute : 429, avec `Retry-After: 60`, et rien n'est at
 - Amis : `cafes` vaut `null` et `last` est vide quand l'un des deux cache ses passages. Une demande envoyée ne dit jamais si le pseudo existe : l'app ne l'invente pas. `board` est vide sans ami.
 - Réglages : `device` vient de cookies propres à la webview. Les rappels et alertes de l'iPhone ne sont pas ici, ils vivent sur l'appareil.
 
+### Document, passage, souvenirs
+
+`GET /api/me/document/` : `{ "signedIn": true, "handle": null, "given": "Ada", "surname": "Lovelace", "signature": "Ada Lovelace", "city": "Liège", "memberNo": "1234 5678", "stickers": 3, "image": null, "since": "2026-12-20", "mrz": ["P<WOFFEE<LOVELACE<<ADA<…", "12345678<…"] }`. `mrz` : deux lignes de 44 signes, décoratives. Un nom ou une ville inconnus valent `null`.
+
+- **Remplir mon passeport** : pas de lecture à part. Les cafés viennent de `/api/cafes.json?city=`, ceux déjà faits de `cafes` dans `GET /api/me/journal/`. 60 cafés au plus par envoi ; `visitedOn` vaut un jour, un mois (AAAA-MM), ou rien.
+- **Passeport d'une autre ville** : `cities` du Passeport, puis `GET /api/me/journal/?ville=`.
+- **Corriger un passage** : note et photo se remplacent, elles ne s'effacent pas (un champ vide ne change rien), comme sur le site. Seule la suppression du passage les enlève.
+
 ## Carte
 
 `/api/cafes.json` suffit pour les points, les filtres, l'état d'ouverture, la photo et la distance (calculée sur l'appareil). Il n'y manque que ce qui dépend du membre : « déjà visité » vient de `cafes` dans `GET /api/me/journal/`. Le point important d'une photo recadrée (`focal`) n'est pas exposé : l'app centre l'image.
@@ -301,11 +310,11 @@ L'app se sert des routes du site, avec sa session, en formulaire. `Accept: appli
 | Se déconnecter | `POST /api/auth/sign-out` | corps JSON `{}`, en-tête `Origin` (voir « Connexion ») | `{ success }`, cookies effacés |
 | Exporter mes données | `GET /api/account/export/` | | un fichier JSON |
 | Supprimer mon compte | `POST /api/account/delete/` | connexion de moins de 24 h | `{ deleted }`, ou 403 `{ error: "confirmer", message }` : se reconnecter, puis redemander |
-| Date d'un passage | `POST /api/visits/{id}/date/` | `visitedOn` | non : 303, `erreur=date` si refusée |
+| Date d'un passage | `POST /api/visits/{id}/date/` | `visitedOn` (AAAA-MM-JJ) | `{ visitedOn }`, ou 422 `{ error: "date", message }` : futur, doublon, ou passage confirmé sur place |
 | Boisson d'un passage | `POST /api/visits/{id}/drink/` | `drink` (vide efface) | `{ drink }` |
 | Note et photo d'un passage | `POST /api/visits/{id}/note/` | `note?`, `photo?` | `{ ok }` |
 | Supprimer un passage | `POST /api/visits/{id}/delete/` | | `{ balance }` |
-| Souvenirs | `POST /api/visits/past/` | JSON `{ items: [{ cafeId, visitedOn? }] }` | `{ added, woffees, newBadges, completedCities }` |
+| Souvenirs | `POST /api/visits/past/` | JSON `{ items: [{ cafeId, visitedOn? }] }` | `{ added, woffees, newBadges, stickers, completedCities }` : `stickers` nomme et dessine `newBadges`, comme `POST /api/me/stickers/` |
 | Échanger une offre | `POST /api/shop/redeem/` | `offerId`, `key` (ULID tiré par l'app : la même clé ne débite qu'une fois) | `{ id, code, balance, sticker }` ou `{ error }` |
 | Échanger un sticker | `POST /api/shop/sticker/` | `stickerId` | `{ stickerId, price, balance }` ou `{ error }` |
 | Bon à code comptoir utilisé | `POST /api/shop/used/` | `bon` | `{ id, usedAt }` ou `{ error }` |
