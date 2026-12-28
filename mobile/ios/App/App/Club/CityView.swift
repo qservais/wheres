@@ -117,6 +117,7 @@ struct ThemeView: View {
             }
         }
         .onChange(of: router.signedIn) { if $0 != true { seen = nil } }
+        .onReceive(router.passport.$life.dropFirst()) { _ in seen = nil; Task { await visited() } } // un autre membre, sans passer par invité
     }
     private func read() async {
         async let mine: Void = visited()
@@ -125,8 +126,7 @@ struct ThemeView: View {
     }
     private func visited() async {
         guard router.signedIn == true, await router.siteBack() else { return }
-        let life = router.passport.life
-        if let ids = await router.visitedCafes(), life == router.passport.life { seen = ids }
+        if let ids = await router.visitedCafes() { seen = ids }
     }
 }
 

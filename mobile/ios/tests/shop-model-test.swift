@@ -14,6 +14,7 @@ enum Haptic { static func action() {}; static func success() {} }
     var reads: [String: [(status: Int, body: [String: Any])?]] = [:]
     var writes: [(status: Int, body: [String: Any])?] = []
     var sent: [[String: String]] = [], authors: [String?] = []
+    var onWrite: () -> Void = {}
     var onLearned: (Bool?) -> Void = { _ in }
     func read(_ path: String) async -> (status: Int, body: [String: Any])? {
         await Task.yield()
@@ -22,7 +23,7 @@ enum Haptic { static func action() {}; static func success() {} }
         return a
     }
     func write(_ api: SiteAPI, by author: String?, _ form: [String: String]) async -> (status: Int, body: [String: Any])? {
-        authors.append(author); sent.append(form); await Task.yield()
+        authors.append(author); sent.append(form); await Task.yield(); onWrite()
         guard let a = writes.isEmpty ? nil : writes.removeFirst() else { return nil }
         return a.status == 200 ? (200, a.body.merging(["id": form["key"] ?? form["bon"] ?? ""]) { x, _ in x }) : a
     }
@@ -77,6 +78,52 @@ enum Haptic { static func action() {}; static func success() {} }
         await m.reopen("O")
         precondition(r.sheet == nil && r.path == [.shop(.bons)], "le doute tient même quand la relecture dit invité")
 
+        // Reconnecté par Moi, la feuille s'ouvre à la main : la confirmation n'envoie rien, Mes bons d'abord. Vus, l'échange redevient ordinaire.
+        for who in ["MEMBRE-A", nil] {
+            (r, m, item) = await make()
+            r.sheet = .exchange("O"); r.writes = [nil]; r.reads[shopPath] = [(503, [:])]
+            _ = await m.exchange(item)
+            r.sheet = nil; m.forget(); r.who = who; r.reads[shopPath] = [shop(["BON"])]; await m.follow()
+            r.sheet = .exchange("O"); r.writes = [(200, [:])]
+            out = await m.exchange(item)
+            precondition(out == nil && r.sent.count == 1 && r.sheet == nil && r.path == [.shop(.bons)] && m.unsure && m.busy == nil, "pas de clé neuve sur un débit incertain")
+            r.sheet = .exchange("O"); out = await m.exchange(item)
+            precondition(r.sent.count == 2 && r.sent[1]["key"] != r.sent[0]["key"])
+        }
+
+        // A puis B perdent leur réponse sur la même offre : chacun garde son doute.
+        (r, m, item) = await make()
+        r.reads[shopPath] = [(503, [:])]
+        for who in ["MEMBRE-A", "MEMBRE-B"] { r.who = who; r.writes = [nil]; _ = await m.exchange(item); m.forget() }
+        for who in ["MEMBRE-A", "MEMBRE-B"] {
+            r.who = who; r.nav.path = []; m.unsure = false
+            out = await m.exchange(item); precondition(out == nil && r.sent.count == 2 && m.unsure, "le doute de \(who) tient")
+            m.forget()
+        }
+
+        // La session tombe pendant l'envoi : fait ou sans réponse, le doute reste ; refusé, rien n'a été débité.
+        for (reply, doubt) in [((200, [:]), true), (nil, true), ((422, [:]), false), ((401, [:]), false)] as [((Int, [String: Any])?, Bool)] {
+            (r, m, item) = await make()
+            r.writes = [reply.map { (status: $0.0, body: $0.1) }]; r.onWrite = { [m] in m.forget() }
+            out = await m.exchange(item); precondition(out == nil)
+            r.onWrite = {}; r.writes = [(200, [:])]; r.reads[shopPath] = [shop()]
+            out = await m.exchange(item)
+            precondition(doubt ? out == nil && r.sent.count == 1 && m.unsure : out?.outcome == .done && r.sent.count == 2, "\(reply?.0 ?? 0)")
+        }
+
+        // Tranché, plus de doute : le même café s'échange encore, avec une autre clé.
+        (r, m, item) = await make()
+        r.writes = [(200, [:]), (200, [:])]
+        for n in 1...2 { out = await m.exchange(item); precondition(out?.outcome == .done && r.sent.count == n) }
+        precondition(r.sent[0]["key"] != r.sent[1]["key"])
+
+        // Un refus ne lève pas le doute d'un premier envoi avec la même clé, quand la session tombe avec lui.
+        (r, m, item) = await make()
+        r.reads[shopPath] = [(503, [:])]; r.writes = [nil]; _ = await m.exchange(item)
+        r.writes = [(422, [:])]; r.onWrite = { [m] in m.forget() }; _ = await m.exchange(item)
+        r.onWrite = {}; out = await m.exchange(item)
+        precondition(out == nil && r.sent.count == 2 && m.unsure)
+
         // Session expirée sans débit incertain : la feuille se rouvre.
         (r, m, item) = await make()
         r.sheet = .exchange("O"); r.writes = [(401, [:])]
@@ -95,6 +142,9 @@ enum Haptic { static func action() {}; static func success() {} }
         precondition(r.sheet?.id == "echange-O" && !m.unsure, "le doute du précédent ne le regarde pas")
         r.writes = [(200, [:])]; _ = await m.exchange(item)
         precondition(r.sent.last!["key"] != r.sent[0]["key"], "jamais la clé d'un autre")
+        r.who = "MEMBRE-A"; m.forget(); let before = r.sent.count
+        out = await m.exchange(item)
+        precondition(out == nil && r.sent.count == before && m.unsure, "l'échange d'un autre n'efface pas le doute du premier")
 
         // Du bon A au bon B : l'écran de A se ferme après l'arrivée de B, et ne ferme que le sien.
         (r, m, item) = await make()

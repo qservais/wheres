@@ -140,6 +140,7 @@ struct Intentions {
         keys[offer] = new
         return new
     }
+    func holds(_ offer: String) -> Bool { keys[offer] != nil }
     mutating func settled(_ offer: String) { keys[offer] = nil }
 
     static func ulid(_ now: Date) -> String {

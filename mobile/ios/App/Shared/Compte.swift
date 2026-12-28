@@ -58,7 +58,7 @@ enum CodeMail {
         return s.count <= 254 && s.range(of: #"^[^\s@]+@[^\s@]+\.[^\s@]+$"#, options: .regularExpression) != nil ? s : nil
     }
     /// Entre deux codes : ce que dit le serveur s'il refuse (429), sinon une demi-minute, le temps que l'e-mail arrive. Le site n'en envoie
-    /// que cinq par heure à la même adresse, sans le dire au-delà : autant ne pas les brûler.
+    /// que cinq par heure à la même adresse, puis refuse et dit combien attendre (`TOO_MANY_MAILS`) : autant ne pas les brûler.
     static func pause(retryAfter: Double?) -> Double { max(1, min(retryAfter ?? 30, 3600)) }
 }
 
@@ -88,6 +88,11 @@ enum LoginAsk: Equatable {
         case .google: return "La connexion avec Google n’a pas abouti. Réessaie, ou reçois un code par e-mail."
         case .link: return "Ce lien a refroidi ou a déjà servi. Reçois un code à taper à la place."
         }
+    }
+    /// Cette adresse a reçu tous ses e-mails de l'heure (`TOO_MANY_MAILS`). La phrase du site, refaite ici avec ce qu'il reste vraiment à attendre.
+    static func full(wait: Double) -> String {
+        let m = max(1, Int((wait / 60).rounded(.up)))
+        return "Trop de demandes pour cette adresse. Réessaie dans \(m)\u{00A0}minute\(m > 1 ? "s" : ""). Le dernier code reçu marche encore, pendant ses 10\u{00A0}minutes."
     }
     static let badEmail = "Cette adresse e-mail a l’air bancale. Vérifie-la\u{00A0}?"
 }

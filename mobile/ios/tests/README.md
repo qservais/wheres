@@ -61,6 +61,14 @@ swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Pa
 
 Attendu : `compte : ok`. Panne jamais prise pour une déconnexion ni pour une suppression, collage du code, adresses de retour limitées au site, connexion récente, dates des rappels.
 
+Le routeur :
+
+```sh
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Compte,Rappels}.swift ios/App/App/Shell/Router+Shell.swift ios/tests/routeur-test.swift -o /tmp/routeur && /tmp/routeur
+```
+
+Attendu : `routeur : ok`. Le vrai `Router+Shell.swift` avec un faux routeur : un lien touché dans un texte mène à l'onglet, à la fiche ou à la page qu'il nomme, le retour rend le texte, et les cafés visités ne vont qu'au membre qui les a demandés.
+
 Le Passeport natif :
 
 ```sh
@@ -145,7 +153,7 @@ Chaque écriture dit pour quel membre elle part : `AppRouter.post(…, by:)` pos
 
 `wc.apple.session` garde l'heure de la session ouverte avec Apple, sans jeton ni membre : un accès Apple retiré ne ferme que celle-là. Limite : une session Apple ouverte avant ce repère n'en a pas, et ne se ferme donc pas ; elle finit à son échéance ou à la déconnexion.
 
-Avec le faux site : `invite` (Tamponner ou le signet sur une fiche, se connecter avec un code quelconque, l'action reprend ; `000000` code faux, `111111` périmé, `222222` trop d'essais), `limite` (429, compte à rebours de 40 s), `vieux` (la suppression demande de se reconnecter), `muet` (réponse perdue : l'état relu décide), `panne` (rien ne change, personne n'est déconnecté) ; pseudo `pris` : refusé ; `apple` (le membre se connecte avec Apple : étapes après la suppression ; pilote `retireapple`, avec `-WCAppleRetire YES`, la session se ferme ; sans, rien ne bouge). Pilote : `connexion`, `compte:identite`, `compte:bloques`, `compte:rappels`, `compte:supprimer`. Apple, Google et le cookie lui-même ne se prouvent que contre le vrai site.
+Avec le faux site : `invite` (Tamponner ou le signet sur une fiche, se connecter avec un code quelconque, l'action reprend ; `000000` code faux, `111111` périmé, `222222` trop d'essais), `limite` (429 par IP, compte à rebours de 40 s), l'adresse `plein@example.test`, ou toute autre après cinq demandes (429 `TOO_MANY_MAILS` : elle seule attend, en minutes, et son dernier code se tape encore), `vieux` (la suppression demande de se reconnecter), `muet` (réponse perdue : l'état relu décide), `panne` (rien ne change, personne n'est déconnecté) ; pseudo `pris` : refusé ; `apple` (le membre se connecte avec Apple : étapes après la suppression ; pilote `retireapple`, avec `-WCAppleRetire YES`, la session se ferme ; sans, rien ne bouge). Pilote : `connexion`, `compte:identite`, `compte:bloques`, `compte:rappels`, `compte:supprimer`. Apple, Google et le cookie lui-même ne se prouvent que contre le vrai site.
 
 ### Boutique et bons : les adresses
 

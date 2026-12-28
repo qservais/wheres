@@ -142,8 +142,10 @@ struct StampSheet: View {
         say("Enregistrement de ta visite…")
         let on = before.confirmed == true ? opened : Stamp.visitedOn(chosen: day, openedOn: opened) // un retour ne vaut que pour le jour du premier tampon
         sentOn = Heure.key(Date())
+        let life = router.passport.life
         let sent = await router.sendVisit(by: who, Stamp.fields(cafeId: cafe.id, next: cafe.url.path + "/", mode: mode, visitedOn: on, position: position))
         if case .answer(status: 200, body: let body) = sent, let got = Stamp.Ticket(body) {
+            guard life == router.passport.life else { return flow.finished() } // le membre a changé, la feuille est fermée : ni rond ni sticker chez l'autre
             if before.confirmed == true, !got.back { flow.failed(); return say(Stamp.Back.failed) } // trop loin, ou trop tôt pour le serveur : rien n'a bougé
             flow.finished()
             Perf.mark("stamp-ticket")
@@ -185,12 +187,12 @@ struct StampSheet: View {
         Task { _ = await router.siteBack(tries: 40); await reread(otherDate: false) } // la page repart peut-être : muet, « Vérifier » semblait ne rien faire
     }
     private func reread(otherDate: Bool) async {
-        let day = otherDate ? nil : await router.visitDay(cafeId: cafe.id)
+        let life = router.passport.life, day = otherDate ? nil : await router.visitDay(cafeId: cafe.id)
         let later = Heure.key(Date()) != sentOn
         if AppRouter.isV3, !otherDate, !later, day?.signedIn == false { flow.failed(); dismiss(); return router.signIn(for: cafe, stamp: true) } // au retour, la feuille se rouvre sur ce que le site sait
         let found = Stamp.afterLost(day: day, otherDate: otherDate, dayChanged: later)
         flow.checked(found)
-        if case .recorded = found { router.store.visited([cafe.id]); router.webStale = true }
+        if case .recorded = found, life == router.passport.life { router.store.visited([cafe.id]); router.webStale = true }
         switch found {
         case .site: lostOtherDay = otherDate || later; say(lostOtherDay ? Stamp.Failure.otherDay : Stamp.Failure.unknown)
         case .retry: say(Stamp.Failure.nothing)

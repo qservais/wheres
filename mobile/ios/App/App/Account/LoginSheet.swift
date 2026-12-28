@@ -86,6 +86,7 @@ struct LoginSheet: View {
             }
             Button { typing = false; model.sendCode() } label: { waiting("Recevoir un code", .code) }
                 .buttonStyle(ActStyle(main: true)).disabled(model.email.isEmpty)
+            if model.full { Button("Taper le dernier code reçu") { typing = false; model.useLastCode() }.buttonStyle(SmallAct()).disabled(model.doing != nil) }
             legal
         }
     }
@@ -102,7 +103,7 @@ struct LoginSheet: View {
 
     @ViewBuilder private func code(_ to: String) -> some View {
         title("Tape ton code")
-        text("Un code à 6 chiffres part vers \(to). Il est valable 10 minutes et ne sert qu’une fois.")
+        text((model.full ? "Tape le dernier code reçu à \(to)." : "Un code à 6 chiffres part vers \(to).") + " Il est valable 10 minutes et ne sert qu’une fois.")
         if let error = model.error { Problem(text: error) }
         if let notice = model.notice { Label(notice, systemImage: "checkmark").font(.subheadline.bold()).foregroundStyle(T.cobalt) }
         Field(label: "Code à 6 chiffres", focused: coding) {
