@@ -1,4 +1,6 @@
+#if canImport(Capacitor) // absent du test en ligne de commande (mobile/ios/tests/depart-test.swift)
 import Capacitor
+#endif
 import CoreLocation
 @preconcurrency import UserNotifications
 import WidgetKit
@@ -65,6 +67,20 @@ final class NearbyPlugin: CAPPlugin, CAPBridgedPlugin {
         Task { @MainActor in await Self.disarm(); call.resolve() }
     }
     @MainActor static func disarm() async { generation += 1; await clear() }
+
+    /// Le membre est parti : zones et notifications affichées s'en vont dans la foulée, sans rien attendre. Les deux mémoires de l'appareil les nomment
+    /// toutes ; le balai qui suit rattrape une notification affichée depuis plus d'une semaine.
+    @MainActor static func forget() {
+        generation += 1
+        let center = UNUserNotificationCenter.current(), ids = Set(armed).union(rang.keys).map { prefix + $0 }
+        armed = [] // elles n'ont pas sonné : on les retire
+        center.removePendingNotificationRequests(withIdentifiers: ids)
+        center.removeDeliveredNotifications(withIdentifiers: ids)
+        center.getDeliveredNotifications { shown in
+            let old = shown.map(\.request.identifier).filter { $0.hasPrefix(prefix) && !ids.contains($0) }
+            if !old.isEmpty { center.removeDeliveredNotifications(withIdentifiers: old) }
+        }
+    }
 
     /// → { on }. Pose la question du système si elle ne l'a jamais été ; le widget, qui partage l'accord, se remplit dans la foulée.
     @objc func askLocation(_ call: CAPPluginCall) {

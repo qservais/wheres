@@ -52,7 +52,10 @@ La connexion, les réglages, la suppression et les rappels :
 
 ```sh
 swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext,Compte,Rappels}.swift ios/tests/compte-test.swift -o /tmp/compte && /tmp/compte
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Compte,Rappels}.swift ios/App/App/Account/{LoginModel,Reminders}.swift ios/App/App/NearbyPlugin.swift ios/tests/depart-test.swift -o /tmp/depart && /tmp/depart
 ```
+
+`connexion et départ : ok` : les vrais `LoginModel`, `Reminders` et `NearbyPlugin` avec un faux routeur. Un lien reçu n'ouvre rien sans accord et n'exécute aucune intention ; un membre qui part emporte ses notifications, hors ligne aussi.
 
 Attendu : `compte : ok`. Panne jamais prise pour une déconnexion ni pour une suppression, collage du code, adresses de retour limitées au site, connexion récente, dates des rappels.
 
@@ -104,7 +107,7 @@ Une adresse nue de la première colonne ouvre l'écran natif. Avec un `?` ou une
 | Mes contributions (`/fr/profil/contributions/`), retrait compris | Proposer un café |
 | Mon portefeuille (`/fr/passport/portefeuille/`, `#woffees`, `#releve`) : solde, bons à utiliser, relevé | |
 | Réglages (`/fr/profil/parametres/`, ancres comprises) : interrupteurs, pseudo et nom, membres bloqués, rappels, export, déconnexion, suppression (`App/Account/`) | |
-| Connexion (`/fr/connexion/`, lien reçu par e-mail) : une feuille par-dessus l'écran affiché | |
+| Connexion (`/fr/connexion/`, lien reçu par e-mail, après accord) : une feuille par-dessus l'écran affiché | |
 | À visiter (`/fr/favorites/`) : retirer, annuler, fiche, Carte | |
 | Aide et infos, licences, version | Méthode, confidentialité, conditions, mentions légales |
 

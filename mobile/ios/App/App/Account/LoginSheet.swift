@@ -16,7 +16,7 @@ struct LoginSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: T.s4) {
-                    if let to = model.codeFor { code(to) } else { start }
+                    if let opened = model.opened { arrived(opened) } else if model.link != nil || model.doing == .link { question } else if let to = model.codeFor { code(to) } else { start }
                 }
                 .padding(.horizontal, T.s4).padding(.bottom, T.s6).frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -35,6 +35,25 @@ struct LoginSheet: View {
     private func title(_ text: String) -> some View { PosterText(text: text, font: .poster).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader) }
     private func text(_ text: String) -> some View { Text(text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
 
+    // MARK: Un lien reçu
+
+    @ViewBuilder private var question: some View {
+        title("Se connecter avec ce lien\u{00A0}?")
+        if router.signedIn != false { text(router.signedIn == true ? "Un compte est déjà ouvert sur cet iPhone. Celui du lien prendra sa place." : "Si un compte est ouvert sur cet iPhone, celui du lien prendra sa place.") }
+        text("Continue seulement si tu viens de demander ce lien toi-même.")
+        if let error = model.error { Problem(text: error) }
+        if model.doing == .link { wait("On ouvre ton lien…") } else {
+            Button("Me connecter") { model.acceptLink() }.buttonStyle(ActStyle(main: true)).padding(.top, T.s2)
+            Button("Ne pas l’ouvrir") { dismiss() }.buttonStyle(ActStyle())
+        }
+    }
+    @ViewBuilder private func arrived(_ email: String) -> some View {
+        title("Compte ouvert")
+        if email.isEmpty { text("Le site n’a pas dit quel compte ce lien a ouvert. Vérifie son adresse dans Réglages.") } else { text("Tu es connecté avec cette adresse\u{00A0}:"); Text(email).font(.title3.bold()).foregroundStyle(T.cobalt).textSelection(.enabled) }
+        Button("Continuer") { model.keepOpened() }.buttonStyle(ActStyle(main: true)).padding(.top, T.s2)
+        Button("Ce n’est pas mon compte") { model.refuseOpened() }.buttonStyle(ActStyle()).accessibilityHint("Le ferme sur cet iPhone")
+    }
+
     // MARK: Choisir comment
 
     @ViewBuilder private var start: some View {
@@ -46,7 +65,7 @@ struct LoginSheet: View {
             text("Ouvre ou crée ton passeport\u{00A0}: tamponne tes visites au comptoir, gagne des stickers et des woffees. Pas de mot de passe à retenir.")
         }
         if let error = model.error { Problem(text: error) }
-        if model.doing == .link { wait("On ouvre ton lien…") } else {
+        Group {
             VStack(spacing: T.s3) {
                 AppleButton { model.apple() }.frame(height: T.actionH).overlay { if model.doing == .apple { busy(.white, on: .black) } }
                 Button { model.google() } label: {

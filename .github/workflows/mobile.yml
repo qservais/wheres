@@ -188,6 +188,9 @@ jobs:
       - name: Compte natif, logique (connexion, réglages, suppression, rappels)
         run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext,Compte,Rappels}.swift ios/tests/compte-test.swift -o "$RUNNER_TEMP/compte" && "$RUNNER_TEMP/compte"
 
+      - name: Compte natif, connexion et départ d'un membre avec un faux routeur
+        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Compte,Rappels}.swift ios/App/App/Account/{LoginModel,Reminders}.swift ios/App/App/NearbyPlugin.swift ios/tests/depart-test.swift -o "$RUNNER_TEMP/depart" && "$RUNNER_TEMP/depart"
+
       - name: Passeport natif, logique
         run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Passport}.swift ios/tests/passport-test.swift -o "$RUNNER_TEMP/passeport" && "$RUNNER_TEMP/passeport"
 

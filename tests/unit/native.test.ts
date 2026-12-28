@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COFFEE_LINES } from '../../src/lib/coffee-lines';
 import rappels from '../../mobile/ios/App/Shared/Rappels.swift?raw';
+import routeur from '../../mobile/ios/App/App/NativeRoot.swift?raw';
 import { WEEKEND_REMINDER, bonNotifications, bonsOn, setBons, dailyNotifications, dailyOn, setDaily, deepLinkPath, haptic, hapticFor, initNative, nearbyOn, nearbyProblem, setNearby, testNotification, setWeekendReminder, weekendReminderOn } from '../../src/scripts/native';
 
 // Faux Capacitor : chaque appel de plugin est noté « Plugin.méthode », avec son premier argument.
@@ -518,4 +519,8 @@ describe('collection donnée à l’iPhone', () => {
     await next('/fr/passport/');
     expect(saved).toHaveLength(1);
   });
+});
+
+it('le départ d’un membre emporte ses notifications (forgetMember, prouvé par mobile/ios/tests/depart-test.swift)', () => {
+  expect(routeur.match(/func forgetMember\(\) \{[\s\S]*?\n    \}/)?.[0]).toContain('reminders.forget()');
 });

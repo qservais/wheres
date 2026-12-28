@@ -78,7 +78,7 @@ enum LoginAsk: Equatable {
         case .code: return code == "INVALID_EMAIL" ? Self.badEmail : "L’envoi a échoué. Réessaie dans un instant."
         case .verify:
             switch code {
-            case "INVALID_OTP": return "Ce code ne passe pas. Vérifie les 6 chiffres, ou demande-en un nouveau."
+            case "INVALID_OTP": return "Ce code ne passe pas. Vérifie les 6 chiffres, ou demandes-en un nouveau."
             case "OTP_EXPIRED": return "Ce code a refroidi. Demandes-en un nouveau, il arrive en quelques secondes."
             case "TOO_MANY_ATTEMPTS": return "Trop d’essais avec ce code. Demandes-en un nouveau."
             default: return "La connexion a échoué. Réessaie dans un instant."
@@ -110,10 +110,11 @@ enum SettingReply: Equatable {
 
 /// La réponse à « Supprimer définitivement ». Un succès se dit, il ne se devine pas : une panne ou un 401 ne prouvent rien.
 enum DeleteReply: Equatable {
-    case deleted, confirm, unknown
+    case deleted, confirm, other, unknown
     init(status: Int?, body: [String: Any], at: String) {
         if status == 200, body["deleted"] as? Bool == true || at.contains("compte=supprime") { self = .deleted } // la seconde forme : le site d'avant la réponse JSON
         else if status == 403 && body["error"] as? String == "confirmer" || at.contains("erreur=confirmer") { self = .confirm }
+        else if status == 409, body["error"] as? String == "autre_compte" { self = .other }
         else { self = .unknown }
     }
     /// Sans réponse claire, qui le site reconnaît encore.

@@ -1,4 +1,4 @@
-import UIKit
+import SwiftUI
 import UserNotifications
 
 /// Les rappels de cet iPhone. Le choix du membre reste là où le site l'écrit déjà (le stockage local de la webview) : une seule vérité, et l'app
@@ -83,18 +83,23 @@ final class Reminders: ObservableObject {
             try await schedule(Rappel.daily(from: now, skipSaturday: saturday))
             try await flag(r.flag, Self.day(now))
         case .bons:
+            let life = life
             guard let answer = await router.relay("/api/shop/"), answer.status == 200 else { throw Failed(text: "Pas de réponse du site. Réessaie dans un instant.") }
-            guard router.who ?? "" == who else { return } // un autre compte est arrivé entre-temps : la prochaine mise à jour est la sienne
+            guard life == self.life, router.who ?? "" == who else { return } // un autre compte est arrivé entre-temps : la prochaine mise à jour est la sienne
             center.removePendingNotificationRequests(withIdentifiers: r.ids)
             try await schedule(Rappel.bons((answer.body["redemptions"] as? [[String: Any]] ?? []).compactMap(Rappel.Bon.init), now: now))
+            guard life == self.life else { return center.removePendingNotificationRequests(withIdentifiers: r.ids) } // parti pendant la programmation
             try await flag(r.flag, "\(ms) \(who)")
         case .nearby:
+            let life = life
             let me = await router.relay("/api/proximite.json").flatMap { $0.status == 200 ? try? JSONSerialization.data(withJSONObject: $0.body) : nil } // sans réponse : messages neutres
+            guard life == self.life else { return } // les mots préparés pour le membre d'avant ne se posent pas
             guard try await NearbyPlugin.arm(ask: ask, me: me) else {
                 guard ask else { return } // en silence, le choix reste : la surveillance reprend quand l'autorisation revient
                 try await flag(r.flag, nil)
                 throw Failed(text: "Impossible de l’activer. Dans Réglages, autorise les notifications et la position exacte de Where’s Coffee?, puis réessaie.")
             }
+            guard life == self.life else { return }
             try await flag(r.flag, ms)
             try await flag(Self.nearbyMe, who)
         }
@@ -120,6 +125,21 @@ final class Reminders: ObservableObject {
 
     // MARK: Tenir à jour
 
+    /// Le membre est parti : ses bons et ses cafés proches se taisent tout de suite, sans attendre la page ni le réseau. Les choix de l'iPhone restent,
+    /// et keep() reprogramme ce qui vaut encore. Les autres rappels ne disent rien du membre : ils ne bougent pas.
+    func forget() {
+        life += 1
+        dropped = [.bons, .nearby]
+        center.removePendingNotificationRequests(withIdentifiers: Rappel.bons.ids)
+        center.removeDeliveredNotifications(withIdentifiers: Rappel.bons.ids)
+        NearbyPlugin.forget()
+        keep()
+    }
+    /// Change à chaque départ : ce qui se préparait pour le membre d'avant s'arrête.
+    private var life = 0
+    /// Retirés au départ, pas encore reprogrammés : le même membre qui revient dans l'heure les retrouve.
+    private var dropped: Set<Rappel> = []
+
     /// Retour dans l'app, connexion, départ : les séries repartent d'aujourd'hui, et celles d'un autre compte s'en vont. Une panne : la prochaine fois.
     func keep() {
         Task {
@@ -128,16 +148,22 @@ final class Reminders: ObservableObject {
                 let now = Date().timeIntervalSince1970 * 1000
                 if let last = f[Rappel.daily.flag], last != Self.day(Date()) { try? await arm(.daily, ask: false) }
                 if let kept = f[Rappel.bons.flag]?.split(separator: " ", omittingEmptySubsequences: false) {
-                    let moved = router.who.map { $0 != (kept.count > 1 ? String(kept[1]) : "") } ?? false
+                    let moved = dropped.contains(.bons) || router.who.map { $0 != (kept.count > 1 ? String(kept[1]) : "") } ?? false
                     if moved { center.removePendingNotificationRequests(withIdentifiers: Rappel.bons.ids) }
-                    if moved || now - (Double(kept[0]) ?? 0) >= Self.hour { try? await arm(.bons, ask: false) }
+                    if moved || now - (Double(kept[0]) ?? 0) >= Self.hour { await again(.bons) }
                 }
                 if let last = f[Rappel.nearby.flag] {
-                    let moved = router.who.map { $0 != f[Self.nearbyMe] ?? "" } ?? false
-                    if moved || now - (Double(last) ?? 0) >= Self.hour { try? await arm(.nearby, ask: false) }
+                    let moved = dropped.contains(.nearby) || router.who.map { $0 != f[Self.nearbyMe] ?? "" } ?? false
+                    if moved { await NearbyPlugin.disarm() } // si l'armement échoue, rien de l'autre compte ne reste
+                    if moved || now - (Double(last) ?? 0) >= Self.hour { await again(.nearby) }
                 }
             }
         }
+    }
+
+    private func again(_ r: Rappel) async {
+        let life = life
+        do { try await arm(r, ask: false); if life == self.life { dropped.remove(r) } } catch {} // une panne : la prochaine fois
     }
 
     /// Une vraie notification dans dix secondes, le temps de verrouiller.

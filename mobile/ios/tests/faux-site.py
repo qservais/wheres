@@ -67,6 +67,8 @@ def account_act(path, body, s):
     if path == "/api/account/delete/":
         if s == "vieux" and not account["since"]:
             return 403, {"error": "confirmer", "message": "Reconnecte-toi pour confirmer."}
+        if json.loads(body or "{}").get("who", "01ESSAI0") != "01ESSAI0":
+            return 409, {"error": "autre_compte"}
         account["in"] = False
         return ("muet" if s == "muet" else 200), {"deleted": True}
     form, r = dict(urllib.parse.parse_qsl(body, keep_blank_values=True)), settings

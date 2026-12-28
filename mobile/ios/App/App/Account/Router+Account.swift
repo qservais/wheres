@@ -10,19 +10,26 @@ extension AppRouter {
     /// Un envoi JSON à une route du compte. De la réponse, seuls un code, une erreur et « supprimé » passent le pont : Better Auth y joint un jeton de
     /// session, qui reste dans la page. `follow` : un lien à ouvrir (GET), au lieu d'un envoi ; sa redirection n'est pas suivie
     /// (le passeport du site attribue des stickers à l'ouverture), le navigateur en garde quand même le cookie. nil : pas de réponse, l'envoi a pu aboutir.
-    func send(_ path: String, _ json: [String: Any] = [:], follow: Bool = false, within: Double = 15) async -> AccountAnswer? {
+    /// `only` : l'envoi ne part que si le site reconnaît encore ce compte (409 sinon), vérifié juste avant, dans la même page.
+    func send(_ path: String, _ json: [String: Any] = [:], follow: Bool = false, only: String = "", within: Double = 15) async -> AccountAnswer? {
         #if DEBUG
         if let base = Debug.stampBase { return await Self.sendTest(path, json, follow: follow, base: base) }
         #endif
         writes += 1
         defer { writes -= 1 }
         guard let out = await call("""
+        if (only) {
+          const s = await fetch('/api/auth/get-session', { cache: 'no-store', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+          const u = s.ok ? await s.json() : null;
+          if (!s.ok || !u || !u.user) return { status: s.ok ? 401 : 503, body: {}, at: '', retry: 0 };
+          if (u.user.id.slice(0, 8) !== only) return { status: 409, body: { error: 'autre_compte' }, at: '', retry: 0 };
+        }
         const r = await fetch(path, follow ? { cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(ms) }
           : { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(json), signal: AbortSignal.timeout(ms) });
         let j = {}; if (!follow) try { j = await r.json() || {}; } catch (e) {}
         const text = (v) => typeof v === 'string' ? v : '';
         return { status: r.status, body: { code: text(j.code), error: text(j.error), deleted: j.deleted === true }, at: r.url, retry: Number(r.headers.get('x-retry-after') || r.headers.get('retry-after')) || 0 };
-        """, arguments: ["path": path, "json": json, "follow": follow, "ms": within * 1000], within: within + 3), let status = out["status"] as? Int else { return nil }
+        """, arguments: ["path": path, "json": json, "follow": follow, "only": only, "ms": within * 1000], within: within + (only.isEmpty ? 3 : 11)), let status = out["status"] as? Int else { return nil }
         return AccountAnswer(status: status, body: out["body"] as? [String: Any] ?? [:], at: out["at"] as? String ?? "", retryAfter: (out["retry"] as? Double).flatMap { $0 > 0 ? $0 : nil })
     }
 
@@ -60,11 +67,14 @@ extension AppRouter {
         switch link {
         case .sheet(let next): wish = nil; login.open(next: follow ? next : nil)
         case .magic(let path, let next):
-            if case .login = sheet { return login.follow(path) } // il finit la connexion commencée dans cette feuille
-            login.open(next: next); login.follow(path)
+            var confirming: String?
+            if case .login = sheet { confirming = login.confirming }
+            login.open(next: next, confirming: confirming, link: path) // rien ne s'ouvre sans l'accord de la personne
         }
         presentLogin()
     }
+    /// L'adresse du compte ouvert, pour la dire à l'écran après un lien.
+    func accountEmail() async -> String? { (await relay("/api/me/settings/"))?.body["email"] as? String }
     /// Le site veut une connexion de moins d'un jour avant d'effacer un compte.
     func confirmLogin(of id: String) { login.open(next: nil, confirming: id); presentLogin() }
 
@@ -112,10 +122,11 @@ extension AppRouter {
         }
         guard now == id else { learned(signedIn: true, who: now); return .other }
         guard who.recent(at: Date()) else { return .confirm }
-        let r = await send("/api/account/delete/", within: 30)
+        let r = await send("/api/account/delete/", ["who": id], only: id, within: 30) // `who` : le site refuse aussi, une fois la vérification en ligne
         switch DeleteReply(status: r?.status, body: r?.body ?? [:], at: r?.at ?? "") {
         case .deleted: memberLeft(); return .done
         case .confirm: return .confirm
+        case .other: return .other
         case .unknown:
             let after = await whoIs(tries: 3)
             if after == .guest { memberLeft() }

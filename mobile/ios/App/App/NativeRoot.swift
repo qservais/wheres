@@ -118,7 +118,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     private func forgetMember() {
         woffees = nil; initial = nil; wish = nil
         members.values.forEach { $0.forget() }; mine.forget(); shop.forget()
-        if Self.isV3 { nav.dropOthersPages(); stage.forget(); map.visited = []; passport.forget(); emptyPocket() }
+        if Self.isV3 { nav.dropOthersPages(); stage.forget(); map.visited = []; passport.forget(); emptyPocket(); reminders.forget() }
         // Une page du site garde ses images sur le disque, photos du journal comprises. Ni cookies ni stockage local : une connexion qui vient de s'ouvrir tient.
         WKWebsiteDataStore.default().removeData(ofTypes: [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache], modifiedSince: .distantPast) { Perf.mark("cache-vide") }
     }

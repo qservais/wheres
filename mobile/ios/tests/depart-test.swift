@@ -1,0 +1,206 @@
+import CoreLocation
+import SwiftUI
+@preconcurrency import UserNotifications
+
+// Le vrai LoginModel, les vrais Reminders et le vrai NearbyPlugin avec un faux routeur et un faux centre de notifications, sur le Mac (README.md) :
+// un lien reçu n'ouvre rien tout seul, et le départ d'un membre fait taire ses notifications sans la page ni le réseau.
+
+// MARK: Ce que le Mac n'a pas
+
+enum UIAccessibility { enum Notification { case announcement }; static func post(notification: Notification, argument: Any?) {} }
+enum Haptic { static func choice() {}; static func success() {} }
+enum Perf { static func mark(_ s: String) {} }
+class CAPPlugin: NSObject {}
+protocol CAPBridgedPlugin {}
+let CAPPluginReturnPromise = "promise"
+struct CAPPluginMethod { init(name: String, returnType: String) {} }
+class CAPPluginCall: NSObject { func getBool(_ k: String) -> Bool? { nil }; func getString(_ k: String) -> String? { nil }; func resolve(_ v: [String: Any] = [:]) {}; func reject(_ m: String, _ c: String? = nil) {} }
+class UNLocationNotificationTrigger: UNNotificationTrigger, @unchecked Sendable { init(region: CLRegion, repeats: Bool) { super.init(coder: NSCoder())! }; required init?(coder: NSCoder) { nil } }
+@MainActor final class SystemSignIn {
+    struct Proof { let token, nonce: String; var firstName = "", lastName = "" }
+    var window: (() async throws -> Proof)?
+    static var last: SystemSignIn?
+    nonisolated init() { Task { @MainActor in SystemSignIn.last = self } }
+    func apple() async throws -> Proof { try await window!() }
+    func google(clientId: String) async throws -> Proof { throw CancellationError() }
+}
+
+/// Le centre d'iOS, en mémoire.
+final class UNUserNotificationCenter: @unchecked Sendable {
+    struct Settings { let authorizationStatus = UNAuthorizationStatus.denied; let lockScreenSetting = UNNotificationSetting.disabled }
+    struct Shown { let request: UNNotificationRequest }
+    static let shared = UNUserNotificationCenter()
+    static func current() -> UNUserNotificationCenter { shared }
+    var waiting: Set<String> = [], shown: Set<String> = []
+    private func request(_ id: String) -> UNNotificationRequest { UNNotificationRequest(identifier: id, content: UNMutableNotificationContent(), trigger: nil) }
+    func add(_ r: UNNotificationRequest) async throws { waiting.insert(r.identifier) }
+    func add(_ r: UNNotificationRequest, done: @escaping (Error?) -> Void) { waiting.insert(r.identifier); done(nil) }
+    func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool { true }
+    func notificationSettings() async -> Settings { Settings() }
+    func pendingNotificationRequests() async -> [UNNotificationRequest] { waiting.map(request) }
+    func removePendingNotificationRequests(withIdentifiers ids: [String]) { waiting.subtract(ids) }
+    func removeDeliveredNotifications(withIdentifiers ids: [String]) { shown.subtract(ids) }
+    func getDeliveredNotifications(_ done: @escaping ([Shown]) -> Void) { done(shown.map { Shown(request: request($0)) }) }
+}
+
+// MARK: Le faux routeur
+
+@MainActor final class AppRouter: ObservableObject {
+    struct AccountAnswer { let status: Int; var body: [String: Any] = [:]; var at = ""; var retryAfter: Double? }
+    enum Sheet { case login(Int) }
+    final class Stage { var renewed = 0; func renew() { renewed += 1 } }
+    final class Passport { func outdated() {} }
+    var nav = Nav(), sheet: Sheet?, wish: Wish?, said: [String] = [], routed: [URL] = [], resumed = 0
+    let stage = Stage(), passport = Passport()
+    lazy var login = LoginModel(router: self)
+    lazy var reminders = Reminders(router: self)
+    private var account = Account()
+    var who: String? { account.signedIn == false ? "" : account.who }
+    var signedIn: Bool? { account.signedIn }
+
+    /// La session du site, et ce que fait chaque envoi : la nouvelle session, et la réponse (nil : perdue).
+    var session = WhoIs.guest
+    var sent: [String] = []
+    var acts: [String: (WhoIs?, AccountAnswer?)] = [:]
+    /// La page du site : son stockage local. nil : pas de réseau.
+    var storage: [String: String]?
+    var bons: SiteAnswer?
+    var beforeBons: (() -> Void)?
+
+    func whoIs(tries: Int = 1) async -> WhoIs { await Task.yield(); return session }
+    func send(_ path: String, _ json: [String: Any] = [:], follow: Bool = false) async -> AccountAnswer? {
+        sent.append(path)
+        await Task.yield()
+        guard let (now, answer) = acts[path] else { return nil }
+        if let now { session = now }
+        return answer
+    }
+    /// Comme le vrai (NativeRoot) : la même règle (Account), et forgetMember qui vide l'intention et les rappels.
+    func learned(signedIn: Bool?, who: String? = nil) { if account.learn(signedIn: signedIn, who: who) { wish = nil; reminders.forget() } }
+    func siteBack(tries: Int = 1) async -> Bool { storage != nil }
+    func call(_ js: String, arguments: [String: Any]) async -> [String: Any]? {
+        guard storage != nil else { return nil }
+        if let key = arguments["key"] as? String { storage![key] = arguments["value"] as? String; return ["ok": true] }
+        return storage
+    }
+    func relay(_ path: String) async -> SiteAnswer? { beforeBons?(); return bons }
+    func accountEmail() async -> String? { "\(session.id ?? "")@example.test" }
+    func signOut() async { sent.append("sign-out") }
+    func reread() {}
+    func readMe() async {}
+    func say(_ text: String) { said.append(text) }
+    func shellRoute(_ url: URL, fromWeb: Bool) { routed.append(url) }
+    func signedInAgain() { resumed += 1 }
+}
+
+@main struct Depart {
+    static let link = "/api/auth/magic-link/verify?token=essai&callbackURL=%2Ffr%2F", otp = "/api/auth/sign-in/email-otp", ask = "/api/auth/email-otp/send-verification-otp", social = "/api/auth/sign-in/social"
+    static func member(_ id: String, _ at: Double) -> WhoIs { .member(id: id, since: Date(timeIntervalSince1970: at)) }
+    static let cafe = Cafe(id: "01ESSAI", status: "published", slug: "cafe-exemple", name: "Café Exemple", address: "Rue Inventée 1", lat: 50.6, lon: 5.5, citySlug: "liege", countrySlug: "belgique", hours: nil, exceptions: nil)
+    @MainActor static func settle(_ s: Double = 0.05) async { for _ in 0..<200 { await Task.yield() }; try? await Task.sleep(nanoseconds: UInt64(s * 1e9)); for _ in 0..<200 { await Task.yield() } }
+    @MainActor static func router(_ session: WhoIs) -> AppRouter {
+        let r = AppRouter(); r.session = session; r.storage = [:]
+        r.learned(signedIn: session != .guest, who: session.id)
+        return r
+    }
+
+    @MainActor static func main() async {
+        await lien(); await lienCroise(); await perdue(); await attente(); await depart(); await enRoute()
+        print("connexion et départ : ok")
+    }
+
+    /// Un tiers envoie un lien vers son propre compte à un membre qui avait un geste en attente.
+    @MainActor static func lien() async {
+        for before in [member("lea00000", 100), .guest] {
+            let r = router(before)
+            r.wish = .stamp(cafe)
+            r.acts[link] = (member("tiers000", 200), AppRouter.AccountAnswer(status: 0))
+            r.login.open(next: "/fr/", link: link)
+            await settle()
+            precondition(r.sent.isEmpty && r.session == before && r.login.link == link, "un lien reçu n'ouvre rien tout seul")
+            precondition(r.signedIn == (before != .guest), "la question sait si un compte sera remplacé")
+            r.login.acceptLink()
+            await settle()
+            precondition(r.sent == [link] && r.login.opened == "tiers000@example.test", "le compte ouvert se lit à l'écran")
+            precondition(r.wish == nil && r.resumed == 0 && r.routed.isEmpty, "rien de ce qui attendait ne s'exécute dans ce compte")
+            r.login.keepOpened()
+            precondition(r.resumed == 0 && r.routed.map(\.path) == ["/fr"], "\(r.routed)")
+        }
+        let r = router(.guest)
+        r.acts[link] = (member("tiers000", 200), nil)
+        r.login.open(next: nil, link: link); r.login.acceptLink(); await settle()
+        r.login.refuseOpened(); await settle()
+        precondition(r.sent == [link, "sign-out"], "« Ce n'est pas mon compte » le ferme")
+    }
+
+    /// Un lien ouvert pendant une connexion Apple : la fenêtre d'Apple ne connecte plus personne.
+    @MainActor static func lienCroise() async {
+        let r = router(.guest)
+        r.login.open(next: nil); await settle()
+        var release: CheckedContinuation<Void, Never>?
+        SystemSignIn.last!.window = { await withCheckedContinuation { release = $0 }; return SystemSignIn.Proof(token: "t", nonce: "n") }
+        r.login.apple(); await settle()
+        r.login.open(next: nil, link: link)
+        release!.resume(); await settle()
+        precondition(r.sent.isEmpty && r.login.link == link && r.login.doing == nil, "l'autre connexion est annulée")
+    }
+
+    /// Un membre connecté, une réponse perdue sans nouvelle session : ce n'est pas une réussite.
+    @MainActor static func perdue() async {
+        let r = router(member("lea00000", 100))
+        r.acts[ask] = (nil, AppRouter.AccountAnswer(status: 200)); r.acts[otp] = (nil, nil)
+        r.login.open(next: nil); r.login.email = "essai@example.test"; r.login.sendCode(); await settle()
+        r.login.code = "123456"; r.login.verify(); await settle(0.7)
+        precondition(r.login.error != nil && r.resumed == 0 && r.stage.renewed == 0, "la session d'avant n'est pas une réussite")
+        r.acts[otp] = (member("max00000", 200), nil) // perdue aussi, mais la session s'est ouverte
+        r.wish = .stamp(cafe)
+        r.login.verify(); await settle(0.7)
+        precondition(r.login.error == nil && r.resumed == 1 && r.wish == nil && r.who == "max00000", "l'autre membre est parti, son intention avec lui")
+    }
+
+    @MainActor static func attente() async {
+        let r = router(.guest)
+        r.acts[ask] = (nil, AppRouter.AccountAnswer(status: 200))
+        r.login.open(next: nil); r.login.email = "essai@example.test"; r.login.sendCode(); await settle()
+        r.login.changeEmail(); r.login.sendCode(); await settle()
+        precondition(r.sent.count == 1 && r.login.codeFor == "essai@example.test" && r.login.nextCode > Date(), "la même adresse attend toujours")
+        r.login.changeEmail(); r.login.email = "autre@example.test"; r.login.sendCode(); await settle()
+        precondition(r.sent.count == 2 && r.login.codeFor == "autre@example.test")
+    }
+
+    /// Hors ligne, la page muette : les notifications du membre s'en vont quand même, tout de suite.
+    @MainActor static func depart() async {
+        let c = UNUserNotificationCenter.shared, defaults = UserDefaults.standard
+        defaults.set(["A"], forKey: "nearby.armed"); defaults.set(["B": Date().timeIntervalSince1970], forKey: "nearby.rang")
+        c.waiting = ["1001", "1100", "1200", "1209", "nearby-A"]; c.shown = ["1002", "1201", "nearby-B", "nearby-VIEUX"]
+        let r = router(member("lea00000", 100))
+        r.storage = nil
+        r.learned(signedIn: false)
+        precondition(c.waiting == ["1001", "1100"], "sans attendre : \(c.waiting)")
+        precondition(c.shown == ["1002"], "affichées comprises : \(c.shown)")
+        precondition(defaults.stringArray(forKey: "nearby.armed") == [] && (defaults.dictionary(forKey: "nearby.rang") ?? [:]).keys.sorted() == ["B"])
+        await settle()
+
+        // Le même membre revient dans l'heure : ses bons reviennent aussi, keep() ne les croit pas déjà là.
+        let soon = ISO8601DateFormatter().string(from: Date().addingTimeInterval(20 * 86400))
+        r.bons = SiteAnswer(status: 200, body: ["redemptions": [["title": "Un filtre offert", "cafeName": "Café Exemple", "endsAt": soon, "usedAt": NSNull()] as [String: Any]]])
+        r.storage = ["wc:app:bons": "\(Int(Date().timeIntervalSince1970 * 1000)) lea00000"]
+        r.learned(signedIn: true, who: "lea00000")
+        r.reminders.keep(); await settle()
+        precondition(c.waiting == ["1001", "1100", "1200"], "\(c.waiting)")
+        defaults.removeObject(forKey: "nearby.armed"); defaults.removeObject(forKey: "nearby.rang")
+    }
+
+    /// Le membre part pendant que ses bons se lisent : ils ne se programment pas.
+    @MainActor static func enRoute() async {
+        let c = UNUserNotificationCenter.shared
+        c.waiting = []
+        let r = router(member("lea00000", 100))
+        let soon = ISO8601DateFormatter().string(from: Date().addingTimeInterval(20 * 86400))
+        r.bons = SiteAnswer(status: 200, body: ["redemptions": [["title": "Un filtre offert", "cafeName": "Café Exemple", "endsAt": soon] as [String: Any]]])
+        r.storage = ["wc:app:bons": "0 lea00000"]
+        r.beforeBons = { r.beforeBons = nil; r.storage = nil; r.learned(signedIn: false); r.learned(signedIn: true, who: "lea00000") }
+        r.reminders.keep(); await settle()
+        precondition(c.waiting.isEmpty, "\(c.waiting)")
+    }
+}
