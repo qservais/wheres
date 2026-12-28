@@ -107,7 +107,7 @@ struct JournalScreen: View {
                 .foregroundStyle(T.cobalt).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(PressStyle())
-            Button { model.filter = JournalFilter(cafe: a.id) } label: { Text(a.passages > 1 ? "Voir les \(a.passages) passages" : "Voir le passage").font(.subheadline.bold()).underline().foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle()) }
+            Button { model.filter = JournalFilter(cafe: a.id) } label: { MoreText(text: a.passages > 1 ? "Voir les \(a.passages) passages" : "Voir le passage", font: .subheadline.bold()) }
                 .buttonStyle(PressStyle()).accessibilityLabel((a.passages > 1 ? "Voir les \(a.passages) passages" : "Voir le passage") + " chez \(a.place.shortName)")
         }
         .padding(.top, T.s3).padding(.bottom, T.s1).overlay(alignment: .bottom) { Hairline() }

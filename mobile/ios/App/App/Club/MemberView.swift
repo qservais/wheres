@@ -9,7 +9,7 @@ struct MemberView: View {
     @State private var slot: Passport.Slot?
 
     var body: some View {
-        PageFrame(title: "Membre", active: active, read: { await desk.follow("/api/members/\(handle)/") }) {
+        PageFrame(title: desk.heard.value?.handle ?? "Membre", active: active, read: { await desk.follow("/api/members/\(handle)/") }, titled: false) {
             DeskGate(desk: desk, absent: ("Page introuvable", "Ce profil est privé, ou ce pseudo n’existe pas.")) { member in
                 MemberHead(member: member)
                 MemberFriendship(member: member, model: router.mine)
@@ -31,7 +31,7 @@ private struct MemberHead: View {
     let member: ClubMember
     var body: some View {
         VStack(alignment: .leading, spacing: T.s3) {
-            PosterText(text: member.handle, font: .poster).foregroundStyle(T.cobalt).accessibilityAddTraits(.isHeader)
+            PageTitle(text: member.handle)
             Flow(spacing: T.s2) {
                 if let rank = member.rank { AttrChip(label: "Rang \(rank)") }
                 AttrChip(label: plural(member.cafes, "café confirmé", "cafés confirmés"))

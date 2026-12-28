@@ -118,7 +118,7 @@ struct FriendsView: View {
                         } label: { Image(systemName: "ellipsis").font(.body.bold()).dynamicTypeSize(...DynamicTypeSize.xxxLarge).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }
                             .disabled(model.busy.contains(f.id)).accessibilityLabel("Autres actions pour \(f.name)")
                     }
-                    if let n = f.cafes { Text(n == 1 ? "1 café tamponné" : "\(n) cafés tamponnés").font(.subheadline).foregroundStyle(T.muted) }
+                    if let n = f.cafes { Text(n < 2 ? "\(n) café tamponné" : "\(n) cafés tamponnés").font(.subheadline).foregroundStyle(T.muted) }
                     ForEach(f.last, id: \.self) { seen in
                         Button { router.route(SitePath.url(seen.url), fromWeb: true) } label: {
                             (Text(seen.name).bold() + Text("  " + seen.week).foregroundColor(T.muted)).font(.subheadline).foregroundStyle(T.cobalt).multilineTextAlignment(.leading)
@@ -135,7 +135,7 @@ struct FriendsView: View {
     /// Le pseudo mène à la page publique, s'il y en a une.
     @ViewBuilder private func name(_ text: String, _ url: String?) -> some View {
         if let url {
-            Button { router.visit(url) } label: { HStack(spacing: T.s1) { Text(text).font(.body.bold()); Image(systemName: "chevron.right").font(.footnote.bold()).accessibilityHidden(true) }.foregroundStyle(T.cobalt).frame(minHeight: T.tap) }.buttonStyle(PressStyle()).accessibilityHint("Ouvre sa page")
+            Button { router.visit(url) } label: { MoreText(text: text) }.buttonStyle(PressStyle()).accessibilityHint("Ouvre sa page")
         } else { Text(text).font(.body.bold()).foregroundStyle(T.cobalt).frame(minHeight: T.tap) }
     }
 }
@@ -170,7 +170,7 @@ struct ContributionsView: View {
     private func row(_ c: Contributions.Item) -> some View {
         VStack(alignment: .leading, spacing: T.s1) {
             if let url = c.url {
-                Button { router.route(SitePath.url(url), fromWeb: true) } label: { Text(c.name).font(.headline).frame(minHeight: T.tap).multilineTextAlignment(.leading) }.buttonStyle(PressStyle()).accessibilityHint("Ouvre la fiche")
+                Button { router.route(SitePath.url(url), fromWeb: true) } label: { MoreText(text: c.name, font: .headline) }.buttonStyle(PressStyle()).accessibilityHint("Ouvre la fiche")
             } else { Text(c.name).font(.headline) }
             Text([c.kindLabel, Heure.date(c.day).map { Heure.day($0, now: Clock.now()) } ?? c.day].joined(separator: " · ")).font(.subheadline).foregroundStyle(T.muted)
             Label(c.statusLabel, systemImage: c.status == "accepted" ? "checkmark.circle.fill" : c.open ? "clock" : "minus.circle").font(.subheadline.bold()).padding(.top, T.s1)

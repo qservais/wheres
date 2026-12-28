@@ -39,7 +39,7 @@ struct BonView: View {
             TicketCard {
                 VStack(spacing: T.s3) {
                     Text(bon.cafe.name).font(.headline)
-                    PosterText(text: bon.title, font: .poster).accessibilityLabel(bon.title).accessibilityAddTraits(.isHeader)
+                    PosterText(text: bon.title, font: .lead).accessibilityLabel(bon.title).accessibilityAddTraits(.isHeader)
                     if usable, let code = open.code { self.code(code) }
                     if usable { Text(bon.counter ? "Le café encode ce code à sa caisse." : "Le café valide le bon avec ce code.").font(.subheadline) }
                     else { Text(bon.said(now: now)).font(.title3.bold()).padding(.vertical, T.s3) }

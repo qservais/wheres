@@ -62,7 +62,7 @@ struct StampSheet: View {
             SectionTitle(text: "Ma visite")
             Text(cafe.shortName).font(.subheadline.weight(.semibold)).foregroundStyle(T.muted)
         }
-        if confirmOnly { Label("Notée aujourd’hui", systemImage: "book.closed").font(.subheadline.bold()).foregroundStyle(T.cobalt) }
+        if confirmOnly { Label("Visite notée aujourd’hui", systemImage: "book.closed").font(.subheadline.bold()).foregroundStyle(T.cobalt) }
         if let message {
             HStack(spacing: 10) {
                 if flow.busy { ProgressView().tint(T.cobalt) }
@@ -276,7 +276,7 @@ struct StampSheet: View {
                     .font(.subheadline.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(T.miel) // ticket Miel, bords nets
+        .padding(.horizontal, T.s5).padding(.vertical, T.s4).frame(maxWidth: .infinity, alignment: .leading).background(TicketShape().fill(T.paperHi)).overlay(TicketShape().strokeBorder(T.hairline, lineWidth: T.stroke))
         .accessibilityElement(children: .combine)
         if AppRouter.isV3 {
             if let bon = t.bon { BonAsk(title: bon.title) { dismiss(); router.visit(ShopScreen.bon(bon.id).site) } }

@@ -271,7 +271,9 @@ import Foundation
         let items = Feed.items(all, grouped: true, now: noon, meters: { _ in nil })
         precondition(items.map(\.id) == ["q:Centre", "a", "bientot", "flou", "q:Le Carré", "tot"], "quartier, tête d'affiche, rangées de deux : \(items.map(\.id))")
         precondition(Feed.items(all, grouped: true, now: noon, meters: { $0.slug == "tot" ? 100 : 900 }).first?.id == "q:Le Carré", "le quartier le plus proche d'abord")
-        precondition(Feed.items(Array(all.prefix(2)), grouped: false, now: noon, meters: { _ in nil }).count == 2, "un ou deux résultats : en grand")
+        if case .row(let two)? = Feed.items(Array(all.prefix(2)), grouped: false, now: noon, meters: { _ in nil }).first { precondition(two.count == 2, "un résultat ne se met pas en avant") } else { preconditionFailure("une rangée") }
+        precondition(!Feed.items(all, grouped: true, lead: false, now: noon, meters: { _ in nil }).contains { if case .lead = $0 { true } else { false } }, "« Ouverts maintenant » est un filtre : pas de tête d'affiche")
+        precondition(Cafes.twins([cafe("a", "Centre"), cafe("b", "Centre")]).isEmpty && Cafes.twins([cafe("a", "Centre"), cafe("a", "Le Carré"), cafe("b", "Centre")]) == ["a"], "deux adresses du même nom")
         precondition(Feed.items(all, grouped: false, now: noon, meters: { _ in nil }).count == 3 && Feed.items([], grouped: true, now: noon, meters: { _ in nil }).isEmpty)
         precondition(Feed.closedNote(all, now: noon) == nil, "un café ouvert : la pastille porte le compte")
         let sure = Array(all.dropFirst())

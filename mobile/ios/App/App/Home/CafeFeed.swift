@@ -32,7 +32,7 @@ struct CafeFeed: View {
             .padding(.horizontal, T.s4).padding(.bottom, T.s5)
     }
 
-    private func place(_ cafe: Cafe, named: Bool) -> String { [named ? cafe.quartier : nil, cafe.branch, store.distance(to: cafe)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
+    private func place(_ cafe: Cafe, named: Bool) -> String { [named ? cafe.quartier : nil, cafe.branch ?? (store.twins.contains(cafe.id) ? cafe.address : nil), store.distance(to: cafe)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
 }
 
 /// Une rangée : deux cartes de même largeur. Une carte seule garde cette largeur, centrée.
@@ -58,9 +58,10 @@ private struct QuartierTitle: View {
     var body: some View {
         NavigationLink(value: Screen.list(ListFilter(quartier: name))) {
             HStack(alignment: .firstTextBaseline, spacing: T.s2) {
-                VStack(alignment: .leading, spacing: 2) {
-                    PosterText(text: name, font: .section).multilineTextAlignment(.leading)
-                    Text((count == 1 ? "1 café" : "\(count) cafés") + (open == 0 ? "" : open == 1 ? ", 1 ouvert" : ", \(open) ouverts")).font(.footnote.weight(.semibold)).foregroundStyle(T.muted)
+                let said = Text((count == 1 ? "1 café" : "\(count) cafés") + (open == 0 ? "" : open == 1 ? ", 1 ouvert" : ", \(open) ouverts")).font(.footnote.weight(.semibold)).foregroundColor(T.muted)
+                ViewThatFits(in: .horizontal) { // une ligne quand elle tient : les cafés montent d'autant
+                    HStack(alignment: .firstTextBaseline, spacing: T.s2) { Text(name.poster).font(.section); said }.lineLimit(1)
+                    VStack(alignment: .leading, spacing: 2) { PosterText(text: name, font: .section).multilineTextAlignment(.leading); said }
                 }
                 Spacer(minLength: T.s2)
                 Image(systemName: "chevron.right").font(.footnote.bold()).accessibilityHidden(true)
@@ -80,14 +81,14 @@ private struct LeadCard: View {
     var body: some View {
         CafeLink(cafe: cafe, status: status) {
             VStack(alignment: .leading, spacing: 0) {
-                CafePhoto(cafe: cafe, width: 1080, ratio: 1.5)
+                CafePhoto(cafe: cafe, width: 1080, ratio: 2.15)
                 VStack(alignment: .leading, spacing: T.s1) {
                     if !place.isEmpty { Text(place).font(.subheadline.weight(.semibold)).foregroundStyle(T.crema) }
                     Text(cafe.shortName.poster).font(.lead).foregroundStyle(T.crema).minimumScaleFactor(0.6).multilineTextAlignment(.leading)
                     OpenLine(status: status, onCobalt: true)
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(T.s4).frame(maxWidth: .infinity, alignment: .leading).background(T.cobalt)
+                .padding(.horizontal, T.s4).padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading).background(T.cobalt)
             }
         }
     }
@@ -100,7 +101,7 @@ struct CafeTile: View {
     var body: some View {
         CafeLink(cafe: cafe, status: status) {
             VStack(alignment: .leading, spacing: T.s2) {
-                CafePhoto(cafe: cafe, width: 640, ratio: 1)
+                CafePhoto(cafe: cafe, width: 640, ratio: 1.6)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(cafe.shortName).font(.headline).foregroundStyle(T.cobalt)
                     if !place.isEmpty { Text(place).font(.footnote).foregroundStyle(T.muted) }
@@ -117,13 +118,14 @@ struct CafeTile: View {
 private struct CafeLink<Label: View>: View {
     let cafe: Cafe
     let status: OpenStatus
+    private var twin: Bool { cafe.branch == nil && AppRouter.shared.store.twins.contains(cafe.id) }
     @ViewBuilder let label: Label
     var body: some View {
         NavigationLink(value: Screen.cafe(cafe.route)) { label }
             .buttonStyle(PressStyle())
             .simultaneousGesture(TapGesture().onEnded { Perf.mark("tap \(cafe.slug)") })
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel([cafe.shortName, cafe.branch, cafe.quartier, status.spoken].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
+            .accessibilityLabel([cafe.shortName, cafe.branch, cafe.quartier, twin ? cafe.address : nil, status.spoken].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
             .accessibilityAddTraits(.isButton)
     }
 }
@@ -143,8 +145,8 @@ struct FeedPlaceholder: View {
     var body: some View {
         VStack(alignment: .leading, spacing: T.s4) {
             Rectangle().frame(width: 220, height: 30).padding(.horizontal, T.s4).padding(.top, T.s5)
-            Rectangle().aspectRatio(1.5, contentMode: .fit)
-            HStack(spacing: T.s3) { ForEach(0..<2, id: \.self) { _ in Rectangle().aspectRatio(1, contentMode: .fit) } }.padding(.horizontal, T.s4)
+            Rectangle().aspectRatio(2.15, contentMode: .fit)
+            HStack(spacing: T.s3) { ForEach(0..<2, id: \.self) { _ in Rectangle().aspectRatio(1.6, contentMode: .fit) } }.padding(.horizontal, T.s4)
         }
         .foregroundStyle(T.paperLo)
         .accessibilityElement(children: .ignore).accessibilityLabel("Chargement des cafés")

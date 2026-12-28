@@ -218,7 +218,7 @@ struct PassportPage<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: T.s5) {
-                Text(title.poster).font(.poster).foregroundStyle(T.cobalt).minimumScaleFactor(0.5).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                PageTitle(text: title)
                 content
             }
             .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s6).frame(maxWidth: .infinity, alignment: .leading)
@@ -227,9 +227,7 @@ struct PassportPage<Content: View>: View {
         .modifier(GrainScroll(active: active))
         .refreshable { await router.passport.refresh() }
         .background(T.crema.ignoresSafeArea())
-        .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } } // le titre ouvre la page
-        .toolbarBackground(T.crema, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)
+        .modifier(PageBar(title: title))
     }
 }
 

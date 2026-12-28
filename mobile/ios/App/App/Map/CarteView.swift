@@ -38,6 +38,7 @@ struct CarteView: View {
                     .accessibilityElement(children: .ignore).accessibilityLabel("Carte des cafés").accessibilityValue(list.title).accessibilityHint("Tous les cafés sont aussi dans la liste, plus bas")
                     .accessibilitySortPriority(1)
                     LinearGradient(colors: [T.crema.opacity(0.94), T.crema.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: safe.top + T.s5).frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false) // l'heure se lit sur le plan
+                    T.crema.opacity(map.context.step == .full ? 1 : 0).allowsHitTesting(false).accessibilityHidden(true) // déplié, on lit une liste : pas de lambeau de carte
                     above(now, zone: zone).padding(.top, safe.top).frame(maxHeight: .infinity, alignment: .top).accessibilitySortPriority(2)
                     MapPanel(step: $map.context.step, heights: heights, active: active, title: store.cafes.isEmpty ? "Les cafés" : list.title, detail: list.detail, awayDetail: list.awayDetail, top: AnyHashable([AnyHashable(map.context.chosen), AnyHashable(filter.query), AnyHashable(filter.tags), AnyHashable(toTop)]), head: $head, low: safe.bottom) {
                         floating(found, zone)
@@ -142,7 +143,7 @@ struct CarteView: View {
                 .accessibilityLabel(n == 0 ? "Filtres" : n == 1 ? "Filtres, 1 actif" : "Filtres, \(n) actifs")
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: T.s2) {
-                if size.isAccessibilitySize { filters; opens } else { opens; filters } // très grand texte : une seule pastille tient, celle qui mène à toutes les autres
+                filters; opens
                 if let q = filter.quartier { FilterChip(label: q, on: true) { set { filter.quartier = nil } }.accessibilityHint("Retire ce filtre") }
                 ForEach(on, id: \.self) { tag in FilterChip(label: Envies.label(tag) ?? tag, on: true) { set { filter.tags.remove(tag) } }.accessibilityHint("Retire ce filtre") }
             }
@@ -203,7 +204,7 @@ struct CarteView: View {
         NavigationLink(value: Screen.cafe(cafe.route)) {
             CafeRow(cafe: cafe, status: cafe.status(at: now), distance: [store.distance(to: cafe), map.visited.contains(cafe.id) ? "déjà visité" : nil].compactMap { $0 }.joined(separator: " · "), zoom: true, street: map.backdrop.lost)
                 .background(chosen ? T.paperHi : T.crema)
-                .overlay(alignment: .leading) { if chosen { Rectangle().fill(T.tomate).frame(width: 5) } }
+                .overlay(alignment: .leading) { if chosen { Rectangle().fill(T.cobalt).frame(width: 5) } }
                 .overlay(alignment: .bottom) { Hairline() }
         }
         .buttonStyle(PressStyle()).accessibilityAddTraits(chosen ? .isSelected : [])

@@ -25,23 +25,6 @@ struct Price: View {
     }
 }
 
-/// Un ticket : papier à bords nets, deux encoches là où il se détache.
-struct TicketShape: Shape {
-    /// La hauteur des encoches, depuis le bas.
-    var stub: CGFloat
-    var notch: CGFloat = 8
-    func path(in r: CGRect) -> Path {
-        let y = r.maxY - stub
-        return Path { p in
-            p.move(to: CGPoint(x: r.minX, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX, y: r.minY))
-            p.addLine(to: CGPoint(x: r.maxX, y: y - notch)); p.addArc(center: CGPoint(x: r.maxX, y: y), radius: notch, startAngle: .degrees(270), endAngle: .degrees(90), clockwise: true)
-            p.addLine(to: CGPoint(x: r.maxX, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
-            p.addLine(to: CGPoint(x: r.minX, y: y + notch)); p.addArc(center: CGPoint(x: r.minX, y: y), radius: notch, startAngle: .degrees(90), endAngle: .degrees(270), clockwise: true)
-            p.closeSubpath()
-        }
-    }
-}
-
 /// Un ticket en deux parties, le talon sous le pointillé.
 struct TicketCard<Top: View, Stub: View>: View {
     @ViewBuilder let top: Top
@@ -54,7 +37,7 @@ struct TicketCard<Top: View, Stub: View>: View {
                 .overlay(alignment: .top) { Line().stroke(T.cobalt.opacity(0.35), style: StrokeStyle(lineWidth: T.stroke, dash: [5, 5])).frame(height: 1).padding(.horizontal, T.s4) }
                 .background { GeometryReader { g in Color.clear.onAppear { stubH = g.size.height }.onChange(of: g.size.height) { stubH = $0 } } }
         }
-        .background(TicketShape(stub: stubH).fill(T.paperHi)).overlay(TicketShape(stub: stubH).stroke(T.hairline, lineWidth: T.stroke))
+        .background(TicketShape(stub: stubH).fill(T.paperHi)).overlay(TicketShape(stub: stubH).strokeBorder(T.hairline, lineWidth: T.stroke))
     }
     private struct Line: Shape { func path(in r: CGRect) -> Path { Path { $0.move(to: r.origin); $0.addLine(to: CGPoint(x: r.maxX, y: r.minY)) } } }
 }

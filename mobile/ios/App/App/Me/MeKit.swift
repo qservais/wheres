@@ -23,7 +23,7 @@ struct MeDestination: View {
     }
 }
 
-/// Le cadre commun : titre dans la barre, contenu qui défile, grain, tirer pour relire. Les lectures suivent l'écran affiché.
+/// Le cadre commun : titre, contenu qui défile, grain, tirer pour relire. Les lectures suivent l'écran affiché.
 struct MePage<Content: View>: View {
     let screen: MeScreen
     let title: String
@@ -44,19 +44,12 @@ struct PageFrame<Content: View>: View {
     /// Une autre adresse à lire (un filtre) : la lecture repart.
     var key = ""
     let read: () async -> Void
+    /// Faux : le contenu pose lui-même son PageTitle (un nom lu sur le site). Tant qu'il n'est pas là, la barre dit où l'on est.
+    var titled = true
     @ViewBuilder let content: Content
 
     var body: some View {
-        PageScroll(active: active, key: key, read: read) { content }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text(title.poster).font(.barTitle).foregroundStyle(T.cobalt).lineLimit(1).minimumScaleFactor(0.7).accessibilityLabel(title).accessibilityAddTraits(.isHeader)
-                }
-            }
-            .toolbarBackground(T.crema, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+        PageScroll(active: active, key: key, read: read, title: titled ? title : nil) { content }.modifier(PageBar(title: title))
     }
 }
 
@@ -65,13 +58,14 @@ struct PageScroll<Content: View>: View {
     let active: Bool
     var key = ""
     let read: () async -> Void
+    var title: String?
     @ViewBuilder let content: Content
     @EnvironmentObject private var router: AppRouter
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: T.s5) { content }
-                .padding(.horizontal, T.s4).padding(.top, T.s3).padding(.bottom, T.s5)
+            VStack(alignment: .leading, spacing: T.s4) { if let title { PageTitle(text: title) }; LazyVStack(alignment: .leading, spacing: T.s5) { content } }
+                .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s5)
                 .background(GrainProbe())
         }
         .modifier(GrainScroll(active: active))

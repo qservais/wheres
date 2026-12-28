@@ -106,12 +106,14 @@ struct FicheBlock<Content: View>: View {
 struct FicheLine: View {
     let left: String, right: String
     var strong = false
+    /// La valeur ressort (un prix).
+    var mark = false
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: T.s3))
         layout {
             Text(left).fontWeight(strong || size.isAccessibilitySize ? .bold : .regular).frame(maxWidth: .infinity, alignment: .leading)
-            Text(right).fontWeight(strong ? .bold : .regular).multilineTextAlignment(size.isAccessibilitySize ? .leading : .trailing)
+            Text(right).fontWeight(strong ? .bold : mark ? .semibold : .regular).multilineTextAlignment(size.isAccessibilitySize ? .leading : .trailing)
         }
         .font(.body.monospacedDigit()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .ignore).accessibilityLabel("\(left) : \(right.replacingOccurrences(of: "–", with: " à "))")

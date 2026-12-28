@@ -40,7 +40,9 @@ enum Clock {
 @MainActor
 final class ExploreStore: ObservableObject {
     enum Phase { case loading, ready, failed }
-    @Published private(set) var cafes: [Cafe] = []
+    @Published private(set) var cafes: [Cafe] = [] { didSet { twins = Cafes.twins(cafes) } }
+    /// Ceux qu'un nom seul ne distingue pas : leur rue s'écrit à côté.
+    private(set) var twins: Set<String> = []
     @Published private(set) var phase = Phase.loading
     /// La liste affichée vient du disque et le site ne répond pas : date de cette liste.
     @Published private(set) var staleSince: Date?
@@ -64,7 +66,7 @@ final class ExploreStore: ObservableObject {
     init() {
         // La dernière liste connue, lue avant la première image : pas d'écran vide au lancement, et une liste hors ligne.
         if let data = try? Data(contentsOf: Self.file), let page = try? JSONDecoder().decode(Cafes.Page.self, from: data), !page.cafes.isEmpty {
-            cafes = Self.listed(page.cafes)
+            cafes = Self.listed(page.cafes); twins = Cafes.twins(cafes) // didSet se tait dans init
             phase = .ready
             if !isFresh { staleSince = lastSuccess ?? .distantPast } // plus de 5 minutes : à confirmer par le site
         }

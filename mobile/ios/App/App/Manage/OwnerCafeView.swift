@@ -14,11 +14,7 @@ struct OwnerCafeView: View {
     var body: some View {
         PageFrame(title: desk.heard.value?.cafe.name ?? "Ma fiche", active: active, read: { await desk.follow(api) }) {
             DeskGate(desk: desk, guest: "Connecte-toi avec le compte qui gère ton café.", absent: ("Fiche introuvable", "Ce compte ne gère pas cette fiche.")) { owner in
-                VStack(alignment: .leading, spacing: T.s2) {
-                    PosterText(text: owner.cafe.name, font: .lead).accessibilityAddTraits(.isHeader)
-                    Text(owner.cafe.address).font(.body)
-                }
-                .foregroundStyle(T.cobalt)
+                Text(owner.cafe.address).font(.body).foregroundStyle(T.cobalt)
                 OwnerPending(pending: owner.pending)
                 SiteRow(title: "Voir la fiche publique", icon: "eye", path: owner.cafe.url)
                 VoucherCheck(desk: desk)

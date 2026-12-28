@@ -12,11 +12,7 @@ struct QueueView: View {
     var body: some View {
         PageFrame(title: "Gestion", active: active, key: filter.api, read: { await desk.follow(filter.api) }) {
             DeskGate(desk: desk, absent: ("Page introuvable", "Elle n’existe pas, ou ce compte n’y a pas accès.")) { queue in
-                VStack(alignment: .leading, spacing: T.s2) {
-                    PosterText(text: "Propositions", font: .poster).accessibilityAddTraits(.isHeader)
-                    Text(plural(queue.total, "proposition", "propositions")).font(.subheadline.weight(.semibold))
-                }
-                .foregroundStyle(T.cobalt)
+                Text(plural(queue.total, "proposition", "propositions")).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt)
                 QueueFilters(filters: queue.filters, filter: $filter)
                 if !queue.reopen.isEmpty {
                     MeGroup(title: "À rouvrir", note: "La fermeture est finie, la fiche dit encore « Temporairement fermé ».") {

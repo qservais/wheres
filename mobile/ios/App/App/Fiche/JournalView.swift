@@ -52,8 +52,8 @@ struct FicheJournal: View {
         let when = p.when(now: now)
         return VStack(alignment: .leading, spacing: T.s2) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(when.prefix(1).uppercased() + when.dropFirst()).font(.body.bold())
-                p.line.font(.subheadline)
+                Text(when.prefix(1).uppercased() + when.dropFirst()).font(.headline)
+                p.line.font(.subheadline).foregroundStyle(T.muted)
             }
             if let note = p.note { PassageNote(text: note) }
             if p.photo != nil {
@@ -70,14 +70,14 @@ struct FicheJournal: View {
 // MARK: Un passage, sur la fiche et dans le journal du Passeport
 
 extension Passage.Status {
-    /// Le nom entier, là où rien d'autre ne l'explique (filtres, VoiceOver).
-    var label: String { switch self { case .confirmed: "Confirmée sur place"; case .declared: "Notée"; case .souvenir: "Souvenir" } }
+    /// Les mêmes mots partout : confirmée (sur place, par la position), notée (sans confirmation), souvenir (ajouté après coup).
+    var label: String { switch self { case .confirmed: "Visite confirmée"; case .declared: "Visite notée"; case .souvenir: "Souvenir" } }
     var icon: String { switch self { case .confirmed: "checkmark.seal.fill"; case .declared: "book.closed"; case .souvenir: "clock.arrow.circlepath" } }
 }
 extension Passage {
-    /// « Sur place · Flat white »
+    /// « Visite confirmée · Flat white »
     var line: Text {
-        let said = [status == .confirmed ? "Sur place" : status.label, drink].compactMap { $0 }
+        let said = [status.label, drink].compactMap { $0 }
         return (Text(Image(systemName: status.icon)) + Text("  " + said.joined(separator: " · "))).accessibilityLabel(said.joined(separator: ", "))
     }
 }
@@ -90,18 +90,19 @@ struct PassageShot: View {
     let image: UIImage?, failed: Bool, label: String
     let retry: () -> Void
     var body: some View {
-        Color.clear.aspectRatio(1.5, contentMode: .fit).background(T.paperLo)
+        Color.clear.aspectRatio(1.25, contentMode: .fit).background(T.paperLo)
             .overlay { if let image { Image(uiImage: image).resizable().scaledToFill().transition(.opacity) } }
             .clipped().animation(Motion.change, value: image != nil)
             .accessibilityElement().accessibilityLabel(label).accessibilityAddTraits(.isImage).accessibilityHidden(failed)
             .overlay {
                 if failed {
                     VStack(spacing: T.s2) {
-                        Text("La photo n’a pas pu être chargée.").font(.footnote).foregroundStyle(T.cobalt).multilineTextAlignment(.center)
-                        Button("Réessayer", action: retry).buttonStyle(ActStyle()).accessibilityLabel("Réessayer de charger la photo")
+                        Text("Photo pas chargée").font(.footnote).foregroundStyle(T.cobalt).multilineTextAlignment(.center)
+                        Button("Réessayer", action: retry).buttonStyle(SmallAct()).accessibilityLabel("Réessayer de charger la photo")
                     }
-                    .padding(T.s3).dynamicTypeSize(...DynamicTypeSize.accessibility1) // dans la place de la photo
+                    .padding(T.s2).dynamicTypeSize(...DynamicTypeSize.accessibility1) // dans la place de la photo
                 }
             }
+            .frame(maxWidth: 200).frame(maxWidth: .infinity, alignment: .leading) // une vignette : le passage se lit d'abord
     }
 }

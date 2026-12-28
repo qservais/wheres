@@ -39,7 +39,7 @@ struct MeHome: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(me.name).font(.title2.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                 if let page = me.profileUrl {
-                    Button { router.visit(page) } label: { HStack(spacing: T.s1) { Text("Voir ma page publique").multilineTextAlignment(.leading); Image(systemName: "chevron.right").font(.footnote.bold()).accessibilityHidden(true) } }.font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle())
+                    Button { router.visit(page) } label: { MoreText(text: "Ma page publique", font: .subheadline.weight(.semibold)) }.buttonStyle(PressStyle())
                 } else { Text("Profil privé").font(.subheadline).foregroundStyle(T.muted) }
             }
             Spacer(minLength: 0)
@@ -76,7 +76,7 @@ struct WalletView: View {
     var body: some View {
         MePage(screen: .woffees, title: "Mon portefeuille", parts: [.woffees]) {
             MeData(part: .woffees, value: model.releve, guest: "Connecte-toi pour retrouver tes woffees et tes bons.", model: model) { releve in
-                PosterText(text: Releve.said(releve.woffees), font: .poster).foregroundStyle(T.cobalt).accessibilityAddTraits(.isHeader)
+                PosterText(text: Releve.said(releve.woffees), font: .lead).foregroundStyle(T.cobalt).accessibilityAddTraits(.isHeader)
                 Button("Échanger à la Boutique") { Haptic.action(); router.shopHome() }.buttonStyle(ActStyle())
                 TimelineView(.everyMinute) { tick in bons(now: Clock.now(tick.date)) }
                 if releve.entries.isEmpty {

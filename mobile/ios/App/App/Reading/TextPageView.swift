@@ -13,10 +13,10 @@ struct TextPageView: View {
 
     var body: some View {
         ScrollViewReader { scroll in
-            PageFrame(title: page.bar, active: active, read: { await shelf.load("api/pages/\(page.rawValue).json") }) {
+            PageFrame(title: page.bar, active: active, read: { await shelf.load("api/pages/\(page.rawValue).json") }, titled: false) {
                 ShelfGate(shelf: shelf) { text in
                     VStack(alignment: .leading, spacing: T.s2) {
-                        PosterText(text: text.title, font: .poster).accessibilityAddTraits(.isHeader)
+                        PageTitle(text: text.title)
                         if let updated = text.updated { Text(updated).font(.footnote).foregroundStyle(T.muted) }
                     }
                     .foregroundStyle(T.cobalt)

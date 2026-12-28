@@ -8,10 +8,10 @@ struct CityView: View {
     @EnvironmentObject private var router: AppRouter
 
     var body: some View {
-        PageFrame(title: "Guide", active: active, read: { await shelf.load("api/cities/\(city).json") }) {
+        PageFrame(title: shelf.value?.name ?? "Guide", active: active, read: { await shelf.load("api/cities/\(city).json") }, titled: false) {
             ShelfGate(shelf: shelf) { guide in
                 VStack(alignment: .leading, spacing: T.s2) {
-                    PosterText(text: guide.name, font: .poster).accessibilityAddTraits(.isHeader)
+                    PageTitle(text: guide.name)
                     Text("\(guide.countryName) · \(plural(guide.cafeCount, "café", "cafés"))").font(.subheadline.weight(.semibold))
                 }
                 .foregroundStyle(T.cobalt)
@@ -93,11 +93,11 @@ struct ThemeView: View {
     @State private var seen: Set<String>?
 
     var body: some View {
-        PageFrame(title: shelf.value?.pages.first { $0.path == path }?.label ?? "Sélection", active: active, read: read) {
+        PageFrame(title: shelf.value?.pages.first { $0.path == path }?.label ?? "Sélection", active: active, read: read, titled: false) {
             ShelfGate(shelf: shelf) { guide in
                 if let page = guide.pages.first(where: { $0.path == path }) {
                     VStack(alignment: .leading, spacing: T.s3) {
-                        PosterText(text: page.title, font: .poster).accessibilityAddTraits(.isHeader)
+                        PageTitle(text: page.title)
                         Text(page.intro).font(.body).lineSpacing(3)
                     }
                     .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
@@ -247,9 +247,9 @@ struct OpenDayView: View {
     var body: some View {
         TimelineView(.everyMinute) { tick in
             let now = Clock.now(tick.date), days = OpenDay.days(from: now), date = days.first { Heure.key($0) == day } ?? now
-            PageFrame(title: "Ouverts", active: active, read: { await store.refresh() }) {
+            PageFrame(title: "Ouverts", active: active, read: { await store.refresh() }, titled: false) {
                 VStack(alignment: .leading, spacing: T.s2) {
-                    PosterText(text: Heure.key(date) == Heure.key(now) ? "Ouverts aujourd’hui" : (days.prefix(7).contains(date) ? "Ouverts \(Heure.jours[Heure.weekday(date)])" : "Ouverts le \(Heure.day(date, now: now))"), font: .poster).accessibilityAddTraits(.isHeader)
+                    PageTitle(text: Heure.key(date) == Heure.key(now) ? "Ouverts aujourd’hui" : (days.prefix(7).contains(date) ? "Ouverts \(Heure.jours[Heure.weekday(date)])" : "Ouverts le \(Heure.day(date, now: now))"))
                     Text(Heure.long(date).prefix(1).uppercased() + Heure.long(date).dropFirst()).font(.subheadline.weight(.semibold))
                     if let name = Feries.name(date) { Text("\(name) : les horaires habituels sont à vérifier auprès du café.").font(.subheadline).fixedSize(horizontal: false, vertical: true) }
                 }
