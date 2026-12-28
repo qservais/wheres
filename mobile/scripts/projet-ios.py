@@ -15,6 +15,10 @@ def into(gid, line):
     s = s[:m.end()] + line + s[m.end():]
 
 added, gone = [], []
+names = {}
+for f in (app / 'App').rglob('*.swift'): names.setdefault(f.name, []).append(str(f.relative_to(app)))
+for n, where in names.items():
+    if len(where) > 1: raise SystemExit(f'Deux fichiers portent le nom {n} : {", ".join(where)}. Xcode les refuse : en renommer un.')
 for f in sorted((app / 'App').rglob('*.swift')):
     n, folder = f.name, f.parent.name
     if re.search(r'path = "?' + re.escape(n) + r'"?;', s): continue

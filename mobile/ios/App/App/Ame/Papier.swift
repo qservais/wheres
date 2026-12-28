@@ -77,11 +77,11 @@ struct TapedTitle: View {
     }
     private func label(_ limit: DynamicTypeSize, tight: Bool = false) -> some View {
         TapedLabel(text: text, tone: tone, tilt: tilt, size: size, tight: tight, scene: scene, turn: turn, sway: type.isAccessibilitySize ? 0.5 : 1)
-            .opacity(stage == .waiting && !still ? 0 : 1).dynamicTypeSize(...limit)
+            .opacity((stage == .waiting || stage == .fresh && !when) && !still ? 0 : 1).dynamicTypeSize(...limit)
     }
     private func settle(seen: Bool, when: Bool) {
         switch stage {
-        case .fresh: if seen, when { play(.swing, 0.7) } else { stage = .waiting }
+        case .fresh: if seen, when { play(.swing, 0.7) } else { stage = .waiting; turn = 0.0001 } // au bord de la scène : sa première image est la chute, pas l'étiquette déjà posée
         case .waiting: if seen, when { play(.land, 0.78) }
         case .posed: break
         }
@@ -91,7 +91,7 @@ struct TapedTitle: View {
         guard !still else { return }
         scene = next
         calm = Date().addingTimeInterval(seconds)
-        withAnimation(Motion.scene(seconds)) { turn += 1 }
+        withAnimation(Motion.scene(seconds)) { turn = turn.rounded(.down) + 1 }
     }
 }
 

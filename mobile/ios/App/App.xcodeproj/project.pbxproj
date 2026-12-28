@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		18692D33558CA342ADA2660B /* AmeGalerie.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16023A7E751FCBF1251254BB /* AmeGalerie.swift */; };
 		F8C9E5F2A8CE4C16F17EBA0E /* Pictos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 060DD9966A28D7DADAEE48EE /* Pictos.swift */; };
 		3018F95040CD53C67AC92967 /* Photo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78419681F97F108DD03A6B92 /* Photo.swift */; };
 		A8D0DF072AACE4C3A0E68D00 /* Papier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26F20185A6E6B46888627611 /* Papier.swift */; };
@@ -185,6 +186,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		16023A7E751FCBF1251254BB /* AmeGalerie.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AmeGalerie.swift"; sourceTree = "<group>"; };
 		060DD9966A28D7DADAEE48EE /* Pictos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Pictos.swift"; sourceTree = "<group>"; };
 		78419681F97F108DD03A6B92 /* Photo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Photo.swift"; sourceTree = "<group>"; };
 		26F20185A6E6B46888627611 /* Papier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Papier.swift"; sourceTree = "<group>"; };
@@ -358,6 +360,7 @@
 		A3A8A5A3188953E0E8E05DAA /* Ame */ = {
 			isa = PBXGroup;
 			children = (
+				16023A7E751FCBF1251254BB /* AmeGalerie.swift */,
 				060DD9966A28D7DADAEE48EE /* Pictos.swift */,
 				78419681F97F108DD03A6B92 /* Photo.swift */,
 				26F20185A6E6B46888627611 /* Papier.swift */,
@@ -807,6 +810,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				18692D33558CA342ADA2660B /* AmeGalerie.swift in Sources */,
 				F8C9E5F2A8CE4C16F17EBA0E /* Pictos.swift in Sources */,
 				3018F95040CD53C67AC92967 /* Photo.swift in Sources */,
 				A8D0DF072AACE4C3A0E68D00 /* Papier.swift in Sources */,
