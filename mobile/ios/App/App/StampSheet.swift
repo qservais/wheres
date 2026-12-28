@@ -182,7 +182,7 @@ struct StampSheet: View {
     private func verify() {
         guard flow.recheck() else { return }
         say("On vérifie…")
-        Task { await reread(otherDate: false) }
+        Task { _ = await router.siteBack(tries: 40); await reread(otherDate: false) } // la page repart peut-être : muet, « Vérifier » semblait ne rien faire
     }
     private func reread(otherDate: Bool) async {
         let day = otherDate ? nil : await router.visitDay(cafeId: cafe.id)

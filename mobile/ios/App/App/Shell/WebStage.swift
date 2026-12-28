@@ -32,6 +32,8 @@ final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
     private var want: (path: String, at: Double)?
     /// Un document du site est là, son routeur aussi : on change d'écran sans recharger.
     private var alive = false
+    /// Depuis quand la page charge (AppRouter.siteBack).
+    private(set) var busySince: Date?
     /// La demande attend la fin d'un premier chargement : l'interrompre ferait afficher à Capacitor sa page hors ligne.
     private var queued: (() -> Void)?
     /// Nav suit la page : rien à lui redemander.
@@ -219,7 +221,7 @@ final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
         controller.add(self, name: "wcShell")
         watch = [
             webView.observe(\.url) { [weak self] _, _ in Task { @MainActor in self?.addressChanged() } },
-            webView.observe(\.isLoading) { [weak self] _, _ in Task { @MainActor in self?.addressChanged() } },
+            webView.observe(\.isLoading) { [weak self] web, _ in Task { @MainActor in self?.busySince = web.isLoading ? self?.busySince ?? Date() : nil; self?.addressChanged() } },
             webView.scrollView.observe(\.contentOffset) { [weak self] scroll, _ in MainActor.assumeIsolated { self?.scrolled(scroll) } },
         ]
     }

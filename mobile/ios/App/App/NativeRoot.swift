@@ -132,6 +132,7 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
     /// Un envoi au site est en route (visite, cœur, signet) : recharger la page le couperait.
     var writing: Bool { stampBusy || writes > 0 }
     var writes = 0
+    private var patience = 10.0
     /// La webview n'a pas encore l'écran demandé : un voile Crema évite de montrer la page d'avant.
     @Published private(set) var settling = false
     /// La webview n'est pas sur le site (page hors ligne) : son grain manque, l'app offre le retour.
@@ -367,7 +368,9 @@ final class AppRouter: NSObject, ObservableObject, WKScriptMessageHandler {
         #endif
         var reloaded = false
         for i in 0..<tries {
-            if siteReady != nil { return true }
+            if siteReady != nil { patience = 10; return true }
+            // Un chargement qui n'aboutit jamais bloquerait tout : on le coupe, puis la page repart ci-dessous. Deux fois plus patient chaque fois : un réseau lent finit par passer.
+            if Self.isV3, writes == 0, let since = stage.busySince, -since.timeIntervalSinceNow > patience { patience *= 2; web.webView?.stopLoading() }
             if !reloaded, i > 1, !showsWeb, web.isViewLoaded, let page = web.webView, !page.isLoading, page.url?.host != Site.base.host { reloaded = true; page.load(URLRequest(url: SitePath.url("/fr/"))) }
             if i + 1 < tries { try? await Task.sleep(nanoseconds: 300_000_000) }
         }
