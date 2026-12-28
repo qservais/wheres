@@ -5,6 +5,8 @@ import SwiftUI
 struct MapPanel<Floating: View, Rows: View>: View {
     @Binding var step: PanelStep
     let heights: [Double]
+    /// La Carte est l'écran affiché : sinon la liste, encore lancée, replierait la barre d'une fiche.
+    let active: Bool
     let title: String
     let detail: String?
     /// Change quand la liste doit repartir du haut.
@@ -25,7 +27,7 @@ struct MapPanel<Floating: View, Rows: View>: View {
         VStack(spacing: 0) {
             floating
             VStack(spacing: 0) {
-                header
+                header.fixedSize(horizontal: false, vertical: true).layoutPriority(1)
                 list
             }
             .frame(height: height, alignment: .top)
@@ -48,6 +50,7 @@ struct MapPanel<Floating: View, Rows: View>: View {
             }
             .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1) // au-delà, il prendrait toute la hauteur de la liste
         .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s3)
         .frame(maxWidth: .infinity, minHeight: T.rowH, alignment: .leading)
         .background(GeometryReader { g in Color.clear.onAppear { head = g.size.height }.onChange(of: g.size.height) { head = $0 } })
@@ -71,7 +74,7 @@ struct MapPanel<Floating: View, Rows: View>: View {
                     .background(GeometryReader { g in Color.clear.preference(key: Offset.self, value: g.frame(in: .named("panneau")).minY) })
             }
             .coordinateSpace(name: "panneau")
-            .modifier(GrainScroll(active: step == .full))
+            .modifier(GrainScroll(active: active && step == .full))
             .scrollDismissesKeyboard(.immediately)
             .onPreferenceChange(Offset.self) { y in
                 // Tirée au-delà du haut : le panneau descend d'une hauteur, une fois par geste.

@@ -61,6 +61,7 @@ import Foundation
         var peek = zone; peek.bottom = 180
         precondition(list(nil, all, peek).count == 4, "panneau baissé : la vue découvre un café de plus")
         precondition(list(nil, []).title == "Aucun café ici" && MapList([mid], camera: cam, zone: zone, chosen: nil, now: noon).title == "1 café ici")
+        precondition(MapList([out], camera: cam, zone: zone, chosen: nil, now: noon).detail == "1 ailleurs" && list(nil, []).detail == nil)
         // Même place : deux adresses restent deux cafés.
         precondition(list(nil, [mid, cafe("jumeau", 50.64, 5.57)]).count == 2)
         // Autour de moi.

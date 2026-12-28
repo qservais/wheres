@@ -72,6 +72,7 @@
 		C0FFEE219400000000000102 /* MapCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219400000000000002 /* MapCanvas.swift */; };
 		C0FFEE219400000000000103 /* MapPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219400000000000003 /* MapPanel.swift */; };
 		C0FFEE219400000000000104 /* carte-style.json in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE219400000000000004 /* carte-style.json */; };
+		C0FFEE219400000000000107 /* MapLibre-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE219400000000000007 /* MapLibre-LICENSE.txt */; };
 		C0FFEE219400000000000106 /* MapContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219400000000000006 /* MapContext.swift */; };
 		C0FFEE219400000000000111 /* MapLibre in Frameworks */ = {isa = PBXBuildFile; productRef = C0FFEE219400000000000011 /* MapLibre */; };
 /* End PBXBuildFile section */
@@ -173,6 +174,7 @@
 		C0FFEE219400000000000002 /* MapCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MapCanvas.swift"; sourceTree = "<group>"; };
 		C0FFEE219400000000000003 /* MapPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MapPanel.swift"; sourceTree = "<group>"; };
 		C0FFEE219400000000000004 /* carte-style.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "carte-style.json"; sourceTree = "<group>"; };
+		C0FFEE219400000000000007 /* MapLibre-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "MapLibre-LICENSE.txt"; sourceTree = "<group>"; };
 		C0FFEE219400000000000006 /* MapContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MapContext.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -238,6 +240,7 @@
 				C0FFEE219400000000000002 /* MapCanvas.swift */,
 				C0FFEE219400000000000003 /* MapPanel.swift */,
 				C0FFEE219400000000000004 /* carte-style.json */,
+				C0FFEE219400000000000007 /* MapLibre-LICENSE.txt */,
 			);
 			path = Map;
 			sourceTree = "<group>";
@@ -468,6 +471,7 @@
 				C0FFEE2190000000000000D7 /* BowlbyOne-Regular.ttf in Resources */,
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				C0FFEE219400000000000104 /* carte-style.json in Resources */,
+				C0FFEE219400000000000107 /* MapLibre-LICENSE.txt in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

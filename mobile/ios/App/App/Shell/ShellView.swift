@@ -82,7 +82,7 @@ private struct TabStack: View {
         NavigationStack(path: $path) {
             Group {
                 if let root = tab.root { WebScreen(page: root, root: tab, stage: router.stage) }
-                else if tab == .map { CarteView(store: router.store, filter: $router.filter, map: router.map, active: router.nav.tab == .map && path.isEmpty, toTop: router.toTop, signedIn: router.signedIn == true) }
+                else if tab == .map { CarteView(store: router.store, filter: $router.filter, map: router.map, active: router.nav.tab == .map && path.isEmpty, toTop: router.toTop, signedIn: router.signedIn == true, filtering: router.sheet?.id == AppRouter.Sheet.filters.id) }
                 else { HomeView(store: router.store, filter: $router.filter, rows: rows, active: router.nav.tab == .home && path.isEmpty, toTop: router.toTop, anchor: path.isEmpty ? router.anchor : nil) }
             }
             .modifier(RootBar(tab: tab))

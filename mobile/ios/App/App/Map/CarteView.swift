@@ -9,6 +9,8 @@ struct CarteView: View {
     let active: Bool
     let toTop: Int
     let signedIn: Bool
+    /// La feuille des filtres est ouverte.
+    let filtering: Bool
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.scenePhase) private var phase
     @FocusState private var searching: Bool
@@ -30,22 +32,22 @@ struct CarteView: View {
                         Haptic.choice(); searching = false
                         map.go(zone(map.context.step).centering(at.latitude, at.longitude, zoom: min(zoom + 0.5, MapZone.maxZoom)))
                     }
+                    .id(map.reloads)
                     // Un seul élément pour VoiceOver : la liste dit chaque café, un regroupement ne les répète pas.
                     .accessibilityElement(children: .ignore).accessibilityLabel("Carte des cafés").accessibilityValue(list.title).accessibilityHint("Tous les cafés sont aussi dans la liste, plus bas")
                     .accessibilitySortPriority(1)
                     LinearGradient(colors: [T.crema.opacity(0.94), T.crema.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: safe.top + T.s5).frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false) // l'heure se lit sur le plan
-                    above(found, now: now, zone: zone).padding(.top, safe.top).frame(maxHeight: .infinity, alignment: .top).accessibilitySortPriority(2)
-                    MapPanel(step: $map.context.step, heights: heights, title: store.cafes.isEmpty ? "Les cafés" : list.title, detail: list.detail, top: AnyHashable([AnyHashable(map.context.chosen), AnyHashable(filter.query), AnyHashable(filter.tags), AnyHashable(toTop)]), head: $head, low: safe.bottom) {
+                    above(now, zone: zone).padding(.top, safe.top).frame(maxHeight: .infinity, alignment: .top).accessibilitySortPriority(2)
+                    MapPanel(step: $map.context.step, heights: heights, active: active, title: store.cafes.isEmpty ? "Les cafés" : list.title, detail: list.detail, top: AnyHashable([AnyHashable(map.context.chosen), AnyHashable(filter.query), AnyHashable(filter.tags), AnyHashable(toTop)]), head: $head, low: safe.bottom) {
                         floating(found, zone)
                     } rows: { rows(list, found: found, now: now, zone: zone) }
                 }
-                .onAppear { frame(found, zone) }
-                .onChange(of: found.map(\.id)) { ids in
-                    if let c = map.context.chosen, !found.contains(where: { $0.route == c }) { map.context.chosen = nil } // filtré : il n'est plus choisi
-                    frame(found, zone)
+                .onAppear { frame(Setting(found: found.map(\.route), zone: zone(.half), refit: map.refit)) }
+                .onChange(of: Setting(found: found.map(\.route), zone: zone(.half), refit: map.refit)) { now in // la valeur reçue, jamais celles capturées : avant iOS 17, elles datent d'avant le changement
+                    if let c = map.context.chosen, !store.cafes.isEmpty, !now.found.contains(c) { map.context.chosen = nil } // filtré : il n'est plus choisi
+                    frame(now)
                 }
-                .onChange(of: map.refit) { _ in frame(found, zone) }
-                .onChange(of: zone(.half)) { _ in frame(found, zone) }
+                .onChange(of: filtering) { on in if active, !on { reveal(zone) } }
             }
             .ignoresSafeArea()
         }
@@ -56,7 +58,8 @@ struct CarteView: View {
         .onChange(of: map.context.step) { _ in AppRouter.shared.dock.open() } // le grain ne suit que la liste dépliée, jamais la carte
         .task { await store.refreshIfOld() }
         .task(id: active && signedIn) { if active, signedIn, let seen = await AppRouter.shared.visitedCafes() { map.visited = seen } else if !signedIn { map.visited = [] } }
-        .onChange(of: phase) { now in if now == .active { Task { await store.refreshIfOld() } } }
+        .onChange(of: phase) { now in if now == .active { if map.backdrop.lost { map.reload() }; Task { await store.refreshIfOld() } } }
+        .onChange(of: active) { on in if on, map.backdrop.lost { map.reload() } } // revenir sur la Carte vaut un nouvel essai
         .alert("Localisation refusée", isPresented: $refused) {
             Button("Ouvrir les réglages") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
             Button("Pas maintenant", role: .cancel) {}
@@ -69,20 +72,28 @@ struct CarteView: View {
     // MARK: Cadrer
 
     /// Le premier cadrage, ou celui d'un lien filtré. Ensuite filtrer ne bouge jamais la carte, comme sur le site.
-    private func frame(_ found: [Cafe], _ zone: (PanelStep) -> MapZone) {
-        guard map.context.camera == nil || map.provisional || map.refit, !found.isEmpty else { return }
+    private struct Setting: Equatable { let found: [CafeRoute], zone: MapZone, refit: Bool }
+    private func frame(_ now: Setting) {
+        let ids = Set(now.found), found = store.cafes.filter { ids.contains($0.route) }
+        guard map.context.camera == nil || map.framing != nil || map.refit, !found.isEmpty else { return }
         #if DEBUG
-        if let c = UserDefaults.standard.string(forKey: "WCCam")?.split(separator: ",").compactMap({ Double($0) }), c.count == 3 { return map.go(MapContext.Camera(lat: c[0], lon: c[1], zoom: c[2]), animated: false, provisional: true) }
+        if let c = UserDefaults.standard.string(forKey: "WCCam")?.split(separator: ",").compactMap({ Double($0) }), c.count == 3 { return map.go(MapContext.Camera(lat: c[0], lon: c[1], zoom: c[2]), animated: false, framing: .core) }
         #endif
-        let every = map.refit
+        let framing = map.refit ? .all : map.framing ?? .core, animated = map.refit && map.context.camera != nil
         map.refit = false
-        if let camera = zone(map.context.step).fitting((every ? found : MapList.core(found)).map(\.coordinate)) { map.go(camera, animated: every, provisional: !every) }
+        if let camera = now.zone.fitting((framing == .all ? found : MapList.core(found)).map(\.coordinate)) { map.go(camera, animated: animated, framing: framing) }
     }
 
     private func pick(_ cafe: Cafe, _ zone: (PanelStep) -> MapZone) {
         Haptic.choice(); searching = false
         set { map.context.chosen = cafe.route; map.context.step = .half }
         map.go(zone(.half).centering(cafe.lat, cafe.lon, zoom: max(map.context.camera?.zoom ?? 15, 15)))
+    }
+
+    /// Recherche validée, ou filtres refermés : si rien de trouvé n'est sous les yeux, la carte y va. Sinon elle ne bouge pas.
+    private func reveal(_ zone: (PanelStep) -> MapZone) {
+        let found = filter.apply(to: store.cafes, now: Clock.now(Date())) // relu ici : une fermeture de SwiftUI peut garder la liste d'avant la dernière frappe
+        if let c = map.context.camera, !found.isEmpty, zone(.half).visible(found, c).isEmpty { showAll(found, zone) }
     }
 
     private func showAll(_ found: [Cafe], _ zone: (PanelStep) -> MapZone) {
@@ -109,14 +120,11 @@ struct CarteView: View {
 
     // MARK: Au-dessus de la carte
 
-    private func above(_ found: [Cafe], now: Date, zone: @escaping (PanelStep) -> MapZone) -> some View {
+    private func above(_ now: Date, zone: @escaping (PanelStep) -> MapZone) -> some View {
         VStack(alignment: .leading, spacing: T.s2) {
             HStack(spacing: T.s2) {
                 SearchField(prompt: "Café, rue, quartier…", text: $filter.query, focused: $searching)
-                    .onSubmit {
-                        set { map.context.step = .half }
-                        if let c = map.context.camera, !found.isEmpty, zone(.half).visible(found, c).isEmpty { showAll(found, zone) } // cherché puis validé : on montre où c'est
-                    }
+                    .onSubmit { set { map.context.step = .half }; reveal(zone) }
                 RootActions().padding(.horizontal, T.s1).commandSurface(Capsule())
             }
             .padding(.horizontal, T.s3)
@@ -162,7 +170,7 @@ struct CarteView: View {
             Spacer(minLength: 0)
             if map.context.step != .full {
                 Button { around(found, zone) } label: {
-                    Group { if locating { ProgressView().tint(T.cobalt) } else { Image(systemName: "location.fill").font(.body.bold()) } }
+                    Group { if locating { ProgressView().tint(T.cobalt) } else { Image(systemName: "location.fill").font(.system(size: 18, weight: .bold)) } }
                         .foregroundStyle(T.cobalt).frame(width: 48, height: 48).contentShape(Circle())
                 }
                 .buttonStyle(PressStyle()).commandSurface(Circle()).disabled(locating)

@@ -25,10 +25,18 @@ Attendu : `guide natif : ok`. Le test couvre l'état d'ouverture (fuseau de Brux
 Navigation de la V3 et composition d'Accueil :
 
 ```sh
-swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,Feed}.swift ios/tests/nav-test.swift -o /tmp/nav && /tmp/nav
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext,Feed}.swift ios/tests/nav-test.swift -o /tmp/nav && /tmp/nav
 ```
 
 Attendu : `navigation V3 : ok`. Piles par onglet, onglet retouché, liens dans l'app, parent d'un lien direct, page du site qui bouge seule, retour de connexion, reprise après un arrêt, rangement des cafés, fin de page et grain.
+
+La Carte native :
+
+```sh
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext}.swift ios/tests/carte-test.swift -o /tmp/carte && /tmp/carte
+```
+
+Attendu : `carte native : ok`. Cadrage dans la partie découverte, hauteurs du panneau, liste (chaque café une seule fois, « à confirmer » jamais fermé), « Autour de moi », fond absent, liens de la carte du site et reprise.
 
 ## V3 (App/Shell/, App/Home/, App/Design/)
 
@@ -40,22 +48,25 @@ Attendu : `navigation V3 : ok`. Piles par onglet, onglet retouché, liens dans l
 | `App/Shell/WebStage.swift`, `WebScreen.swift` | La seule webview, montrée dans l'écran web affiché ; image fixe des autres ; pages à relire après une action native |
 | `App/Shell/Router+Shell.swift` | Les gestes, la connexion et la reprise |
 | `App/Home/` | Accueil et les listes |
+| `App/Map/`, `Shared/MapContext.swift` | La Carte : écran, panneau, MapLibre ; ses calculs, purs et testés |
 | `App/CafeMember.swift` | Cœur, signet et intention d'un café : une seule source pour toutes ses fiches ouvertes |
 
 Retour arrière : `WCShellV3` à `false` dans `Info.plist`, ou `-WCShellV3 NO` au lancement, rend l'app d'avant (`NativeRoot.swift`).
 
 Étapes du pilote en plus : `tab:Accueil|Carte|Passeport|Boutique`, `follow:<url>` (lien touché dans une page), `moi`, `visiter`, `scroll:filtres`, `scroll:recherche`, `choisir:<slug>` (une ligne de « Où es-tu ? »), `lire:<js>` (écrit dans le journal, avec `-WCPerf YES`, la valeur d'une expression sans point-virgule prise dans la page). `-WCKit YES` ouvre la galerie du kit. `-WCWidth 375` et `-WCHeight 647` dessinent l'app à cette taille (647 + la barre d'état : un écran de 375 × 667).
 
-### La Carte, à rejouer après toute retouche de `Shell/`
+### La Carte, à rejouer après toute retouche de `Map/` ou de `Shell/`
 
-La Carte se mesure en arrivant. Construite dans une webview sans taille ou pas encore posée, elle garde 300 pt de haut et choisit seule le premier café. Au doigt : lancer avec un filtre gardé, défiler, ouvrir un café, revenir par le bord, toucher Carte. Au pilote, deux parcours (après une fiche, puis en première page) :
+Au doigt : toucher un regroupement, puis un café, ouvrir sa fiche, revenir, changer d'onglet et revenir : cadrage, choix et hauteur identiques. Panneau déplié, liste lancée, toucher une ligne : la fiche arrive barre ouverte. Retoucher Carte depuis la fiche : retour à la racine.
+
+En Debug : `-WCCam <lat>,<lon>,<zoom>` impose le premier cadrage (comparer au site), `-WCCarteCoupee YES` coupe le réseau du fond et vide son cache (message après 8 s, cafés toujours là ; un relais HTTPS lancé sur le port 9099 le rétablit, pour essayer « Réessayer »), `-WCPerf YES` écrit la cadence des images de chaque mouvement quand le suivant commence.
 
 ```sh
--WCPerf YES -WCScript "wait:5000;pushcafe:grain-liege;wait:3000;back;wait:3000;tab:Carte;wait:3000;lire:JSON.stringify([innerWidth,innerHeight,document.querySelector('.maplibregl-canvas').style.height,document.querySelector('.ribbon').offsetHeight,JSON.parse(sessionStorage.getItem('wc:carte')||'null')?.s])"
--WCPerf YES -WCScript "wait:5000;tab:Carte;wait:3000;lire:…"
+-wc.v3.resume 0 -WCOpen "https://wheres.coffee/fr/carte/?tag=matcha"    # carte native, filtre posé, cafés cadrés
+-wc.v3.resume 0 -WCOpen "https://wheres.coffee/fr/carte/?nonvisites=1"  # page du site, par-dessus la carte native
 ```
 
-Attendu : la largeur de l'écran, un canvas de la hauteur de la page, un ruban d'environ 150 pt, aucun café choisi. Toucher ensuite un café du ruban puis aussitôt Accueil pendant que la page est occupée : aucun écran ne surgit (`lien périmé` dans le journal).
+Le style ne se retouche que dans `src/lib/map-style.ts`, puis `node scripts/map-style.mjs`. `tests/unit/map-style.test.ts` échoue si les deux divergent. MapLibre Native est lié au projet Xcode, pas à `CapApp-SPM` que `npx cap sync` réécrit.
 
 ### Session expirée et relance, à rejouer après toute retouche du compte ou d'Accueil
 

@@ -14,19 +14,20 @@ final class MapModel: ObservableObject {
     /// Un lien a posé des filtres : la carte va montrer ce qu'ils donnent.
     @Published var refit = false
     /// Le premier cadrage suit la mise en page (barre mesurée, taille de texte) tant que rien d'autre n'a bougé la carte.
-    private(set) var provisional = false
-    /// Le fond est à relire (« Réessayer »).
+    enum Framing { case core, all }
+    private(set) var framing: Framing?
+    /// Le fond est à relire (« Réessayer », ou le réseau revenu seul). Une carte neuve : relire le style ne redemande pas les polices manquées, et les nombres des regroupements restaient absents.
     @Published private(set) var reloads = 0
 
-    func go(_ camera: MapContext.Camera, animated: Bool = true, provisional: Bool = false) {
-        self.provisional = provisional
+    func go(_ camera: MapContext.Camera, animated: Bool = true, framing: Framing? = nil) {
+        self.framing = framing
         move = Move(id: (move?.id ?? 0) + 1, camera: camera, animated: animated && !UIAccessibility.isReduceMotionEnabled)
         context.camera = camera
     }
-    /// La carte s'est posée. Avant le premier cadrage, elle ne dit rien d'utile.
+    /// La carte s'est posée après un geste. Avant le premier cadrage, elle ne dit rien d'utile.
     func settled(_ camera: MapContext.Camera) {
-        guard let old = context.camera, abs(old.lat - camera.lat) > 1e-6 || abs(old.lon - camera.lon) > 1e-6 || abs(old.zoom - camera.zoom) > 1e-4 else { return }
-        provisional = false
+        guard context.camera != nil else { return }
+        framing = nil
         context.camera = camera
     }
     func reload() { backdrop.retry(); reloads += 1 }
@@ -54,6 +55,15 @@ struct MapCanvas: UIViewRepresentable {
     func makeCoordinator() -> Guide { Guide(self) }
 
     func makeUIView(context: Context) -> MLNMapView {
+        #if DEBUG
+        // `-WCCarteCoupee YES` : aucune tuile n'arrive, pour voir la Carte hors ligne (mobile/ios/tests/README.md).
+        if UserDefaults.standard.bool(forKey: "WCCarteCoupee") {
+            let cut = URLSessionConfiguration.ephemeral
+            cut.connectionProxyDictionary = ["HTTPSEnable": 1, "HTTPSProxy": "127.0.0.1", "HTTPSPort": 9099]
+            MLNNetworkConfiguration.sharedManager.sessionConfiguration = cut
+            MLNOfflineStorage.shared.clearAmbientCache { _ in }
+        }
+        #endif
         let map = MLNMapView(frame: UIScreen.main.bounds, styleURL: Bundle.main.url(forResource: "carte-style", withExtension: "json"))
         map.delegate = context.coordinator
         map.automaticallyAdjustsContentInset = false // la partie découverte se calcule dans MapZone : la carte ne bouge pas quand le panneau monte
@@ -65,7 +75,7 @@ struct MapCanvas: UIViewRepresentable {
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Guide.tapped))
         tap.delegate = context.coordinator // sans attendre un second toucher : un café répond tout de suite
         map.addGestureRecognizer(tap)
-        let camera = model.move?.camera ?? Self.start
+        let camera = model.context.camera ?? Self.start
         context.coordinator.moved = model.move?.id
         map.setCenter(CLLocationCoordinate2D(latitude: camera.lat, longitude: camera.lon), zoomLevel: camera.zoom, animated: false)
         return map
@@ -79,7 +89,6 @@ struct MapCanvas: UIViewRepresentable {
             guide.moved = move.id
             map.setCenter(CLLocationCoordinate2D(latitude: move.camera.lat, longitude: move.camera.lon), zoomLevel: move.camera.zoom, animated: move.animated)
         }
-        if guide.reloads != model.reloads { guide.reloads = model.reloads; guide.filled = nil; map.reloadStyle(nil); guide.watch() }
         guide.mark(map)
     }
 
@@ -87,7 +96,6 @@ struct MapCanvas: UIViewRepresentable {
         struct Filled: Equatable { let ids: [String], visited: Set<String>, chosen: String? }
         var view: MapCanvas
         var moved: Int?
-        var reloads = 0
         var filled: Filled?
         private var me: MLNPointAnnotation?
         private var late: Task<Void, Never>?
@@ -144,7 +152,8 @@ struct MapCanvas: UIViewRepresentable {
         // MARK: Ce que la carte dit
 
         func mapView(_ map: MLNMapView, didFinishLoading style: MLNStyle) { filled = nil; fill(map) }
-        func mapView(_ map: MLNMapView, regionDidChangeAnimated animated: Bool) {
+        func mapView(_ map: MLNMapView, regionDidChangeWith reason: MLNCameraChangeReason, animated: Bool) {
+            guard reason != .programmatic else { return } // demandé par l'app : déjà connu, et un message en retard effacerait le cadrage suivant
             let c = map.centerCoordinate, model = view.model, camera = MapContext.Camera(lat: c.latitude, lon: c.longitude, zoom: map.zoomLevel)
             DispatchQueue.main.async { model.settled(camera) } // la carte peut le dire pendant une mise à jour de SwiftUI
         }
@@ -154,7 +163,7 @@ struct MapCanvas: UIViewRepresentable {
             Task { @MainActor in
                 var next = view.model.backdrop
                 if operation == .error { next.missed() } else { next.got() }
-                if next != view.model.backdrop { view.model.backdrop = next }
+                if view.model.backdrop.lost, !next.lost { view.model.reload() } else if next != view.model.backdrop { view.model.backdrop = next }
             }
         }
         func mapView(_ map: MLNMapView, viewFor annotation: MLNAnnotation) -> MLNAnnotationView? { annotation === me ? MeView(reuseIdentifier: "moi") : nil }

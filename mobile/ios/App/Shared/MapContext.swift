@@ -94,7 +94,8 @@ struct MapList {
         open = seen.filter { $0.status(at: now).isOpen }.count
     }
     var title: String { count == 0 ? "Aucun café ici" : count == 1 ? "1 café ici" : "\(count) cafés ici" }
-    var detail: String? { open == 0 ? nil : open == 1 ? "1 ouvert" : "\(open) ouverts" }
+    /// Rien sous les yeux, mais des cafés trouvés plus loin : on le dit, ce n'est pas un échec.
+    var detail: String? { count == 0 && !elsewhere.isEmpty ? "\(elsewhere.count) ailleurs" : open == 0 ? nil : open == 1 ? "1 ouvert" : "\(open) ouverts" }
 
     /// Le premier cadrage : le cœur des cafés, sans les plus excentrés (corePoints, src/lib/geo.ts).
     static func core(_ cafes: [Cafe], q: Double = 0.8) -> [Cafe] {
