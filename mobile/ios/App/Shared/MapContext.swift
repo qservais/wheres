@@ -212,7 +212,8 @@ struct Backdrop: Equatable {
     private(set) var misses = 0
     private(set) var loaded = false
     private(set) var lost = false
-    mutating func got(network: Bool) { loaded = true; if network { misses = 0; lost = false } }
+    /// Une tuile est là, même gardée sur l'appareil : si seul le délai avait parlé, il parlait trop tôt.
+    mutating func got(network: Bool) { loaded = true; if network { misses = 0 }; if misses < 3 { lost = false } }
     mutating func missed() { misses += 1; if misses >= 3 { lost = true } }
     /// Le délai est passé sans rien recevoir (la description des tuiles elle-même ne vient pas).
     mutating func timedOut() { if !loaded { lost = true } }

@@ -158,7 +158,8 @@ struct CafeView: View {
         let photos = Self.photos(cafe, d)
         // Sur la barre Cobalt d'une fiche sans photo, là où le système ne dessine pas de rond clair : icônes Crema.
         let ink = photos.isEmpty && !pastPhoto && !Surface.plain ? T.crema : T.cobalt
-        let closed = cafe.status == "closed", tabs = FicheTab.available(closed: closed, signedIn: router.signedIn == true)
+        let closed = cafe.status == "closed", counted = !pastPhoto // à côté du nom, le nombre de cœurs lui prendrait sa place
+        let tabs = FicheTab.available(closed: closed, signedIn: router.signedIn == true)
         let on = tabs.contains(tab) ? tab : .infos // déconnecté sur le journal : retour aux infos
         return GeometryReader { screen in
             ScrollViewReader { proxy in
@@ -218,21 +219,21 @@ struct CafeView: View {
                     Button { member.like(cafe) } label: {
                         HStack(spacing: 4) {
                             HeartMark(liked: member.liked, ink: ink)
-                            if let likes = member.likes, likes > 0, !pastPhoto { Text("\(likes)").font(.subheadline.bold().monospacedDigit()).foregroundStyle(ink).contentTransition(.numericText()).animation(still ? nil : Motion.change, value: likes).dynamicTypeSize(.large) }
+                            if let likes = member.likes, likes > 0, counted { Text("\(likes)").font(.subheadline.bold().monospacedDigit()).foregroundStyle(ink).contentTransition(.numericText()).animation(still ? nil : Motion.change, value: likes).dynamicTypeSize(.large) }
                         }
-                        .padding(.horizontal, member.likes ?? 0 > 0 && !pastPhoto ? 10 : 0).frame(minWidth: T.tap, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
+                        .padding(.horizontal, member.likes ?? 0 > 0 && counted ? 10 : 0).frame(minWidth: Self.barItem, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
                     }
                     .accessibilityLabel("J’aime").accessibilityValue(member.likes.map { $0 == 1 ? "1 cœur" : "\($0) cœurs" } ?? "")
                     .accessibilityAddTraits(member.liked == true ? .isSelected : [])
                     Button { member.keep(cafe) } label: {
                         BookmarkMark(kept: member.favorite, ink: ink)
-                            .frame(minWidth: T.tap, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
+                            .frame(minWidth: Self.barItem, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
                     }
                     .accessibilityLabel("À visiter").accessibilityValue(member.favorite == true ? "Ajouté" : "").accessibilityHint(router.signedIn == false ? "Demande de te connecter" : "")
                     .accessibilityAddTraits(member.favorite == true ? .isSelected : [])
                 }
                 ShareLink(item: cafe.url) {
-                    Image(systemName: "square.and.arrow.up").dynamicTypeSize(.large).frame(minWidth: T.tap, minHeight: T.tap).modifier(BarDisc())
+                    Image(systemName: "square.and.arrow.up").dynamicTypeSize(.large).frame(minWidth: Self.barItem, minHeight: T.tap).modifier(BarDisc())
                 }
                 .accessibilityLabel("Partager")
             }
@@ -263,6 +264,9 @@ struct CafeView: View {
         case .journal: FicheJournal(cafe: cafe, member: member)
         }
     }
+
+    /// Le verre du système ajoute 28 pt à chaque commande : 32 suffisent à faire 60 pt au doigt, et le nom du café garde sa place au milieu.
+    private static let barItem: CGFloat = Surface.plain ? T.tap : 32
 
     // MARK: En-tête
 

@@ -84,7 +84,7 @@ import Foundation
         b.got(network: true); precondition(!b.lost, "revenu : le message s'en va")
         b.timedOut(); precondition(!b.lost, "déjà affiché : le délai ne compte plus")
         var plein = Backdrop(); plein.got(network: false); plein.timedOut(); precondition(!plein.lost, "tout vient du cache : rien ne manque")
-        var c = Backdrop(); c.timedOut(); precondition(c.lost, "rien n'est jamais venu"); c.retry(); precondition(!c.lost)
+        var c = Backdrop(); c.timedOut(); precondition(c.lost, "rien n'est jamais venu"); c.got(network: false); precondition(!c.lost, "la carte est arrivée après le délai : le message s'en va"); c.timedOut(); precondition(!c.lost); c.missed(); c.missed(); c.missed(); precondition(c.lost); c.retry(); precondition(!c.lost)
     }
 
     static func liens() {

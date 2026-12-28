@@ -5,6 +5,7 @@ struct FilterSheet: View {
     @ObservedObject var store: ExploreStore
     @Binding var filter: ExploreFilter
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         let count = filter.apply(to: store.cafes, now: Clock.now()).count
@@ -28,7 +29,7 @@ struct FilterSheet: View {
                 .overlay(alignment: .top) { LinearGradient(colors: [T.crema.opacity(0), T.crema], startPoint: .top, endPoint: .bottom).frame(height: T.s6).offset(y: -T.s6).allowsHitTesting(false) } // la suite se devine dessous
         }
         .background(T.crema.ignoresSafeArea())
-        .presentationDetents([.fraction(0.72), .large])
+        .presentationDetents(size.isAccessibilitySize ? [.large] : [.fraction(0.72), .large])
         .presentationDragIndicator(.visible)
         .tint(T.cobalt)
     }
