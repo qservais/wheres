@@ -65,11 +65,13 @@ import Foundation
         precondition(sites(open("/fr/passport/#couverture")) == ["/fr/passport/document/#couverture"] && sites(open("/fr/passport/document/")) == ["/fr/passport/document/"] && open("/fr/passport/document/").tab == .passport, "sans écran natif : la page du site, dans l'onglet Passeport")
         precondition(sites(open("/fr/passport/journal/?passage=01V#edition")).count == 1, "corriger un passage reste sur le site")
         let bons = open("/fr/passport/portefeuille/#bons")
-        precondition(bons.tab == .shop && bons.path == [.shop(.bons)] && open("/fr/passport/portefeuille/").path == bons.path, "mes bons : Boutique")
+        precondition(bons.tab == .shop && bons.path == [.shop(.bons)], "mes bons : Boutique")
+        for wallet in ["", "#woffees", "#releve"] { let w = open("/fr/passport/portefeuille/" + wallet); precondition(w.tab == .passport && w.path == [.me(.woffees)] && follow("/fr/passport/portefeuille/" + wallet, from: open("/fr/passport/planche/")).path == [.passport(.board(.all)), .me(.woffees)], "le portefeuille est natif : \(wallet)") }
+        precondition(open("/fr/passport/#woffees").path.last == .me(.woffees), "l'ancre de l'ancien passeport")
         let bon = open("/fr/passport/portefeuille/#bon-01ESSABN000000000000000001", from: busy)
         precondition(bon.tab == .shop && bon.path == [.shop(.bons), .shop(.bon("01ESSABN000000000000000001"))], "un bon : Mes bons dessous")
         precondition(follow("/fr/passport/portefeuille/#bon-A1", from: cafe).path == [.cafe(kawa), .shop(.bon("A1"))], "le bon d'une fiche : sur la fiche")
-        for odd in ["#bon-", "#bon-../x", "#bon-a%2Fb", "#autre", "#releve"] { precondition(ShopScreen(site: "/fr/passport/portefeuille/" + odd) == nil, odd) }
+        for odd in ["#bon-", "#bon-../x", "#bon-a%2Fb", "#autre", "#releve", ""] { precondition(ShopScreen(site: "/fr/passport/portefeuille/" + odd) == nil, odd) }
         for s in [ShopScreen.bons, .bon("A1")] { precondition(ShopScreen(site: s.site) == s && Screen(site: s.site) == .shop(s)) }
         precondition(open("/fr/boutique/").tab == .shop && open("/fr/boutique/").path.isEmpty && open("/fr/boutique/").page == nil, "la Boutique est native")
         precondition(follow("/fr/boutique/", from: cafe).tab == .shop, "un lien du site vers elle aussi")
@@ -80,7 +82,7 @@ import Foundation
         for (path, screen) in [("/fr/profil/", MeScreen.me), ("/fr/profil", .me), ("/fr/profil/amis/", .friends), ("/fr/profil/contributions/", .contributions), ("/fr/profil/parametres/", .settings), ("/fr/favorites/", .toVisit), ("/fr/passport/portefeuille/#releve", .woffees)] {
             precondition(open(path).path.last == .me(screen), path)
         }
-        for path in ["/fr/profil/?onglet=club", "/fr/profil/amis/?ami=envoyee", "/fr/profil/parametres/#public", "/fr/profil/gestion/", "/fr/passport/portefeuille/", "/fr/passport/portefeuille/#bons", "/fr/proprietaire/", "/fr/classement/", "aide"] {
+        for path in ["/fr/profil/?onglet=club", "/fr/profil/amis/?ami=envoyee", "/fr/profil/parametres/#public", "/fr/profil/gestion/", "/fr/passport/portefeuille/#bons", "/fr/proprietaire/", "/fr/classement/", "aide"] {
             precondition(MeScreen(site: path) == nil, "reste sur le site : \(path)")
         }
         precondition(open("/fr/passport/", from: busy).tab == .passport && open("/fr/passport/").path.isEmpty, "raccourci Passeport")
@@ -125,7 +127,7 @@ import Foundation
         precondition(j.moved(j.page!, to: "/fr/passport/journal/", pushed: true, native: native) == .popped && j.tab == .passport && j.path.isEmpty, "le site rend son journal : la racine native reprend")
         for back in ["/fr/passport/portefeuille/#releve", "/fr/passport/portefeuille/"] { // l'ancre peut se perdre en route
             var w = Nav(); w.push(.me(.me)); w.push(.me(.woffees)); w.push(site: "/fr/connexion/?next=%2Ffr%2Fpassport%2Fportefeuille%2F%23releve")
-            precondition(w.moved(w.page!, to: back, pushed: true, native: native) == .popped && w.path == [.me(.me), .me(.woffees)], "connecté depuis Mes woffees : le relevé, un seul Moi dessous")
+            precondition(w.moved(w.page!, to: back, pushed: true, native: native) == .popped && w.path == [.me(.me), .me(.woffees)], "connecté depuis Mon portefeuille : le relevé, un seul Moi dessous")
         }
     }
 

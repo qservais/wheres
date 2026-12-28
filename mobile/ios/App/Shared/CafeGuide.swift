@@ -192,7 +192,7 @@ enum MeScreen: String, Hashable, Codable, CaseIterable {
     case toVisit = "/fr/favorites/", woffees = "/fr/passport/portefeuille/#releve", help = "aide"
 }
 
-/// Les écrans natifs du Passeport, et l'adresse du site qu'ils remplacent. Le reste de /fr/passport/ (portefeuille, document, corrections, visites
+/// Les écrans natifs du Passeport, et l'adresse du site qu'ils remplacent. Le portefeuille est à Moi et à la Boutique ; le reste de /fr/passport/ (document, corrections, visites
 /// passées) reste une page du site.
 enum PassportScreen: Hashable, Codable {
     case journal(JournalFilter), board(BoardView), month(String?), year

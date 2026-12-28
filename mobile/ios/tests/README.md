@@ -94,7 +94,7 @@ Une adresse nue de la première colonne ouvre l'écran natif. Avec un `?` ou une
 | Moi (`/fr/profil/`) | Page publique, classement, espace gérant, Gestion (`/fr/profil/gestion/`, admin) |
 | Mes amis (`/fr/profil/amis/`) : accepter, refuser, demander, annuler, retirer, bloquer | Lien d'invitation (`?ami=`), page d'un ami, choix du pseudo |
 | Mes contributions (`/fr/profil/contributions/`), retrait compris | Proposer un café |
-| Relevé des woffees (`/fr/passport/portefeuille/#releve`) | |
+| Mon portefeuille (`/fr/passport/portefeuille/`, `#woffees`, `#releve`) : solde, bons à utiliser, relevé | |
 | Réglages (`/fr/profil/parametres/`) : état lu, autorisations de l'iPhone | Modifier un réglage (`/fr/profil/parametres/#…`), export, déconnexion, suppression du compte |
 | À visiter (`/fr/favorites/`) : retirer, annuler, fiche, Carte | |
 | Aide et infos, licences, version | Méthode, confidentialité, conditions, mentions légales, connexion |
@@ -106,7 +106,7 @@ Une adresse nue de la première colonne ouvre l'écran natif. Avec un `?` ou une
 | Natif | Page du site |
 |---|---|
 | Boutique (`/fr/boutique/`) : solde, bons, stickers, offres, échange | Connexion, qui revient à l'échange choisi ; il se confirme de nouveau |
-| Mes bons (`/fr/passport/portefeuille/`, avec ou sans `#bons`) | |
+| Mes bons (`/fr/passport/portefeuille/#bons`) | |
 | Un bon et son code (`#bon-<id>`), « Je l’ai utilisé » pour un code comptoir | Validation d'un code unique par le café |
 
 Le code ne vit que dans `ShopModel.bon`, tant que l'écran du bon est affiché. Aucun journal, cache, préférence ni état repris ne le reçoit ; `scenePhase` le couvre avant la photo du sélecteur d'apps.
@@ -135,7 +135,7 @@ Le style ne se retouche que dans `src/lib/map-style.ts`, puis `node scripts/map-
 | `/fr/passport/journal/?passage=…` (corriger, retirer, photo) | Page du site, cadre natif |
 | `/fr/passport/planche/`, un sticker en grand | Natif |
 | `/fr/passport/mois/`, `/fr/passport/annee/` | Natif |
-| `/fr/passport/portefeuille/`, `document/`, `remplir/` | Page du site, cadre natif |
+| `/fr/passport/document/`, `remplir/` | Page du site, cadre natif |
 | Un paramètre ou une ancre que l'app ne connaît pas | Page du site, cadre natif |
 
 Les chiffres, règles et objectifs viennent de l'API (`docs/api-mobile.md`), l'app n'en calcule aucun. Rien du membre n'est écrit sur l'appareil.

@@ -68,7 +68,7 @@ struct BonView: View {
                 if let got = open.gotOn { Text("Obtenu le \(Shop.day(got, now: now)).") }
             }
             .font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
-            Button { router.follow(bon.cafe.route) } label: { NavRow(title: "Voir \(bon.cafe.name)", icon: "cup.and.saucer") }.buttonStyle(PressStyle())
+            if router.store.cafe(bon.cafe.route) != nil { Button { router.follow(bon.cafe.route) } label: { NavRow(title: "Voir \(bon.cafe.name)", icon: "cup.and.saucer") }.buttonStyle(PressStyle()) }
         }
     }
 

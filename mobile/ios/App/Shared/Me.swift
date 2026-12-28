@@ -62,7 +62,7 @@ struct Releve: Decodable, Equatable {
     struct Line: Decodable, Equatable { let day, label: String; let amount, balance: Int }
     let woffees: Int
     let entries: [Line]
-    static func said(_ n: Int) -> String { abs(n) <= 1 ? "\(n) woffee" : "\(n) woffees" }
+    static func said(_ n: Int) -> String { n.formatted(.number.locale(Locale(identifier: "fr_BE"))) + (abs(n) <= 1 ? " woffee" : " woffees") }
     /// « + 30 », « − 130 » : le signe se lit, la couleur n'y est pour rien.
     static func signed(_ n: Int) -> String { (n < 0 ? "\u{2212}" : "+") + "\u{202F}\(abs(n))" }
 }

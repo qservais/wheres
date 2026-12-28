@@ -202,7 +202,7 @@ struct BonsView: View {
         return VStack(alignment: .leading, spacing: T.s6) {
             if model.failed { OfflineBanner(text: "Le site ne répond pas. Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
             if usable.isEmpty {
-                StateMessage(title: "Aucun bon à utiliser", text: "Échange tes woffees contre un café, une remise ou une douceur chez nos partenaires.", drawing: past.isEmpty ? "Vide" : nil) { Button("Voir les offres") { router.nav[.shop] = []; if router.nav.tab != .shop { router.choose(.shop) } }.buttonStyle(ActStyle()) }.padding(.vertical, T.s4)
+                StateMessage(title: "Aucun bon à utiliser", text: "Échange tes woffees contre un café, une remise ou une douceur chez nos partenaires.", drawing: past.isEmpty ? "Vide" : nil) { Button("Voir les offres") { router.shopHome() }.buttonStyle(ActStyle()) }.padding(.vertical, T.s4)
             } else {
                 VStack(alignment: .leading, spacing: T.s3) { SectionTitle(text: "À utiliser"); ForEach(usable) { BonTicket(bon: $0, now: now) } }
             }

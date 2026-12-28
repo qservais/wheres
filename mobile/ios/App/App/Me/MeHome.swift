@@ -14,7 +14,7 @@ struct MeHome: View {
                     MeLink(title: "À visiter", icon: "bookmark", value: me.counts.toVisit == 0 ? nil : "\(me.counts.toVisit)", to: .screen(.toVisit))
                     MeLink(title: "Mes amis", icon: "person.2", to: .screen(.friends))
                     MeLink(title: "Mes contributions", icon: "lightbulb", detail: model.contributions?.detail, to: .screen(.contributions))
-                    MeLink(title: "Mes woffees", icon: "list.bullet.rectangle", value: "\(router.woffees ?? me.woffees)", to: .screen(.woffees))
+                    MeLink(title: "Mon portefeuille", icon: "list.bullet.rectangle", detail: "Woffees, bons et relevé", value: "\(router.woffees ?? me.woffees)", to: .screen(.woffees))
                     MeLink(title: "Classement", icon: "trophy", to: .site("/fr/classement/"))
                 }
                 if me.manager || me.admin {
@@ -68,14 +68,17 @@ struct MeHome: View {
     }
 }
 
-/// Le relevé, en entier comme sur le site. Le solde ouvre l'écran ; chaque ligne dit ce qui l'a changé.
-struct ReleveView: View {
+/// Mon portefeuille : le solde, les bons à utiliser, puis le relevé en entier ; chaque ligne dit ce qui a changé le solde.
+struct WalletView: View {
     @ObservedObject var model: MeModel
+    @ObservedObject var shop: ShopModel
+    @EnvironmentObject private var router: AppRouter
     var body: some View {
-        MePage(screen: .woffees, title: "Mes woffees", parts: [.woffees]) {
-            MeData(part: .woffees, value: model.releve, guest: "Connecte-toi pour voir tes woffees et ce qui les a fait bouger.", model: model) { releve in
+        MePage(screen: .woffees, title: "Mon portefeuille", parts: [.woffees]) {
+            MeData(part: .woffees, value: model.releve, guest: "Connecte-toi pour retrouver tes woffees et tes bons.", model: model) { releve in
                 PosterText(text: Releve.said(releve.woffees), font: .poster).foregroundStyle(T.cobalt).accessibilityAddTraits(.isHeader)
-                MeLink(title: "Mes bons", icon: "ticket", to: .site("/fr/passport/portefeuille/#bons"))
+                Button("Échanger à la Boutique") { Haptic.action(); router.shopHome() }.buttonStyle(ActStyle())
+                TimelineView(.everyMinute) { tick in bons(now: Clock.now(tick.date)) }
                 if releve.entries.isEmpty {
                     Text("Ton premier tampon ouvrira ce relevé.").font(.body).foregroundStyle(T.cobalt)
                 } else {
@@ -83,6 +86,20 @@ struct ReleveView: View {
                     LazyVStack(spacing: 0) { ForEach(Array(releve.entries.enumerated()), id: \.offset) { _, line in ReleveLine(line: line) } } // un relevé ne se réordonne pas : la place suffit
                 }
             }
+        }
+        .task(id: [router.path.last == .me(.woffees), router.signedIn, router.rereads] as [AnyHashable]) { if router.path.last == .me(.woffees), router.signedIn != false { await shop.follow() } }
+    }
+
+    private func bons(now: Date) -> some View {
+        let usable = shop.shop?.usable(on: Heure.key(now)) ?? []
+        return VStack(alignment: .leading, spacing: T.s3) {
+            SectionTitle(text: "Mes bons")
+            if shop.failed { OfflineBanner(text: "Le site ne répond pas : tes bons peuvent dater. Tire vers le bas pour réessayer.") }
+            ForEach(usable.prefix(3)) { BonTicket(bon: $0, now: now) }
+            if let all = shop.shop, all.signedIn {
+                if usable.isEmpty { Text("Aucun bon à utiliser.").font(.body).foregroundStyle(T.cobalt) }
+                if !all.bons.isEmpty { Button { router.nav.push(.shop(.bons)) } label: { NavRow(title: "Tous mes bons", value: "\(all.bons.count)") }.buttonStyle(PressStyle()) }
+            } else if !shop.failed { Waiting(label: "Chargement de tes bons").frame(height: 60) }
         }
     }
 }

@@ -7,6 +7,7 @@ struct ExchangeSheet: View {
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.dynamicTypeSize) private var size
     @State private var asking = false
     @State private var problem: String?
     @State private var got: ShopModel.Got?
@@ -104,9 +105,10 @@ struct ExchangeSheet: View {
     }
 
     private func figure(_ label: String, _ woffees: Int, strong: Bool = false) -> some View {
-        HStack(alignment: .firstTextBaseline) {
+        let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        return row {
             Text(label).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            Text(Releve.said(woffees)).monospacedDigit()
+            Text(Releve.said(woffees)).monospacedDigit().fixedSize(horizontal: false, vertical: true)
         }
         .font(strong ? .body.bold() : .body).foregroundStyle(T.cobalt).padding(.vertical, T.s2).overlay(alignment: .bottom) { Hairline() }
         .accessibilityElement(children: .combine)

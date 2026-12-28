@@ -156,3 +156,8 @@ final class ShopModel: ObservableObject {
         return mine == life ? outcome : nil
     }
 }
+
+extension AppRouter {
+    /// La racine de la Boutique, d'où qu'on vienne.
+    func shopHome() { nav[.shop] = []; if nav.tab != .shop { choose(.shop) } }
+}

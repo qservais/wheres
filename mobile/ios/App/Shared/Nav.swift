@@ -53,13 +53,14 @@ extension MeScreen {
     /// L'écran natif d'une adresse nue. Avec `?` ou une ancre (« parametres/#public »), elle demande un geste que seul le site sait faire : sa page.
     init?(site path: String) {
         let bare = { (p: String) in p.hasSuffix("/") ? String(p.dropLast()) : p.replacingOccurrences(of: "/#", with: "#") }
+        if ["", "#woffees", "#releve"].contains(path.drop { $0 != "#" }), SitePath.page(path) == "/fr/passport/portefeuille" { self = .woffees; return }
         guard path.hasPrefix("/fr/"), let s = Self.allCases.first(where: { bare($0.rawValue) == bare(path) }) else { return nil }
         self = s
     }
 }
 
 extension ShopScreen {
-    /// Le portefeuille du site, sauf son relevé (MeScreen.woffees) : ses bons, ou l'un d'eux.
+    /// Les bons du portefeuille, ou l'un d'eux. Le reste du portefeuille est MeScreen.woffees.
     init?(site path: String) {
         guard SitePath.page(path) == "/fr/passport/portefeuille" else { return nil }
         let anchor = path.drop { $0 != "#" }.dropFirst()
@@ -67,7 +68,7 @@ extension ShopScreen {
             let id = anchor.dropFirst(4) // il entre dans l'adresse d'une lecture : lettres, chiffres et tirets
             guard !id.isEmpty, id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }) else { return nil }
             self = .bon(String(id))
-        } else if anchor.isEmpty || anchor == "bons" { self = .bons } else { return nil }
+        } else if anchor == "bons" { self = .bons } else { return nil }
     }
     var site: String { switch self { case .bons: "/fr/passport/portefeuille/#bons"; case .bon(let id): "/fr/passport/portefeuille/#bon-\(id)" } }
 }

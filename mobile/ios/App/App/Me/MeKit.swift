@@ -5,12 +5,13 @@ struct MeDestination: View {
     let screen: MeScreen
     let model: MeModel
     let store: ExploreStore
+    @EnvironmentObject private var router: AppRouter
     var body: some View {
         switch screen {
         case .me: MeHome(model: model)
         case .friends: FriendsView(model: model)
         case .contributions: ContributionsView(model: model)
-        case .woffees: ReleveView(model: model)
+        case .woffees: WalletView(model: model, shop: router.shop)
         case .settings: SettingsView(model: model)
         case .toVisit: ToVisitView(model: model, store: store)
         case .help: HelpView()
