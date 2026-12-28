@@ -103,7 +103,7 @@ struct CafeView: View {
             DispatchQueue.main.async { bring(id, proxy) }
             return
         }
-        let under = UnitPoint(x: 0, y: Double(segRoom) / Double(max(1, scroll.view.map { $0.bounds.height - $0.adjustedContentInset.top - $0.adjustedContentInset.bottom } ?? 700)))
+        let under = UnitPoint(x: 0, y: size.isAccessibilitySize ? 0 : Double(segRoom) / Double(max(1, scroll.view.map { $0.bounds.height - $0.adjustedContentInset.top - $0.adjustedContentInset.bottom } ?? 700)))
         if still { proxy.scrollTo(id, anchor: under) } else { withAnimation(Motion.morph) { proxy.scrollTo(id, anchor: under) } }
     }
 
@@ -163,7 +163,7 @@ struct CafeView: View {
         return GeometryReader { screen in
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
+                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: size.isAccessibilitySize ? [] : .sectionHeaders) {
                         VStack(alignment: .leading, spacing: 0) {
                             VStack(alignment: .leading, spacing: 0) {
                                 if !photos.isEmpty { Galerie(photos: photos, name: cafe.shortName, page: $page).padding(.top, -screen.safeAreaInsets.top) }

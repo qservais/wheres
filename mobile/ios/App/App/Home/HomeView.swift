@@ -12,6 +12,7 @@ struct HomeView: View {
     let anchor: String?
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.dynamicTypeSize) private var size
     @FocusState private var searching: Bool
     @State private var restored = false
     /// L'heure du dernier rangement : un café qui ferme change d'état, pas de place sous le doigt.
@@ -27,7 +28,7 @@ struct HomeView: View {
             let grouped = filter.query.trimmingCharacters(in: .whitespaces).isEmpty && filter.tags.isEmpty && filter.quartier == nil
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
+                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: size.isAccessibilitySize ? [] : .sectionHeaders) {
                         SearchField(prompt: "Café, rue, quartier…", text: $filter.query, focused: $searching)
                             .padding(.horizontal, T.s4).padding(.top, T.s2).id(Self.topID)
                         if let since = store.staleSince, !store.refreshing { OfflineBanner(text: ExploreView.stale(since)).padding(.horizontal, T.s4).padding(.top, T.s3) }
@@ -38,7 +39,7 @@ struct HomeView: View {
                                     CafeFeed(items: Feed.items(shown, grouped: grouped, now: now, sortedAt: sortedAt, meters: store.meters(to:)), now: now, store: store, rows: rows, named: !grouped)
                                         .onAppear { Perf.once("explore-ready") }
                                 }
-                            } header: { rail(now) }
+                            } header: { if size.isAccessibilitySize { stack(now) } else { rail(now) } }
                         }
                     }
                     .padding(.bottom, T.s5)
@@ -89,13 +90,7 @@ struct HomeView: View {
                     ForEach(active, id: \.self) { tag in FilterChip(label: Envies.label(tag) ?? tag, on: true) { set { filter.tags.remove(tag) } }.accessibilityHint("Retire ce filtre") }
                 }
                 .id("actifs") }
-                // Le compte est celui qu'on obtient en touchant : ouverts, avec la recherche et les filtres du moment.
-                let open = { var f = filter; f.openNow = true; return f.apply(to: store.cafes, now: now).count }()
-                FilterChip(label: open == 0 ? "Ouverts maintenant" : "Ouverts maintenant · \(open)", on: filter.openNow) { set { filter.openNow.toggle() } }
-                    .accessibilityLabel(open == 1 ? "Ouverts maintenant, 1 café" : "Ouverts maintenant, \(open) cafés")
-                let n = filter.tags.count + (filter.quartier == nil ? 0 : 1)
-                FilterChip(label: n == 0 ? "Filtres" : "Filtres (\(n))", on: false, icon: "IconSliders") { AppRouter.shared.sheet = .filters }
-                    .accessibilityLabel(n == 0 ? "Filtres" : n == 1 ? "Filtres, 1 actif" : "Filtres, \(n) actifs")
+                openChip(now); filtersChip
                 ForEach(envies.filter { !filter.tags.contains($0) }, id: \.self) { tag in
                     FilterChip(label: Envies.label(tag) ?? tag, on: false) { set { _ = filter.tags.insert(tag) } }
                 }
@@ -106,6 +101,30 @@ struct HomeView: View {
         .onChange(of: filter) { [filter] now in if !now.tags.subtracting(filter.tags).isEmpty || now.quartier != filter.quartier { set { proxy.scrollTo("actifs", anchor: .trailing) } } } // le filtre qu'on ajoute se voit
         }
         .background(T.crema)
+    }
+
+    /// Très grand texte : les deux commandes l'une sous l'autre, entières, puis ce qui est actif. Les envies sont dans « Filtres ».
+    private func stack(_ now: Date) -> some View {
+        VStack(alignment: .leading, spacing: T.s2) {
+            filtersChip; openChip(now)
+            if let q = filter.quartier { FilterChip(label: q, on: true) { set { filter.quartier = nil } }.accessibilityHint("Retire ce filtre") }
+            ForEach(filter.tags.sorted(), id: \.self) { tag in FilterChip(label: Envies.label(tag) ?? tag, on: true) { set { filter.tags.remove(tag) } }.accessibilityHint("Retire ce filtre") }
+        }
+        .padding(.horizontal, T.s4).padding(.vertical, T.s2)
+        .accessibilityElement(children: .contain).accessibilityLabel("Filtres")
+    }
+
+    /// Le compte est celui qu'on obtient en touchant : ouverts, avec la recherche et les filtres du moment.
+    private func openChip(_ now: Date) -> some View {
+        var f = filter; f.openNow = true
+        let open = f.apply(to: store.cafes, now: now).count
+        return FilterChip(label: open == 0 ? "Ouverts maintenant" : "Ouverts maintenant · \(open)", on: filter.openNow) { set { filter.openNow.toggle() } }
+            .accessibilityLabel("Ouverts maintenant, \(open) \(open < 2 ? "café" : "cafés")")
+    }
+    private var filtersChip: some View {
+        let n = filter.tags.count + (filter.quartier == nil ? 0 : 1)
+        return FilterChip(label: n == 0 ? "Filtres" : "Filtres (\(n))", on: false, icon: "IconSliders") { AppRouter.shared.sheet = .filters }
+            .accessibilityLabel(n == 0 ? "Filtres" : n == 1 ? "Filtres, 1 actif" : "Filtres, \(n) actifs")
     }
 
     /// Rien d'ouvert : on dit qui ouvre le premier. Sinon la pastille « Ouverts maintenant » porte déjà le compte, et les cafés commencent.

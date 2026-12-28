@@ -26,6 +26,7 @@ struct ShellView: View {
                 }
             }
         }
+        .overlay(alignment: .bottom) { DockFade(typing: router.dock.typing) }
         .overlay(alignment: .bottom) { DockBar(router: router, dock: router.dock, tab: router.nav.tab, cafe: router.path.last?.cafe.flatMap(router.cafe)?.shortName) }
         .overlay { RevealLayer(model: router.passport, active: router.nav.tab == .passport && router.nav.page == nil && router.sheet == nil) }
         #if DEBUG
@@ -107,6 +108,20 @@ private struct TabStack: View {
             }
         }
         .environment(\.photoSpace, photos)
+    }
+}
+
+/// Le papier remonte sous la barre, toujours à la même hauteur : une ligne qui défile s'efface avant la barre ou le grain, et rien ne se lit à
+/// travers. Le contenu garde tout l'écran et ne bouge pas quand la barre change.
+private struct DockFade: View {
+    let typing: Bool
+    var body: some View {
+        VStack(spacing: 0) {
+            LinearGradient(stops: [.init(color: T.crema.opacity(0), location: 0), .init(color: T.crema.opacity(0.88), location: 0.5), .init(color: T.crema, location: 1)], startPoint: .top, endPoint: .bottom)
+                .frame(height: DesignTokens.dockFade)
+            Color.clear.frame(height: DesignTokens.dockRoom + T.s3 - DesignTokens.dockFade).background(T.crema) // descend jusqu'au bord de l'écran
+        }
+            .opacity(typing ? 0 : 1).allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 

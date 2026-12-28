@@ -42,20 +42,22 @@ struct FilterChip: View {
     let on: Bool
     /// Un pictogramme quand la pastille n'est pas cochée (« Filtres »).
     var icon: String?
+    @Environment(\.dynamicTypeSize) private var size
     let toggle: () -> Void
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: size.isAccessibilitySize ? T.s5 : T.tap) } // sur deux lignes, un bout rond mangerait les lettres
     var body: some View {
         Button { Haptic.choice(); toggle() } label: {
             HStack(spacing: 6) {
                 if let icon { Image(icon).resizable().frame(width: 18, height: 18).accessibilityHidden(true) }
                 else if on { Image(systemName: "checkmark").font(.footnote.bold()).accessibilityHidden(true) }
-                Text(label).font(.subheadline.weight(.semibold))
+                Text(label).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
             }
             .foregroundStyle(on ? T.crema : T.cobalt)
-            .padding(.horizontal, T.s4)
+            .padding(.horizontal, T.s4).padding(.vertical, T.s1)
             .frame(minHeight: T.tap)
-            .background(Capsule().fill(on ? T.cobalt : T.paperHi))
-            .overlay(Capsule().strokeBorder(on ? T.cobalt : T.hairline, lineWidth: T.stroke))
-            .contentShape(Capsule())
+            .background(shape.fill(on ? T.cobalt : T.paperHi))
+            .overlay(shape.strokeBorder(on ? T.cobalt : T.hairline, lineWidth: T.stroke))
+            .contentShape(shape)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -68,23 +70,24 @@ struct Seg<ID: Hashable>: View {
     let items: [(id: ID, label: String)]
     let on: ID
     let pick: (ID) -> Void
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        HStack(spacing: 0) {
+        // Très grand texte : une vue par ligne, à la taille demandée. L'écran ne l'épingle plus alors : trois lignes couvriraient la moitié de la page.
+        let tall = size.isAccessibilitySize, track = RoundedRectangle(cornerRadius: tall ? T.s5 : T.tap)
+        (tall ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))) {
             ForEach(items, id: \.id) { item in
                 Button { Haptic.choice(); pick(item.id) } label: {
-                    Text(item.label).font(.subheadline.bold()).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+                    Text(item.label).font(.subheadline.bold()).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(tall ? 1 : 0.7)
                         .foregroundStyle(item.id == on ? T.crema : T.cobalt)
-                        .padding(.horizontal, T.s1).frame(maxWidth: .infinity, minHeight: T.tap)
-                        .background { if item.id == on { Capsule().fill(T.cobalt) } }
-                        .contentShape(Capsule())
+                        .padding(.horizontal, T.s1).padding(.vertical, tall ? T.s1 : 0).frame(maxWidth: .infinity, minHeight: T.tap)
+                        .background { if item.id == on { track.fill(T.cobalt) } }
+                        .contentShape(track)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(item.id == on ? .isSelected : [])
-                .accessibilityShowsLargeContentViewer { Text(item.label) } // taille plafonnée : l'appui long l'agrandit
             }
         }
-        .background(Capsule().fill(T.paperLo))
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2) // au-delà, trois vues ne tiennent plus sur une ligne
+        .background(track.fill(T.paperLo))
         .accessibilityElement(children: .contain).accessibilityLabel(label)
     }
 }

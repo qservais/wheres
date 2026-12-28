@@ -364,7 +364,8 @@ struct CafeRow: View {
     private var place: String { [cafe.branch, street ? cafe.address : cafe.quartier, distance].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        // Très grand texte : la photo au-dessus, le nom sur toute la largeur, sans mot coupé.
+        (size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))) {
             RemoteImage(url: Site.media(cafe.photo?.thumb ?? cafe.photo?.url))
                 .frame(width: size.isAccessibilitySize ? 56 : 76, height: size.isAccessibilitySize ? 56 : 76)
                 .modifier(PhotoSource(id: zoom ? cafe.route : nil))
@@ -374,11 +375,11 @@ struct CafeRow: View {
                 OpenLine(status: status)
             }
             .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            if chevron { Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(T.cobalt).padding(.top, 4).accessibilityHidden(true) }
+            if !size.isAccessibilitySize { Spacer(minLength: 0) }
+            if chevron, !size.isAccessibilitySize { Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(T.cobalt).padding(.top, 4).accessibilityHidden(true) }
         }
         .padding(.horizontal, T.s4).padding(.vertical, 12)
-        .frame(minHeight: T.rowH)
+        .frame(maxWidth: .infinity, minHeight: T.rowH, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([cafe.shortName, place.replacingOccurrences(of: " · ", with: ", "), status.spoken].filter { !$0.isEmpty }.joined(separator: ", "))

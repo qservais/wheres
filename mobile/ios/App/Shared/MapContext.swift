@@ -163,6 +163,10 @@ struct MapList {
     let count: Int, open: Int
     /// Trouvés, mais hors de la partie découverte, café choisi compris.
     let away: Int
+    /// Le café choisi est dans la partie découverte. Sinon il ouvre « Ailleurs » : sous « 3 cafés ici », il mentirait.
+    let chosenHere: Bool
+    /// Ouverts parmi tous les cafés trouvés : le nombre de la pastille « Ouverts maintenant ».
+    let openAll: Int
     init(_ found: [Cafe], camera: MapContext.Camera?, zone: MapZone, chosen route: CafeRoute?, now: Date) {
         let seen = camera.map { zone.visible(found, $0) } ?? [], ids = Set(seen.map(\.id)), pick = found.first { $0.route == route }
         let mid = camera.map { CLLocation(latitude: $0.lat, longitude: $0.lon) }
@@ -171,11 +175,21 @@ struct MapList {
         let rest = found.filter { !ids.contains($0.id) && $0.id != pick?.id }
         elsewhere = mid.map { m in rest.map { ($0, $0.meters(from: m)) }.sorted { $0.1 < $1.1 }.map(\.0) } ?? rest
         count = seen.count; away = found.count - seen.count
+        chosenHere = pick.map { ids.contains($0.id) } ?? false
         open = seen.filter { $0.status(at: now).isOpen }.count
+        openAll = found.filter { $0.status(at: now).isOpen }.count
     }
     var title: String { count == 0 ? "Aucun café ici" : count == 1 ? "1 café ici" : "\(count) cafés ici" }
     /// Rien sous les yeux, mais des cafés trouvés plus loin : on le dit, ce n'est pas un échec.
-    var detail: String? { count == 0 && away > 0 ? "\(away) ailleurs" : open == 0 ? nil : open == 1 ? "1 ouvert" : "\(open) ouverts" }
+    /// Le compte du cadrage et celui de la pastille se lisent ensemble quand ils diffèrent.
+    var detail: String? {
+        if count == 0 { return away > 0 ? "\(away) ailleurs" : nil }
+        let here = Self.opened(open)
+        return openAll > open ? "\(here ?? "Aucun ouvert") ici, \(openAll) en tout" : here
+    }
+    /// Le titre une fois passé dans « Ailleurs » : le compte « ici » ne vaut plus pour ce qu'on lit.
+    var awayDetail: String { [away == 1 ? "1 café" : "\(away) cafés", Self.opened(openAll - open)].compactMap { $0 }.joined(separator: ", ") }
+    private static func opened(_ n: Int) -> String? { n == 0 ? nil : n == 1 ? "1 ouvert" : "\(n) ouverts" }
 
     /// Le premier cadrage : le cœur des cafés, sans les plus excentrés (corePoints, src/lib/geo.ts).
     static func core(_ cafes: [Cafe], q: Double = 0.8) -> [Cafe] {

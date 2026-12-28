@@ -67,7 +67,9 @@ Le même kit, en SwiftUI : `mobile/ios/App/App/Design/`. Galerie des composants 
 | États | `StateMessage` (vide, erreur), `Waiting`, `OfflineBanner`, `Notice` |
 | Fiche | `App/Fiche/` : `FicheBlock`, `FicheLine`, `CafeRail`, `OutRow`, `HeartMark`, `BookmarkMark`, `Galerie` |
 | Commande flottante | `.commandSurface(_:tint:)` : verre teinté de papier à partir d'iOS 26, aplat cerné de Cobalt avant et avec « Réduire la transparence ». Jamais sur du contenu |
-| Carte | `MapCanvas` (fond et ronds du site, `carte-style.json` écrit par `node scripts/map-style.mjs`), `MapPanel` (panneau à trois hauteurs, aplat à bords nets), `CafeRow` comme dans les autres listes (café choisi : barre Tomate). Crédits toujours au-dessus du panneau. Le grain suit la liste dépliée, jamais la carte |
+| Carte | `MapCanvas` (fond et ronds du site, `carte-style.json` écrit par `node scripts/map-style.mjs`), `MapPanel` (panneau à trois hauteurs, aplat à bords nets ; son titre est celui de la section qu'on lit, « 4 cafés ici » puis « Ailleurs »), `CafeRow` comme dans les autres listes (café choisi : barre Tomate). Crédits toujours au-dessus du panneau. Le grain suit la liste dépliée, jamais la carte |
+| Bas d'écran | Le papier remonte en fondu sous la barre (`DockFade`, `dock-fade`), à hauteur constante : aucune ligne ne se lit à travers la barre ou le grain, le contenu garde tout l'écran et ne bouge pas quand la barre change |
+| Très grand texte | La structure change, jamais la taille demandée : `Seg` passe à une vue par ligne et ne s'épingle plus, les pastilles d'Accueil s'empilent avec « Filtres » d'abord, `CafeRow` met la photo au-dessus du nom. Seule la barre du bas est plafonnée, comme une barre d'onglets du système, avec la loupe à l'appui long |
 
 ## Mascotte
 
