@@ -108,8 +108,8 @@ html[data-app][data-shell='native'] .sheet { max-height: calc(100dvh - env(safe-
 html[data-app][data-shell='native'] .pp-head .wpill { display: none; } /* le solde du Passeport est dans la barre native */
 /* La question sur la mesure (Consent.astro) suit le contenu au lieu de le couvrir ; la réserve du bas de page la dégage de la barre native.
    Carte et année en cafés remplissent l'écran sans défiler : elle y serait lue sans être vue. Elle attend une autre page, et sans réponse rien n'est mesuré. */
-html[data-app][data-shell='native'] .cc { position: static; width: calc(100% - 24px); margin: 24px auto 0; transition: none; }
-html[data-app][data-shell='native']:has([data-carte][data-keep], [data-year]) .cc { display: none; }
+html[data-app][data-shell='native'] [data-consent] { position: static; width: calc(100% - 24px); margin: 24px auto 0; transition: none; }
+html[data-app][data-shell='native']:has([data-carte][data-keep], [data-year]) [data-consent] { display: none; }
 html[data-app][data-shell='native'] .scc-pop { bottom: calc(var(--s-4) + var(--safe-bottom)); }
 html[data-app][data-shell='native']:has(.tour-live[data-on]) :is([data-carte], .you, .fill) { --tabbar-h: 52px; } /* la pastille du tour seule */
 

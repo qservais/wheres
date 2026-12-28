@@ -981,6 +981,7 @@ test.describe('page embarquée', () => {
       const box = page.locator('[data-consent]');
       await expect(box).not.toHaveAttribute('hidden'); // toujours sans réponse
       await expect(box).toBeHidden();
+      if (path === '/fr/carte/') await expect(page.locator('[data-carte] [data-card]').first()).toBeVisible(); // le ruban partage la classe .cc : lui reste
       await expect(page.getByRole('region', { name: /On compte les visites/ })).toHaveCount(0); // absente de l'arbre d'accessibilité
       expect(await nothing(page)).toBe(true);
       await page.goto('/fr/boutique/');
