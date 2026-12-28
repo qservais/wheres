@@ -68,7 +68,7 @@ struct MeHome: View {
     }
 }
 
-/// Mon portefeuille : le solde, les bons à utiliser, puis le relevé en entier ; chaque ligne dit ce qui a changé le solde.
+/// Mon portefeuille : le solde, une ligne vers « Mes bons », puis le relevé en entier ; chaque ligne dit ce qui a changé le solde.
 struct WalletView: View {
     @ObservedObject var model: MeModel
     @ObservedObject var shop: ShopModel
@@ -76,9 +76,12 @@ struct WalletView: View {
     var body: some View {
         MePage(screen: .woffees, title: "Mon portefeuille", parts: [.woffees]) {
             MeData(part: .woffees, value: model.releve, guest: "Connecte-toi pour retrouver tes woffees et tes bons.", model: model) { releve in
-                PosterText(text: Releve.said(releve.woffees), font: .lead).foregroundStyle(T.cobalt).accessibilityAddTraits(.isHeader)
+                PosterText(text: Releve.said(router.woffees ?? releve.woffees), font: .lead).foregroundStyle(T.cobalt).accessibilityAddTraits(.isHeader)
                 Button("Échanger à la Boutique") { Haptic.action(); router.shopHome() }.buttonStyle(ActStyle())
-                TimelineView(.everyMinute) { tick in bons(now: Clock.now(tick.date)) }
+                TimelineView(.everyMinute) { tick in
+                    let usable = shop.shop?.usable(on: Heure.key(Clock.now(tick.date))).count ?? 0
+                    Button { router.nav.push(.shop(.bons)) } label: { NavRow(title: "Mes bons", value: usable == 0 ? nil : "\(usable) à utiliser") }.buttonStyle(PressStyle())
+                }
                 if releve.entries.isEmpty {
                     Text("Ton premier tampon ouvrira ce relevé.").font(.body).foregroundStyle(T.cobalt)
                 } else {
@@ -88,19 +91,6 @@ struct WalletView: View {
             }
         }
         .task(id: [router.path.last == .me(.woffees), router.signedIn, router.rereads] as [AnyHashable]) { if router.path.last == .me(.woffees), router.signedIn != false { await shop.follow() } }
-    }
-
-    private func bons(now: Date) -> some View {
-        let usable = shop.shop?.usable(on: Heure.key(now)) ?? []
-        return VStack(alignment: .leading, spacing: T.s3) {
-            SectionTitle(text: "Mes bons")
-            if shop.failed { OfflineBanner(text: "Le site ne répond pas : tes bons peuvent dater. Tire vers le bas pour réessayer.") }
-            ForEach(usable.prefix(3)) { BonTicket(bon: $0, now: now) }
-            if let all = shop.shop, all.signedIn {
-                if usable.isEmpty { Text("Aucun bon à utiliser.").font(.body).foregroundStyle(T.cobalt) }
-                if !all.bons.isEmpty { Button { router.nav.push(.shop(.bons)) } label: { NavRow(title: "Tous mes bons", value: "\(all.bons.count)") }.buttonStyle(PressStyle()) }
-            } else if !shop.failed { Waiting(label: "Chargement de tes bons").frame(height: 60) }
-        }
     }
 }
 private struct ReleveLine: View {

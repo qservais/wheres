@@ -210,8 +210,13 @@ struct CafeView: View {
             // Le cœur et le signet « À visiter » du site, à côté du partage. Fermé pour de bon : le partage seul.
             if pastPhoto { // sur la photo, pas de titre : le système poserait un voile sous la barre
                 ToolbarItem(placement: .principal) {
-                    Text(cafe.shortName.poster).font(.barTitle).foregroundStyle(T.cobalt)
-                        .lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center).frame(minWidth: 0, maxWidth: 150, minHeight: 34).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(.large).accessibilityHidden(true) // la barre écarte un titre trop large de 3 pt : le compteur de cœurs lui laisse sa place, les commandes ne grandissent pas
+                    // Un nom court tient sur une ligne ; plus long, il se réduit, puis passe à deux lignes. 150 pt : la barre écarte un titre trop large
+                    // de 3 pt, et le compteur de cœurs lui laisse cette place. Les commandes ne grandissent pas.
+                    ViewThatFits(in: .horizontal) {
+                        ForEach([1, 0.85, 0.72], id: \.self) { k in Text(cafe.shortName.poster).font(.barTitle(k)).lineLimit(1) }
+                        Text(cafe.shortName.poster).font(.barTitle(0.85)).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center)
+                    }
+                    .foregroundStyle(T.cobalt).frame(minWidth: 0, maxWidth: 150, minHeight: 34).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(.large).accessibilityHidden(true)
                 }
             }
             ToolbarItemGroup(placement: .navigationBarTrailing) {

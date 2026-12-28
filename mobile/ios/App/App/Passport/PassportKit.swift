@@ -70,8 +70,9 @@ struct StickerArt: View {
         ZStack {
             if let image { Image(uiImage: image).resizable().scaledToFit().transition(.opacity) }
             else if missing || path == nil {
-                Circle().strokeBorder(T.hairline, style: StrokeStyle(lineWidth: T.stroke, dash: [4, 4]))
-                Image("NavBean").resizable().frame(width: side * 0.3, height: side * 0.3).foregroundStyle(T.muted)
+                // Un jeton plein, à l'emblème de la maison : un contour en pointillés se lisait comme une image qui manque.
+                Circle().fill(T.paperLo)
+                Image("NavBean").resizable().frame(width: side * 0.44, height: side * 0.44).foregroundStyle(T.cobalt)
             }
         }
         .frame(width: side, height: side).grayscale(won ? 0 : 0.6).opacity(won ? 1 : 0.85)

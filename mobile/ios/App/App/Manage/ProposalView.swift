@@ -12,7 +12,7 @@ struct ProposalView: View {
     @State private var asking: GestionCase.Act?
 
     var body: some View {
-        PageFrame(title: "Proposition", active: active, read: { await desk.follow("/api/gestion/contributions/\(id)/") }) {
+        PageFrame(title: "Proposition", active: active, read: { await desk.follow("/api/gestion/contributions/\(id)/") }, titled: false) {
             DeskGate(desk: desk, absent: ("Page introuvable", "Elle n’existe pas, ou ce compte n’y a pas accès.")) { c in
                 CaseHead(c: c)
                 if c.stale { Problem(text: "La fiche a changé depuis l’envoi.") }
@@ -63,7 +63,7 @@ private struct CaseHead: View {
     let c: GestionCase
     var body: some View {
         VStack(alignment: .leading, spacing: T.s2) {
-            PosterText(text: c.name, font: .lead).accessibilityAddTraits(.isHeader)
+            PageTitle(text: c.name)
             Text("\(c.kindLabel) · \(c.statusLabel)").font(.body.bold())
             Text("Reçue le \(Moment.said(c.receivedAt, now: Date())) · \(c.author.map { "Éclaireur, \(plural($0.accepted, "validée", "validées"))" } ?? "compte supprimé")").font(.footnote).foregroundStyle(T.muted)
         }

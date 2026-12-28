@@ -112,6 +112,10 @@ struct NavRow: View {
     var value: String?
     /// L'action est partie : l'attente se voit à la place du chevron.
     var busy = false
+    /// Faux : la ligne informe, elle ne mène nulle part.
+    var leads = true
+    /// Faux : la suite, dessous, est au même sujet ; c'est elle qui pose le filet.
+    var line = true
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         // Très grand texte : tout l'un sous l'autre, sur la largeur entière, pour qu'aucun nom ne se coupe au milieu d'un mot.
@@ -125,10 +129,28 @@ struct NavRow: View {
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             if let value { Text(value).font(.subheadline.monospacedDigit()) }
             if busy { ProgressView().tint(T.cobalt).accessibilityLabel("Un instant") }
-            else if !size.isAccessibilitySize { Image(systemName: "chevron.right").font(.footnote.bold()).accessibilityHidden(true) }
+            else if leads, !size.isAccessibilitySize { Image(systemName: "chevron.right").font(.footnote.bold()).accessibilityHidden(true) }
         }
         .foregroundStyle(T.cobalt).padding(.vertical, T.s2).frame(minHeight: T.rowH).contentShape(Rectangle())
-        .overlay(alignment: .bottom) { Hairline() }
+        .overlay(alignment: .bottom) { if line { Hairline() } }
+    }
+}
+
+/// Une partie repliée : sa ligne entière l'ouvre. La flèche du système reste noire quoi qu'on lui dise.
+struct Unfold: DisclosureGroupStyle {
+    @Environment(\.accessibilityReduceMotion) private var still
+    func makeBody(configuration c: Configuration) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button { withAnimation(still ? nil : Motion.change) { c.isExpanded.toggle() } } label: {
+                HStack(spacing: T.s2) {
+                    c.label.frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right").font(.footnote.bold()).rotationEffect(.degrees(c.isExpanded ? 90 : 0)).accessibilityHidden(true)
+                }
+                .foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle()).accessibilityValue(c.isExpanded ? "Déplié" : "Replié")
+            if c.isExpanded { c.content }
+        }
     }
 }
 

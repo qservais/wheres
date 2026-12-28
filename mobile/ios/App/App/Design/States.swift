@@ -33,6 +33,17 @@ struct Waiting: View {
     }
 }
 
+/// Chargement d'une page dont on connaît la forme : elle se dessine en gris, et rien ne saute quand le vrai contenu arrive.
+struct PageShape<Content: View>: View {
+    let label: String
+    @ViewBuilder let content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.s4) { content }.foregroundStyle(T.cobalt).frame(maxWidth: .infinity, alignment: .leading)
+            .redacted(reason: .placeholder).opacity(0.6).allowsHitTesting(false)
+            .accessibilityElement(children: .ignore).accessibilityLabel(label)
+    }
+}
+
 /// Hors ligne, au-dessus d'un contenu gardé : panneau Miel à bords nets.
 struct OfflineBanner: View {
     let text: String

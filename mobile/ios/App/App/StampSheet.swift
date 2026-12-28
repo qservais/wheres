@@ -101,8 +101,9 @@ struct StampSheet: View {
                     .environment(\.locale, Locale(identifier: "fr_BE")).environment(\.calendar, Cafe.calendar).environment(\.timeZone, Cafe.calendar.timeZone)
                     .font(.body).foregroundStyle(T.cobalt).padding(.top, 8)
             } label: {
-                Label("Un autre jour ?", systemImage: "calendar").font(.body.bold()).foregroundStyle(T.cobalt).frame(minHeight: T.tap)
+                Label("Un autre jour ?", systemImage: "calendar").font(.body.bold())
             }
+            .disclosureGroupStyle(Unfold())
             .disabled(flow.busy)
         }
         Button("Annuler") { dismiss() }.buttonStyle(ActStyle()).disabled(flow.busy)
@@ -417,8 +418,8 @@ extension AppRouter {
     }
 
     /// Tampon sans café (tampon central hors d'une fiche). Position déjà permise : les cafés à portée, calculés sur l'appareil (la position
-    /// ne part nulle part). Un seul : sa feuille ; plusieurs ou aucun à portée : on choisit. Sans permission, ou position trop vague : la
-    /// feuille « Où es-tu ? » du site. La lecture se voit, et rien ne s'ouvre si l'écran a changé entre-temps.
+    /// ne part nulle part). Un seul : sa feuille ; plusieurs : on choisit. Aucun à portée, sans permission, ou position trop vague : la
+    /// recherche (V2 : la feuille « Où es-tu ? » du site). La lecture se voit, et rien ne s'ouvre si l'écran a changé entre-temps.
     func stampNearby() {
         guard Self.nativeStamp || Self.isV3, Self.locationAllowed else { return stampPicker() }
         let mine = ask(Self.locatingText), at = place

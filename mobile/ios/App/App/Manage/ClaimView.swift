@@ -11,14 +11,14 @@ struct ClaimView: View {
     private var id: String? { store.cafe(route)?.id }
 
     var body: some View {
-        PageFrame(title: "Ton établissement", active: active, key: id ?? "", read: { if let id { await desk.follow("/api/claims/?cafeId=\(id)") } else { await store.refresh() } }) {
+        PageFrame(title: "Ton établissement", active: active, key: id ?? "", read: { if let id { await desk.follow("/api/claims/?cafeId=\(id)") } else { await store.refresh() } }, titled: false) {
             if id == nil {
                 if store.phase == .failed { StateMessage(title: "Pas de réponse du site", text: "Vérifie ta connexion, puis tire vers le bas pour réessayer.", drawing: "Pluie") { EmptyView() } } else { Waiting(label: "Chargement").frame(height: 240) }
             } else {
                 DeskGate(desk: desk, guest: "Connecte-toi pour revendiquer ta fiche. C’est gratuit.", absent: ("Fiche introuvable", "Ce café n’est plus sur Where’s Coffee?.")) { state in
                     switch state.state {
                     case .manager:
-                        PosterText(text: "Tu gères \(state.cafe.name)", font: .lead).foregroundStyle(T.cobalt).accessibilityAddTraits(.isHeader)
+                        PageTitle(text: "Tu gères \(state.cafe.name)")
                         SiteRow(title: "Ouvrir l’espace gérant", icon: "storefront", path: "/fr/proprietaire/\(state.cafe.id)/")
                     case .pending: ClaimSent(state: state)
                     case .none: ClaimForm(desk: desk, state: state).id(state.cafe.id)
@@ -33,7 +33,7 @@ private struct ClaimSent: View {
     let state: ClaimState
     var body: some View {
         VStack(alignment: .leading, spacing: T.s2) {
-            PosterText(text: "Demande bien reçue", font: .lead).accessibilityAddTraits(.isHeader)
+            PageTitle(text: "Demande bien reçue")
             if let claim = state.claim { Text("Envoyée le \(Jour.full(claim.sentOn)). Réponse à \(claim.proEmail).").font(.body) }
         }
         .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
@@ -78,7 +78,7 @@ private struct ClaimForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.s2) {
-            PosterText(text: "Tu tiens \(state.cafe.name)\u{00A0}?", font: .lead).accessibilityAddTraits(.isHeader)
+            PageTitle(text: "Tu tiens \(state.cafe.name)\u{00A0}?")
             Text("L’espace propriétaire est gratuit. Tu y tiens à jour tes horaires, tes coordonnées et tes photos, et tu réponds aux avis.").font(.body)
         }
         .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)

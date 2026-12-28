@@ -29,7 +29,7 @@ struct CarteView: View {
             let zone = { (step: PanelStep) in MapZone(width: size.width, height: size.height, top: top, bottom: heights[min(step, .half).rawValue] + Self.creditsRoom) } // déplié, on lit la liste : la vue de référence reste celle de mi-hauteur
             TimelineView(.everyMinute) { tick in
                 let now = Clock.now(tick.date), found = filter.apply(to: store.cafes, now: now)
-                let list = MapList(found, camera: map.context.camera, zone: zone(map.context.step), chosen: map.context.chosen, now: now)
+                let list = MapList(found, camera: map.context.camera, zone: zone(map.context.step), chosen: map.context.chosen, me: store.here, now: now)
                 ZStack(alignment: .bottom) {
                     MapCanvas(cafes: found, visited: map.visited, chosen: list.chosen, here: store.here?.coordinate, model: map) { pick($0, zone) } opened: { at, zoom in
                         Haptic.choice(); searching = false
@@ -186,8 +186,8 @@ struct CarteView: View {
         } else if found.isEmpty {
             StateMessage(title: "Aucun café avec ces filtres", text: "Essaie un autre mot ou retire un filtre.") { Button("Tout effacer") { set { filter = ExploreFilter() } }.buttonStyle(ActStyle()) }
         } else {
-            if let c = list.chosen, list.chosenHere { row(c, now, chosen: true) }
-            ForEach(list.here, id: \.id) { row($0, now) }
+            if let c = list.chosen, list.chosenHere { row(c, now, far: true, chosen: true) }
+            ForEach(list.here, id: \.id) { row($0, now, far: list.fromMe) }
             if list.away > 0 {
                 HStack(alignment: .firstTextBaseline) {
                     SectionTitle(text: "Ailleurs")
@@ -200,12 +200,13 @@ struct CarteView: View {
         }
     }
     @ViewBuilder private func away(_ list: MapList, _ now: Date) -> some View {
-        if let c = list.chosen, !list.chosenHere { row(c, now, chosen: true) }
-        ForEach(list.elsewhere, id: \.id) { row($0, now) }
+        if let c = list.chosen, !list.chosenHere { row(c, now, far: true, chosen: true) }
+        ForEach(list.elsewhere, id: \.id) { row($0, now, far: list.fromMe) }
     }
-    private func row(_ cafe: Cafe, _ now: Date, chosen: Bool = false) -> some View {
+    /// `far` : la distance depuis toi. Le café choisi, hors de l'ordre, dit toujours la sienne.
+    private func row(_ cafe: Cafe, _ now: Date, far: Bool, chosen: Bool = false) -> some View {
         NavigationLink(value: Screen.cafe(cafe.route)) {
-            CafeRow(cafe: cafe, status: cafe.status(at: now), distance: [store.distance(to: cafe), map.visited.contains(cafe.id) ? "déjà visité" : nil].compactMap { $0 }.joined(separator: " · "), zoom: true, street: map.backdrop.lost)
+            CafeRow(cafe: cafe, status: cafe.status(at: now), distance: [far ? store.distance(to: cafe) : nil, map.visited.contains(cafe.id) ? "déjà visité" : nil].compactMap { $0 }.joined(separator: " · "), zoom: true, street: map.backdrop.lost)
                 .background(chosen ? T.paperHi : T.crema)
                 .overlay(alignment: .leading) { if chosen { Rectangle().fill(T.cobalt).frame(width: 5) } }
                 .overlay(alignment: .bottom) { Hairline() }

@@ -81,7 +81,7 @@ struct DockBar: View {
         Button { router.choose(t) } label: {
             VStack(spacing: 2) {
                 Image(Self.icons[t]!).resizable().frame(width: 24, height: 24)
-                Text(t.title).font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 4)
+                Text(t.title).font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, width < 360 ? 4 : 8)
             }
             .foregroundStyle(t == tab ? T.crema : T.cobalt)
             .frame(maxWidth: .infinity, minHeight: 48)

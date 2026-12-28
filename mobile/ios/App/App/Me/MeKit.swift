@@ -97,11 +97,27 @@ struct MeData<Value, Content: View>: View {
             if model.failed.contains(part) { OfflineBanner(text: "Le site ne répond pas. Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
             content(value)
         } else if model.failed.contains(part) {
-            StateMessage(title: "Pas de réponse du site", text: "Rien n’est perdu. Vérifie ta connexion, puis réessaie.") {
+            StateMessage(title: "Pas de réponse du site", text: "Rien n’est perdu. Vérifie ta connexion, puis réessaie.", drawing: "Pluie") {
                 Button("Réessayer") { model.retry([part]) }.buttonStyle(ActStyle())
             }
             .padding(.vertical, T.s4)
-        } else { Waiting(label: "Chargement").frame(height: 160) }
+        } else { MeShape(who: part == .me) }
+    }
+}
+
+/// La page avant sa première réponse : ses lignes, et le membre en tête de Moi.
+private struct MeShape: View {
+    let who: Bool
+    var body: some View {
+        PageShape(label: "Chargement") {
+            if who {
+                HStack(spacing: T.s3) {
+                    Circle().fill(T.paperLo).frame(width: 56, height: 56)
+                    VStack(alignment: .leading, spacing: T.s1) { Text("Mon prénom").font(.title2.bold()); Text("Ma page").font(.subheadline) }
+                }
+            }
+            VStack(spacing: 0) { ForEach(0..<5, id: \.self) { _ in NavRow(title: "Une ligne", detail: "Ce qu’elle dit en plus", leads: false) } }
+        }
     }
 }
 

@@ -74,7 +74,7 @@ struct Questions: View {
                             ForEach(q.links ?? [], id: \.url) { SiteRow(title: $0.name, path: $0.url) }
                         }
                     } label: { Text(q.q).font(.body.bold()).multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading) }
-                        .foregroundStyle(T.cobalt).tint(T.cobalt).padding(.vertical, T.s1).overlay(alignment: .bottom) { Hairline() }
+                        .disclosureGroupStyle(Unfold()).foregroundStyle(T.cobalt).padding(.vertical, T.s1).overlay(alignment: .bottom) { Hairline() }
                 }
             }
         }

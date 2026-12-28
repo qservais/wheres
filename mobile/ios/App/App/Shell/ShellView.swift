@@ -182,7 +182,7 @@ private struct RootBar: ViewModifier {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     // Un seul élément : séparés, le système replie signet et avatar dans « … » dès que le solde grandit sur un petit écran.
                     HStack(spacing: Surface.plain ? T.s1 : 0) {
-                        if tab == .passport || tab == .shop, let woffees = router.woffees { Balance(woffees: woffees, tab: tab, active: router.nav.tab == tab && router.sheet == nil, passport: router.passport) }
+                        if tab == .passport || tab == .shop, let woffees = router.woffees { Balance(woffees: woffees, tab: tab, active: router.nav.tab == tab && (tab == .shop || router.sheet == nil), passport: router.passport) }
                         RootActions()
                     }
                     .buttonStyle(PressStyle()).fixedSize()
@@ -208,7 +208,8 @@ private struct Balance: View {
     @State private var seen: Int?
     @EnvironmentObject private var router: AppRouter
     @Environment(\.accessibilityReduceMotion) private var still
-    /// Rien par-dessus : ni feuille, ni sticker en train de se coller. Le solde change quand on le voit.
+    /// Rien par-dessus : ni feuille, ni sticker en train de se coller. Le solde change quand on le voit. À la Boutique, il suit l'échange dès la
+    /// réponse, même derrière sa feuille : les deux disent le même nombre.
     private var clear: Bool { active && !passport.revealing && passport.reveal.queue.isEmpty }
 
     var body: some View {

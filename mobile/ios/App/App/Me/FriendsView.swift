@@ -111,18 +111,15 @@ struct FriendsView: View {
             ForEach(all.friends) { f in
                 VStack(alignment: .leading, spacing: T.s1) {
                     HStack(spacing: T.s2) {
-                        name(f.name, f.url)
-                        Spacer(minLength: 0)
+                        name(f.name, f.url, detail: f.cafes.map { $0 < 2 ? "\($0) café tamponné" : "\($0) cafés tamponnés" })
                         Menu { // le site ne bloque que l'auteur d'une demande reçue (blockRequester, src/domain/friends.ts)
                             Button { asking = Asked(act: .drop, id: f.id, name: f.name) } label: { Label("Retirer de mes amis", systemImage: "person.badge.minus") }
                         } label: { Image(systemName: "ellipsis").font(.body.bold()).dynamicTypeSize(...DynamicTypeSize.xxxLarge).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }
                             .disabled(model.busy.contains(f.id)).accessibilityLabel("Autres actions pour \(f.name)")
                     }
-                    if let n = f.cafes { Text(n < 2 ? "\(n) café tamponné" : "\(n) cafés tamponnés").font(.subheadline).foregroundStyle(T.muted) }
                     ForEach(f.last, id: \.self) { seen in
                         Button { router.route(SitePath.url(seen.url), fromWeb: true) } label: {
-                            (Text(seen.name).bold() + Text("  " + seen.week).foregroundColor(T.muted)).font(.subheadline).foregroundStyle(T.cobalt).multilineTextAlignment(.leading)
-                                .frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading)
+                            NavRow(title: seen.name, value: seen.week, line: false).padding(.leading, T.s4)
                         }
                         .buttonStyle(PressStyle()).accessibilityHint("Ouvre la fiche")
                     }
@@ -133,10 +130,10 @@ struct FriendsView: View {
     }
 
     /// Le pseudo mène à la page publique, s'il y en a une.
-    @ViewBuilder private func name(_ text: String, _ url: String?) -> some View {
+    @ViewBuilder private func name(_ text: String, _ url: String?, detail: String? = nil) -> some View {
         if let url {
-            Button { router.visit(url) } label: { MoreText(text: text) }.buttonStyle(PressStyle()).accessibilityHint("Ouvre sa page")
-        } else { Text(text).font(.body.bold()).foregroundStyle(T.cobalt).frame(minHeight: T.tap) }
+            Button { router.visit(url) } label: { NavRow(title: text, detail: detail, line: false) }.buttonStyle(PressStyle()).accessibilityHint("Ouvre sa page")
+        } else { NavRow(title: text, detail: detail, leads: false, line: false) }
     }
 }
 
@@ -145,6 +142,7 @@ struct ContributionsView: View {
     @ObservedObject var model: MeModel
     @EnvironmentObject private var router: AppRouter
     @State private var asking: Contributions.Item?
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         MePage(screen: .contributions, title: "Mes contributions", parts: [.contributions]) {
@@ -168,16 +166,21 @@ struct ContributionsView: View {
     private static let propose = "/fr/contribuer/?type=new_place"
 
     private func row(_ c: Contributions.Item) -> some View {
-        VStack(alignment: .leading, spacing: T.s1) {
+        let day = Heure.date(c.day).map { Heure.day($0, now: Clock.now()) } ?? c.day
+        let line = NavRow(title: c.name, icon: c.status == "accepted" ? "checkmark.circle.fill" : c.open ? "clock" : "minus.circle", detail: "\(c.statusLabel) · \(c.kindLabel) · \(day)", leads: c.url != nil, line: false)
+        return VStack(alignment: .leading, spacing: 0) {
             if let url = c.url {
-                Button { router.route(SitePath.url(url), fromWeb: true) } label: { MoreText(text: c.name, font: .headline) }.buttonStyle(PressStyle()).accessibilityHint("Ouvre la fiche")
-            } else { Text(c.name).font(.headline) }
-            Text([c.kindLabel, Heure.date(c.day).map { Heure.day($0, now: Clock.now()) } ?? c.day].joined(separator: " · ")).font(.subheadline).foregroundStyle(T.muted)
-            Label(c.statusLabel, systemImage: c.status == "accepted" ? "checkmark.circle.fill" : c.open ? "clock" : "minus.circle").font(.subheadline.bold()).padding(.top, T.s1)
-            if let said = c.message { (Text(said.title).bold() + Text(" " + said.body)).font(.subheadline) }
-            if c.canWithdraw { Button("Retirer") { asking = c }.buttonStyle(SmallAct()).disabled(model.busy.contains(c.id)).accessibilityLabel("Retirer \(c.name), \(c.kindLabel)").padding(.top, T.s2) }
+                Button { router.route(SitePath.url(url), fromWeb: true) } label: { line }.buttonStyle(PressStyle()).accessibilityHint("Ouvre la fiche")
+            } else { line.accessibilityElement(children: .combine) }
+            if c.message != nil || c.canWithdraw {
+                VStack(alignment: .leading, spacing: T.s2) {
+                    if let said = c.message { (Text(said.title).bold() + Text(" " + said.body)).font(.subheadline) }
+                    if c.canWithdraw { Button("Retirer") { asking = c }.buttonStyle(SmallAct()).disabled(model.busy.contains(c.id)).accessibilityLabel("Retirer \(c.name), \(c.kindLabel)") }
+                }
+                .padding(.leading, size.isAccessibilitySize ? 0 : DesignTokens.iconRow + T.s3).padding(.bottom, T.s3) // sous le nom, après le picto
+            }
         }
         .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-        .padding(.vertical, T.s4).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Hairline() }
+        .frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Hairline() }
     }
 }

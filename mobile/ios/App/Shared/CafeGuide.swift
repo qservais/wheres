@@ -1011,19 +1011,18 @@ enum Stamp {
     }
 
     /// Tampon central sur Explorer : les cafés où cette position confirmerait une visite (même règle que /api/nearby : 150 m, précision de
-    /// 150 m au plus), du plus proche au plus loin, cinq au plus ; aucun à portée : le plus proche seul. Position trop vague : rien.
+    /// 150 m au plus), du plus proche au plus loin, cinq au plus. Aucun à portée, ou position trop vague : rien, on cherche le café par son nom.
     /// Calculé sur l'appareil : la position ne part nulle part.
     static let radius = 150.0, maxAccuracy = 150.0
     static func nearby(_ cafes: [Cafe], meters: (Cafe) -> Double, accuracy: Double) -> [(cafe: Cafe, meters: Double)] {
         guard usable(accuracy: accuracy), accuracy <= maxAccuracy else { return [] }
         let all = cafes.filter { $0.status != "closed" }.map { (cafe: $0, meters: meters($0)) }.sorted { $0.meters < $1.meters }
-        let here = all.filter { $0.meters <= radius }.prefix(5)
-        return here.isEmpty ? Array(all.prefix(1)) : Array(here)
+        return Array(all.filter { $0.meters <= radius }.prefix(5))
     }
     /// Une précision négative veut dire « mesure invalide » (CLLocation) : elle ne sert ni à choisir un café ni à confirmer une visite.
     static func usable(accuracy: Double) -> Bool { accuracy.isFinite && accuracy >= 0 }
     /// Un lien reçu du système ferme la feuille du tampon, sauf pendant un envoi : sa réponse doit pouvoir s'afficher.
     static func linkCloses(busy: Bool) -> Bool { !busy }
-    /// Un seul café à portée : sa feuille s'ouvre ; plusieurs, ou aucun à portée : on laisse choisir. Jamais de tampon sans « Confirmer ».
-    static func direct(_ near: [(cafe: Cafe, meters: Double)]) -> Cafe? { near.count == 1 && near[0].meters <= radius ? near[0].cafe : nil }
+    /// Un seul café à portée : sa feuille s'ouvre ; plusieurs : on laisse choisir. Jamais de tampon sans « Confirmer ».
+    static func direct(_ near: [(cafe: Cafe, meters: Double)]) -> Cafe? { near.count == 1 ? near[0].cafe : nil }
 }

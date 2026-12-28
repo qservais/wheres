@@ -149,9 +149,14 @@ struct MapZone: Equatable {
         let zoom = min(maxZoom, log2(min(w / max(b.x - a.x, 1e-12), h / max(b.y - a.y, 1e-12)) / 512)), k = 512 * pow(2, zoom)
         return Self.camera(CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + (height / 2 - mid.y) / k), zoom)
     }
+    /// Ce point est dans la partie découverte.
+    func shows(_ lat: Double, _ lon: Double, _ c: Camera) -> Bool {
+        let p = point(lat, lon, c)
+        return p.x >= 0 && p.x <= width && p.y >= top && p.y <= height - bottom
+    }
     /// Les cafés découverts, du plus proche du milieu au plus loin.
     func visible(_ cafes: [Cafe], _ c: Camera) -> [Cafe] {
-        cafes.map { ($0, point($0.lat, $0.lon, c)) }.filter { $0.1.x >= 0 && $0.1.x <= width && $0.1.y >= top && $0.1.y <= height - bottom }
+        cafes.filter { shows($0.lat, $0.lon, c) }.map { ($0, point($0.lat, $0.lon, c)) }
             .sorted { hypot($0.1.x - mid.x, $0.1.y - mid.y) < hypot($1.1.x - mid.x, $1.1.y - mid.y) }.map(\.0)
     }
 }
@@ -168,13 +173,20 @@ struct MapList {
     let chosenHere: Bool
     /// Ouverts parmi tous les cafés trouvés : le nombre de la pastille « Ouverts maintenant ».
     let openAll: Int
-    init(_ found: [Cafe], camera: MapContext.Camera?, zone: MapZone, chosen route: CafeRoute?, now: Date) {
-        let seen = camera.map { zone.visible(found, $0) } ?? [], ids = Set(seen.map(\.id)), pick = found.first { $0.route == route }
-        let mid = camera.map { CLLocation(latitude: $0.lat, longitude: $0.lon) }
+    /// Les lignes vont du plus proche de toi au plus loin : leurs distances se lisent dans l'ordre. Faux : l'ordre part du milieu de la carte,
+    /// et une distance depuis toi le contredirait.
+    let fromMe: Bool
+    /// `me` : ta position. Elle ne règle l'ordre que si la carte la montre.
+    init(_ found: [Cafe], camera: MapContext.Camera?, zone: MapZone, chosen route: CafeRoute?, me: CLLocation? = nil, now: Date) {
+        let me = me.flatMap { m in camera.flatMap { zone.shows(m.coordinate.latitude, m.coordinate.longitude, $0) ? m : nil } }
+        let near = { (cafes: [Cafe], from: CLLocation) in cafes.map { ($0, $0.meters(from: from)) }.sorted { $0.1 < $1.1 }.map(\.0) }
+        let inView = camera.map { zone.visible(found, $0) } ?? [], seen = me.map { near(inView, $0) } ?? inView, ids = Set(seen.map(\.id)), pick = found.first { $0.route == route }
+        let start = me ?? camera.map { CLLocation(latitude: $0.lat, longitude: $0.lon) }
+        fromMe = me != nil
         chosen = pick
         here = seen.filter { $0.id != pick?.id }
         let rest = found.filter { !ids.contains($0.id) && $0.id != pick?.id }
-        elsewhere = mid.map { m in rest.map { ($0, $0.meters(from: m)) }.sorted { $0.1 < $1.1 }.map(\.0) } ?? rest
+        elsewhere = start.map { near(rest, $0) } ?? rest
         count = seen.count; away = found.count - seen.count
         chosenHere = pick.map { ids.contains($0.id) } ?? false
         open = seen.filter { $0.status(at: now).isOpen }.count

@@ -268,7 +268,7 @@ import Foundation
         precondition(near.map(\.cafe.slug) == ["a", "b"] && Stamp.direct(near) == nil, "deux cafés à portée : on laisse choisir")
         precondition(Stamp.direct(Stamp.nearby([c, cafe("z")], meters: { dist[$0.slug]! }, accuracy: 20))?.slug == "a", "un seul à portée : sa feuille")
         let none = Stamp.nearby([cafe("z")], meters: { dist[$0.slug]! }, accuracy: 20)
-        precondition(none.map(\.cafe.slug) == ["z"] && Stamp.direct(none) == nil, "aucun à portée : le plus proche est proposé, pas choisi")
+        precondition(none.isEmpty && Stamp.direct(none) == nil, "aucun à portée : on cherche, on ne propose pas un café lointain")
         precondition(Stamp.nearby(around, meters: { dist[$0.slug]! }, accuracy: 400).isEmpty, "position trop vague : rien")
 
         // Bornes : 150 m et une précision de 150 m confirment, 151 non (collection.ts : VISIT_RADIUS_M, MAX_ACCURACY_M).
@@ -277,7 +277,7 @@ import Foundation
         precondition(Stamp.nearby([c], meters: { _ in 10 }, accuracy: -1).isEmpty)
         let edge = { (m: Double, acc: Double) in Stamp.nearby([c, cafe("z")], meters: { $0.slug == "a" ? m : 5000 }, accuracy: acc) }
         precondition(Stamp.direct(edge(150, 150))?.slug == "a", "150 m, précision 150 m : à portée")
-        precondition(Stamp.direct(edge(151, 150)) == nil && edge(151, 150).map(\.cafe.slug) == ["a"], "151 m : hors de portée, proposé sans être choisi")
+        precondition(Stamp.direct(edge(151, 150)) == nil && edge(151, 150).isEmpty, "151 m : hors de portée")
         precondition(edge(150, 151).isEmpty && edge(10, 150.5).isEmpty, "précision de 151 m : rien")
         precondition(Stamp.nearby([c, cafe("b")], meters: { $0.slug == "a" ? 150 : 151 }, accuracy: 20).map(\.cafe.slug) == ["a"], "à 151 m, un second café n'entre pas dans le choix")
 

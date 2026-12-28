@@ -6,13 +6,12 @@ struct ExchangeSheet: View {
     @ObservedObject var model: ShopModel
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.dynamicTypeSize) private var size
     @State private var asking = false
     @State private var problem: String?
     @State private var got: ShopModel.Got?
-    /// Le solde montré : il descend sous les yeux, une fois l'échange confirmé par le site.
-    @State private var shown: Int?
+    /// Le solde d'avant, gardé pendant l'envoi : le calcul affiché reste celui qu'on a confirmé.
+    @State private var before: Int?
     /// Retirée de la vente pendant qu'on la regardait, une offre quitte le catalogue : la feuille garde ce qu'elle montrait, et le dit.
     @State private var last: Shop.Item?
     @State private var tall: CGFloat = 0
@@ -53,7 +52,7 @@ struct ExchangeSheet: View {
     // MARK: Avant
 
     @ViewBuilder private func offer(_ item: Shop.Item, why: String?) -> some View {
-        let now = Clock.now(), balance = model.shop?.woffees
+        let now = Clock.now(), balance = model.busy == id ? before : model.shop?.woffees
         VStack(alignment: .leading, spacing: T.s3) {
             if case .sticker(let s) = item { StickerArt(path: s.art, side: 176, won: s.state != .locked).frame(maxWidth: .infinity) }
             PosterText(text: item.name, font: .poster).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityLabel(item.name).accessibilityAddTraits(.isHeader)
@@ -118,15 +117,13 @@ struct ExchangeSheet: View {
 
     private func confirm(_ item: Shop.Item) {
         problem = nil
-        shown = model.shop?.woffees
+        before = model.shop?.woffees
         Task {
             guard let r = await model.exchange(item) else { return }
             if r.outcome == .guest { return signIn() } // la session a expiré : on se reconnecte, puis on confirme de nouveau
             guard r.outcome == .done else { problem = r.outcome.said; spoken = true; return }
             withAnimation(Motion.change) { got = r.got }
             UIAccessibility.post(notification: .screenChanged, argument: nil)
-            try? await Task.sleep(nanoseconds: 450_000_000) // le sticker se pose, puis le solde descend
-            withAnimation(Motion.morph) { shown = router.woffees }
         }
     }
 
@@ -145,13 +142,13 @@ struct ExchangeSheet: View {
                 }
             }
             .font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-            if let left = shown {
+            if let left = router.woffees {
                 HStack(spacing: T.s2) {
                     Image("NavBean").resizable().frame(width: 22, height: 22).accessibilityHidden(true)
-                    Text("\(left)").font(.title2.bold().monospacedDigit()).contentTransition(still ? .opacity : .numericText())
+                    Text("\(left)").font(.title2.bold().monospacedDigit())
                     Text(left < 2 ? "woffee" : "woffees").font(.body)
                 }
-                .foregroundStyle(T.cobalt).accessibilityElement(children: .ignore).accessibilityLabel("Il te reste \(Releve.said(router.woffees ?? left))")
+                .foregroundStyle(T.cobalt).accessibilityElement(children: .ignore).accessibilityLabel("Il te reste \(Releve.said(left))")
             }
         }
         if let bon = got.bon { Button("Voir mon bon") { dismiss(); router.nav.push(.shop(.bon(bon))) }.buttonStyle(ActStyle(main: true)) }

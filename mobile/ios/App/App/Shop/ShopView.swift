@@ -16,7 +16,7 @@ struct ShopView: View {
                     TimelineView(.everyMinute) { tick in page(shop, now: Clock.now(tick.date)) }.id(Self.topID)
                 } else if model.failed {
                     StateMessage(title: "Pas de réponse du site", text: "Rien n’est perdu. Vérifie ta connexion, puis réessaie.", drawing: "Pluie") { Button("Réessayer") { model.retry() }.buttonStyle(ActStyle()) }.padding(.vertical, T.s4)
-                } else { Waiting(label: "Chargement de la Boutique").frame(height: 240) }
+                } else { ShopShape() }
             }
             .onChange(of: toTop) { _ in guard active else { return }; if still { proxy.scrollTo(Self.topID, anchor: .top) } else { withAnimation(Motion.morph) { proxy.scrollTo(Self.topID, anchor: .top) } } }
             #if DEBUG
@@ -28,7 +28,7 @@ struct ShopView: View {
     private func page(_ shop: Shop, now: Date) -> some View {
         VStack(alignment: .leading, spacing: T.s6) {
             if model.failed { OfflineBanner(text: "Le site ne répond pas. Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
-            if shop.signedIn { mine(shop, now: now) } else { guest }
+            if shop.signedIn { mine(shop, now: now).background(ScrollKeeper()) } else { guest }
             ForEach(shop.sections) { section in
                 VStack(alignment: .leading, spacing: T.s4) {
                     heading(section.title, section.intro)
@@ -88,6 +88,23 @@ struct ShopView: View {
                 }
             }
             Text(shop.rulesNote).font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).padding(.top, T.s1)
+        }
+    }
+}
+
+/// La Boutique avant sa première réponse : sa forme, sans rien inventer.
+private struct ShopShape: View {
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        PageShape(label: "Chargement de la Boutique") {
+            SectionTitle(text: "Stickers")
+            Rangs(columns: size.isAccessibilitySize ? 1 : 3, gap: T.s2, rowGap: T.s5) {
+                ForEach(0..<6, id: \.self) { _ in
+                    VStack(spacing: T.s2) { Circle().fill(T.paperLo).frame(width: 92, height: 92); Text("Sticker").font(.footnote) }.frame(maxWidth: .infinity)
+                }
+            }
+            SectionTitle(text: "Offres").padding(.top, T.s4)
+            ForEach(0..<3, id: \.self) { _ in NavRow(title: "Une offre", detail: "Le café partenaire", leads: false) }
         }
     }
 }
