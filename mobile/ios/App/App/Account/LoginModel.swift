@@ -12,6 +12,8 @@ final class LoginModel: ObservableObject {
     @Published private(set) var notice: String?
     /// Avant cette heure, pas d'autre code.
     @Published private(set) var nextCode = Date.distantPast
+    /// Le site a dit d'attendre (429) : aucune adresse n'y échappe.
+    private var limit = Date.distantPast
     @Published var email = ""
     @Published var code = ""
     /// Le compte qui doit se reconnecter avant sa suppression ; nil : une connexion ordinaire.
@@ -44,12 +46,15 @@ final class LoginModel: ObservableObject {
 
     func sendCode(again: Bool = false) {
         guard let to = again ? codeFor : CodeMail.email(email) else { return fail(LoginAsk.badEmail) }
-        guard nextCode <= Date() || codeFor == nil else { return }
+        let left = Int(limit.timeIntervalSinceNow.rounded(.up))
+        guard left <= 0 else { return fail("Trop de demandes. Réessaie dans \(left) s.") }
+        guard !again || nextCode <= Date() else { return }
         run(.code) { [self] mine in
             let r = await router.send("/api/auth/email-otp/send-verification-otp", ["email": to, "type": "sign-in"])
             guard mine == turn else { return }
             if r?.status != 200 { fail(LoginAsk.code.said(r?.status, code: r?.body["code"] as? String ?? "")) }
             if r == nil || r?.status == 200 || r?.status == 429 { nextCode = Date().addingTimeInterval(CodeMail.pause(retryAfter: r?.retryAfter)) }
+            if r?.status == 429 { limit = nextCode }
             guard r == nil || r?.status == 200 else { return }
             codeFor = to; code = ""
             if again, r != nil { notice = "Un nouveau code est parti. L’ancien ne marche plus."; announce(notice) }

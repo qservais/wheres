@@ -87,7 +87,7 @@ extension AppRouter {
 
     // MARK: Partir
 
-    /// Vrai : le site le confirme, plus personne n'est connecté.
+    /// Annoncé seulement quand le site ne reconnaît plus personne.
     func signOut() async {
         guard await siteBack(tries: 20) else { return say("Pas de réseau. Ton compte est toujours ouvert ici.") }
         _ = await send("/api/auth/sign-out")

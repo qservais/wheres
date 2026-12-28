@@ -205,6 +205,7 @@ struct EraseView: View {
 
     var body: some View {
         MePage(screen: .erase, title: "Supprimer mon compte") {
+            if router.signedIn == false, let problem { Problem(text: problem) } // la session a fini pendant le geste : ce qu'on en sait reste à l'écran
             if router.signedIn == false { StateMessage(title: "Aucun compte ouvert", text: "Connecte-toi au compte que tu veux supprimer.") { Button("Me connecter") { Haptic.action(); router.signIn(from: .erase) }.buttonStyle(ActStyle(main: true)) }.padding(.vertical, T.s4) } else { content }
         }
         .task(id: router.signedIn) { if mine == nil { mine = await router.whoIs(tries: 5).id } }
