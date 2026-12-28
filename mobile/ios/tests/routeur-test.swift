@@ -78,9 +78,14 @@ enum UIAccessibility { enum Notification { case screenChanged }; static func pos
         c.covers.opened("photo") { closes += 1 }; c.visit(SitePath.url("/fr/contribuer/")); c.visit(fiche)
         precondition(c.nav == start, "pas de page sous la photo"); c.uncovered("photo")
         precondition(c.written.count == 1 && c.path == [.cafe(CafeRoute(city: "liege", slug: "essai"))], "de deux liens coup sur coup, le dernier gagne")
-        // Un formulaire commencé fait attendre : on ne le ferme pas. Un tampon en cours d'envoi garde sa feuille, le lien s'ouvre dessous.
-        let k = AppRouter(); k.covers.opened("texte", keeps: true) { closes = 99 }; k.visit(fiche); precondition(k.path.isEmpty && closes != 99)
-        k.uncovered("texte"); precondition(k.path.count == 1)
+        // Une réponse commencée dans la page du gérant : le lien, d'une notification ou du site, attend que son texte parte. Sans texte, la feuille se ferme et il s'ouvre.
+        for href in ["/fr/profil/", "/fr/proprietaire/", "/fr/conditions/", "/fr/belgique/liege/essai/"] { for fromWeb in [false, true] { for keeps in [true, false] {
+            let k = AppRouter(); var shut = 0; _ = k.nav.tap(.map); k.nav.push(hours); let before = k.nav
+            k.covers.opened("réponse", keeps: keeps) { shut += 1 }; k.shellRoute(SitePath.url(href), fromWeb: fromWeb)
+            precondition(k.nav == before && shut == (keeps ? 0 : 1), "la page qui porte la feuille ne bouge pas, et un texte commencé ne se ferme pas : \(href)")
+            k.uncovered("réponse"); precondition(k.nav != before && shut == (keeps ? 0 : 1), "puis le lien s'ouvre : \(href)")
+        } } }
+        // Un tampon en cours d'envoi garde sa feuille, le lien s'ouvre dessous.
         let t = AppRouter(); t.sheet = .choose; t.stampBusy = true; t.covers.opened(Covers.sheet); t.visit(fiche); precondition(t.sheet != nil && t.path.count == 1)
 
         // Les cafés visités ne sont rendus qu'au membre qui les a demandés.
