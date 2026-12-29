@@ -541,6 +541,14 @@ struct TicketHalf: ViewModifier {
 
 // MARK: Les woffees
 
+extension Text {
+    /// Un nombre dans la police d'affiche : son « 1 » garde un blanc à droite qui coupait « 130 » en deux.
+    init(tight number: String, size: CGFloat) {
+        let last = number.count - 1
+        self = number.enumerated().reduce(Text(verbatim: "")) { $0 + Text(verbatim: String($1.element)).kerning($1.element == "1" && $1.offset < last ? -0.1 * size : 0) }
+    }
+}
+
 /// Un gain qui se compte. Hors du ticket, l'écran anime `share` de 0 à 1, en 0,45 s ; VoiceOver lit le total dès le départ.
 struct WoffeeCount: View, Animatable {
     let woffees: Int
@@ -551,7 +559,7 @@ struct WoffeeCount: View, Animatable {
     var body: some View {
         let now = Int((Double(woffees) * (1 - pow(1 - min(1, max(0, share)), 2))).rounded())
         SideBySide(alignment: .firstTextBaseline, gap: T.s2, stacked: 0) {
-            Text("+\(woffees)").hidden().overlay(alignment: .leading) { Text("+\(now)").fixedSize() } // la place du total, dès le premier chiffre
+            Text(tight: "+\(woffees)", size: 58).hidden().overlay(alignment: .leading) { Text(tight: "+\(now)", size: 58).fixedSize() } // la place du total, dès le premier chiffre
                 .font(.custom("BowlbyOne-Regular", size: 58, relativeTo: .largeTitle)).lineLimit(1).dynamicTypeSize(...DynamicTypeSize.accessibility2)
             if named { Text(woffees < 2 ? "woffee" : "woffees").font(.body.bold()).lineLimit(1) }
         }

@@ -102,7 +102,7 @@ struct BigCount: View, Animatable {
     let size: CGFloat
     var animatableData: Double { get { n } set { n = newValue } }
     var body: some View {
-        Text(String(Int(n.rounded()))).font(.custom("BowlbyOne-Regular", fixedSize: size)).lineLimit(1).minimumScaleFactor(0.45)
+        Text(tight: String(Int(n.rounded())), size: size).font(.custom("BowlbyOne-Regular", fixedSize: size)).lineLimit(1).minimumScaleFactor(0.45)
             .padding(.top, -0.33 * size).padding(.bottom, -0.42 * size) // la police réserve 1,57 fois sa taille, un chiffre en prend 0,79
     }
     /// 84 pour trois chiffres ; plus long, il garde sa largeur. Sur un petit écran, il se réduit d'autant : la mascotte garde sa place à côté.
