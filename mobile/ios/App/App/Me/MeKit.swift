@@ -97,8 +97,9 @@ struct MePaper<Head: View, Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) { head.zIndex(1); content }
-                .frame(maxWidth: .infinity, alignment: .leading).background(GrainProbe())
+                .frame(maxWidth: .infinity, alignment: .leading).firstScreenPage().background(GrainProbe())
         }
+        .firstScreen() // une ligne que le tampon couperait commence sous le premier écran (`wholeAboveDock`, sur MeLink, MeGroup et les interrupteurs)
         .modifier(GrainScroll(active: active))
         .scrollDismissesKeyboard(.interactively)
         .refreshable { router.reread(); await read() }
@@ -238,13 +239,14 @@ struct PageScroll<Content: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: T.s4) { if let title { PageTitle(text: title) }; pile }
                 .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s5)
-                .background(GrainProbe())
+                .firstScreenPage().background(GrainProbe())
         }
         .modifier(GrainScroll(active: active))
         .scrollDismissesKeyboard(.interactively)
         .refreshable { router.reread(); await read() }
         .task(id: [active, router.signedIn, router.rereads, key] as [AnyHashable]) { if active { await read() } }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in if active { router.reread() } }
+        .firstScreen() // pour les pièces qui se posent entières au-dessus de la barre (`wholeAboveDock`)
         .background(T.crema.ignoresSafeArea())
     }
 }
@@ -292,7 +294,7 @@ struct MeShape: View {
 }
 
 /// L'intertitre d'une page calme : le mot à l'encre sur le papier, un filet fin dessous, d'un bord à l'autre de la colonne. Il range sans appeler :
-/// ce sont les lignes qu'on touche. L'aplat Cobalt (`InkTab`) reste aux intercalaires qu'on feuillette et aux textes.
+/// ce sont les lignes qu'on touche. C'est le seul intertitre de l'app, textes et « Mes bons » compris ; `InkTab`, l'aplat Cobalt, ne sert plus à un écran.
 struct InkHead: View {
     let text: String
     init(_ text: String) { self.text = text }
@@ -311,8 +313,13 @@ struct MeGroup<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let title { InkHead(title).padding(.bottom, note == nil ? T.s1 : T.s2) }
-            if let note { Text(note).font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).padding(.bottom, T.s1) }
+            if title != nil || note != nil {
+                VStack(alignment: .leading, spacing: 0) {
+                    if let title { InkHead(title).padding(.bottom, note == nil ? T.s1 : T.s2) }
+                    if let note { Text(note).font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).padding(.bottom, T.s1) }
+                }
+                .wholeAboveDock(next: T.rowH + T.s6) // jamais un intertitre seul au-dessus de la barre : la place d'une ligne et de sa phrase
+            }
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -331,7 +338,7 @@ struct MeLink: View {
     @EnvironmentObject private var router: AppRouter
     var body: some View {
         Button { switch to { case .screen(let s): router.open(s); case .site(let path): router.visit(path) } } label: { NavRow(title: title, icon: icon, kit: kit, detail: detail, value: value) }
-            .buttonStyle(PressStyle())
+            .buttonStyle(PressStyle()).wholeAboveDock()
     }
 }
 

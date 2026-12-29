@@ -150,10 +150,13 @@ struct CoupeTitre: Equatable {
     }
 
     /// Pour une taille de 1.
+    /// Dès qu'une ligne après la première porte un accent, toutes prennent sa place : le même pas d'une ligne à l'autre (« THE / COFFEE / LIÈGE »
+    /// se lisait serré puis large).
     private static func poser(_ lignes: [String]) -> (bases: [CGFloat], hauteur: CGFloat) {
         var y: CGFloat = 0, bases: [CGFloat] = []
+        let egal = lignes.count > 2 && lignes.dropFirst().contains(where: accentue)
         for (i, ligne) in lignes.enumerated() {
-            y += (i == 0 ? 0 : jour) + (accentue(ligne) ? accent : 0) + capitales
+            y += (i == 0 ? 0 : jour) + (accentue(ligne) || egal && i > 0 ? accent : 0) + capitales
             bases.append(y)
             if ligne.contains("Ç") { y += cedille }
         }

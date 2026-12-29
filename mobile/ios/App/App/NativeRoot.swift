@@ -64,7 +64,11 @@ final class AppRouter: NSObject, ObservableObject, Presenter, WKScriptMessageHan
     /// Ce qu'on écrit (App/Write/) : les brouillons et leur envoi.
     private(set) lazy var write = WriteModel(router: self)
     @Published var woffees: Int?
-    @Published var initial: String?
+    /// L'initiale du membre, gardée sur l'iPhone : sans réseau au lancement, la pastille « Moi » n'est pas un disque vide. Elle s'efface avec le
+    /// membre (déconnexion, autre compte), comme le reste.
+    @Published var initial: String? = UserDefaults.standard.string(forKey: "wc.moi.initiale") {
+        didSet { if initial != oldValue { UserDefaults.standard.set(initial, forKey: "wc.moi.initiale") } }
+    }
     @Published var wish: Wish?
     var activeAt = Date.distantPast
     /// Change quand il faut remonter en haut de l'écran affiché (onglet retouché à sa racine).

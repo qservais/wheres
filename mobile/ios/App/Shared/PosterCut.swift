@@ -113,18 +113,22 @@ enum PosterCut {
 
     /// Où poser chaque ligne, depuis le haut. `gap` : le jour entre deux lignes. `roof: false`, l'étiquette : le premier accent dépasse dans la marge du papier,
     /// et une ligne accentuée ne s'écarte que de `step`.
-    static func baselines(_ lines: [Line], gap: CGFloat = PosterCut.gap, roof: Bool = true) -> [CGFloat] {
+    /// `even` : un titre d'une seule taille sur trois lignes ou plus prend partout son plus grand interligne. Sinon l'accent d'une ligne écarte
+    /// celle-là seule, et le titre semble troué (« CAFÉS / VISITÉS / SUR 38 »).
+    static func baselines(_ lines: [Line], gap: CGFloat = PosterCut.gap, roof: Bool = true, even: Bool = false) -> [CGFloat] {
         var y: CGFloat = 0, foot: CGFloat = 0
-        return lines.enumerated().map { n, line in
+        let set = lines.enumerated().map { n, line -> CGFloat in
             let accent = hasAccent(line.text) && !(n > 0 && line.clear)
             if n == 0 { y = (cap + (accent && roof ? lift : 0)) * line.size }
             else { y += foot + max(gap + (cap + (accent && roof ? rise : 0)) * line.size, accent ? step * line.size : 0) }
             foot = drop(line.text) * line.size
             return y
         }
+        guard even, set.count > 2, let size = lines.first?.size, lines.allSatisfy({ $0.size == size }), let step = zip(set.dropFirst(), set).map({ $0 - $1 }).max() else { return set }
+        return set.indices.map { set[0] + CGFloat($0) * step }
     }
-    static func height(_ lines: [Line], gap: CGFloat = PosterCut.gap, roof: Bool = true) -> CGFloat {
-        guard let last = lines.last, let y = baselines(lines, gap: gap, roof: roof).last else { return 0 }
+    static func height(_ lines: [Line], gap: CGFloat = PosterCut.gap, roof: Bool = true, even: Bool = false) -> CGFloat {
+        guard let last = lines.last, let y = baselines(lines, gap: gap, roof: roof, even: even).last else { return 0 }
         return y + (roof ? drop(last.text) * last.size : 0)
     }
     /// Un accent au-dessus d'une capitale. La cédille est dessous : elle ne compte pas.

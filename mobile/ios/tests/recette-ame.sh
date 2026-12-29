@@ -59,7 +59,8 @@ fiche-avis|actif|wait:3000;pushcafe:{fiche};wait:3500;scroll:avis;wait:1500
 fiche-infos|actif|wait:3000;pushcafe:{fiche};wait:3500;scroll:y:620;wait:1500
 fiche-habitues|actif|wait:3000;pushcafe:{fiche};wait:3500;scroll:habitues;wait:1500
 fiche-alentours|actif|wait:3000;pushcafe:{fiche};wait:3500;scroll:alentours;wait:1500
-fiche-fin|actif|wait:3000;pushcafe:{fiche};wait:3500;scroll:liens;wait:1500
+fiche-liens|actif|wait:3000;pushcafe:{fiche};wait:3500;scroll:liens;wait:1500
+fiche-fin|actif|wait:3000;pushcafe:{fiche};wait:3500;bas;wait:2000
 fiche-galerie|actif|wait:3000;pushcafe:{fiche};wait:3500;scroll:act:photo;wait:1500
 fiche-invite|invite|wait:3000;pushcafe:{fiche};wait:4000
 carte|actif|wait:3000;tab:Carte;wait:7000

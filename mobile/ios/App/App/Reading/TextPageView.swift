@@ -98,6 +98,8 @@ private struct TextHead: View {
         }
         .padding(.top, told && !size.isAccessibilitySize ? T.s2 : 0)
         .padding(.bottom, told && !size.isAccessibilitySize ? -T.s3 : 0) // le dessin a déjà sa marge en bas : le chapeau remonte dessous
+        // Le grain a un sol : un filet à la hauteur de ses pieds, d'une marge à l'autre. Sans lui, il flottait entre la date et la première section.
+        .overlay(alignment: .bottom) { if told, !size.isAccessibilitySize { Rectangle().fill(T.cobalt).frame(height: T.stroke).accessibilityHidden(true) } }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -147,7 +149,7 @@ private struct TextBlock: View {
     @ScaledMetric(relativeTo: .body) private var dot: CGFloat = 7
     var body: some View {
         switch content {
-        case .heading(let spans) where told && !taped: InkTab(spans.map(\.text).joined())
+        case .heading(let spans) where told && !taped: InkHead(spans.map(\.text).joined()) // l'intertitre de toute l'app ; le cartouche Cobalt doublait le titre scotché
         case .heading(let spans) where told: TapedTitle(spans.map(\.text).joined(), size: .points(23))
         case .heading(let spans): Text(spans.map(\.text).joined()).font(.section).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
         case .text(let spans): Paragraph(spans: spans, lead: lead)

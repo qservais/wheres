@@ -79,12 +79,20 @@ struct Rubrique<Content: View>: View {
     let tone: Tone
     var tilt = -2.0
     var note: String?
+    /// La première rubrique d'une page : son titre scotché et sa phrase tiennent entiers au-dessus du tampon de la barre, ou toute la rubrique commence
+    /// sous le premier écran (`headAboveDock`). Sur un petit iPhone, la barre tombait au milieu de la phrase.
+    var whole = false
     @ViewBuilder let content: Content
+    @State private var head: CGFloat = 0
 
-    var body: some View {
+    var body: some View { if whole { sheet.headAboveDock(head) } else { sheet } }
+    private var sheet: some View {
         VStack(alignment: .leading, spacing: T.s4) {
-            TapedTitle(title, tone: tone, tilt: tilt, size: .points(28)).padding(.horizontal, T.s4)
-            if let note { Text(note).font(.subheadline).foregroundStyle(tone.ink).fixedSize(horizontal: false, vertical: true).padding(.horizontal, T.s4) }
+            VStack(alignment: .leading, spacing: T.s4) {
+                TapedTitle(title, tone: tone, tilt: tilt, size: .points(28)).padding(.horizontal, T.s4)
+                if let note { Text(note).font(.subheadline).foregroundStyle(tone.ink).fixedSize(horizontal: false, vertical: true).padding(.horizontal, T.s4) }
+            }
+            .background { if whole { GeometryReader { g in Color.clear.onAppear { head = g.size.height }.onChange(of: g.size.height) { head = $0 } } } }
             content
         }
         .padding(.bottom, RubriqueLap.lap + T.s6).frame(maxWidth: .infinity, alignment: .leading)

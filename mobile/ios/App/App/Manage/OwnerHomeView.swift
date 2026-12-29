@@ -59,7 +59,9 @@ private struct OwnedCafes: View {
     }
     private func poster(_ cafe: OwnerHome.Cafe) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            print(cafe, width: 960, ratio: PhotoFrame.landscape).padding(.horizontal, -T.s4).padding(.top, -T.s2)
+            // Dans son cadre (le format de la photo, borné, 4:5 par défaut) et à une taille que le site fabrique : à fond perdu en 1,34, une photo
+            // debout était amputée, et la taille 960, qui n'existe pas, laissait la vignette agrandie. 12 pt d'air sous le filet de l'intertitre.
+            print(cafe, width: 1080, ratio: PhotoFrame.own).frame(maxWidth: 300).padding(.top, T.s1)
                 .overlay(alignment: .bottomLeading) { NameTag(cafe.name, size: 26).padding(.trailing, T.s6).offset(y: 18) }
             address(cafe).padding(.top, T.s6)
         }
@@ -153,11 +155,12 @@ private struct CodeLine: View {
         }
         .contentShape(Rectangle()).onTapGesture { focused.wrappedValue = true }
     }
-    /// Quatre et quatre, autour du tiret, au pas des lettres. Dessinés : tapés, les tirets bas se touchent.
+    /// Quatre et quatre, au pas des lettres, sur une seule ligne ; la place du tiret reste vide : dessiné à mi-hauteur, il flottait au-dessus des
+    /// huit traits. Dessinés : tapés, les tirets bas se touchent.
     private var places: some View {
         HStack(spacing: 4) {
             ForEach(0..<9, id: \.self) { n in
-                Rectangle().fill(T.muted).frame(maxWidth: points * 0.6 - 4).frame(height: 3).padding(.horizontal, n == 4 ? 4 : 0).offset(y: n == 4 ? 0 : points * 0.42)
+                Rectangle().fill(n == 4 ? Color.clear : T.muted).frame(maxWidth: points * 0.6 - 4).frame(height: 3).padding(.horizontal, n == 4 ? 4 : 0).offset(y: points * 0.42)
             }
         }
         .allowsHitTesting(false).accessibilityHidden(true)

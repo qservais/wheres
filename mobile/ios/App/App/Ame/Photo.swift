@@ -148,10 +148,18 @@ private struct Teeth: Shape {
 }
 
 extension View {
-    /// Pose l'étiquette à cheval sur le bord. Rien sans distinction.
+    /// Pose l'étiquette à cheval sur le bord. Rien sans distinction, et rien tant que la photo n'est pas là (`PhotoArrived`) : sur une case encore
+    /// vide, « Nouveau ! » étiquetait du papier.
     func photoTag(_ mark: PhotoMark?, alignment: Alignment = .topLeading) -> some View {
-        overlay(alignment: alignment) { if let mark { PhotoTag(mark: mark).padding(.horizontal, T.s2).offset(y: alignment.vertical == .bottom ? 10 : -10) } }
+        overlayPreferenceValue(PhotoArrived.self, alignment: alignment) { there in
+            if let mark, there { PhotoTag(mark: mark).padding(.horizontal, T.s2).offset(y: alignment.vertical == .bottom ? 10 : -10) }
+        }
     }
+}
+/// La photo d'une carte est à l'écran, ou son dessin de repli. Dit par `PrintedPhoto`, lu par `photoTag`.
+private struct PhotoArrived: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
 // MARK: Imprimer
@@ -208,7 +216,15 @@ struct PrintedPhoto: View {
     func taped(_ tilt: Double = 5, when: Bool = true) -> PrintedPhoto { var copy = self; copy.tape = Tape(tilt: tilt, when: when); return copy }
 
     var body: some View {
-        sheet.task(id: Wanted(urls: urls, handed: handed)) { await load() }.accessibilityHidden(true)
+        sheet.task(id: Wanted(urls: urls, handed: handed)) { await load() }.task(id: Wanted(urls: urls, handed: handed)) { await tire() }.accessibilityHidden(true)
+            .preference(key: PhotoArrived.self, value: image != nil || missing || urls.isEmpty && handed == nil)
+    }
+    /// Sans réseau, ou quand le service se tait, la lecture peut attendre une minute avant d'échouer : la photo restait un grand aplat de papier.
+    /// Passé ce délai, le dessin de la maison prend sa place ; la lecture continue, et l'image s'imprime par-dessus si elle finit par venir.
+    private func tire() async {
+        guard handed == nil, !urls.isEmpty, image == nil else { return }
+        do { try await Task.sleep(nanoseconds: AppRouter.shared.dock.online ? 4_000_000_000 : 600_000_000) } catch { return } // hors ligne, le temps de relire le disque
+        if image == nil { missing = true }
     }
     private struct Wanted: Equatable { let urls: [URL], handed: Handed? }
 

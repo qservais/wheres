@@ -109,6 +109,12 @@ import Foundation
         // Sa photo : plus d'un tiers de l'écran, et la place d'un nom à côté, même sur un écran court.
         for short in [true, false] { precondition((0.4...0.56).contains(FeedShape.lead(short: short))) }
         precondition(FeedShape.lead(short: true) < FeedShape.lead(short: false))
+        // La paire d'ouverture : sa hauteur suit l'écran. À 393 × 852, elle finit au-dessus du tampon ; jamais plus de 0,84 de la largeur, jamais moins de la moitié.
+        let usual = CGSize(width: 393, height: 852)
+        precondition(FeedShape.coverHead + FeedShape.coverTall(screen: usual) * usual.width <= usual.height - FeedShape.coverFoot + 0.5, "nom, état et distance au-dessus de la barre")
+        precondition(FeedShape.coverTall(screen: CGSize(width: 440, height: 956)) == 0.84 && FeedShape.coverTall(screen: CGSize(width: 375, height: 667)) == 0.5)
+        precondition(FeedShape.coverTall(screen: .zero) == 0.84)
+        for size in [CGSize(width: 320, height: 568), usual, CGSize(width: 402, height: 874), CGSize(width: 430, height: 932)] { precondition((0.5...0.84).contains(FeedShape.coverTall(screen: size))) }
         print("feedshape : ok")
     }
 }

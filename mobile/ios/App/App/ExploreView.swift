@@ -273,6 +273,11 @@ struct ExploreView: View {
             : "\(why)\u{00A0}: liste du \(stamp(since)). Les horaires ont pu changer. Tire vers le bas pour réessayer."
     }
 
+    /// La même cause, en une ligne : « Pas de réseau. Liste du 29 décembre à 14 h 45. » Pour l'Accueil, où la note ne doit pas chasser la une.
+    static func dated(_ since: Date) -> String {
+        since == .distantPast ? "\(Trouble.now.title). Les horaires ont pu changer." : "\(Trouble.now.title). Liste du \(stamp(since))."
+    }
+
     /// « 27 décembre à 14 h 05 »
     static func stamp(_ date: Date) -> String {
         let c = Cafe.calendar.dateComponents([.hour, .minute], from: date)

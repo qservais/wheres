@@ -103,7 +103,9 @@ extension View {
     /// Une feuille hérite de l'onglet d'où elle s'ouvre : elle pose `.environment(\.shellTab, nil)`, sinon ses actions partent dans la barre, dessous.
     func actionFooter(_ actions: [DockAction]) -> some View { modifier(DockFooter(actions: actions)) }
     /// Des boutons libres : la barre ne peut pas les reprendre, l'écran dessine toujours sa capsule. Leur style s'y accorde de lui-même.
-    func actionFooter<A: View>(@ViewBuilder _ actions: () -> A) -> some View { modifier(ActionFooter(actions: actions)) }
+    /// `paper` : dans une feuille, le papier de la page sous la capsule, jusqu'au bord. Ce qui défile s'arrête à elle : aucune ligne coupée ne se
+    /// lit entre la capsule et le bas. Rien derrière la capsule elle-même, ni dans un onglet, où la page passe sous la barre.
+    func actionFooter<A: View>(paper: Color? = nil, @ViewBuilder _ actions: () -> A) -> some View { modifier(ActionFooter(actions: actions, paper: paper)) }
 }
 
 private struct DockFooter: ViewModifier {
@@ -143,6 +145,7 @@ private final class LatestActions {
 
 struct ActionFooter<Actions: View>: ViewModifier {
     @ViewBuilder let actions: Actions
+    var paper: Color?
     @Environment(\.shellTab) private var tab
     @State private var id = UUID()
     @State private var shown = false
@@ -171,6 +174,9 @@ struct ActionFooter<Actions: View>: ViewModifier {
         row.padding(.horizontal, DockMetrics.side)
             .padding(.top, empty ? 0 : DesignTokens.dockAir).padding(.bottom, empty ? 0 : under)
             .frame(maxWidth: .infinity)
+            .background(alignment: .bottom) {
+                if let paper, tab == nil, !empty { paper.frame(height: max(0, under)).ignoresSafeArea(.container, edges: .bottom).allowsHitTesting(false).accessibilityHidden(true) }
+            }
     }
     private var row: some View {
         ActionRow { actions }
@@ -462,6 +468,8 @@ struct OpenLine: View {
     var font: Font = .subheadline
     /// Dans une carte étroite : l'heure passe sous l'état quand elle ne tient pas à côté.
     var stacked = false
+    /// Un corps un cran plus petit, essayé avant de casser la ligne : dans une colonne étroite, « Ouvert jusqu’à 17 h » reste d'un trait.
+    var tight: Font?
     /// Posée sur le bandeau Cobalt.
     var onCobalt = false
     @ScaledMetric(relativeTo: .subheadline) private var sign: CGFloat = 11
@@ -487,6 +495,7 @@ struct OpenLine: View {
                 .frame(width: sign, height: sign).alignmentGuide(.firstTextBaseline) { $0[.bottom] }
             Group { if stacked || status.saved { ViewThatFits(in: .horizontal) {
                 words(" ").lineLimit(1)
+                if let tight { words(" ").font(tight).lineLimit(1) }
                 VStack(alignment: .leading, spacing: T.s1) { Text(status.lead).bold(); if let rest = status.rest { Text(rest) } }
             } } else { words("  ") } }
                 .font(font).foregroundStyle(onCobalt ? T.crema : T.cobalt).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)

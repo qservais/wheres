@@ -249,7 +249,7 @@ private struct HeldActions<Actions: View>: ViewModifier {
     let on: Bool
     @ViewBuilder let actions: Actions
     func body(content: Content) -> some View {
-        if on { content.actionFooter { actions }.environment(\.shellTab, nil) } else { content }
+        if on { content.actionFooter(paper: T.crema) { actions }.environment(\.shellTab, nil) } else { content }
     }
 }
 

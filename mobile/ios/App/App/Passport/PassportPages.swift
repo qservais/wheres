@@ -31,6 +31,7 @@ struct TamponsPage: View {
             }
             .frame(maxHeight: big ? nil : .infinity, alignment: .top)
         }
+        .frame(height: big ? nil : high) // la page ne grandit jamais : le livret garde sa hauteur quand on la tourne
     }
     /// Un mois passé à un ou deux tampons : une colonne, en plus grand.
     private var lone: Bool { !first && visits.count <= 2 }
@@ -41,9 +42,10 @@ struct TamponsPage: View {
         let cells = first ? Folio.places : visits.count, per = lone ? 1 : 2, rows = CGFloat(max(1, (cells + per - 1) / per))
         let fit = lone ? min(208, room * 0.74) : (room - T.s2) / 2 / 1.06
         let noted = stride(from: 0, to: visits.count, by: per).filter { i in visits[i..<min(i + per, visits.count)].contains { $0.status != .confirmed } }.count
-        let title: CGFloat = FeuilleTitle.short(months) ? 30 : 48, words = (rows + CGFloat(noted)) * 18 // un statut ajoute une ligne à sa rangée
+        // Le titre compte avec sa note au feutre, plus haute que lui (38, ou 56 sur deux lignes) ; un statut ajoute une ligne et son écart à sa rangée.
+        let title: CGFloat = FeuilleTitle.short(months) ? 38 : 56, words = rows * 18 + CGFloat(noted) * 20
         let row = (high - T.tap - T.s4 - title - T.s2 - (lone ? T.s3 : T.s1) * (rows - 1) - words) / rows
-        return max(90, min(lone ? 208 : 168, fit, (row - 4) / 0.69)) // 0,69 : la boîte d'un cachet de travers, voir `tall`
+        return max(90, min(lone ? 208 : 168, fit, (row - 6) / 0.69)) // 0,69 : la boîte d'un cachet de travers, voir `tall` ; 6 : ses deux points d'encre, l'arrondi et l'écart du nom
     }
 }
 

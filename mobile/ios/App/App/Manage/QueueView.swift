@@ -64,16 +64,11 @@ private struct QueueHead: View {
 private struct QueueFilters: View {
     let filters: GestionQueue.Filters
     @Binding var filter: QueueFilter
-    @Environment(\.dynamicTypeSize) private var size
+    /// Une seule pastille, à toutes les tailles de texte : chaque sujet y est un sous-menu, et elle dit combien sont actifs. Quatre menus déroulants
+    /// identiques en rangée faisaient un tableau de bord, et le quatrième sortait de l'écran.
     var body: some View {
-        if size.isAccessibilitySize { gathered } else { // une ligne : le quatrième filtre tombait seul dessous
-            ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: T.s2) { menus }.padding(.horizontal, T.s4) }.padding(.horizontal, -T.s4)
-        }
-    }
-    /// En très grand texte, quatre pastilles empilées repoussaient la première proposition : une seule les réunit, chaque sujet y est un sous-menu.
-    private var gathered: some View {
         let n = [filter.status, filter.kind, filter.city, filter.cafe].compactMap { $0 }.count
-        return Menu {
+        Menu {
             part("Statut", filters.statut.map { ($0.id, $0.label) }, $filter.status)
             part("Type", filters.type.map { ($0.id, $0.label) }, $filter.kind)
             part("Ville", filters.ville.map { ($0, $0) }, $filter.city)
@@ -86,22 +81,6 @@ private struct QueueFilters: View {
             Menu(items.first { $0.0 == on.wrappedValue }.map { "\(name)\u{00A0}: \($0.1)" } ?? name) {
                 Picker(name, selection: on) { Text("Tout").tag(String?.none); ForEach(items, id: \.0) { Text($0.1).tag(Optional($0.0)) } }
             }
-        }
-    }
-    @ViewBuilder private var menus: some View {
-        menu("Statut", filters.statut.map { ($0.id, $0.label) }, $filter.status)
-        menu("Type", filters.type.map { ($0.id, $0.label) }, $filter.kind)
-        menu("Ville", filters.ville.map { ($0, $0) }, $filter.city)
-        menu("Café", filters.cafe.map { ($0.id, $0.label) }, $filter.cafe)
-    }
-    @ViewBuilder private func menu(_ name: String, _ items: [(String, String)], _ on: Binding<String?>) -> some View {
-        if !items.isEmpty {
-            Menu {
-                Picker(name, selection: on) { Text("Tout").tag(String?.none); ForEach(items, id: \.0) { Text($0.1).tag(Optional($0.0)) } }
-            } label: {
-                MenuChip(label: items.first { $0.0 == on.wrappedValue }?.1 ?? name, on: on.wrappedValue != nil)
-            }
-            .accessibilityLabel(name).accessibilityValue(items.first { $0.0 == on.wrappedValue }?.1 ?? "Tout")
         }
     }
 }
@@ -119,7 +98,7 @@ private struct QueueRow: View {
         Button { router.go("/fr/profil/gestion/contributions/\(item.id)/") } label: {
             HStack(spacing: T.s2) {
                 VStack(alignment: .leading, spacing: T.s1) {
-                    PosterFit(item.name, cap: size.isAccessibilitySize ? 48 : 24, slams: false).accessibilityRemoveTraits(.isHeader)
+                    PosterFit(item.name, cap: size.isAccessibilitySize ? 48 : 24, slams: false).accessibilityRemoveTraits(.isHeader).padding(.bottom, T.s1) // le Bowlby ne touche pas la ligne dessous
                     Text("\(item.kindLabel)\u{00A0}: \(says)").font(.subheadline)
                     Text(([item.city, item.statusLabel, Moment.said(item.receivedAt, now: Date())].compactMap { $0 } + marks).joined(separator: " · ")).font(.footnote).foregroundStyle(T.muted)
                 }

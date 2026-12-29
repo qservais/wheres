@@ -111,7 +111,7 @@ struct VisitCard: View {
     private var inks: Bool { ticket.map { $0.fresh || $0.status != .confirmed && !$0.back } ?? false }
     private var day: String? { ticket.map { $0.visitedOn ?? Heure.key($0.confirmedAt ?? Clock.now()) } }
 
-    /// Sur le ticket : un sticker va venir, le cachet lui laisse sa place, et les deux se touchent ; sinon, le cachet la prend toute.
+    /// Sur le ticket : un sticker va venir, le cachet lui laisse sa place, côte à côte ; sinon, le cachet la prend toute.
     /// Une matrice ronde a ses blancs de côté ; les autres vont d'un bord à l'autre, et cèdent ce que les stickers demandent.
     private var small: CGFloat {
         guard let t = ticket else { return fit.small }
@@ -123,7 +123,7 @@ struct VisitCard: View {
     /// milieu de son dessin ; les autres vont presque d'un bord à l'autre.
     private var inkEnd: CGFloat {
         let round = ticket.map { Cachet($0.visitId).frame == .circular } ?? false
-        return small * (round ? 0.55 : 0.96)
+        return small * (round ? 0.6 : 0.96) // ronde : son encre va de 0,2 à 0,8, et elle est calée à gauche (`flush`)
     }
     /// Le côté d'un sticker du ticket : seul, il est aussi grand que le cachet ; à deux, ils se partagent la place.
     private var pile: CGFloat { (ticket?.won.count ?? glued.count) > 1 ? min(118, fit.width * 0.33) : min(148, fit.width * 0.41) }
@@ -316,12 +316,14 @@ private struct Gain: View, Animatable {
 private struct WonPile: View {
     let stickers: [Passport.Sticker]
     let side: CGFloat
-    /// Ce que le groupe peut dépasser dans la marge de droite, ce qu'il passe sous la couture, et ce qu'il mord sur le cachet.
-    static let out: CGFloat = 12, down: CGFloat = 34, bite: CGFloat = 8
+    /// Ce que le groupe peut dépasser dans la marge de droite, ce qu'il passe sous la couture, et ce qu'il mord sur le cachet : rien, six points
+    /// d'air les séparent, aucune lettre de l'encre n'est touchée.
+    static let out: CGFloat = 12, down: CGFloat = 34, bite: CGFloat = -6
     /// La place d'un groupe, à peu près : un dessin tient dans son côté.
     static func wide(_ side: CGFloat, _ count: Int) -> CGFloat { side * (count > 1 ? 1 + shift.x : 1) }
     static func tall(_ side: CGFloat, _ count: Int) -> CGFloat { side * (count > 1 ? 1 + shift.y : 1) }
-    private static let shift: (x: CGFloat, y: CGFloat) = (0.48, 0.34)
+    /// Le deuxième part assez haut et assez loin pour que son nom se lise entier derrière le premier.
+    private static let shift: (x: CGFloat, y: CGFloat) = (0.62, 0.5)
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {

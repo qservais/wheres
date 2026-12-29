@@ -6,9 +6,7 @@ struct FilterSheet: View {
     @ObservedObject var store: ExploreStore
     @Binding var filter: ExploreFilter
     @EnvironmentObject private var router: AppRouter
-    @ObservedObject private var stickers = QuartierArts.shared
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var size
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
@@ -38,12 +36,11 @@ struct FilterSheet: View {
                 .padding(.horizontal, T.s4).padding(.top, T.s3).padding(.bottom, T.s2).background(T.cobalt.ignoresSafeArea())
         }
         .modifier(TornSheet())
-        .presentationDetents([.large]) // à mi-hauteur, iOS 26 la détache des bords, et son bouton coupait les stickers des quartiers
+        .presentationDetents([.large]) // à mi-hauteur, iOS 26 la détache des bords, et son bouton coupait la liste
         .overlay(alignment: .top) { PanelHandle(ink: T.crema).padding(.top, 22).allowsHitTesting(false).accessibilityHidden(true) } // la poignée grise du système tombait sur la déchirure
         .presentationDragIndicator(.hidden)
         .accessibilityAction(.escape) { dismiss() }
         .tint(T.crema)
-        .task { await QuartierArts.shared.load() }
         .task(id: router.signedIn) { await readVisits() }
     }
 
@@ -103,44 +100,17 @@ struct FilterSheet: View {
 
     // MARK: Les quartiers
 
-    /// Leurs stickers, dans une rangée qui glisse. Sans dessin connu, ou en très grand texte : une ligne comme les autres.
+    /// Une seule forme pour tous : la case, le nom, le compte. La rangée de stickers laissait un trou tant que les dessins n'étaient pas là, et
+    /// mêlait deux façons de cocher dans le même groupe ; les stickers des quartiers restent au Passeport et sur l'Accueil.
     @ViewBuilder private var quartiers: some View {
-        let all = ExploreFilter.quartiers(in: store.cafes), drawn = size.isAccessibilitySize ? [] : all.filter { stickers.art[$0] != nil }
+        let all = ExploreFilter.quartiers(in: store.cafes)
         if !all.isEmpty {
             group("Quartier") {
-                if !drawn.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(alignment: .top, spacing: T.s2) { ForEach(drawn, id: \.self) { sticker($0) } }.padding(.horizontal, T.s4).padding(.vertical, T.s2)
-                    }
-                    .padding(.horizontal, -T.s4)
-                }
-                ForEach(all.filter { !drawn.contains($0) }, id: \.self) { name in row(name, on: filter.quartier == name, with(quartier: name)) { pick(name) } }
+                ForEach(all, id: \.self) { name in row(name, on: filter.quartier == name, with(quartier: name)) { pick(name) } }
             }
         }
     }
     private func pick(_ name: String) { filter.quartier = filter.quartier == name ? nil : name }
-    private func sticker(_ name: String) -> some View {
-        let on = filter.quartier == name, count = with(quartier: name)
-        return Button { Haptic.choice(); pick(name) } label: {
-            VStack(spacing: T.s2) {
-                StickerView(art: stickers.art[name], id: name, side: 78).frame(width: 104, height: 92)
-                    .overlay { if on { Scribble(.circle, width: 104, tone: .crema, delay: 0) } }
-                HStack(alignment: .firstTextBaseline, spacing: T.s1) {
-                    if on { KitIcon(.check, size: 14, relativeTo: .footnote).foregroundStyle(T.miel) }
-                    Text(name).font(.footnote.weight(on ? .bold : .semibold)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                }
-                .foregroundStyle(T.crema)
-                if let count { // le même compte que les lignes, qui roule comme le leur
-                    Text("\(count)").font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(T.crema).padding(.top, -T.s1)
-                        .contentTransition(.numericText()).animation(still ? nil : Motion.change, value: count)
-                }
-            }
-            .frame(width: 112).contentShape(Rectangle())
-        }
-        .buttonStyle(PressStyle())
-        .accessibilityElement(children: .ignore).accessibilityLabel(name).accessibilityValue(count.map(HomeEdition.cafes) ?? "")
-        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
-    }
 }
 
 /// Un critère : la case, son nom en affiche, ce qu'il donnerait.

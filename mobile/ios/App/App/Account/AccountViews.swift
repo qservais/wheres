@@ -59,6 +59,7 @@ struct ReglageRow: View {
                 asked = nil
             }
         }
+        .wholeAboveDock() // l'interrupteur et sa phrase : entiers au-dessus de la barre, ou sous le premier écran
     }
 }
 

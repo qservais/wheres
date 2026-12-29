@@ -109,10 +109,18 @@ struct MapCanvas: UIViewRepresentable {
             defer { name(map) } // l'étiquette « Toi » s'écarte de l'épingle, ou reprend sa place
             if let pin { map.removeAnnotation(pin) }
             pin = nil; pinned = view.chosen?.id
+            single(map)
             guard let cafe = view.chosen else { return }
             drops = ready && !UIAccessibility.isReduceMotionEnabled
             let new = MLNPointAnnotation(); new.coordinate = CLLocationCoordinate2D(latitude: cafe.lat, longitude: cafe.lon)
             pin = new; map.addAnnotation(new)
+        }
+
+        /// Le petit modèle du café choisi se retire du plan : la grande épingle le dit déjà. Quand elle s'écarte de « Toi », il restait sinon posé sur
+        /// l'ancre, sous le filet, et on lisait deux repères pour un seul café. À l'ancre : le pied du filet et ton rond, rien d'autre.
+        func single(_ map: MLNMapView) {
+            guard let points = map.style?.layer(withIdentifier: "points") as? MLNSymbolStyleLayer else { return }
+            points.predicate = pinned.map { NSPredicate(format: "cluster != YES AND %K != %@", "id", $0) } ?? NSPredicate(format: "cluster != YES")
         }
 
         func mark(_ map: MLNMapView) {
@@ -158,7 +166,7 @@ struct MapCanvas: UIViewRepresentable {
 
         // MARK: Ce que la carte dit
 
-        func mapView(_ map: MLNMapView, didFinishLoading style: MLNStyle) { filled = nil; fill(map) }
+        func mapView(_ map: MLNMapView, didFinishLoading style: MLNStyle) { filled = nil; fill(map); single(map) }
         func mapView(_ map: MLNMapView, regionDidChangeWith reason: MLNCameraChangeReason, animated: Bool) {
             name(map)
             guard reason != .programmatic else { return } // demandé par l'app : déjà connu, et un message en retard effacerait le cadrage suivant

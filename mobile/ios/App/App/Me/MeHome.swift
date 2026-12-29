@@ -22,7 +22,8 @@ struct MeHome: View {
             else if trouble == nil {
                 if model.me != nil { MeStale(part: .me, model: model) }
                 if let me = model.me { news(me) }
-                TileMosaic(tiles) // dès l'ouverture : on y va sans attendre le compte
+                // Dès l'ouverture : on y va sans attendre le compte. Petit écran : la barre la coupait en deux ; elle tient entière, ou elle commence dessous.
+                TileMosaic(tiles).wholeAboveDock()
             }
             lines
         }
@@ -61,8 +62,10 @@ struct MeHome: View {
 
     private var tiles: [Tile] {
         [Tile(tone: .praline, title: "À visiter", count: model.me?.counts.toVisit, pose: .favorite, big: true) { router.open(.toVisit) },
-         Tile(tone: .crema, title: "Mes amis", pose: .shareGuide) { router.open(.friends) }, // une demande a sa bande, juste au-dessus
-         Tile(tone: .cobalt, title: "Classement", pose: .trophy) { router.visit("/fr/classement/") }]
+         // Une mascotte par vue : celle du cœur. Les deux petits aplats ont un picto du kit ; le grain au trophée, dans son disque Miel, était coupé
+         // par le bord de l'écran.
+         Tile(tone: .crema, title: "Mes amis", kit: .profile) { router.open(.friends) }, // une demande a sa bande, juste au-dessus
+         Tile(tone: .cobalt, title: "Classement", kit: .trophy) { router.visit("/fr/classement/") }]
     }
 
     /// Une ligne chacune, sur le papier : la rédaction vient de répondre, puis quelqu'un attend ma réponse. La demande touche la mosaïque : son compteur
@@ -231,7 +234,7 @@ private struct MemberCover: View {
                     if !below { words(said, "\n", .trailing).padding(.leading, T.s2).padding(.bottom, over ? -T.s5 : T.s2).layoutPriority(1) }
                 }
                 .padding(.top, lifted ? -Self.side / 2 : T.s2)
-                if below { words(said, ", ", .leading) }
+                if below { words(said, size.isAccessibilitySize ? "\n" : ", ", .leading) } // très grand texte : un compte par ligne, sans virgule en fin de ligne
             }
             .padding(.horizontal, T.s4).padding(.bottom, T.s2).frame(maxWidth: .infinity, minHeight: 76, alignment: .topLeading)
             .background(T.miel).contentShape(Rectangle())
@@ -321,9 +324,12 @@ private struct MeCard: View {
             Rectangle().fill(T.cobalt).frame(height: T.stroke)
         }
     }
+    /// Un état, pas un lien : l'œil, ou le cadenas du profil privé. Très grand texte : en texte courant sous « Moi » ; en affiche, il devenait plus
+    /// large et plus fort que le repère de l'écran.
     @ViewBuilder private func state(_ shown: Bool) -> some View {
-        if shown { Text("Profil public".poster).font(Self.small).lineLimit(1) }
-        else { Label { Text("Profil privé".poster).font(Self.small) } icon: { KitIcon(.lock, size: 14, relativeTo: .footnote) }.lineLimit(1) }
+        let word = shown ? "Profil public" : "Profil privé"
+        if type.isAccessibilitySize { Label { Text(word).font(.subheadline.weight(.semibold)) } icon: { KitIcon(shown ? .eye : .lock, size: 14, relativeTo: .footnote) }.lineLimit(2) }
+        else { Label { Text(word.poster).font(Self.small) } icon: { KitIcon(shown ? .eye : .lock, size: 14, relativeTo: .footnote) }.lineLimit(1) }
     }
 
     @ViewBuilder private var portrait: some View {

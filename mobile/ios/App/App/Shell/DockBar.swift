@@ -9,7 +9,7 @@ import SwiftUI
 ///
 /// Le dessin ne prend pas le doigt : `DockHands`, posé dessus, ne bouge pas et ne se recalcule pas pendant le mouvement.
 ///
-/// Trois dessins du même composant (`DockMetrics.Style`), pour les comparer : seules changent la pastille, la place des mots et la taille de la capsule.
+/// Trois dessins du même composant (`DockMetrics.Style`), pour les comparer : seules changent la pastille, la place des mots et la hauteur de la capsule.
 struct DockBar: View {
     /// `-WCBarre A|B|C` (debug), lu une fois. A : la pastille porte le picto et le mot. B : elle n'entoure que le picto, les quatre mots sont sur le
     /// papier. C : les pictos seuls ; les noms restent dits par VoiceOver et montrés par la loupe de contenu.
@@ -401,7 +401,8 @@ private extension DockMetrics {
     var pictoY: CGFloat { switch style { case .a: -10.5; case .b: -lift; case .c: 0 } }
     /// A : la pastille finit en demi-cercle. Au pied des lettres (4,7 sous ce milieu), elle a déjà perdu 4,6 pt de chaque côté ; « Passeport » y garde
     /// 3 pt à 375, 5 à 393. Plus bas, le P et le t touchaient l'arrondi ; plus étroit, le mot rétrécissait seul. B : sur le papier, rien ne le borde.
-    var wordY: CGFloat { style == .b ? 15.5 : 9.5 }
+    /// B : 1,5 pt plus haut qu'au pied de la capsule, où les jambages de « Passeport » frôlaient le filet ; la cible reste la case entière, 60 de haut.
+    var wordY: CGFloat { style == .b ? 14 : 9.5 }
     var wordRoom: CGFloat { style == .b ? cell - 4 : cell - 13 }
     /// Un cran de texte en plus tant que « Passeport » tient à son corps : les quatre mots gardent la même taille.
     var wordCap: DynamicTypeSize { style == .a && cell < 72 ? .large : .xLarge }

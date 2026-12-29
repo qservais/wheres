@@ -43,7 +43,7 @@ struct MonthScreen: View {
                         StateMessage(title: "Manies coupées", text: "Tu les as désactivées sur cet appareil.") { Button("Ouvrir les réglages") { router.go("/fr/profil/parametres/#manies") }.buttonStyle(ActStyle()) }
                     } else {
                         MonthSheet(recap: m).modifier(SheetLanding()).padding(.top, model.heard.late ? 56 : -bite).id(m.month) // un autre mois : une autre feuille se pose
-                        if let text = m.shareText { Share(title: "Partager mon mois", text: text, apercu: "Mon mois en cafés", without: "\u{00A0}: ni café, ni quartier, ni horaire, ni ton nom").padding(.top, T.s4) }
+                        if let text = m.shareText { Share(title: "Partager mon mois", text: text, apercu: "Mon mois en cafés", without: "\u{00A0}: ni café, ni quartier, ni horaire, ni ton nom").padding(.top, T.s2) } // serré : le bouton garde 12 points nets au-dessus du tampon de la barre
                     }
                 }
                 .padding(.horizontal, T.s4).padding(.top, told == nil ? T.s5 : model.heard.late ? T.s4 : 0)
@@ -495,7 +495,7 @@ private struct Share: View {
         VStack(spacing: T.s2) {
             Text(verbatim: "«\u{00A0}\(text.replacingOccurrences(of: "(\\d) ", with: "$1\u{00A0}", options: .regularExpression))\u{00A0}»").font(.body.weight(.semibold)).foregroundStyle(tone.ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Text("Seul ce texte part, avec l’adresse du site\(without).").font(.footnote).foregroundStyle(tone == .crema ? T.muted : tone.ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            Partager(texte: Self.item(text), .bilan(apercu)) { Label(title, kit: .share) }.buttonStyle(ActStyle(main: tone != .miel)).padding(.top, T.s2)
+            Partager(texte: Self.item(text), .bilan(apercu)) { Label(title, kit: .share) }.buttonStyle(ActStyle(main: tone != .miel)).padding(.top, T.s1)
         }
         .frame(maxWidth: .infinity)
     }

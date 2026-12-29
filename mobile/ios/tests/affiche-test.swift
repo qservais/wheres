@@ -72,6 +72,13 @@ import Foundation
             // L'étiquette : un accent à la deuxième ligne tient sans l'écarter de plus de 1,2.
             let n = PosterCut.baselines([("CONSTANTIN", size, false), ("CATHÉDRALE", size, false)], gap: 0.36 * size, roof: false)
             precondition(abs(n[1] - n[0] - 1.2 * size) < 0.01, "l'étiquette s'ouvre trop")
+            // Très grand texte, une seule taille sur trois lignes : le même pas partout, celui de la ligne accentuée. Deux lignes, ou des tailles
+            // différentes : rien ne change.
+            let trois: [PosterCut.Line] = [("CAFÉS", size, false), ("VISITÉS", size, false), ("SUR 38", size, false)]
+            let libre = PosterCut.baselines(trois), egal = PosterCut.baselines(trois, even: true)
+            precondition(libre[2] - libre[1] < libre[1] - libre[0] && abs((egal[2] - egal[1]) - (egal[1] - egal[0])) < 0.01 && egal[0] == libre[0] && egal[1] == libre[1], "l'interligne n'est pas égal")
+            precondition(PosterCut.height(trois, even: true) > PosterCut.height(trois) && PosterCut.baselines(Array(trois.prefix(2)), even: true) == PosterCut.baselines(Array(trois.prefix(2))))
+            precondition(PosterCut.baselines([("CAFÉS", size, false), ("VISITÉS", size * 0.8, false), ("SUR 38", size, false)], even: true) == PosterCut.baselines([("CAFÉS", size, false), ("VISITÉS", size * 0.8, false), ("SUR 38", size, false)]))
         }
     }
 

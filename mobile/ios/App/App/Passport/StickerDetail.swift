@@ -22,7 +22,7 @@ struct StickerDetail: View {
             }
             .modifier(CalmBounce())
         }
-        .overlay(alignment: .top) { if whole { StatusPaper(tone: slot.isHeld ? .cobalt : .crema) } }
+        .overlay(alignment: .top) { if whole { if slot.isHeld { StatusPaper(tone: .cobalt) } else { T.paperLo.ignoresSafeArea(edges: .top).frame(height: 0).allowsHitTesting(false).accessibilityHidden(true) } } } // l'aplat monte jusqu'en haut
         .overlay(alignment: .topTrailing) { CloseCut { dismiss() }.padding(T.s4) }
         .pullsDown()
         .background { StickerGround(won: slot.isHeld).ignoresSafeArea() }
@@ -42,7 +42,7 @@ extension View {
 /// Sous la page, quand elle rebondit : Cobalt en haut et papier en bas, ou le papier seul.
 private struct StickerGround: View {
     let won: Bool
-    var body: some View { VStack(spacing: 0) { if won { T.cobalt }; T.crema } }
+    var body: some View { VStack(spacing: 0) { if won { T.cobalt } else { T.paperLo }; T.crema } }
 }
 
 /// Une feuille de papier : ses coins restent vifs.
@@ -169,16 +169,23 @@ private struct StickerToWin: View {
     @Environment(\.dynamicTypeSize) private var size
     private var side: CGFloat { size.isAccessibilitySize ? 180 : min(350, room.width * 0.84, room.height * 0.43) }
 
+    /// La même page que le sticker obtenu, en une encre : le dessin sur un aplat de papier, qui passe la couture ; dessous, le nom, ce qu'il reste
+    /// à faire et le bouton, ensemble. La place en trop va à l'aplat, jamais entre le compte et l'action.
     var body: some View {
-        VStack(alignment: .leading, spacing: T.s3) {
-            StickerSlot(art: goal.art, id: goal.id, side: side, urgent: true).frame(maxWidth: .infinity).padding(.top, 64).padding(.bottom, T.s4)
-            PosterFit(goal.name, cap: 48, lines: 1...2).frame(maxWidth: .infinity, alignment: .leading)
-            if !goal.text.isEmpty { Text(goal.text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
-            GoalSteps(goal: goal, wide: room.width - 2 * T.s5).padding(.top, T.s2)
-            Spacer(minLength: T.s5)
-            if let step = goal.step, let href = goal.href { Button(step) { dismiss(); router.go(href) }.buttonStyle(ActStyle(main: true)) }
+        let over: CGFloat = size.isAccessibilitySize ? 0 : 22
+        VStack(spacing: 0) {
+            StickerSlot(art: goal.art, id: goal.id, side: side, urgent: true).offset(y: over)
+                .padding(.top, 60).padding(.bottom, T.s4).frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background { ZStack { T.paperLo; Trame(.grain, tone: .crema) } }
+                .zIndex(1)
+            VStack(alignment: .leading, spacing: T.s3) {
+                PosterFit(goal.name, cap: 48, lines: 1...2).frame(maxWidth: .infinity, alignment: .leading)
+                if !goal.text.isEmpty { Text(goal.text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
+                GoalSteps(goal: goal, wide: room.width - 2 * T.s5).padding(.top, T.s2)
+                if let step = goal.step, let href = goal.href { Button(step) { dismiss(); router.go(href) }.buttonStyle(ActStyle(main: true)).padding(.top, T.s3) }
+            }
+            .padding(.horizontal, T.s5).padding(.top, over + T.s4).padding(.bottom, T.s4).frame(maxWidth: .infinity, alignment: .leading).background(T.crema)
         }
-        .padding(.horizontal, T.s5).padding(.bottom, T.s4)
     }
 }
 

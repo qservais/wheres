@@ -129,6 +129,7 @@ struct CafeView: View {
         }
         let under = UnitPoint(x: 0, y: Double((size.isAccessibilitySize ? 0 : segRoom) + T.s3) / Double(max(1, scroll.view.map { $0.bounds.height - $0.adjustedContentInset.top - $0.adjustedContentInset.bottom } ?? 700)))
         if still { proxy.scrollTo(id, anchor: under) } else { withAnimation(Motion.morph) { proxy.scrollTo(id, anchor: under) } }
+        Task { try? await Task.sleep(nanoseconds: 450_000_000); scroll.look() } // arrivé : le bandeau compact suit, même si le déplacement s'est fait sans bruit
     }
 
     /// Ce que le lien demandait en plus de la fiche (CafeAsk), une seule fois.
@@ -241,7 +242,7 @@ struct CafeView: View {
         #if DEBUG
         .onReceive(AppRouter.shared.$anchor) { if $0 == "act:photo", !photos.isEmpty { looking = true } }
         #endif
-        .onAppear { scroll.passed = { pastPhoto = $0 } }
+        .onAppear { scroll.passed = { pastPhoto = $0 }; scroll.look() }
         .onAppear { Perf.mark("fiche-ready \(cafe.slug)") }
     }
 
@@ -274,9 +275,12 @@ struct CafeView: View {
 
     /// Le bandeau compact descend de sous l'heure quand la photo est passée. Posé dans la place des commandes, au-dessus de ce cadre.
     private func compact(_ cafe: Cafe) -> some View {
-        CompactBand(cafe: cafe, member: member, signedIn: router.signedIn, dock: router.dock)
+        CompactBand(cafe: cafe, member: member, signedIn: router.signedIn)
             .modifier(Unveil(p: pastPhoto ? 1 : 0, from: .top))
             .animation(still ? nil : Motion.change, value: pastPhoto)
+            // L'aplat, lui, est là d'un coup : à cet instant le Cobalt du nom passe dessous, rien ne saute, et aucune ligne de la page ne se lit plus
+            // entre la bande de l'heure et les intercalaires pendant que le nom se découvre.
+            .background { if pastPhoto { T.cobalt } }
             .allowsHitTesting(pastPhoto).accessibilityHidden(!pastPhoto)
             .offset(y: -HeroHeight.bar)
     }

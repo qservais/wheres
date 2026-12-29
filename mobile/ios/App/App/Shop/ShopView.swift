@@ -219,9 +219,11 @@ private struct SerieScene: View {
 
     var body: some View {
         let items = self.items
-        Rubrique(title: section.title, tone: .cobalt, note: section.intro) {
+        Rubrique(title: section.title, tone: .cobalt, note: section.intro, whole: true) {
             VStack(alignment: .leading, spacing: T.s5) {
-                if let first = items.first { lead(first) }
+                // Avec un bon à présenter au-dessus, la vedette tombait aux deux tiers sous la barre, son nom coupé : elle tient entière au premier
+                // écran, ou elle commence dessous.
+                if let first = items.first { lead(first).wholeAboveDock() }
                 if items.count > 1 { row(Array(items.dropFirst())) }
             }
             .foregroundStyle(T.crema)
@@ -541,15 +543,15 @@ struct BonsView: View {
             } else {
                 BonsHead {
                     warnings
-                    InkTab("À utiliser")
+                    InkHead("À utiliser") // l'intertitre de toute l'app : à l'encre, un filet dessous
                     ForEach(usable) { BonTicket(bon: $0, now: now, first: $0.id == pressing, several: usable.count > 1) }
                 }
             }
             if !past.isEmpty {
                 VStack(alignment: .leading, spacing: T.s2) {
-                    InkTab("Utilisés ou expirés")
+                    InkHead("Utilisés ou expirés").wholeAboveDock(next: T.rowH + T.s6)
                     VStack(spacing: 0) {
-                        ForEach(past) { bon in Button { router.nav.push(.shop(.bon(bon.id))) } label: { NavRow(title: bon.title, detail: "\(bon.cafe.name)\u{00A0}· \(bon.said(now: now))") }.buttonStyle(PressStyle()) }
+                        ForEach(past) { bon in Button { router.nav.push(.shop(.bon(bon.id))) } label: { NavRow(title: bon.title, detail: "\(bon.cafe.name)\u{00A0}· \(bon.said(now: now))") }.buttonStyle(PressStyle()).wholeAboveDock() }
                     }
                 }
                 .padding(.horizontal, T.s4).padding(.top, usable.isEmpty ? 0 : T.s5)

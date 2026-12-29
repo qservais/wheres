@@ -280,10 +280,6 @@ struct CompactBand: View {
     let cafe: Cafe
     @ObservedObject var member: CafeMember
     let signedIn: Bool?
-    @ObservedObject var dock: Dock
-    @State private var back = Previous.plain
-    @Environment(\.dynamicTypeSize) private var size
-    @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
         HStack(spacing: T.s2) {
@@ -292,8 +288,6 @@ struct CompactBand: View {
         }
         .padding(.leading, lead).padding(.trailing, 6)
         .frame(height: HeroHeight.bar).background(T.cobalt)
-        .animation(still ? nil : Motion.morph, value: dock.collapsed)
-        .onAppear { back = Previous.title(.shared) }
     }
     /// Un nom court tient sur une ligne ; plus long, il se réduit, puis passe à deux lignes. Il est déjà lu dans la page.
     private var title: some View {
@@ -303,14 +297,7 @@ struct CompactBand: View {
         }
         .foregroundStyle(T.crema).dynamicTypeSize(.large).accessibilityHidden(true)
     }
-    /// La place du bouton retour, par-dessus : ronde avec le grain, plus longue quand elle porte le nom de l'écran d'avant.
-    private var lead: CGFloat {
-        let round = dock.collapsed || size.isAccessibilitySize || UIScreen.main.bounds.width < 340
-        guard !round else { return T.s4 + T.tap + 11 }
-        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(min(size, .xxLarge)))
-        let bold = UIFont.boldSystemFont(ofSize: UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits).pointSize)
-        let wide = { (s: String) in (s as NSString).size(withAttributes: [.font: bold]).width }
-        let name = wide(back) > 130 ? wide(Previous.plain) : wide(back)
-        return T.s4 + 56 + name + 11
-    }
+    /// La place du bouton retour, par-dessus. Le bandeau ne se montre que la photo passée, et la pastille est alors toujours ronde (`topCompact`) :
+    /// le nom se cale sur le rond, jamais sur la pastille longue, qui laissait un trou ou mordait dessus.
+    private var lead: CGFloat { T.s4 + T.tap + 11 }
 }

@@ -26,6 +26,21 @@ private struct PaperPage<Content: View>: View {
     }
 }
 
+/// Le document avant sa première lecture : les contours de sa couverture, au format du livret (0,6), et la ligne qui mène au profil. Il ne lit
+/// aucune donnée. Le grain marche dessus après une demi-seconde (`Waiting`), comme partout.
+private struct DocumentShape: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.s5) {
+            EmptySlot(.rect).aspectRatio(0.6, contentMode: .fit).frame(maxWidth: .infinity)
+                .overlay(alignment: .topLeading) {
+                    VStack(alignment: .leading, spacing: T.s3) { EmptyLine(width: 120); EmptyLine(width: 220, height: 44); EmptyLine(width: 180, height: 44) }.padding(T.s5)
+                }
+                .overlay { Waiting(label: "Chargement de ton document") }
+            VStack(alignment: .leading, spacing: T.s2) { EmptyLine(width: 190, height: 18); EmptyLine(width: 240) }.accessibilityHidden(true)
+        }
+    }
+}
+
 /// Le document : un passeport qu'on ouvre. L'identité est sous la couverture, qui tourne sur son dos à l'arrivée. Un vrai papier de voyage, sans valeur officielle, et c'est écrit.
 struct DocumentScreen: View {
     let active: Bool
@@ -43,7 +58,9 @@ struct DocumentScreen: View {
 
     var body: some View {
         PaperPage(title: "Mon document", active: active, taped: !told) {
-            MemberGate(heard: model.heard, waiting: "Chargement de ton document", retry: { passport.retry() }) { d in
+            // L'attente : le document à sa place et à son format, en pointillés. La page n'est jamais vide.
+            if case .waiting = model.heard.shown, !size.isAccessibilitySize { DocumentShape() }
+            else { MemberGate(heard: model.heard, waiting: "Chargement de ton document", retry: { passport.retry() }) { d in
                 VStack(alignment: .leading, spacing: T.s5) {
                     if size.isAccessibilitySize {
                         VStack(spacing: T.s4) { DocumentCover(document: d); DocumentPage(document: d) }.background(alignment: .top) { bandeau } // très grand texte : les pages se suivent
@@ -56,7 +73,7 @@ struct DocumentScreen: View {
                     if !size.isAccessibilitySize { Button(at == nil ? "Ouvrir" : "Voir la couverture") { Haptic.choice(); at = at == nil ? Self.leaf.id : nil }.buttonStyle(SmallAct()) }
                     Text(Self.legal(d)).font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
                 }
-            }
+            } }
         }
         .task(id: [passport.round, passport.life]) { model.sync(router, "/api/me/document/", round: passport.round, life: passport.life, PassportDocument.init) }
     }
@@ -448,20 +465,32 @@ private struct FillCount: View {
     }
 }
 
+/// La case du livret, celle de la grille du haut : vide, son filet Cobalt ; cochée, un aplat Miel et son grain. Le grain dit l'état, pas la seule couleur.
+private struct FillCase: View {
+    let on: Bool
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        Rectangle().fill(on ? T.miel : T.paperHi).frame(width: 24, height: 24)
+            .overlay { if on { Image("NavBean").resizable().scaledToFit().foregroundStyle(T.cobalt).padding(4).transition(still ? AnyTransition.opacity : AnyTransition.unveil(.bottom)) } }
+            .overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: T.stroke) }
+            .animation(still ? nil : Motion.change, value: on)
+    }
+}
+
 /// Un café à cocher : sa photo aide à s'en souvenir mieux que son adresse.
 private struct FillRow: View {
     let cafe: Cafe, on: Bool
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         SideBySide(alignment: .center, gap: T.s3) {
-            KitTick(on: on, size: 24).frame(width: size.isAccessibilitySize ? nil : 26).accessibilityHidden(true)
+            FillCase(on: on).frame(width: size.isAccessibilitySize ? nil : 26, alignment: .leading).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(cafe.name).font(.body.bold())
                 Text(cafe.address).font(.subheadline).foregroundStyle(T.muted)
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             if !size.isAccessibilitySize {
-                PrintedPhoto(cafe.photo, key: cafe.slug, width: 320, ratio: PhotoFrame.square, framing: .scissors(for: cafe.slug)).frame(width: 60, height: 60)
+                PrintedPhoto(cafe.photo, key: cafe.slug, width: 320, ratio: PhotoFrame.portrait).frame(width: 56, height: 70) // 4:5, bord net, comme les tirages du journal
             }
         }
         .foregroundStyle(T.cobalt).padding(.vertical, T.s3).frame(maxWidth: .infinity, minHeight: T.rowH, alignment: .leading).contentShape(Rectangle())

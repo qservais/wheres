@@ -173,30 +173,44 @@ struct MemberHero: View {
     /// Douze secondes d'attente : une lecture d'avance ratée se tait (PassportModel.load), ici on le dit.
     @State private var silent = false
     @State private var online = AppRouter.shared.dock.online
+    /// La note à l'écran. Elle change dans une animation dite (`post`) : le bouton, la une et la suite de la page bougent alors ensemble. Animée
+    /// dans la seule couverture, la page sautait d'un coup et laissait un vide sous « Explorer », le temps que la note s'y pose.
+    @State private var posted: String?
     @Environment(\.accessibilityReduceMotion) private var still
 
-    private var waiting: Bool { passport.heard.shown == .waiting }
-    /// Une note à la fois : celle de la liste, sinon celle du passeport qui manque ou qui date. Sans réseau ni passeport lu, elle n'attend pas.
-    private var said: String? {
-        if !online, passport.heard.value == nil { return (note ?? "Hors ligne.") + " Ton passeport reviendra avec le réseau." }
-        return note ?? (passport.heard.late || passport.heard.shown == .failed || waiting && silent ? "Ton passeport ne répond pas. Tes cafés sont toujours là." : nil)
+    init(passport: PassportModel, edition: HomeEdition, note: String?, lit: Bool) {
+        self.passport = passport; self.edition = edition; self.note = note; self.lit = lit
+        _posted = State(initialValue: Self.says(note, passport.heard, online: AppRouter.shared.dock.online, silent: false))
     }
+
+    /// Une note à la fois : celle de la liste, sinon celle du passeport qui manque ou qui date. Sans réseau ni passeport lu, elle n'attend pas.
+    private static func says(_ note: String?, _ heard: Heard<Passport>, online: Bool, silent: Bool) -> String? {
+        if !online, heard.value == nil { return (note ?? "Hors ligne.") + " Ton passeport reviendra avec le réseau." }
+        return note ?? (heard.late || heard.shown == .failed || heard.shown == .waiting && silent ? "Ton passeport ne répond pas. Tes cafés sont toujours là." : nil)
+    }
+    private var waiting: Bool { passport.heard.shown == .waiting }
+    private var said: String? { Self.says(note, passport.heard, online: online, silent: silent) }
+    private func post(_ new: String?) { if still { posted = new } else { withAnimation(Motion.change) { posted = new } } }
 
     /// Un bandeau, la recherche, le catalogue : trois lignes, et la page est aux cafés. L'objectif, les quartiers et le dernier passage sont au Passeport.
     var body: some View {
-        let tally = HomeTally(passport.heard), city = passport.heard.value?.active?.name ?? edition.city, said = self.said, short = ShellView.short
+        let tally = HomeTally(passport.heard), city = passport.heard.value?.active?.name ?? edition.city, short = ShellView.short
         VStack(alignment: .leading, spacing: 0) {
             MemberBand(tally: tally, city: city, total: edition.total, lit: lit)
             VStack(alignment: .leading, spacing: 0) {
                 HomeSearch().padding(.top, -MemberBand.under) // à cheval sur la couture
-                if let said { HomeNote(text: said).padding(.top, short ? T.s3 : T.s4).transition(.unveil(.top)) }
+                if let posted {
+                    // La liste gardée : la ligne datée, en Miel, comme au Passeport. Le passeport seul qui manque : le papier et le grain qui patiente.
+                    Group { if note != nil { OfflineBanner(text: posted) } else { HomeNote(text: posted) } }
+                        .padding(.top, short ? T.s3 : T.s4).transition(.unveil(.top))
+                }
                 // Sans compte du membre, l'aplat dit déjà combien de cafés a le guide : le bouton ne le répète pas.
                 HomeMain(title: edition.door(tally == .bare ? "Explorer \(edition.city)" : edition.all)).padding(.top, short ? T.s3 : T.s4)
             }
             .padding(.horizontal, T.s4)
-            .animation(still ? nil : Motion.change, value: said)
         }
         .onReceive(AppRouter.shared.dock.$online) { if $0 != online { online = $0 } }
+        .onChange(of: said) { post($0) }
         .task(id: waiting) {
             guard waiting else { silent = false; return }
             do { try await Task.sleep(nanoseconds: 12_000_000_000) } catch { return }
@@ -218,10 +232,12 @@ private struct MemberBand: View {
     static let under = DesignTokens.fieldH / 2
     /// La hauteur du nombre : la ligne la tient d'avance, rien ne saute quand le passeport répond.
     private static let tall: CGFloat = 64
+    /// En très grand texte, les mots font 48 : le nombre en fait le double.
+    private static let huge: CGFloat = 96
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.s3) {
-            TapedTitle(city, tone: .cobalt, size: .points(24))
+            TapedTitle(city, tone: .cobalt, tilt: 0, size: .points(24)) // à plat : sur ce premier écran, seuls « À découvrir » et une étiquette penchent
             Button { AppRouter.shared.choose(.passport) } label: {
                 line.frame(maxWidth: .infinity, minHeight: type.isAccessibilitySize ? T.tap : Self.tall * 0.76, alignment: .bottomLeading).contentShape(Rectangle())
             }
@@ -260,20 +276,23 @@ private struct MemberBand: View {
     @ViewBuilder private func count(_ n: Int, _ target: Int) -> some View {
         let said = n == 1 ? "café visité" : "cafés visités"
         if type.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: T.s2) {
-                digits(n)
-                PosterFit("\(said) sur \(target)", tone: .cobalt, slams: false).accessibilityRemoveTraits(.isHeader)
+            // Très grand texte : le nombre reste le géant de l'écran, deux fois la hauteur des mots, et les lignes se suivent d'un même pas.
+            VStack(alignment: .leading, spacing: T.s3) {
+                digits(n, cap: Self.huge)
+                PosterFit("\(said) sur \(target)", tone: .cobalt, slams: false, even: true).accessibilityRemoveTraits(.isHeader)
             }
         } else {
             HStack(alignment: .bottom, spacing: T.s3) {
                 digits(n).fixedSize()
                 PosterFit("\(said)\nsur \(target)", tone: .cobalt, cap: words, lines: 2...2, slams: false).accessibilityRemoveTraits(.isHeader)
-                KitIcon(.chevronRight, size: 16).foregroundStyle(T.crema).padding(.bottom, T.s1)
             }
+            .padding(.trailing, T.s5).frame(maxWidth: .infinity, alignment: .bottomLeading)
+            // Le chevron tient à la marge droite, au pied du nombre : entre les mots et le bord, il flottait.
+            .overlay(alignment: .bottomTrailing) { KitIcon(.chevronRight, size: 16).foregroundStyle(T.crema).padding(.bottom, T.s1) }
         }
     }
-    private func digits(_ n: Int) -> some View {
-        PosterFit("\(n)", cap: Self.tall, ink: T.miel, slams: false).dynamicTypeSize(.large).slam(when: lit, em: Self.tall)
+    private func digits(_ n: Int, cap: CGFloat = MemberBand.tall) -> some View {
+        PosterFit("\(n)", cap: cap, ink: T.miel, slams: false).dynamicTypeSize(.large).slam(when: lit, em: cap)
     }
 }
 

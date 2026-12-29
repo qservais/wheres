@@ -38,7 +38,9 @@ struct HeroHeight: Equatable {
 
     /// Ce qu'on voit de la photo, sous la bande de l'heure (`clock`). `name` : la hauteur du nom dans le bandeau ; `huge` : très grand texte.
     func visible(width: CGFloat, screen: CGFloat, clock: CGFloat, name: CGFloat, huge: Bool = false) -> CGFloat {
-        if huge { return 176 }
+        // Très grand texte : la page défile, la photo garde un cadre de la maison, le plus large permis (1,34) et jamais plus de 42 % de l'écran. À 176 pt
+        // de haut, elle faisait 2,2 de large et sciait le sujet ; en 4:5 entier, elle chasserait l'état et « Tamponner » du premier écran.
+        if huge { return max(176, min(width / 1.34, screen * 0.42)).rounded() }
         let k = width / Self.sheet
         var tall = full * k
         if screen < 700 { tall *= 0.8 }
@@ -69,9 +71,11 @@ struct HeroHeight: Equatable {
     }
     /// Une pièce du premier écran (le bon, l'empreinte du jour) : entière au-dessus du tampon, ou sous l'écran, jamais coupée par la barre. `top` : son
     /// haut, compté depuis celui de la page. Rend ce dont elle doit descendre ; 0 : elle tient, ou elle est déjà dessous.
-    static func push(top: CGFloat, height: CGFloat, room: CGFloat, below: CGFloat) -> CGFloat {
-        let limit = room + below - dock + 1 // la même ligne que celle où `visible` pose le bas du bon
-        guard height > 0, room > 0, top < limit, top + height > limit else { return 0 }
+    /// `clear` : hors de la fiche, la ligne est le bas de la zone sûre (`room`), au-dessus du sommet du tampon.
+    static func push(top: CGFloat, height: CGFloat, room: CGFloat, below: CGFloat, clear: Bool = false) -> CGFloat {
+        let limit = clear ? room : room + below - dock + 1 // sur la fiche : la même ligne que celle où `visible` pose le bas du bon
+        // Hors de la fiche, une pièce qui commence dans la bande de la barre descend aussi : son haut dépasserait de la capsule.
+        guard height > 0, room > 0, top < (clear ? room + below : limit), top + height > limit else { return 0 }
         return room + below - top
     }
     /// Ce dont les intercalaires peuvent mordre sur la réserve de la barre sans toucher le sommet du tampon.

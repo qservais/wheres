@@ -78,10 +78,10 @@ struct HomePage: View {
                 cover(edition, now).id(HomeView.topID).zIndex(1)
                 VStack(alignment: .leading, spacing: 0) { // cinq sections de hauteurs très inégales : paresseuse, la pile se trompait de longueur et le bas de page restait vide
                     HomePicks(store: store, edition: edition, member: member, now: now).id(Part.selection)
-                    if member {
-                        MemberLast(passport: AppRouter.shared.passport, store: store, now: now)
-                        Ticker(items: edition.names, tone: .miel).padding(.top, T.s6) // le bandeau du site, que l'invité a sous son plan
-                    }
+                    if member { MemberLast(passport: AppRouter.shared.passport, store: store, now: now) }
+                    // Le bandeau du site, après la sélection pour tous : sous le plan de l'invité, il tombait juste derrière la barre à 393 et 402 pt,
+                    // une bande Miel de bord à bord de part et d'autre de la capsule.
+                    Ticker(items: edition.names, tone: .miel).padding(.top, T.s6)
                     if !edition.envies.isEmpty { HomeEnvies(envies: edition.envies).padding(.top, T.s6).id(Part.envies) }
                     if !edition.quartiers.isEmpty { HomeQuartiers(quartiers: edition.quartiers, saved: store.staleSince != nil).id(Part.quartiers) }
                     if !member { HomeSteps().id(Part.comment) }
@@ -96,12 +96,10 @@ struct HomePage: View {
     @ViewBuilder private func cover(_ edition: HomeEdition, _ now: Date) -> some View {
         let note = store.refreshing ? nil : store.staleSince.map(ExploreView.stale)
         if member {
-            MemberHero(passport: AppRouter.shared.passport, edition: edition, note: note, lit: lit)
+            // Une ligne datée sous la recherche, pas quatre : la une reste au premier écran. « Tire vers le bas » se lit au catalogue.
+            MemberHero(passport: AppRouter.shared.passport, edition: edition, note: store.refreshing ? nil : store.staleSince.map(ExploreView.dated), lit: lit)
         } else {
-            VStack(spacing: 0) {
-                GuestHero(edition: edition, note: note, lit: lit, walks: walks)
-                Ticker(items: edition.names, tone: .miel)
-            }
+            GuestHero(edition: edition, note: note, lit: lit, walks: walks)
         }
     }
 

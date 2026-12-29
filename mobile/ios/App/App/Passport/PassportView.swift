@@ -8,10 +8,13 @@ struct PassportView: View {
     @EnvironmentObject private var router: AppRouter
     @State private var open: Passport.Slot?
     @State private var online = true
+    @Environment(\.dockCrest) private var crest
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         // La largeur vient d'ici, à chaque passe : gardée dans un état, elle pouvait rester à celle d'une mise en page de passage.
-        GeometryReader { g in pages(max(280, g.size.width - T.s3 * 2)) }
+        // La hauteur aussi : celle de l'écran jusqu'à son bord bas, barre comprise, pour que la pochette commence dessous.
+        GeometryReader { g in pages(max(280, g.size.width - T.s3 * 2), tall: g.size.height + max(g.safeAreaInsets.bottom, crest)) }
             .background(floor.ignoresSafeArea())
             .stickerPage($open, router)
             .onAppear { model.shown() }
@@ -28,7 +31,7 @@ struct PassportView: View {
             .environment(\.actTone, online ? .crema : .cobalt)
     }
 
-    private func pages(_ wide: CGFloat) -> some View {
+    private func pages(_ wide: CGFloat, tall: CGFloat) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -36,7 +39,7 @@ struct PassportView: View {
                     case .waiting: LivretShape(wide: wide)
                     // Bord à bord. Son aplat commence sous le nom de l'écran.
                     case .failed: failed.padding(.horizontal, -T.s3).padding(.top, -T.s2 - 40)
-                    default: MemberGate(heard: model.heard, waiting: "Chargement de ton passeport", offline: !online, retry: model.retry) { page($0, wide) }.environment(\.guestInset, T.s1) // l'invité s'aligne sur le nom de l'écran
+                    default: MemberGate(heard: model.heard, waiting: "Chargement de ton passeport", offline: !online, retry: model.retry) { page($0, wide, tall) }.environment(\.guestInset, T.s1) // l'invité s'aligne sur le nom de l'écran
                     }
                 }
                 .padding(.horizontal, T.s3).padding(.top, T.s2).frame(maxWidth: .infinity, alignment: .leading)
@@ -49,10 +52,19 @@ struct PassportView: View {
         }
     }
 
-    private func page(_ p: Passport, _ wide: CGFloat) -> some View {
+    /// Le premier écran s'arrête au livret, à son journal et à sa planche : dessous, du Crema jusqu'au bord. Le prochain sticker, le damier et la
+    /// pochette commencent sous l'écran. Derrière la capsule, au repos, ni bande ni morceau de dessin.
+    private func page(_ p: Passport, _ wide: CGFloat, _ tall: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: T.s4) {
-            LivretView(passport: p, model: model, active: active, wide: wide) { open = $0 }.id(model.life).zIndex(1) // la page qui tourne passe devant ce qui est posé dessous
-            PassportObjets(passport: p, stickers: model.stickers, store: router.store, wide: wide).padding(.top, -T.s1).id("planche") // le bas des stickers reste au-dessus de la barre
+            VStack(alignment: .leading, spacing: ShellView.short ? T.s2 : T.s4) { // petit écran : les deux portes montrent leur nom entier au-dessus de la barre
+                LivretView(passport: p, model: model, active: active, wide: wide) { open = $0 }
+                    // Avec la ligne datée au-dessus (hors ligne, lecture ancienne), le journal et la planche tombaient à moitié sous la barre, le damier
+                    // dessous : le livret garde alors le premier écran pour lui, et ses deux portes commencent sous l'écran, entières.
+                    .frame(minHeight: (model.heard.late || !online) && !size.isAccessibilitySize ? max(0, tall - T.s2) : nil, alignment: .top)
+                    .id(model.life).zIndex(1) // la page qui tourne passe devant ce qui est posé dessous
+                PassportObjets(passport: p, stickers: model.stickers, store: router.store, wide: wide).padding(.top, -T.s1).id("planche") // le bas des stickers reste au-dessus de la barre
+            }
+            .frame(minHeight: size.isAccessibilitySize ? nil : max(0, tall - T.s2 - T.s4), alignment: .top).zIndex(1) // très grand texte : les pages se suivent, rien ne passe derrière la barre
             if !VillePage.shows(p), let next = p.next ?? Self.start(p) { // passeport vierge ou ville finie : le livret ne le montre pas
                 NextSticker(goal: next.goal, text: next.text, side: 88) { open = $0 }.padding(.horizontal, T.s1)
             }

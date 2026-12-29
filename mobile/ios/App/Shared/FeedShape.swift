@@ -65,6 +65,15 @@ enum FeedShape {
     /// La couverture d'un quartier et le café suivant : le second prend 40 % de la largeur, assez pour sa photo, son étiquette et un nom lisible
     /// à côté du premier, et commence un peu plus bas, sur l'aplat.
     static let coverLead: CGFloat = 0.575, coverNeighbour: CGFloat = 0.4, coverDrop: CGFloat = 56
+    /// La hauteur de la paire d'ouverture, texte compris (nom, état, quartier et distance), en part de la largeur de l'écran. Jamais plus de 0,84 ;
+    /// moins quand l'écran n'a pas cette place entre la tête du catalogue (titre, recherche, filtres, en-tête du quartier : 449 pt depuis le haut,
+    /// zone sûre comprise) et le sommet du tampon de la barre (95 pt depuis le bas, avec un peu d'air). Le cadre de la photo, lui, ne s'aplatit jamais
+    /// au-delà de 1,05 (`PieceFit`) : sur un écran de 667 pt de haut, la paire dépasse et la page défile.
+    static let coverHead: CGFloat = 449, coverFoot: CGFloat = 95
+    static func coverTall(screen: CGSize) -> CGFloat {
+        guard screen.width > 0 else { return 0.84 }
+        return min(0.84, max(0.5, (screen.height - coverHead - coverFoot) / screen.width))
+    }
     static func pieces(_ page: Page, width: CGFloat) -> [Piece] {
         switch page.block {
         case .cover(let all):

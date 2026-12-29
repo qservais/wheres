@@ -6,11 +6,13 @@ struct Tile {
     let title: String
     let count: Int?
     let pose: GrainPose?
+    /// Un picto du kit à la place du grain, sur un petit aplat : une mosaïque n'a qu'une mascotte, celle du grand.
+    let kit: KitIcon.Name?
     let big: Bool
     let act: () -> Void
 
-    init(tone: Tone, title: String, count: Int? = nil, pose: GrainPose? = nil, big: Bool = false, act: @escaping () -> Void) {
-        self.tone = tone; self.title = title; self.count = count.flatMap { $0 > 0 ? $0 : nil }; self.pose = pose; self.big = big; self.act = act
+    init(tone: Tone, title: String, count: Int? = nil, pose: GrainPose? = nil, kit: KitIcon.Name? = nil, big: Bool = false, act: @escaping () -> Void) {
+        self.tone = tone; self.title = title; self.count = count.flatMap { $0 > 0 ? $0 : nil }; self.pose = pose; self.kit = kit; self.big = big; self.act = act
     }
 }
 
@@ -152,6 +154,8 @@ private struct TileSmallFace: View {
             if let pose = tile.pose {
                 TilePose(pose: pose, side: 72, onCobalt: tile.tone == .cobalt).padding(.bottom, T.s2).padding(.trailing, tile.tone == .cobalt ? -20 : -T.s3)
                     .layoutPriority(1)
+            } else if let kit = tile.kit {
+                KitIcon(kit, size: 44).dynamicTypeSize(.large).foregroundStyle(tile.countInk).padding(.bottom, T.s3).padding(.trailing, T.s1) // entier dans l'aplat, sans rond autour
             }
         }
         .frame(maxHeight: .infinity, alignment: .bottom)

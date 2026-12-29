@@ -66,14 +66,16 @@ struct StickerReveal: View {
             }
             .modifier(Shown(on: landed))
             .overlay { Color.clear.accessibilityElement().accessibilityLabel(told(s)).accessibilityAddTraits(.isHeader) }
+            // Les deux gestes suivent ce qu'ils concernent : plus de vide entre la phrase et eux. Le grain garde sa place, debout sur le bouton ;
+            // ils s'écrivent à sa gauche, jamais dessous.
+            VStack(alignment: .leading, spacing: 0) { board; share(s, room) }
+                .padding(.top, T.s2).padding(.trailing, big ? 0 : grainSide(room)).frame(maxWidth: .infinity, alignment: .leading).modifier(Shown(on: landed))
             Spacer(minLength: T.s3)
-            HStack(alignment: .bottom, spacing: T.s2) {
-                VStack(alignment: .leading, spacing: 0) { board; share(s, room) }.frame(maxWidth: .infinity, alignment: .leading).modifier(Shown(on: landed))
-                mascot(Self.short(room) ? 84 : 140)
-            }
         }
+        .overlay(alignment: .bottomTrailing) { mascot(grainSide(room)) }
         .foregroundStyle(ink)
     }
+    private func grainSide(_ room: CGSize) -> CGFloat { Self.short(room) ? 84 : 140 }
     /// Un petit écran : le dessin et la mascotte cèdent, pour que « Voir ma planche » reste au-dessus du bouton.
     private static func short(_ room: CGSize) -> Bool { room.height < 700 }
     /// La chose énorme de l'écran : presque toute la largeur, sans jamais en sortir, quelle que soit sa silhouette.
@@ -165,7 +167,7 @@ struct StickerReveal: View {
     }
     @ViewBuilder private var board: some View {
         if let onBoard {
-            Button(action: onBoard) { Text("Voir ma planche").font(.body.bold()).underline().frame(minHeight: T.tap).contentShape(Rectangle()) }.buttonStyle(PressStyle())
+            Button(action: onBoard) { Label("Voir ma planche", kit: .grid).font(.body.bold()).frame(minHeight: T.tap).contentShape(Rectangle()) }.buttonStyle(PressStyle()) // une action secondaire du kit : picto et mot
         }
     }
     /// Un lien de plus sous « Voir ma planche », quand il y a la place : sur un petit écran, le partage reste au détail du sticker. Un seul sticker,
@@ -190,7 +192,7 @@ struct StickerReveal: View {
 }
 
 /// « Partager ce sticker », là où il vient d'arriver : la révélation, et la feuille d'un échange. Un lien, pas un bouton de plus ; il ouvre la feuille
-/// de partage du détail (StickerPartage). Il se vérifie lui-même : rien tant que la planche ne montre pas ce sticker, et jamais rien pour un secret,
+/// de partage du détail (StickerPartage), écrit comme une action secondaire, picto et mot. Il se vérifie lui-même : rien tant que la planche ne montre pas ce sticker, et jamais rien pour un secret,
 /// même obtenu. Son encre est celle de l'écran qui le pose.
 struct StickerShareLink: View {
     let id: String
@@ -214,7 +216,7 @@ private struct StickerShareLinkRow: View {
         VStack(alignment: .leading, spacing: 0) {
             if let mine {
                 Button { share(mine) } label: {
-                    Text("Partager ce sticker").font(.body.bold()).underline().multilineTextAlignment(.leading).frame(minHeight: T.tap).contentShape(Rectangle())
+                    Label("Partager ce sticker", kit: .share).font(.body.bold()).multilineTextAlignment(.leading).frame(minHeight: T.tap).contentShape(Rectangle())
                 }
                 .buttonStyle(PressStyle()).disabled(busy).accessibilityHint("Envoie l’image, fond transparent").transition(.unveil(.top))
                 if let trouble { Text(trouble).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true).transition(.unveil(.top)) }

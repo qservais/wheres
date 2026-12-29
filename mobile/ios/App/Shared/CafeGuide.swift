@@ -751,11 +751,11 @@ struct Fold: Equatable {
 struct DockMetrics: Equatable {
     static let side: CGFloat = 12, height: CGFloat = 60, inset: CGFloat = 6, gap: CGFloat = 4, pill: CGFloat = 48, grain: CGFloat = 48, rise: CGFloat = 10, sole: CGFloat = 3, cut: CGFloat = 3
     /// Trois dessins de la même barre, pour les comparer (`-WCBarre`, DockBar.style). A : la pastille porte le picto et le mot. B : elle n'entoure que
-    /// le picto, les quatre mots restent en Cobalt sur le papier. C : pas de mot, une capsule plus basse et plus courte, la pastille est déjà un grain.
+    /// le picto, les quatre mots restent en Cobalt sur le papier. C : pas de mot, une capsule plus basse, de la même largeur, la pastille est déjà un grain.
     enum Style: String, Equatable, CaseIterable { case a = "A", b = "B", c = "C" }
     let style: Style
     let width, stamp, cell, foot: CGFloat
-    /// La largeur que prennent les actions d'un écran de décision : celle de la barre, sauf en C, plus courte.
+    /// La largeur que prennent les actions d'un écran de décision : celle de la barre.
     let wide: CGFloat
     /// La hauteur de la capsule ouverte.
     let tall: CGFloat
@@ -769,7 +769,7 @@ struct DockMetrics: Equatable {
         self.style = style
         wide = max(0, min(416, screen - Self.side * 2))
         stamp = screen < 340 ? 48 : 56
-        width = style == .c ? min(wide, 58 * 4 + stamp + Self.gap * 2 + Self.inset * 2) : wide
+        width = wide // les trois dessins tiennent à 12 des côtés : plus courte, C changeait de gabarit entre la barre et les actions
         cell = max(0, (width - Self.inset * 2 - stamp - Self.gap * 2) / 4)
         foot = home ? 22 : 12
         switch style {

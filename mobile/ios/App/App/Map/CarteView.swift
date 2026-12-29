@@ -33,8 +33,11 @@ struct CarteView: View {
                 let now = Clock.now(tick.date), found = filter.apply(to: store.cafes, now: now)
                 let list = MapList(found, camera: map.context.camera, zone: zone(map.context.step), chosen: map.context.chosen, me: store.here, plain: lost, now: now)
                 let leading = leads && map.context.step == .half && list.chosenHere, folded = map.context.step == .peek && list.chosenHere ? list.chosen : nil
-                let title = store.cafes.isEmpty ? "Les cafés" : folded?.shortName ?? list.title, detail = folded.map { place($0) } ?? (store.staleSince == nil ? list.detail : "Horaires enregistrés")
-                let number = folded == nil && !store.cafes.isEmpty && list.count > 0 ? list.count : nil
+                // Très grand texte, un café choisi en tête de liste : l'en-tête porte son nom au lieu du compte, qui repoussait le lieu et l'état sous la barre.
+                let carded = !leads && !lost && type.isAccessibilitySize && map.context.step == .half && list.chosenHere && !found.isEmpty
+                let named = folded ?? (carded ? list.chosen : nil)
+                let title = store.cafes.isEmpty ? "Les cafés" : named?.shortName ?? list.title, detail: String? = carded ? nil : folded.map { place($0) } ?? (store.staleSince == nil ? list.detail : "Horaires enregistrés")
+                let number = named == nil && !store.cafes.isEmpty && list.count > 0 ? list.count : nil
                 ZStack(alignment: .bottom) {
                     MapCanvas(cafes: found, visited: map.visited, chosen: list.chosen, here: store.here?.coordinate, model: map) { pick($0, zone) } opened: { at, zoom in
                         Haptic.choice(); searching = false
@@ -49,7 +52,7 @@ struct CarteView: View {
                     above(now, zone: zone).padding(.top, safe.top).frame(maxHeight: .infinity, alignment: .top).accessibilitySortPriority(2)
                     MapPanel(step: lost ? .constant(.full) : $map.context.step, heights: room.panel, fixed: lost, active: active, number: number, title: title, detail: detail, leading: leading, awayDetail: list.awayDetail, top: AnyHashable([AnyHashable(map.context.chosen), AnyHashable(filter.query), AnyHashable(filter.tags), AnyHashable(toTop)]), head: $head, low: safe.bottom) {
                         if !lost { floating(found, zone) }
-                    } rows: { rows(list, found: found, now: now, zone: zone, card: !leads && !lost) } away: { if !found.isEmpty { away(list, now) } } lead: { page(list, now: now, open: open, low: safe.bottom, panel: $0, zone: zone) }
+                    } rows: { rows(list, found: found, now: now, zone: zone, card: !leads && !lost, titled: carded) } away: { if !found.isEmpty { away(list, now) } } lead: { page(list, now: now, open: open, low: safe.bottom, panel: $0, zone: zone) }
                 }
                 .onAppear { if Self.laid(zone(.half)) { map.frame(MapModel.Setting(found: found.map(\.route), zone: zone(.half), refit: map.refit), cafes: store.cafes) } }
                 .onChange(of: MapModel.Setting(found: found.map(\.route), zone: zone(.half), refit: map.refit)) { now in // la valeur reçue, jamais celles capturées : avant iOS 17, elles datent d'avant le changement
@@ -212,7 +215,7 @@ struct CarteView: View {
 
     // MARK: Les lignes
 
-    @ViewBuilder private func rows(_ list: MapList, found: [Cafe], now: Date, zone: @escaping (PanelStep) -> MapZone, card: Bool) -> some View {
+    @ViewBuilder private func rows(_ list: MapList, found: [Cafe], now: Date, zone: @escaping (PanelStep) -> MapZone, card: Bool, titled: Bool) -> some View {
         if let since = store.staleSince, !store.refreshing, !map.backdrop.lost { OfflineBanner(text: ExploreView.stale(since)).padding(.horizontal, T.s4).padding(.bottom, T.s3) }
         if store.cafes.isEmpty {
             if store.phase == .failed {
@@ -222,7 +225,7 @@ struct CarteView: View {
         } else if found.isEmpty {
             StateMessage(title: filter.active == 0 ? "Aucun café ne correspond" : "Aucun café avec ces filtres", text: filter.advice, pose: .orient) { Button(filter.clearing) { set { filter = ExploreFilter() } }.buttonStyle(ActStyle()) }
         } else {
-            if let c = list.chosen, list.chosenHere { if card { ChosenCard(cafe: c, status: c.status(at: now), place: place(c), leave: leave) } else { row(c, now, far: true, chosen: true) } }
+            if let c = list.chosen, list.chosenHere { if card { ChosenCard(cafe: c, status: c.status(at: now), place: place(c), titled: titled, leave: leave) } else { row(c, now, far: true, chosen: true) } }
             ForEach(list.here, id: \.id) { row($0, now, far: list.fromMe) }
             if list.away > 0 {
                 HStack(alignment: .firstTextBaseline) {
@@ -342,19 +345,20 @@ private struct ChosenPage: View {
     /// Au-dessus du tampon de la barre, entre la dernière ligne du bandeau et lui.
     private static let clear: CGFloat = 6
 
-    /// Le bandeau des autres cafés ne passe jamais sous la barre : il prend la plus grande forme qui tient entre la déchirure et le tampon.
-    /// La planche entière quand on tire la feuille, sinon une bande de photos, sinon son seul titre. Dessous, l'aplat Cobalt continue sous la barre.
+    /// Le bandeau des autres cafés ne passe jamais sous la barre, et chaque photo y garde son nom : la planche entière quand on tire la feuille, sinon
+    /// une bande de photos nommées. S'il n'y a pas la place d'une photo de 72 pt et de son nom au-dessus du tampon, il n'y a pas de bandeau du tout,
+    /// aplat compris : le papier Crema descend, et les autres cafés restent dans la liste, un geste plus haut. Jamais un Cobalt vide derrière la barre.
     private var band: some View {
         ViewThatFits(in: .vertical) {
-            sheet
-            strip(96); strip(80); strip(64)
-            Button(action: panel.up) { heading.contentShape(Rectangle()) }.buttonStyle(PressStyle())
-                .accessibilityLabel("\(others.title), \(others.count)").accessibilityHint("Ouvre la liste des cafés")
+            on(sheet)
+            on(strip(88)); on(strip(72))
             Color.clear.frame(height: 0).accessibilityHidden(true)
         }
-        .padding(.top, 20).padding(.bottom, low + Self.clear)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background { T.cobalt.torn(.top, depth: 10, seed: TornEdge.seed(cafe.slug)) }
+    }
+    private func on<Form: View>(_ form: Form) -> some View {
+        form.padding(.top, 18).padding(.bottom, low + Self.clear)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background { T.cobalt.torn(.top, depth: 10, seed: TornEdge.seed(cafe.slug)) }
     }
 
     private var heading: some View {
@@ -370,26 +374,28 @@ private struct ChosenPage: View {
     private var sheet: some View {
         VStack(alignment: .leading, spacing: T.s3) {
             heading
-            row(tall: OtherCafe.full, named: true).frame(height: OtherCafe.height)
+            row(tall: OtherCafe.full, named: true)
         }
     }
 
-    /// La bande : le titre et le compte à gauche, les photos seules à droite, à la hauteur qui reste. Chaque photo dit son nom à VoiceOver.
+    /// La bande : le titre et le compte à gauche, les photos et leur nom à droite, sur le reste de la largeur.
     private func strip(_ tall: CGFloat) -> some View {
-        HStack(spacing: 0) {
+        HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
                 PosterText(text: others.title, font: .section).accessibilityAddTraits(.isHeader)
                 Text(others.count).font(.subheadline.weight(.semibold))
             }
             .foregroundStyle(T.crema).fixedSize().padding(.leading, T.s4)
-            row(tall: tall, named: false).frame(height: tall)
+            row(tall: tall, named: true, lines: 1)
         }
     }
 
-    private func row(tall: CGFloat, named: Bool) -> some View {
+    /// Une rangée qui glisse. Pas de pile paresseuse : sa hauteur doit se connaître d'avance, c'est elle qui dit si la forme tient (`band`).
+    private func row(tall: CGFloat, named: Bool, lines: Int = 2) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(alignment: .top, spacing: T.s2) { ForEach(others.cafes, id: \.id) { other in OtherCafe(cafe: other, tall: tall, named: named) { pick(other) } } }.padding(.horizontal, T.s4)
+            HStack(alignment: .top, spacing: T.s3) { ForEach(others.cafes.prefix(12), id: \.id) { other in OtherCafe(cafe: other, tall: tall, named: named, lines: lines) { pick(other) } } }.padding(.horizontal, T.s4)
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -398,15 +404,18 @@ private struct OtherCafe: View {
     static let full: CGFloat = 120, height: CGFloat = 164
     let cafe: Cafe
     var tall = OtherCafe.full
-    /// Faux : la photo seule, dans la bande. Le nom reste dit.
+    /// Faux : la photo seule. Le nom reste dit.
     var named = true
+    /// Dans la bande, le nom tient sur une ligne : la colonne s'élargit pour lui, la photo garde son 4:5.
+    var lines = 2
     let act: () -> Void
-    private var wide: CGFloat { (tall * PhotoFrame.portrait).rounded() }
+    private var shot: CGFloat { (tall * PhotoFrame.portrait).rounded() }
+    private var wide: CGFloat { lines == 1 ? max(shot, 104) : shot }
     var body: some View {
         Button(action: act) {
             VStack(alignment: .leading, spacing: T.s1) {
-                PrintedPhoto(cafe.photo, key: cafe.slug, width: 320, ratio: PhotoFrame.portrait).frame(width: wide, height: tall)
-                if named { Text(cafe.shortName).font(.footnote.weight(.semibold)).foregroundStyle(T.crema).lineLimit(2).multilineTextAlignment(.leading) }
+                PrintedPhoto(cafe.photo, key: cafe.slug, width: 320, ratio: PhotoFrame.portrait).frame(width: shot, height: tall)
+                if named { Text(cafe.shortName).font(.footnote.weight(.semibold)).foregroundStyle(T.crema).lineLimit(lines).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
             }
             .frame(width: wide, alignment: .leading).contentShape(Rectangle())
         }
@@ -418,6 +427,8 @@ private struct OtherCafe: View {
 /// La même chose en grand texte, en tête de la liste : une colonne, rien d'incliné.
 private struct ChosenCard: View {
     let cafe: Cafe, status: OpenStatus, place: String
+    /// L'en-tête du panneau dit déjà le nom : l'action vient tout de suite, puis le lieu et l'état.
+    var titled = false
     let leave: () -> Void
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
@@ -427,9 +438,14 @@ private struct ChosenCard: View {
     }
     /// Très grand texte : le nom et « Voir le café » tiennent dès la mi-hauteur ; le lieu, l'état, puis la photo sur toute la largeur viennent dessous.
     @ViewBuilder private var huge: some View {
-        HStack(alignment: .top, spacing: T.s2) { name(48).frame(maxWidth: .infinity, alignment: .leading); LeaveButton(act: leave) }
-        see
-        facts
+        if titled {
+            see
+            HStack(alignment: .top, spacing: T.s2) { facts.frame(maxWidth: .infinity, alignment: .leading); LeaveButton(act: leave) }
+        } else {
+            HStack(alignment: .top, spacing: T.s2) { name(48).frame(maxWidth: .infinity, alignment: .leading); LeaveButton(act: leave) }
+            see
+            facts
+        }
         PrintedPhoto(cafe.photo, key: cafe.slug, width: 1080, ratio: PhotoFrame.portrait).source(of: cafe.route).frame(maxWidth: .infinity).accessibilityHidden(true)
     }
     @ViewBuilder private var grown: some View {
@@ -495,7 +511,8 @@ private struct MapCredits: View {
         } label: {
             ViewThatFits(in: .horizontal) {
                 Text("© OpenStreetMap · OpenMapTiles · OpenFreeMap").lineLimit(1)
-                Text("© OpenStreetMap\nOpenMapTiles · OpenFreeMap").lineLimit(2) // petit écran
+                Text("© OpenStreetMap · OpenMapTiles · OpenFreeMap").fontWidth(.condensed).lineLimit(1) // 375 pt : la même ligne, en lettres étroites, au même corps
+                Text("© OpenStreetMap\nOpenMapTiles · OpenFreeMap").lineLimit(2) // plus étroit encore
             }
             .font(.footnote).multilineTextAlignment(.leading).foregroundStyle(T.cobalt)
             .padding(.horizontal, T.s1).background(T.crema).padding(.bottom, T.s1) // au ras de la déchirure, sans cacher d'épingle

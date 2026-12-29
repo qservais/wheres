@@ -10,20 +10,21 @@ import UIKit
 /// La coupe est choisie seule ; un retour à la ligne dans le texte l'impose. En taille d'accessibilité, le titre a une seule taille, 48 au plus, et passe à la ligne.
 /// Il se découvre une fois, à son arrivée (M7). `slams: false` : posé d'emblée, l'écran y met son propre effet.
 struct PosterFit: View {
-    private let text: String, tone: Tone, cap: CGFloat, budget: CGFloat?, lines: ClosedRange<Int>, ink: Color?, slams: Bool
+    private let text: String, tone: Tone, cap: CGFloat, budget: CGFloat?, lines: ClosedRange<Int>, ink: Color?, slams: Bool, even: Bool
     @ScaledMetric(relativeTo: .largeTitle) private var large: CGFloat = 34
     @Environment(\.dynamicTypeSize) private var type
 
     /// `ink` : pour un chiffre, Miel sur Cobalt ou Espresso sur Miel ; sinon `tone.title`.
-    init(_ text: String, tone: Tone = .crema, cap: CGFloat = 104, budget: CGFloat? = nil, lines: ClosedRange<Int> = 1...3, ink: Color? = nil, slams: Bool = true) {
-        self.text = text; self.tone = tone; self.cap = cap; self.budget = budget; self.lines = lines; self.ink = ink; self.slams = slams
+    /// `even` : en très grand texte, sur trois lignes ou plus, le même interligne partout (`PosterCut.baselines`).
+    init(_ text: String, tone: Tone = .crema, cap: CGFloat = 104, budget: CGFloat? = nil, lines: ClosedRange<Int> = 1...3, ink: Color? = nil, slams: Bool = true, even: Bool = false) {
+        self.text = text; self.tone = tone; self.cap = cap; self.budget = budget; self.lines = lines; self.ink = ink; self.slams = slams; self.even = even
     }
     var body: some View {
         if slams { title.slam(em: 60) } else { title }
     }
     private var title: some View {
         let big = type.isAccessibilitySize, chiffre = text.count <= 4 && text.allSatisfy(\.isNumber) // un total reste le plus gros de sa scène
-        return PosterPrint(plan: PosterPlan(text: text, mode: big ? .flow(size: chiffre ? min(cap, 96) : min(large, 48, cap), most: chiffre ? 1 : .max) : .fit(cap: cap, budget: budget, lines: lines)), ink: ink ?? tone.title)
+        return PosterPrint(plan: PosterPlan(text: text, mode: big ? .flow(size: chiffre ? min(cap, 96) : min(large, 48, cap), most: chiffre ? 1 : .max) : .fit(cap: cap, budget: budget, lines: lines), even: big && even), ink: ink ?? tone.title)
             .accessibilityElement(children: .ignore).accessibilityLabel(PosterCut.spoken(text)).accessibilityAddTraits(.isHeader)
     }
 }
@@ -73,6 +74,8 @@ private struct PosterPlan: Hashable {
     var gap: CGFloat?
     /// La place du premier accent est comptée dans la hauteur.
     var roof = true
+    /// Le même interligne entre toutes les lignes.
+    var even = false
 }
 
 private final class PosterSheet {
@@ -86,8 +89,8 @@ private final class PosterSheet {
         }
         let gap = plan.gap.map { $0 * (made.first?.size ?? 0) } ?? PosterCut.gap
         lines = made
-        baselines = PosterCut.baselines(made, gap: gap, roof: plan.roof)
-        size = CGSize(width: made.map { $0.size * measure($0.text) }.max() ?? 0, height: PosterCut.height(made, gap: gap, roof: plan.roof))
+        baselines = PosterCut.baselines(made, gap: gap, roof: plan.roof, even: plan.even)
+        size = CGSize(width: made.map { $0.size * measure($0.text) }.max() ?? 0, height: PosterCut.height(made, gap: gap, roof: plan.roof, even: plan.even))
     }
 }
 

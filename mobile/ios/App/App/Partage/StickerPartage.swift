@@ -9,6 +9,12 @@ import SwiftUI
 //   « Enregistrer » : le même fichier, dans Photos.
 //   « Ajouter un lot » : plusieurs stickers d'un coup, dans WhatsApp. Le bouton n'existe que si WhatsApp est sur l'iPhone.
 
+/// Deux boutons côte à côte : leur nom seul, sur une ligne, sans descendre sous 14 points.
+private struct Twins: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View { if on { content.labelStyle(.titleOnly).lineLimit(1).minimumScaleFactor(0.85) } else { content } }
+}
+
 /// Les gestes d'un sticker obtenu, sous son nom dans la page de détail : `StickerShareActions(sticker: sticker)`.
 /// Se vérifie elle-même : un sticker que la collection du membre n'a pas, ou pas encore révélé, ne montre rien.
 struct StickerShareActions: View {
@@ -42,6 +48,7 @@ private struct StickerShareRow: View {
             VStack(alignment: .leading, spacing: T.s3) {
                 Button { share(mine) } label: { Label("Partager l’image", kit: .share) }
                     .buttonStyle(ActStyle(main: true, busy: work == .share)).disabled(work == .share).accessibilityHint("Ouvre la feuille de partage d’iOS")
+                // Deux boutons jumeaux : sans picto et sur une ligne chacun, au même corps. Avec le picto, « Ajouter un lot » passait à la ligne.
                 SideBySide(alignment: .center, gap: T.s2) {
                     // Seul sur sa ligne, il a la place de dire où va l'image.
                     Button { save(mine) } label: { Label(saved ? "Dans Photos" : big || !lots ? "Enregistrer dans Photos" : "Enregistrer", kit: saved ? .check : .photo) }
@@ -53,6 +60,7 @@ private struct StickerShareRow: View {
                             .buttonStyle(ActStyle()).accessibilityLabel("Ajouter un lot à WhatsApp").accessibilityHint("Montre le lot avant de l’envoyer")
                     }
                 }
+                .modifier(Twins(on: lots && !big))
                 // Le bouton court ne dit pas où va le lot : la ligne le dit.
                 if lots, !big { Text("Le lot réunit tes stickers pour WhatsApp.").font(.footnote).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true) }
                 if let trouble { note(trouble).transition(.unveil(.top)) }

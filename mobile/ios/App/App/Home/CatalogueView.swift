@@ -140,7 +140,7 @@ struct CatalogueView: View {
         return VStack(alignment: .leading, spacing: 0) {
             Group {
                 if bare { Color.clear.frame(height: 0) }
-                else if filter.isEmpty || store.cafes.isEmpty { PosterFit(title, cap: 52, slams: false).transition(arrives) }
+                else if filter.isEmpty || store.cafes.isEmpty { PosterFit(title, cap: size.isAccessibilitySize ? 76 : 52, slams: false).transition(arrives) } // très grand texte : le titre reste plus gros que « Chercher » et « Filtres »
                 else { headline(shown).transition(arrives) }
             }
             .topTitle().padding(.horizontal, T.s4).padding(.bottom, bare ? 0 : T.s4)

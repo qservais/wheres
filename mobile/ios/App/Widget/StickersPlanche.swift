@@ -56,7 +56,7 @@ struct MiniPlanche: View {
     struct Place { let x, y, cote: CGFloat, angle: Double }
     nonisolated static func places(_ format: Format) -> [Place] {
         switch format { // côté : part de la hauteur au moyen, de la largeur ailleurs
-        case .petit: [Place(x: 0.53, y: 0.375, cote: 0.78, angle: -6), Place(x: 0.765, y: 0.785, cote: 0.45, angle: 9)]
+        case .petit: [Place(x: 0.53, y: 0.375, cote: 0.78, angle: -6), Place(x: 0.785, y: 0.79, cote: 0.42, angle: 9)] // le second s'écarte : il couvrait le ruban du héros
         case .moyen: [Place(x: 0.225, y: 0.49, cote: 0.90, angle: -6), Place(x: 0.535, y: 0.27, cote: 0.54, angle: 8), Place(x: 0.535, y: 0.75, cote: 0.52, angle: -7)]
         case .grand: [Place(x: 0.33, y: 0.265, cote: 0.56, angle: -7), Place(x: 0.80, y: 0.17, cote: 0.36, angle: 8), Place(x: 0.82, y: 0.66, cote: 0.33, angle: -6),
                       Place(x: 0.50, y: 0.625, cote: 0.31, angle: 7), Place(x: 0.175, y: 0.64, cote: 0.28, angle: -9), Place(x: 0.80, y: 0.415, cote: 0.32, angle: 5)]
@@ -64,6 +64,17 @@ struct MiniPlanche: View {
         }
     }
     static let pied: CGFloat = 104
+    /// Au grand format, quand les dessins manquent : les places vides, en points, autour du texte et du grain, sans les toucher. Deux sous la phrase,
+    /// à gauche du grain ; deux en haut à droite si le nombre leur laisse la place ; deux au pied si la feuille est assez haute. `sous` : le bas de
+    /// la phrase ; `titre` : où finit le nombre.
+    nonisolated static func attendus(_ s: CGSize, sous: CGFloat, titre: CGFloat, marge: CGFloat) -> [Place] {
+        let cote: CGFloat = 80, haut = sous + 8 + 30, pied = s.height - marge - 28, droite = titre + 12 < s.width * 0.63 - 32
+        var places = [Place(x: s.width * 0.15, y: haut, cote: cote, angle: -8), Place(x: s.width * 0.36, y: haut + 5, cote: cote, angle: 6)]
+        if droite { places.append(Place(x: s.width * 0.63, y: marge + 30, cote: cote, angle: 7)) }
+        if pied - haut >= 64 { places += [Place(x: s.width * 0.15, y: pied, cote: cote, angle: 5), Place(x: s.width * 0.36, y: pied - 3, cote: cote, angle: -6)] }
+        if droite { places.append(Place(x: s.width * 0.86, y: marge + 34, cote: cote, angle: -5)) }
+        return places
+    }
 
     struct Fond: View {
         let entry: StickersEntry
@@ -123,7 +134,12 @@ struct MiniPlanche: View {
         let m = Charte.marge, nombre = String(entry.total), legende = entry.exemple && rendu.monochrome ? "Exemple" : entry.legende
         switch format {
         case .petit:
-            TitreCale(text: entry.exemple && rendu.monochrome ? legende : nombre, plafond: 35, lignes: 1, alignment: .bottomLeading).foregroundStyle(encre).widgetAccentable().cadre(m, s.height - m - 26, s.width * 0.42, 26)
+            if entry.exemple && rendu.monochrome {
+                TitreCale(text: legende, plafond: 35, lignes: 1, alignment: .bottomLeading).foregroundStyle(encre).widgetAccentable().cadre(m, s.height - m - 26, s.width * 0.42, 26)
+            } else { // un nombre ne reste jamais seul : son unité dessous, dans le coin
+                TitreCale(text: nombre, plafond: 28, lignes: 1, alignment: .bottomLeading).foregroundStyle(encre).widgetAccentable().cadre(m, s.height - m - 38, s.width * 0.42, 21)
+                Text(entry.total > 1 ? "stickers" : "sticker").font(.footnote.weight(.bold)).foregroundStyle(rendu.texte).lineLimit(1).minimumScaleFactor(0.85).cadre(m, s.height - m - 15, s.width * 0.42, 16, .leading)
+            }
         case .moyen:
             let x = s.width * 0.675, w = s.width - x - m
             TitreCale(text: nombre, plafond: 62, lignes: 1).foregroundStyle(encre).widgetAccentable().cadre(x, 18, w, 46)
@@ -170,7 +186,7 @@ struct MiniPlanche: View {
         let place = format == .moyen ? s.width - s.height * 0.84 - m - 18 : s.width - 2 * m
         let haut: CGFloat = format == .grand ? (vide ? 150 : 92) : format == .moyen ? 78 : vide ? 52 : 46
         let titre = vide ? "Ta planche t’attend" : String(entry.total), plafond: CGFloat = format == .grand ? 104 : 72
-        let pied = m + 1 + CoupeTitre(titre, dans: CGSize(width: place, height: haut), plafond: plafond, lignes: 3).hauteur // la suite part de l'encre du titre, pas de son cadre
+        let coupe = CoupeTitre(titre, dans: CGSize(width: place, height: haut), plafond: plafond, lignes: 3), pied = m + 1 + coupe.hauteur // la suite part de l'encre du titre, pas de son cadre
         let unite: CGFloat = vide ? 0 : 20, y = pied + (vide ? 10 : format == .grand ? 8 : 6) + unite
         // Au petit, sans dessins, la phrase descend en colonne à gauche du grain. Vide, elle passe au-dessus : sur les plus petits écrans, c'est lui qui cède
         // (son encre commence à 7 % du haut de l'image).
@@ -178,7 +194,14 @@ struct MiniPlanche: View {
         let grain = format == .moyen ? s.height * 0.84 : format == .grand ? s.width * 0.5 : colonne ? s.width * 0.42 : min(s.width * 0.42, (s.height - 5 - y - 17) / 0.927)
         let mot = vide ? "Ouvre ton passeport" : format == .petit ? "Tes dessins arrivent" : "Tes dessins arrivent avec le réseau."
         return ZStack(alignment: .topLeading) {
-            if format == .grand { emplacement(104).rotationEffect(.degrees(-8)).cadre(m, s.height * 0.70, 104, 104, .center) }
+            if format == .grand, vide { emplacement(104).rotationEffect(.degrees(-8)).cadre(m, s.height * 0.70, 104, 104, .center) }
+            // Des stickers collés, pas encore leurs dessins : autant d'emplacements que de stickers, six au plus. Un seul laissait la feuille vide.
+            else if format == .grand {
+                let places = Self.attendus(s, sous: y + 36, titre: m + coupe.taille * CoupeTitre.largeur(titre), marge: m)
+                ForEach(0..<min(entry.total, places.count), id: \.self) { i in
+                    emplacement(places[i].cote).rotationEffect(.degrees(places[i].angle)).cadre(places[i].x - places[i].cote / 2, places[i].y - places[i].cote / 2, places[i].cote, places[i].cote, .center)
+                }
+            }
             Personnage(pose: "Collection", rendu: rendu).cadre(s.width - grain - (format == .petit ? 4 : 10), s.height - grain - 5, grain, grain, .bottom)
             TitreCale(text: titre, plafond: plafond, lignes: 3).foregroundStyle(encre).widgetAccentable().cadre(m, m + 1, place, haut)
             if !vide { Text(entry.legende).font(.footnote.weight(.bold)).foregroundStyle(rendu.texte).lineLimit(1).minimumScaleFactor(0.75).cadre(m, y - unite, place, unite, .leading) }

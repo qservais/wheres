@@ -52,23 +52,25 @@ private struct CarnetDeRoute: View {
             .frame(maxWidth: .infinity, minHeight: 112, maxHeight: .infinity, alignment: .topLeading)
             .background { ZStack(alignment: .leading) { T.paperHi; Perfore() } }
             .overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: 1) }
-            .overlay(alignment: .bottomTrailing) { if framed, let last, let photo { print(photo, of: last) } }
+            .overlay(alignment: .bottomTrailing) { if framed, let last, let photo { print(photo, of: last, wide: tirage) } }
         }
         .buttonStyle(ObjetPress())
         .accessibilityElement(children: .ignore).accessibilityLabel("Tout mon journal").accessibilityValue(spoken).accessibilityAddTraits(.isButton).accessibilityInputLabels(["Journal", "Tout mon journal"])
     }
     /// Le tirage de ce café, glissé sous le bord du bloc : il en dépasse un peu.
-    private func print(_ photo: Cafe.Photo, of last: Passport.Visit) -> some View {
-        PrintedPhoto(photo, key: last.place.slug, width: 320, ratio: PhotoFrame.portrait).frame(width: 60).padding(4).background(T.paperHi)
+    private func print(_ photo: Cafe.Photo, of last: Passport.Visit, wide: CGFloat) -> some View {
+        PrintedPhoto(photo, key: last.place.slug, width: 320, ratio: PhotoFrame.portrait).frame(width: wide).padding(4).background(T.paperHi)
             .overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: 1) }.rotationEffect(.degrees(5)).offset(x: 5, y: 5)
     }
-    /// Le jour a toute la ligne : « Aujourd’hui » ne se coupe pas. Le café s'écrit à côté du tirage.
+    /// La largeur du tirage : un jour long (« Aujourd’hui ») le resserre, pour tenir entier à sa gauche.
+    private var tirage: CGFloat { (last.map(day)?.count ?? 0) > 9 ? 48 : 60 }
+    /// Le jour et le café s'écrivent à gauche du tirage : aucune lettre ne passe dessous. Le feutre ne descend pas sous 13 points.
     @ViewBuilder private func words(beside framed: Bool) -> some View {
         let lines: Int? = size.isAccessibilitySize ? nil : 2
         if let last {
             VStack(alignment: .leading, spacing: 0) {
-                Text("\(day(last)),").lineLimit(1).minimumScaleFactor(0.7)
-                Text(last.place.shortName).lineLimit(lines).minimumScaleFactor(0.87).padding(.trailing, framed ? 64 : 0)
+                Text("\(day(last)),").lineLimit(1).minimumScaleFactor(0.82).padding(.trailing, framed ? tirage - 4 : 0)
+                Text(last.place.shortName).lineLimit(lines).minimumScaleFactor(0.87).padding(.trailing, framed ? tirage + 4 : 0)
             }
             .font(Annotation.font(16)).foregroundStyle(T.tomateText).multilineTextAlignment(.leading)
         } else {

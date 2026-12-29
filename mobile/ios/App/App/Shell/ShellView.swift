@@ -303,7 +303,7 @@ private struct TabStack: View {
 /// À taille normale, la page passe derrière la capsule : la réserve n'est qu'une fin de défilement. Un premier écran qui doit se lire en entier se
 /// compose dans la zone sûre, qui s'arrête au-dessus du tampon (`dockCrest`).
 /// En très grand texte, une ligne fait la hauteur de la barre : ce qui passait derrière ne se lisait plus. La réserve devient une bande de papier,
-/// sans trait, comme celle de l'heure en haut : le contenu s'arrête net à son bord, à toutes les positions de défilement, et la barre y reste ouverte.
+/// sans trait, déchirée en haut : le contenu s'arrête à son bord, à toutes les positions de défilement, et la barre y reste ouverte.
 private struct DockRoom: ViewModifier {
     @ObservedObject var dock: Dock
     @ObservedObject private var lift = DockLift.shared
@@ -311,6 +311,8 @@ private struct DockRoom: ViewModifier {
     @Environment(\.dockFloor) private var floor
     @Environment(\.dynamicTypeSize) private var type
     init(dock: Dock) { self.dock = dock }
+    /// La déchirure de la bande, en très grand texte : elle mord d'autant sur le bas de la page.
+    private static let tear: CGFloat = 8
 
     private var height: CGFloat {
         let extra = tab.flatMap { lift.extra[$0] } ?? 0
@@ -323,7 +325,13 @@ private struct DockRoom: ViewModifier {
         content
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 Color.clear.frame(height: height)
-                    .background { if apart { T.crema.ignoresSafeArea(.container, edges: .bottom) } } // jusqu'au bord de l'écran, jamais sous le clavier
+                    // Jusqu'au bord de l'écran, jamais sous le clavier. Son haut est un bord de papier déchiré, fibre claire : une coupe droite, Crema sur
+                    // Crema, tranchait les lignes à mi-hauteur sans raison lisible, comme un défaut d'affichage. Pendant une saisie, la bande n'a plus de
+                    // hauteur : pas de lambeau au-dessus du clavier.
+                    .background {
+                        if apart, height > 0 { T.crema.torn(.top, depth: Self.tear, seed: 23).padding(.top, -Self.tear).ignoresSafeArea(.container, edges: .bottom) }
+                        else if apart { T.crema.ignoresSafeArea(.container, edges: .bottom) }
+                    }
                     .allowsHitTesting(apart) // le doigt posé sur la bande n'atteint pas ce qu'elle cache
                     .accessibilityHidden(true)
             }

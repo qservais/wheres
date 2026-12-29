@@ -60,8 +60,9 @@ struct LivretView: View {
     /// Toutes les pages au même format.
     private var high: CGFloat { Self.high(wide, tall) }
     /// 470 de haut : le livret, son journal et sa planche tiennent au-dessus de la barre. Plus haut sur un grand écran ou en grand texte.
-    /// Petit écran (375 × 667) : 40 de moins, pour que le pied de la page et 12 points nets sous lui restent au-dessus du tampon de la barre.
-    static func high(_ wide: CGFloat, _ tall: CGFloat) -> CGFloat { ShellView.short ? max(400, min(tall, 640) - 40) : max(min(tall, 640), wide / 0.8) }
+    /// Petit écran (375 × 667) : 52 de moins, pour que le pied de la page reste au-dessus du tampon de la barre, et que « Journal » et « Planche »,
+    /// dessous, se lisent entiers au-dessus de la capsule.
+    static func high(_ wide: CGFloat, _ tall: CGFloat) -> CGFloat { ShellView.short ? max(400, min(tall, 640) - 52) : max(min(tall, 640), wide / 0.8) }
     /// Ce que le plat et les marges d'une page laissent à son contenu.
     private var room: CGFloat { max(200, wide - 69) }
 

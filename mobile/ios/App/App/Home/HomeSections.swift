@@ -34,7 +34,7 @@ struct HomePicks: View {
                     if let closed = edition.closed { closedNote(closed).padding(.top, T.s3 - 34) }
                 }
                 ForEach(FeedShape.pages(lead == nil ? picks : Array(picks.dropFirst()), cover: lead == nil, right: lead != nil, ratio: \.shape), id: \.id) { // les gabarits du catalogue
-                    CafePage(page: $0, now: now, place: { place($0) }).transition(still ? .identity : .unveil(.bottom)) // jamais le fondu du système
+                    CafePage(page: $0, now: now, place: { place($0) }, fresh: .only(fresh)).transition(still ? .identity : .unveil(.bottom)) // jamais le fondu du système
                 }
                 if !member { // chez un membre, l'action principale le dit déjà plus haut
                     Button(edition.all) { HomeDoor.catalogue() }.buttonStyle(ActStyle()).padding(.horizontal, T.s4)
@@ -48,6 +48,8 @@ struct HomePicks: View {
         .onChange(of: edition.picks.map(\.id)) { _ in if seen { hold(moving: true) } }
     }
 
+    /// La sélection range les nouveautés devant : « Nouveau ! » sur chaque photo ne disait plus rien. Une seule étiquette, sur la première.
+    private var fresh: String? { shown.first { PhotoMark.first(of: $0.badges) == .new }?.id }
     /// La sélection, la une devant. Ce qui est gardé vaut tant que ce sont les mêmes cafés.
     private var wanted: [Cafe] { FeedShape.front(edition.picks, open: { $0.status(at: now).isOpen }) }
     private var shown: [Cafe] {
@@ -271,11 +273,14 @@ struct HomeSteps: View {
     var body: some View {
         VStack(alignment: .leading, spacing: T.s4) {
             TapedTitle("Comment ça marche", size: .points(24))
-            VStack(spacing: -T.s4) {
-                Step(art: .stickerPepites, side: 142, tilt: -6, title: "Trouve\nun café", text: "Une envie, une rue, un quartier.")
-                Step(art: .stickerTamponne, side: 150, tilt: 5, title: "Passe au\ncomptoir", text: "Tamponne ta visite sur place.", gain: shop.shop?.firstStamp?.line, flipped: true)
-                Step(art: .stickerFirstSip, side: 138, tilt: -4, title: "Gagne des\nstickers", text: "Visite après visite.")
+            // Trois rangées de même hauteur, à 24 l'une de l'autre, sur deux colonnes fixes : le sticker d'un côté, les mots de l'autre, en alternance.
+            // Serrées et de tailles inégales, la deuxième semblait partager le sticker de la première.
+            VStack(spacing: T.s5) {
+                Step(art: .stickerPepites, tilt: -6, title: "Trouve\nun café", text: "Une envie, une rue, un quartier.")
+                Step(art: .stickerTamponne, tilt: 5, title: "Passe au\ncomptoir", text: "Tamponne ta visite sur place.", gain: shop.shop?.firstStamp?.line, flipped: true)
+                Step(art: .stickerFirstSip, tilt: -4, title: "Gagne des\nstickers", text: "Visite après visite.")
             }
+            .padding(.top, T.s2)
             .accessibilityElement(children: .contain)
             Button("Découvrir le passeport") { AppRouter.shared.choose(.passport) }.buttonStyle(ActStyle()).padding(.top, T.s2)
             Button { AppRouter.shared.nav.push(site: "/fr/methode/") } label: {
@@ -294,8 +299,10 @@ struct HomeSteps: View {
 
     private struct Step: View {
         let art: AmeArt
-        let side: CGFloat, tilt: Double
+        let tilt: Double
         let title: String, text: String
+        /// La colonne du sticker, la même pour les trois.
+        private static let side: CGFloat = 132
         /// Une seconde phrase, plus appuyée, quand le site l'a donnée.
         var gain: String?
         var flipped = false
@@ -305,9 +312,12 @@ struct HomeSteps: View {
         var body: some View {
             Group {
                 if type.isAccessibilitySize {
-                    VStack(alignment: .leading, spacing: T.s2) { sticker(96, 0); words }.padding(.bottom, T.s6)
+                    VStack(alignment: .leading, spacing: T.s2) { sticker(96, 0); words; more }.padding(.bottom, T.s6)
                 } else {
-                    HStack(spacing: T.s4) { if flipped { words; sticker(side, tilt) } else { sticker(side, tilt); words } }
+                    VStack(alignment: .leading, spacing: T.s2) {
+                        HStack(spacing: T.s4) { if flipped { words; sticker(Self.side, tilt) } else { sticker(Self.side, tilt); words } }.frame(minHeight: Self.side)
+                        more // sous sa rangée, sur toute la largeur : à côté du sticker, elle butait dessus
+                    }
                 }
             }
             .accessibilityElement(children: .ignore)
@@ -320,9 +330,11 @@ struct HomeSteps: View {
             VStack(alignment: .leading, spacing: T.s2) {
                 PosterFit(title, cap: size, slams: false)
                 Text(text).font(.subheadline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-                if let gain { Text(gain).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        @ViewBuilder private var more: some View {
+            if let gain { Text(gain).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
         }
     }
 }

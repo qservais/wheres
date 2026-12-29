@@ -100,8 +100,8 @@ import Foundation
         near(m.crest, 93, "le sommet du tampon, avec indicateur"); near(DockMetrics(screen: 375, home: false).crest, 83, "iPhone à bouton")
         let b = DockMetrics(screen: 375, home: true, style: .b), c = DockMetrics(screen: 393, home: true, style: .c)
         precondition(b.rest == CGSize(width: 46, height: 30) && b.pose(Fold(p: 0), slot: 3).pillY == -9 && b.cell == 68.75, "B : la pastille n'entoure que le picto")
-        precondition(c.width == 308 && c.cell == 58 && c.tall == 52 && c.rest == CGSize(width: 40, height: 40) && c.wide == 369, "C : plus courte et plus basse")
-        near(c.pose(Fold(p: 0), slot: 0).stampY, -7, "C : le tampon"); near(c.x(slot: 0), -119, "C : Accueil"); near(c.x(slot: 3), 61, "C : Passeport")
+        precondition(c.width == 369 && c.cell == 73.25 && c.tall == 52 && c.rest == CGSize(width: 40, height: 40) && c.wide == 369, "C : plus basse, à 12 des côtés comme A et B")
+        near(c.pose(Fold(p: 0), slot: 0).stampY, -7, "C : le tampon"); near(c.x(slot: 0), -141.875, "C : Accueil"); near(c.x(slot: 3), 68.625, "C : Passeport")
 
         // Les jetons partagés disent la même chose que ce calcul, qui se compile sans eux.
         precondition(DockMetrics(screen: 1024, home: true).width == DesignTokens.dockMax && DockMetrics.height == DesignTokens.tabbarH && DockMetrics.grain == DesignTokens.grain)

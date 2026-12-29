@@ -179,8 +179,7 @@ struct Visionneuse: View {
                 .accessibilityElement(children: .ignore).accessibilityLabel("Photo \(now + 1) sur \(photos.count)")
             }
             Spacer()
-            Button { dismiss() } label: { KitIcon(.close, size: 28).dynamicTypeSize(.large).foregroundStyle(T.crema).frame(width: 48, height: 48).background { if near { Rectangle().fill(T.cobalt) } }.contentShape(Rectangle()) }
-                .buttonStyle(PressStyle()).accessibilityLabel("Fermer").padding(.trailing, -10)
+            CloseCut { dismiss() } // l'autocollant Crema de 44, comme toute fermeture : opaque, il se lit aussi sur une photo approchée
         }
         .padding(.horizontal, T.s4).padding(.top, T.s2)
     }

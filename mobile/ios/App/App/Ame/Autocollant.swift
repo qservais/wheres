@@ -324,7 +324,7 @@ struct StickerSlot: View {
 
     var body: some View {
         let gauge = StickerGauge(art, side), finish = finish(gauge.side)
-        ZStack { if let cut = cut ?? StickerPress.known(art, side: gauge.side, finish: finish) { StickerPrint(cut: cut, side: gauge.side).offset(gauge.offset) } else if style == .oneInk { EmptySlot(.round).frame(width: side * 0.9, height: side * 0.9) } }
+        ZStack { if let cut = cut ?? StickerPress.known(art, side: gauge.side, finish: finish) { StickerPrint(cut: cut, side: gauge.side).offset(gauge.offset) } else if style == .oneInk { EmptySlot(.oval).frame(width: gauge.size.width * 0.94, height: gauge.size.height * 0.94) } } // le temps de la découpe : la place a déjà les proportions du dessin, large ou debout, pas un rond anonyme
             .frame(width: gauge.size.width, height: gauge.size.height)
             .rotationEffect(.degrees(style == .hollow ? StickerGauge.tilt(id) : 0))
             .contentShape(Rectangle())

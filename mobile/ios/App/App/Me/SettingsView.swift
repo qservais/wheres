@@ -39,7 +39,7 @@ struct SettingsView: View {
     }
     private func system(_ title: String, _ value: String, kit: KitIcon.Name, _ url: String) -> some View {
         Button { if let url = URL(string: url) { UIApplication.shared.open(url) } } label: { NavRow(title: title, kit: kit, value: value) }
-            .buttonStyle(PressStyle()).accessibilityHint("Ouvre Réglages d’iOS")
+            .buttonStyle(PressStyle()).accessibilityHint("Ouvre Réglages d’iOS").wholeAboveDock()
     }
     private func readPhone() async {
         let manager = CLLocationManager()
@@ -89,6 +89,7 @@ struct SettingsView: View {
                 .disabled(model.busy.contains("lang"))
             if let problem = model.refused["lang"] { Problem(text: problem) }
         }
+        .wholeAboveDock()
     }
 
     /// Les suggestions peuvent oublier les passages d'avant ; le passeport, lui, ne bouge pas.
@@ -101,13 +102,14 @@ struct SettingsView: View {
             if let problem = model.refused["since"] { Problem(text: problem) }
         }
         .padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Hairline() }
+        .wholeAboveDock()
     }
 
     /// Toujours là pour un membre, même quand le site tarde : partir ne doit pas dépendre d'une lecture.
     private var leaving: some View {
         MeGroup(title: "Compte") {
-            Button { router.exportData() } label: { NavRow(title: "Exporter mes données", kit: .package, detail: "Un fichier avec tes visites, avis, favoris et woffees") }.buttonStyle(PressStyle())
-            Button { router.open(.erase) } label: { EraseRow() }.buttonStyle(PressStyle())
+            Button { router.exportData() } label: { NavRow(title: "Exporter mes données", kit: .package, detail: "Un fichier avec tes visites, avis, favoris et woffees") }.buttonStyle(PressStyle()).wholeAboveDock()
+            Button { router.open(.erase) } label: { EraseRow() }.buttonStyle(PressStyle()).wholeAboveDock()
         }
     }
     /// La fin de la page, et la seule qui s'illustre : on s'en va par ici, sans rien perdre. L'aplat continue sous la barre.

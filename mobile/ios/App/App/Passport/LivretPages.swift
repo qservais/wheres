@@ -71,21 +71,26 @@ private struct VilleEnCours: View {
     var body: some View {
         Feuillet(inset: false, foot: VillePage.foot) {
             VStack(spacing: 0) {
-                VilleHead(city: city, goal: Livret.palier(passport.next?.goal, in: city.slug), villes: villes)
+                // La case du palier n'est cernée que si la page dit ce palier, dessous. Après le premier tampon elle parle du tampon : pas de cerne muet.
+                VilleHead(city: city, goal: Livret.premier(passport, in: city.slug) == nil ? Livret.palier(passport.next?.goal, in: city.slug) : nil, villes: villes)
                 if city.cafes == 0 { VilleDepart() }
-                else if let first = Livret.premier(passport, in: city.slug) { below { PremierTampon(visit: first, city: city.name) { turn(.tampons(0)) }; gap } action: { explore() } }
-                else if let near = Livret.proche(passport, in: city.slug) { below { quartiers; gap; Sortie(goal: near, open: open); gap } action: { missing(near) } }
-                else { below { quartiers; gap; goal; gap } action: { explore() } }
+                else if let first = Livret.premier(passport, in: city.slug) { below { EmptyView() } read: { PremierTampon(visit: first, city: city.name) { turn(.tampons(0)) }; gap } action: { explore() } }
+                else if let near = Livret.proche(passport, in: city.slug) { below { quartiers } read: { gap; Sortie(goal: near, open: open).padding(.bottom, Sortie.spare(near) ? T.s2 : 0); gap } action: { missing(near) } }
+                else { below { quartiers } read: { gap; goal; gap } action: { explore() } }
             }
         }
     }
     /// Ce qui se lit, puis ce qui se fait. La place en trop se partage entre les lignes (`gap`) : sur un grand écran, aucun vide ne s'ouvre d'un
-    /// seul tenant au-dessus du bouton ; sur un petit, il n'y en a pas. Très grand texte : l'action d'abord, elle reste au-dessus de la barre.
-    private func below<Read: View, Act: View>(@ViewBuilder _ read: () -> Read, @ViewBuilder action: () -> Act) -> some View {
+    /// seul tenant au-dessus du bouton ; sur un petit, il n'y en a pas. Très grand texte : le niveau des quartiers (`lead`) garde sa place avant
+    /// l'action, comme en taille normale ; l'action passe avant le reste, et son corps s'arrête à deux lignes : elle ne domine pas la page.
+    private func below<Lead: View, Read: View, Act: View>(@ViewBuilder _ lead: () -> Lead, @ViewBuilder read: () -> Read, @ViewBuilder action: () -> Act) -> some View {
         let big = size.isAccessibilitySize
         return VStack(alignment: .leading, spacing: 0) {
-            if big { action().padding(.top, T.s3); VStack(alignment: .leading, spacing: T.s2) { read() }.padding(.top, T.s3) }
-            else { read(); action(); Spacer(minLength: 0).frame(maxHeight: T.s2) }
+            if big {
+                lead().padding(.top, T.s2)
+                action().dynamicTypeSize(...DynamicTypeSize.accessibility2).padding(.top, T.s3)
+                VStack(alignment: .leading, spacing: T.s2) { read() }.padding(.top, T.s3)
+            } else { lead(); read(); action(); Spacer(minLength: 0).frame(maxHeight: T.s2) }
         }
         .padding(.leading, T.s5).padding(.trailing, T.s4).padding(.bottom, big ? T.s4 : 0).frame(maxHeight: .infinity)
     }
@@ -126,7 +131,8 @@ private struct VilleHead: View {
             HStack(alignment: .top, spacing: T.s2) {
                 VStack(alignment: .leading, spacing: T.s2) {
                     Text("Ma ville en cours").font(.subheadline.bold()).dynamicTypeSize(...DynamicTypeSize.accessibility3) // au-delà, elle dominerait le nom de la ville
-                    PosterFit(city.name, tone: .cobalt, cap: 92, budget: big ? nil : short ? 66 : 84, lines: 1...2, slams: false)
+                    // Très grand texte : calé sur la largeur comme en taille normale, sinon le nom de la ville devenait plus petit que les mots autour.
+                    PosterFit(city.name, tone: .cobalt, cap: 92, budget: big ? nil : short ? 66 : 84, lines: 1...2, slams: false).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if city.stamp != nil, !big { stamp }
@@ -224,6 +230,9 @@ private struct Sortie: View {
     let goal: Passport.Goal
     let open: (Passport.Slot) -> Void
     @Environment(\.dynamicTypeSize) private var size
+    /// Petit écran, un seul café manquant : la note au feutre cède sa ligne. Le compte, dessous, dit la même chose, et la page rend 8 points entre lui
+    /// et le bouton, qui s'y collait (4 points, 12 ainsi).
+    @MainActor static func spare(_ goal: Passport.Goal) -> Bool { ShellView.short && goal.target - goal.current == 1 }
     var body: some View {
         let big = size.isAccessibilitySize, side: CGFloat = big ? 96 : ShellView.short ? 56 : 64, left = goal.target - goal.current
         let line = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(spacing: T.s3))
@@ -232,8 +241,8 @@ private struct Sortie: View {
                 StickerSlot(art: goal.art, id: goal.id, side: side).frame(width: side, height: side)
                 VStack(alignment: .leading, spacing: 1) {
                     // Le feutre fête le dernier café ; le compte, dessous, reste écrit en clair.
-                    if left == 1, !big { Text("plus qu’un café\u{00A0}!").font(Annotation.font(16)).foregroundStyle(T.tomateText).rotationEffect(.degrees(-2.5), anchor: .leading).lineLimit(1).minimumScaleFactor(0.85) } // 13 pt au moins
-                    else { Text(left == 1 ? "Plus qu’un café" : "Le plus près d’être fini").font(.footnote.weight(.semibold)) }
+                    if left == 1, !big, !Self.spare(goal) { Text("plus qu’un café\u{00A0}!").font(Annotation.font(16)).foregroundStyle(T.tomateText).rotationEffect(.degrees(-2.5), anchor: .leading).lineLimit(1).minimumScaleFactor(0.85) } // 13 pt au moins
+                    else if big || !Self.spare(goal) { Text(left == 1 ? "Plus qu’un café" : "Le plus près d’être fini").font(.footnote.weight(.semibold)) }
                     Text(goal.name.poster).font(.custom("BowlbyOne-Regular", size: 17, relativeTo: .headline)).lineLimit(big ? nil : 1).minimumScaleFactor(big ? 1 : 0.6)
                     Text("\(plural(goal.current, "café visité", "cafés visités")) sur \(goal.target)").font(.subheadline.bold()).fixedSize(horizontal: false, vertical: true)
                 }
@@ -604,11 +613,13 @@ private struct VilleTimbre: View {
     private func words(_ side: HorizontalAlignment) -> some View {
         VStack(alignment: side, spacing: 2) {
             PosterText(text: city.name, font: .custom("BowlbyOne-Regular", size: 18, relativeTo: .title3)).minimumScaleFactor(0.7)
-            Text(count).font(.footnote.bold()).fixedSize(horizontal: false, vertical: true)
+            Text(count).font(.footnote.bold()).lineLimit(size.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.9).accessibilityLabel(spoken)
             Text(state).font(.footnote)
         }
         .foregroundStyle(T.cobalt).multilineTextAlignment(side == .trailing ? .trailing : .leading)
     }
-    private var count: String { city.progress.map { "\(plural($0.current, "café visité", "cafés visités")) sur \($0.target)" } ?? plural(city.cafes, "café visité", "cafés visités") }
+    /// Court, sur une ligne à côté du timbre : sur deux, la dernière ligne glissait sous le timbre suivant. VoiceOver garde la phrase entière.
+    private var count: String { city.progress.map { "\(plural($0.current, "café", "cafés")) sur \($0.target)" } ?? plural(city.cafes, "café visité", "cafés visités") }
+    private var spoken: String { city.progress.map { "\(plural($0.current, "café visité", "cafés visités")) sur \($0.target)" } ?? count }
     private var state: String { city.complete ? "Ville complète" : city.discovered ? "Ville découverte" : "À découvrir" }
 }

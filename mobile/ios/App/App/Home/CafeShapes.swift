@@ -63,8 +63,11 @@ struct CafePiece: View {
     let place: String
     let role: Role
     var right = false
+    /// « Nouveau ! » ne s'affiche pas ici : un voisin le porte déjà. Le cadre de la photo et la phrase de VoiceOver, eux, ne changent pas.
+    var hushed = false
 
     private var mark: PhotoMark? { PhotoMark.first(of: cafe.badges) }
+    private var tag: PhotoMark? { hushed && mark == .new ? nil : mark }
 
     var body: some View {
         CafeDoor(cafe: cafe, status: status) {
@@ -99,7 +102,7 @@ struct CafePiece: View {
     private func photo(_ ratio: CGFloat?) -> some View {
         PrintedPhoto(cafe.photo, key: cafe.slug, width: role == .cover || role == .lead || role == .column ? 1080 : 640, ratio: ratio, framing: .card(mark, key: cafe.slug))
             .source(of: cafe.route)
-            .photoTag(mark, alignment: right || role == .column ? .topLeading : .topTrailing)
+            .photoTag(tag, alignment: right || role == .column ? .topLeading : .topTrailing)
     }
     private var ratio: CGFloat {
         switch role {
@@ -112,11 +115,13 @@ struct CafePiece: View {
     /// Le plus haut que la pièce peut être, texte compris : `per` fois sa largeur, moins `less`. La paire finit ainsi à la même hauteur.
     private var ceiling: (per: CGFloat, less: CGFloat)? {
         switch role {
-        case .lead: return (per: CoverPair.tall / CoverPair.lead, less: 0)
-        case .neighbour: return (per: CoverPair.tall / CoverPair.neighbour, less: CoverPair.drop)
+        case .lead: return (per: tall / CoverPair.lead, less: 0)
+        case .neighbour: return (per: tall / CoverPair.neighbour, less: CoverPair.drop)
         default: return nil
         }
     }
+    /// La hauteur de la paire, pour cet écran : sous la tête du catalogue, noms, états et distances finissent au-dessus du tampon de la barre.
+    private var tall: CGFloat { FeedShape.coverTall(screen: UIScreen.main.bounds.size) }
     /// Dans la paire, deux tailles voisines : le second café est un café, pas une légende du premier.
     private var name: CGFloat { switch role { case .cover: 32; case .lead: 28; case .solo, .column: 26; case .wide: 24; case .big: 22; case .neighbour: 20; case .small: 17 } }
     /// Ce que l'étiquette prend sur la photo : 16 pour la plus petite, 26 pour la plus grande.
@@ -135,9 +140,11 @@ struct CafePiece: View {
         return place.components(separatedBy: "\u{00A0}· ").filter { $0 != said }.joined(separator: "\u{00A0}· ")
     }
 
+    private var narrow: Bool { role == .neighbour }
     private var words: some View {
         VStack(alignment: .leading, spacing: 2) {
-            OpenLine(status: status, font: role == .small ? .footnote : .subheadline, stacked: true) // colonne étroite : l'heure passe dessous
+            // Colonne étroite : l'état reste d'un trait, un cran plus petit s'il le faut ; l'heure ne passe dessous qu'en dernier recours.
+            OpenLine(status: status, font: role == .small ? .footnote : .subheadline, stacked: true, tight: narrow ? .footnote : nil)
             if !spot.isEmpty { WhereLine(place: spot).font(.footnote).foregroundStyle(T.muted).multilineTextAlignment(.leading) }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -150,8 +157,6 @@ enum CoverPair {
     static let lead = FeedShape.coverLead, neighbour = FeedShape.coverNeighbour
     /// Ce dont le second descend : il commence sur l'aplat, plus bas que le premier.
     static let drop = FeedShape.coverDrop
-    /// La hauteur de la paire, en part de la largeur de l'écran : sous la tête du catalogue, les deux noms restent au-dessus de la barre.
-    static let tall: CGFloat = 0.84
     /// Le cadre le plus plat qu'une photo accepte pour y tenir (celui d'un duo, `FeedShape.frame`).
     static let flat: CGFloat = 1.05
 }
@@ -186,6 +191,10 @@ struct CafePage: View {
     let page: FeedShape.Page
     let now: Date
     let place: (Cafe) -> String
+    /// Le seul café qui porte « Nouveau ! » sur cette page d'écran (la sélection de l'Accueil : presque tous le sont, l'étiquette ne distinguait plus
+    /// rien). `.each` : chacun la sienne, sauf deux voisins d'un même gabarit, où seul le premier la garde.
+    enum NewTag { case each, only(String?) }
+    var fresh = NewTag.each
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
@@ -204,7 +213,12 @@ struct CafePage: View {
         }
     }
     private func piece(_ cafe: Cafe, _ role: CafePiece.Role, _ right: Bool) -> CafePiece {
-        CafePiece(cafe: cafe, status: cafe.status(at: now), place: place(cafe), role: role, right: right)
+        CafePiece(cafe: cafe, status: cafe.status(at: now), place: place(cafe), role: role, right: right, hushed: hushed(cafe))
+    }
+    private func hushed(_ cafe: Cafe) -> Bool {
+        if case .only(let id) = fresh { return cafe.id != id }
+        guard let first = page.cafes.first, first.id != cafe.id else { return false }
+        return PhotoMark.first(of: first.badges) == .new
     }
 }
 
@@ -272,8 +286,9 @@ struct QuartierCover: View {
     private var head: some View {
         VStack(alignment: .leading, spacing: 10) {
             PosterFit(opening.name.replacingOccurrences(of: " / ", with: "\n"), tone: opening.tone, cap: stuck == nil ? large : usual, slams: false)
-            HStack(spacing: T.s1) {
-                Text(count).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
+            // Très grand texte : un compte par ligne, sans virgule en fin de ligne, et le chevron au pied de la dernière.
+            HStack(alignment: size.isAccessibilitySize ? .lastTextBaseline : .center, spacing: T.s1) {
+                Text(size.isAccessibilitySize ? count.replacingOccurrences(of: ", ", with: "\n") : count).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
                 KitIcon(.chevronRight, size: 16, relativeTo: .subheadline)
             }
             .foregroundStyle(opening.tone.ink)

@@ -44,9 +44,9 @@ struct NearbyEntry: TimelineEntry {
         /// Dessins de public/brand/mascots, posés dans Assets.xcassets par scripts/brand-png.mjs et mobile/scripts/widgets-dessins.mjs.
         var pose: String {
             switch self {
-            case .bonjour: return "Pause"
-            case .pasLoin: return "Guet"
-            case .plusQuUn, .dePlus: return "Collection"
+            // Le grain qui lève son passeport est la pose de « Mes stickers » : ici, deux widgets voisins montraient le même personnage.
+            case .bonjour, .dePlus: return "Pause"
+            case .pasLoin, .plusQuUn: return "Guet"
             case .demain: return "Ferme"
             case .inconnu: return "Mascotte"
             }

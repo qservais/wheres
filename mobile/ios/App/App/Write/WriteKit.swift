@@ -189,7 +189,7 @@ struct WriteFrame<Content: View, Foot: View>: View {
         } content: { content }
             .modifier(FaultScroll(fault: .constant(fault), filled: 0)) // la feuille l'efface : elle seule sait ce qu'un brouillon a d'écrit
             .safeAreaInset(edge: .bottom, spacing: 0) { WriteNews(model: model) }
-            .actionFooter { foot.disabled(model.busy) }
+            .actionFooter(paper: T.crema) { foot.disabled(model.busy) }
             .environment(\.shellTab, nil)
     }
 }

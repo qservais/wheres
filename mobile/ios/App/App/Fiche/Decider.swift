@@ -192,6 +192,7 @@ struct FicheTrouble: View {
     @ObservedObject private var dock = AppRouter.shared.dock
     @State private var trying = false
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         ZStack { if dock.online { silent.transition(.unveil(.top)) } else { offline.transition(.unveil(.top)) } } // le réseau revient ou s'en va : un papier remplace l'autre
             .animation(still ? nil : Motion.change, value: dock.online)
@@ -201,16 +202,41 @@ struct FicheTrouble: View {
         words(.offline, sign: .offline, ink: T.cobalt, then: "Ouverture à confirmer. Tamponner demande du réseau.")
             .padding(T.s3).frame(maxWidth: .infinity, alignment: .leading).background(T.miel)
     }
+    /// Deux lignes au plus : la cause et « Réessayer » sur la première, ce qu'elle change sur la seconde. À trois lignes et un bouton à côté, le
+    /// panneau poussait « Y aller » et « Tamponner » sous la barre. « Ouverture à confirmer » est déjà dit par l'état, « Horaire enregistré ».
     private var silent: some View {
-        SideBySide(alignment: .center) {
-            words(.silent, sign: .alert, ink: T.tomateText, then: "Ouverture à confirmer. Ton tampon risque de ne pas s’enregistrer.").frame(maxWidth: .infinity, alignment: .leading)
-            Button("Réessayer") { Haptic.action(); trying = true; Task { await Retry.seen(retry); trying = false } }
-                .buttonStyle(SmallAct()).disabled(trying).accessibilityHint("Relit la fiche")
+        let risk = "Ton tampon risque de ne pas s’enregistrer."
+        return Group {
+            if size.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: T.s2) {
+                    words(.silent, sign: .alert, ink: T.tomateText, then: risk).frame(maxWidth: .infinity, alignment: .leading)
+                    Button("Réessayer", action: again).buttonStyle(SmallAct()).disabled(trying).accessibilityHint("Relit la fiche")
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    KitIcon(.alert, size: 18, relativeTo: .footnote).foregroundStyle(T.tomateText).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(alignment: .firstTextBaseline, spacing: T.s2) {
+                            Text(Trouble.silent.title).font(.footnote.bold()).foregroundStyle(T.tomateText).frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityLabel("\(Trouble.silent.title). \(risk)")
+                            Button(action: again) {
+                                Text("Réessayer").font(.footnote.bold()).underline().foregroundStyle(T.cobalt)
+                                    .padding(.vertical, 14).padding(.leading, T.s3).contentShape(Rectangle()) // une cible de 44, sans épaissir le panneau
+                            }
+                            .buttonStyle(PressStyle()).padding(.vertical, -14).disabled(trying).accessibilityHint("Relit la fiche")
+                        }
+                        Text(risk).font(.footnote).foregroundStyle(T.cobalt).accessibilityHidden(true) // dit avec la cause
+                    }
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
-        .padding(.vertical, T.s2).padding(.leading, T.s3 + 4).padding(.trailing, T.s2)
+        .padding(.vertical, T.s2).padding(.leading, T.s3 + 4).padding(.trailing, T.s3)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(T.paperHi)
         .overlay(alignment: .leading) { Rectangle().fill(T.tomate).frame(width: 4).accessibilityHidden(true) }
     }
+    private func again() { Haptic.action(); trying = true; Task { await Retry.seen(retry); trying = false } }
     /// La cause en gras, à l'encre de son état ; ce qu'elle change, dessous, en Cobalt. Une seule phrase pour VoiceOver.
     private func words(_ cause: Trouble, sign: KitIcon.Name, ink: Color, then rest: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -267,13 +293,22 @@ extension EnvironmentValues { @Entry var firstScreen = FirstScreen() }
 /// Le bon ou l'empreinte du jour arrivent après la photo, et en très grand texte ils sont hauts : la barre les couperait en deux. La pièce tient
 /// entière au-dessus du tampon, ou elle descend sous le premier écran (HeroHeight.push). Le repère est pris au-dessus de l'écart : il ne bouge pas
 /// quand la pièce descend.
+/// `clear` : hors de la fiche (`wholeAboveDock`). La ligne est alors le bas de la zone sûre, au-dessus du sommet du tampon : rien ne se lit entre la
+/// capsule et le bord. En très grand texte, la barre a sa bande de papier (`dockApart`) et rien ne passe dessous : la pièce reste où elle est.
 struct WholeOrBelow: ViewModifier {
+    var clear = false
+    /// Ce qui doit tenir avec la pièce : un intertitre ne reste pas seul au-dessus de la barre, sa première ligne partie dessous.
+    var next: CGFloat = 0
+    /// La hauteur de la tête qui doit tenir, quand la pièce est plus longue que l'écran (une rubrique : son titre et sa phrase). nil : la pièce entière.
+    var only: CGFloat?
     @Environment(\.firstScreen) private var screen
+    @Environment(\.dockApart) private var apart
     @State private var top: CGFloat = 0
     @State private var height: CGFloat = 0
     func body(content: Content) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Color.clear.frame(height: HeroHeight.push(top: top, height: height, room: screen.room, below: screen.below))
+        let tall = only ?? height
+        return VStack(alignment: .leading, spacing: 0) {
+            Color.clear.frame(height: clear && apart ? 0 : HeroHeight.push(top: top, height: tall > 0 ? tall + next : 0, room: screen.room, below: screen.below, clear: clear))
                 .background(alignment: .top) {
                     GeometryReader { g in
                         let y = g.frame(in: .named(FirstScreen.page)).minY
@@ -285,6 +320,36 @@ struct WholeOrBelow: ViewModifier {
             content.background(GeometryReader { g in Color.clear.onAppear { height = g.size.height }.onChange(of: g.size.height) { height = $0 } })
         }
     }
+}
+
+/// La place du premier écran, pour un défilement qui n'est pas la fiche. Prise une fois et gardée tant que l'écran ne change pas de taille : un
+/// clavier qui monte ne fait pas descendre les pièces.
+private struct FirstScreenRoom: ViewModifier {
+    @State private var memo = Memo()
+    func body(content: Content) -> some View {
+        GeometryReader { screen in content.environment(\.firstScreen, memo.space(room: screen.size.height, below: screen.safeAreaInsets.bottom)) }
+    }
+    @MainActor private final class Memo {
+        private var first: FirstScreen?
+        func space(room: CGFloat, below: CGFloat) -> FirstScreen {
+            if let first, abs(first.room + first.below - room - below) < 1 { return first }
+            let now = FirstScreen(room: room, below: below)
+            first = now
+            return now
+        }
+    }
+}
+
+extension View {
+    /// La règle de la fiche, pour tout écran : à l'arrivée, une ligne ou un groupe qui ne tient pas entier au-dessus du tampon commence sous le
+    /// premier écran. Trois poses : `firstScreen()` autour du défilement, `firstScreenPage()` sur ce qui défile, `wholeAboveDock()` sur chaque pièce
+    /// qui pourrait tomber sur la barre. Sans les deux premières, la troisième ne fait rien.
+    func firstScreen() -> some View { modifier(FirstScreenRoom()) }
+    func firstScreenPage() -> some View { coordinateSpace(name: FirstScreen.page) }
+    /// `next` : la hauteur de ce qui suit et doit rester avec (la première ligne sous un intertitre).
+    func wholeAboveDock(next: CGFloat = 0) -> some View { modifier(WholeOrBelow(clear: true, next: next)) }
+    /// La même règle pour une pièce plus longue que l'écran : seule sa tête, haute de `head`, doit tenir. Sinon la pièce entière commence dessous.
+    func headAboveDock(_ head: CGFloat) -> some View { modifier(WholeOrBelow(clear: true, only: head)) }
 }
 
 // MARK: Le bon

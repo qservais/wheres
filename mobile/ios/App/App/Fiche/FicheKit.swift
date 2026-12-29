@@ -12,13 +12,17 @@ import UIKit
     var edge = 0.0 { didSet { look() } }
     var passed: (Bool) -> Void = { _ in }
     private var past = false
-    private var watch: NSKeyValueObservation?
+    private var watch: [NSKeyValueObservation] = []
     fileprivate func follow(_ found: UIScrollView?) {
         guard found !== view else { return }
         view = found
-        watch = found?.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.look() } }
+        // Le doigt et `go(to:)` passent par `contentOffset` ; un `scrollTo` de SwiftUI déplace parfois le cadre sans le dire : on écoute les deux, sinon
+        // le bandeau compact attendait le geste suivant et la page défilait à nu sous la pastille de retour.
+        watch = [found?.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.look() } },
+                 found?.observe(\.bounds) { [weak self] _, _ in MainActor.assumeIsolated { self?.look() } }].compactMap { $0 }
     }
-    private func look() {
+    /// À relire après un déplacement demandé par le code : rien ne change si l'état est déjà le bon.
+    func look() {
         let now = edge > 0 && y > edge - 4
         guard now != past else { return }
         past = now

@@ -73,7 +73,7 @@ struct NearbyCarte: View {
                 note(entry.message.text, 15).cadre(m, 12, place, 20, .leading)
                 TitreCale(text: spot.name, plafond: 46, lignes: 2).foregroundStyle(nom).cadre(m, 39, place, papier - 47)
                 distance(spot.distance, x: m, y: papier + 12, place: place, dessous: false)
-                Text(entry.detail).font(.footnote).foregroundStyle(rendu.texte).lineLimit(1).minimumScaleFactor(0.85).cadre(m, papier + 37, place, 19, .leading)
+                Text(entry.detail).font(.footnote.weight(rendu.monochrome ? .semibold : .regular)).foregroundStyle(rendu.texte).lineLimit(1).minimumScaleFactor(0.85).cadre(m, papier + 37, place, 19, .leading)
             } else {
                 TitreCale(text: entry.message.text, plafond: 46).foregroundStyle(nom).cadre(m, m, place, papier - m - 9)
                 Text(entry.detail).font(.footnote.weight(.semibold)).foregroundStyle(rendu.texte).lineLimit(2).minimumScaleFactor(0.75).cadre(m, papier + 9, place, 40, .leading)
@@ -83,8 +83,11 @@ struct NearbyCarte: View {
 
     /// Le message du moment, à la main, au-dessus du nom.
     private func note(_ texte: String, _ taille: CGFloat) -> some View {
-        Text(texte).font(Charte.feutre(taille)).foregroundStyle(rendu.monochrome ? .primary : Charte.miel).lineLimit(1).minimumScaleFactor(0.7).rotationEffect(.degrees(-2), anchor: .bottomLeading)
+        Text(texte).font(main(taille)).foregroundStyle(rendu.monochrome ? .primary : Charte.miel).lineLimit(1).minimumScaleFactor(0.7).rotationEffect(.degrees(rendu.monochrome ? 0 : -2), anchor: .bottomLeading)
     }
+    /// Le feutre, sur le papier. Teinté ou transparent, il n'y a plus de papier : sur un fond d'écran clair, son trait fin ne se lisait plus. Le même
+    /// mot passe en caractères pleins, à plat.
+    private func main(_ taille: CGFloat) -> Font { rendu.monochrome ? .footnote.weight(.bold) : Charte.feutre(taille) }
 
     /// « 310 m » d'un seul bloc, en Bowlby : le nombre et son unité sur la même ligne de base, l'unité plus petite. « d'ici » à la main : dessous, ou à la suite.
     private func distance(_ texte: String, x: CGFloat, y: CGFloat, place: CGFloat, dessous: Bool) -> some View {
@@ -96,8 +99,9 @@ struct NearbyCarte: View {
         return ZStack(alignment: .topLeading) {
             TitreCale(text: nombre, plafond: taille, lignes: 1, alignment: .bottomLeading).cadre(x, y, fin + 1, 23)
             TitreCale(text: unite, plafond: petite, lignes: 1, alignment: .bottomLeading).cadre(x + fin + jour, y, queue + 1, 23)
-            Text("d’ici").font(Charte.feutre(dessous ? 13 : 15)).foregroundStyle(rendu.texte).lineLimit(1).minimumScaleFactor(0.7)
-                .cadre(dessous ? x : suite, dessous ? y + 26 : y + 4, dessous ? place : max(0, x + place - suite), 18, .leading)
+            // Dessous, au petit format : le même corps qu'à la suite. À 13, sur sa ligne, le feutre se lisait comme une tache.
+            Text("d’ici").font(main(15)).foregroundStyle(rendu.texte).lineLimit(1).minimumScaleFactor(0.85)
+                .cadre(dessous ? x : suite, dessous ? y + 25 : y + 4, dessous ? place : max(0, x + place - suite), 20, .leading)
         }
         .foregroundStyle(rendu.titre)
     }
