@@ -230,7 +230,7 @@ struct ExploreView: View {
         DispatchQueue.main.async { restored = true }
     }
 
-    private func set(_ change: () -> Void) { reduceMotion ? change() : withAnimation(.easeOut(duration: 0.2), change) }
+    private func set(_ change: () -> Void) { reduceMotion ? change() : withAnimation(Motion.change, change) }
 
     private func count(_ n: Int) -> String {
         let total = store.cafes.count, city = store.cafes.first?.cityName ?? "Liège"

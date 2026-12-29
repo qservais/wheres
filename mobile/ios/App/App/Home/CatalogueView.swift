@@ -169,10 +169,15 @@ struct CatalogueView: View {
         return Group {
             if size.isAccessibilitySize { PosterFit("\(shown.count) \(noun) sur \(store.cafes.count)", cap: 48, slams: false) } // une seule taille : à côté du chiffre, les mots resteraient petits
             else {
+                // Le compte change (un filtre, une lettre) : le nouveau chiffre monte derrière un bord net qui couvre l'ancien. Jamais deux géants entiers à la fois.
+                // Une frappe de plus l'interrompt et le rejoue de là. La première lettre change aussi la taille : alors rien ne glisse, tout est posé.
                 HStack(alignment: .bottom, spacing: T.s3) {
-                    PosterFit("\(shown.count)", cap: number, slams: false).layoutPriority(1)
+                    PosterFit("\(shown.count)", cap: number, slams: false)
+                        .id(shown.count).transition(still ? .identity : .inkRise).layoutPriority(1) // un seul bord : l'ancien se couvre pendant que le nouveau se découvre, comme le compte de la Carte
                     PosterFit("\(noun)\nsur \(store.cafes.count)", cap: words, slams: false)
                 }
+                .animation(nil, value: typed)
+                .animation(still ? nil : Motion.change, value: shown.count)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -226,9 +231,10 @@ struct CatalogueView: View {
         var f = filter; f.openNow = true
         let open = f.apply(to: store.cafes, now: now).count, saved = store.staleSince != nil
         return FilterChip(label: Opens.chip(open, saved: saved), on: filter.openNow) { set { filter.openNow.toggle() } }.accessibilityLabel(Opens.spoken(open, saved: saved))
+            .contentTransition(.numericText()) // un autre filtre change son compte : les chiffres roulent, la pastille ne clignote pas
     }
     private var filtersChip: some View {
-        FilterChip(label: filtersLabel, on: false, icon: "IconSliders") { AppRouter.shared.show(.filters) }.accessibilityLabel(filtersSpoken)
+        FilterChip(label: filtersLabel, on: false, icon: "IconSliders") { AppRouter.shared.show(.filters) }.accessibilityLabel(filtersSpoken).contentTransition(.numericText())
     }
 
     // MARK: Les cafés
@@ -268,7 +274,7 @@ struct CatalogueView: View {
         let rest = filter.openNow ? wide.apply(to: store.cafes, now: now) : [] // vide : l'heure n'y est pour rien
         let said: (title: String, text: String) = rest.isEmpty ? ("Aucun café ne correspond", filter.advice) : Feed.noneOpen(rest, now: now)
         return SceneState(tone: .praline, title: said.title, text: said.text, pose: .lookout, top: T.s5) {
-            Button(filter.clearing) { set { filter = ExploreFilter() } }.buttonStyle(ActStyle(main: true))
+            Button(filter.clearing) { Haptic.choice(); set { filter = ExploreFilter() } }.buttonStyle(ActStyle(main: true)) // un choix change, comme « Tout effacer » de la feuille
         }
     }
 }

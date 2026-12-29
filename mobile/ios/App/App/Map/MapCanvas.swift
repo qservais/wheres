@@ -68,6 +68,8 @@ struct MapCanvas: UIViewRepresentable {
         /// Vrai après le premier passage : revenir sur la Carte ne replante rien, seul un nouveau choix tombe.
         private var ready = false
         private var drops = false
+        /// « Toi » vient d'être trouvé pendant qu'on regarde la carte : son rond se pose, une fois. Déjà connu à l'ouverture, il est là.
+        private var lands = false, marked = false
         private var late: Task<Void, Never>?
         #if DEBUG
         private var frames: [Double] = [], last = 0.0
@@ -114,9 +116,11 @@ struct MapCanvas: UIViewRepresentable {
         }
 
         func mark(_ map: MLNMapView) {
+            defer { marked = true }
             guard let here = view.here else { if let me { map.removeAnnotation(me); self.me = nil; name(map) }; return } // plus de « Toi » : l'épingle reprend sa pointe
             if let me { if me.coordinate.latitude != here.latitude || me.coordinate.longitude != here.longitude { me.coordinate = here; name(map) }; return }
             let new = MLNPointAnnotation(); new.coordinate = here
+            lands = marked && !UIAccessibility.isReduceMotionEnabled
             me = new; map.addAnnotation(new)
         }
 
@@ -190,7 +194,7 @@ struct MapCanvas: UIViewRepresentable {
             }
         }
         func mapView(_ map: MLNMapView, viewFor annotation: MLNAnnotation) -> MLNAnnotationView? {
-            if annotation === me { return MeView(reuseIdentifier: "moi") }
+            if annotation === me { let view = MeView(reuseIdentifier: "moi"); view.lands = lands; lands = false; return view }
             return annotation === pin ? PinView(drops: drops) : nil
         }
         func mapView(_ map: MLNMapView, didAdd views: [MLNAnnotationView]) { name(map) }
@@ -215,6 +219,8 @@ private final class MeView: MLNAnnotationView {
     private let cobalt = UIColor(hex: DesignTokens.cobalt), miel = UIColor(hex: DesignTokens.miel)
     /// L'anneau du regroupement où tu es, et le trait qui le relie à « Toi ».
     private let halo = CAShapeLayer()
+    /// Vrai : le rond se pose à son entrée sur le plan, une fois (Guide.mark).
+    var lands = false
     override init(reuseIdentifier: String?) {
         super.init(reuseIdentifier: reuseIdentifier)
         frame = CGRect(x: 0, y: 0, width: 28, height: 28); isUserInteractionEnabled = false
@@ -225,6 +231,17 @@ private final class MeView: MLNAnnotationView {
         dots = [ring, dot]
         halo.strokeColor = miel.cgColor; halo.fillColor = nil; halo.lineWidth = 4; layer.addSublayer(halo)
         [ring, dot, name].forEach(addSubview)
+    }
+    /// Le rond touche le plan comme un scotch : d'une fois et demie sa taille à la sienne, le temps d'un toucher, sans rebond ni fondu. Sa place ne bouge pas, et la
+    /// taille finale reste celle que `show` a décidée (réduit dans l'anneau d'un regroupement).
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard lands, window != nil else { return }
+        lands = false
+        let land = CABasicAnimation(keyPath: "transform.scale")
+        land.fromValue = 1.5; land.duration = DesignTokens.tTouch
+        land.timingFunction = CAMediaTimingFunction(controlPoints: Float(Ease.contact.x1), Float(Ease.contact.y1), Float(Ease.contact.x2), Float(Ease.contact.y2))
+        dots.forEach { $0.layer.add(land, forKey: "pose") }
     }
     private(set) var ringed = false
     func show(_ mark: MeMark) {

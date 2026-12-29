@@ -66,11 +66,28 @@ struct HeartMark: View {
     }
 }
 
-/// Le signet « À visiter » : il se remplit de bas en haut, et se vide de même.
+/// Le signet « À visiter » : il se remplit de bas en haut, et se vide de même. Quand on le pose soi-même, il se glisse dans la page : il tombe de six
+/// points et s'arrête net (`press`), sans rebond ; le rebond reste au cœur. Jamais quand le site nous apprend qu'il y était.
 struct BookmarkMark: View {
     let kept: Bool?
     let ink: Color
-    var body: some View { FillingMark(on: kept == true, known: kept != nil, empty: "IconBookmark", full: "IconBookmarkFilled", ink: ink, inside: ink) }
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var lift: CGFloat = 0
+    var body: some View {
+        FillingMark(on: kept == true, known: kept != nil, empty: "IconBookmark", full: "IconBookmarkFilled", ink: ink, inside: ink)
+            .offset(y: lift)
+            .onChange(of: kept) { [kept] now in
+                guard kept == false, now == true, !still else { return }
+                lift = -6
+                DispatchQueue.main.async { withAnimation(Motion.press) { lift = 0 } }
+            }
+    }
+}
+
+extension AnyTransition {
+    /// Un nombre qui change (cœurs, rang d'une photo, cafés sous les yeux) : un seul bord net monte, le nouveau chiffre dessous, l'ancien dessus.
+    /// À la place du fondu flouté du système. L'appelant donne l'animation, et aucune avec « Réduire les animations ».
+    static var inkRise: AnyTransition { .asymmetric(insertion: .unveil(.bottom), removal: .unveil(.top)) }
 }
 
 private struct FillingMark: View {
@@ -124,15 +141,48 @@ struct PaperDrop: ViewModifier {
     }
 }
 
-/// Une vue qui vient d'être choisie se découvre du haut, bord net. `plays` faux : à l'ouverture de la fiche, elle est déjà là.
+/// Une vue qui vient d'être choisie se déroule sous son intercalaire, bord net. `plays` faux : à l'ouverture de la fiche, elle est déjà là.
+/// Le bord descend jusqu'au bas de l'écran, pas jusqu'au bas de la vue : sur des « Infos » de trois écrans, il sortait du cadre en deux images et
+/// la vue semblait posée d'un coup. Arrivé en bas de l'écran, la découpe s'en va : la suite est déjà là, dessous.
 struct Unrolled: ViewModifier {
     let plays: Bool
     @State private var p: Double
+    /// Du haut de la vue au bas de l'écran : la course du bord. Relue tant qu'il descend, la page reprenant sa position juste après le choix.
+    @State private var reach = UIScreen.main.bounds.height
+    /// Le bord descend encore : ensuite, plus rien ne se mesure pendant le défilement.
+    @State private var rolling: Bool
     @Environment(\.accessibilityReduceMotion) private var still
-    init(plays: Bool) { self.plays = plays; _p = State(initialValue: plays ? 0 : 1) }
+    init(plays: Bool) { self.plays = plays; _p = State(initialValue: plays ? 0 : 1); _rolling = State(initialValue: plays) }
     func body(content: Content) -> some View {
-        content.modifier(Unveil(p: still ? 1 : p, from: .top))
+        content.clipShape(Roll(p: still ? 1 : p, reach: reach))
+            .background {
+                if rolling, !still {
+                    GeometryReader { g in
+                        let top = g.frame(in: .global).minY
+                        Color.clear.onAppear { aim(top) }.onChange(of: top) { aim($0) }
+                    }
+                    .accessibilityHidden(true)
+                }
+            }
             .onAppear { if p < 1 { withAnimation(still ? nil : Motion.unveil) { p = 1 } } }
+            .task {
+                guard rolling else { return }
+                try? await Task.sleep(nanoseconds: 450_000_000) // la feuille est posée ; quittée avant, la vue n'existe plus
+                rolling = false
+            }
+    }
+    private func aim(_ top: CGFloat) {
+        let to = max(120, UIScreen.main.bounds.height - top)
+        if abs(to - reach) > 1 { reach = to }
+    }
+    private struct Roll: Shape {
+        var p: Double
+        let reach: CGFloat
+        var animatableData: Double { get { p } set { p = newValue } }
+        func path(in r: CGRect) -> Path {
+            guard p < 1 else { return Path(r.insetBy(dx: -r.width - 400, dy: -r.height - 400)) } // plus aucune découpe : un scotch qui dépasse reste entier
+            return Path(CGRect(x: r.minX - r.width, y: r.minY, width: r.width * 3, height: min(r.height, reach) * CGFloat(max(0, p))))
+        }
     }
 }
 

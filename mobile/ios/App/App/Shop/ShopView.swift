@@ -157,9 +157,11 @@ private struct Solde: View {
 private struct Pocket: View {
     let woffees: Int
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         Button { router.open(.woffees) } label: {
-            HStack(spacing: T.s1) { KitIcon(.bean, size: 18); Text("\(woffees)").font(.subheadline.bold().monospacedDigit()) }
+            // Il change sous les yeux (un échange, un gain) : ses chiffres roulent, comme ceux de la capsule du Passeport.
+            HStack(spacing: T.s1) { KitIcon(.bean, size: 18); Text("\(woffees)").font(.subheadline.bold().monospacedDigit()).contentTransition(still ? .identity : .numericText()).animation(still ? nil : Motion.change, value: woffees) }
                 .foregroundStyle(T.cobalt).padding(.leading, T.s3).padding(.trailing, T.s1).frame(minWidth: T.tap, minHeight: T.tap).contentShape(Rectangle())
         }
         .accessibilityLabel(Releve.said(woffees)).accessibilityHint("Ouvre ton portefeuille")

@@ -13,7 +13,7 @@ struct CafeDoor<Label: View>: View {
     @Environment(\.photoFlight) private var flight
 
     var body: some View {
-        door.buttonStyle(PressStyle())
+        door.buttonStyle(CardPress())
             .simultaneousGesture(TapGesture().onEnded { Perf.mark("tap \(cafe.slug)") })
             .accessibilityElement(children: .ignore).accessibilityLabel(phrase).accessibilityAddTraits(.isButton)
             .accessibilityInputLabels([cafe.shortName])
@@ -30,6 +30,20 @@ struct CafeDoor<Label: View>: View {
         let mark = PhotoMark.first(of: cafe.badges).map { $0 == .new ? "Nouveau dans le guide" : $0.label }
         let parts = [cafe.shortName, cafe.branch, cafe.quartier, cafe.twinStreet, mark, status.spoken]
         return parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+}
+
+/// Une coupure sous le doigt (M19) : la pièce se resserre à peine, bords nets, et sa photo descend sur son ombre (`photoPressed`). Rien ne s'estompe,
+/// rien ne vibre : on navigue. Relâchée ou reprise par le défilement, elle remonte d'où elle est. Animations réduites : l'opacité de `PressStyle`, sans déplacement.
+struct CardPress: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var still
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(Rectangle())
+            .environment(\.photoPressed, configuration.isPressed && !still)
+            .opacity(configuration.isPressed && still ? 0.8 : 1)
+            .scaleEffect(configuration.isPressed && !still ? 0.985 : 1)
+            .animation(Motion.touch, value: configuration.isPressed)
     }
 }
 

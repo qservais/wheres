@@ -42,7 +42,7 @@ struct MonthScreen: View {
                     if m.off {
                         StateMessage(title: "Manies coupées", text: "Tu les as désactivées sur cet appareil.") { Button("Ouvrir les réglages") { router.go("/fr/profil/parametres/#manies") }.buttonStyle(ActStyle()) }
                     } else {
-                        MonthSheet(recap: m).padding(.top, model.heard.late ? 56 : -bite).id(m.month)
+                        MonthSheet(recap: m).modifier(SheetLanding()).padding(.top, model.heard.late ? 56 : -bite).id(m.month) // un autre mois : une autre feuille se pose
                         if let text = m.shareText { Share(title: "Partager mon mois", text: text, apercu: "Mon mois en cafés", without: "\u{00A0}: ni café, ni quartier, ni horaire, ni ton nom").padding(.top, T.s4) }
                     }
                 }
@@ -132,7 +132,9 @@ private struct MonthSheet: View {
                 Digits.text(f.value, 96).font(.custom("BowlbyOne-Regular", fixedSize: 96)).lineLimit(1).minimumScaleFactor(0.4)
                     .padding(.top, -96 * Digits.above).padding(.bottom, -96 * Digits.below).padding(.leading, Digits.start(f.value, 96)).frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                Digits.text(f.value, 118).font(.custom("BowlbyOne-Regular", size: 118, relativeTo: .largeTitle)).lineLimit(1).minimumScaleFactor(0.4)
+                // Le nombre final tient sa place, invisible ; le compte s'écrit dessus, avec les mêmes réglages : rien ne bouge autour de lui.
+                Digits.text(f.value, 118).font(.custom("BowlbyOne-Regular", size: 118, relativeTo: .largeTitle)).lineLimit(1).minimumScaleFactor(0.4).hidden()
+                    .overlay(alignment: .leading) { MonthCount(value: f.value).frame(width: 186, alignment: .leading) } // la largeur de la ligne, pas celle du nombre final : « 10 » ne rapetisse pas dans la place de « 11 »
                     .padding(.top, -T.s5).padding(.bottom, -40).padding(.leading, Digits.start(f.value, 118)).frame(maxWidth: 186, alignment: .leading)
             }
             Text(f.unit).font(.title3.weight(.heavy))
@@ -148,6 +150,48 @@ private struct MonthSheet: View {
             if let note = l.note { Text(note).font(.subheadline).fixedSize(horizontal: false, vertical: true).padding(.top, 2) }
         }
         .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+    }
+}
+
+/// Le grand nombre du mois se compte une fois, quand il se voit, comme ceux de l'année. Il part d'un nombre qui a autant de chiffres que lui
+/// (de 0 pour 7, de 10 pour 12) : la ligne garde sa largeur, donc sa taille, du début à la fin. « Réduire les animations » : il est écrit.
+private struct MonthCount: View {
+    let value: String
+    @State private var p = 0.0
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        Counting(p: still ? 1 : p, from: Self.start(value), to: Int(value), text: value)
+            .onSight(0.5) { if $0, p == 0 { withAnimation(still ? nil : Ease.pose.over(0.45)) { p = 1 } } }
+    }
+    static func start(_ value: String) -> Int { value.count < 2 ? 0 : Int(pow(10, Double(value.count - 1))) }
+
+    private struct Counting: View, Animatable {
+        var p: Double
+        let from: Int, to: Int?, text: String
+        var animatableData: Double { get { p } set { p = newValue } }
+        var body: some View {
+            let shown = to.map { $0 > from ? String(from + Int((Double($0 - from) * p).rounded())) : text } ?? text
+            Digits.text(shown, 118).font(.custom("BowlbyOne-Regular", size: 118, relativeTo: .largeTitle)).lineLimit(1).minimumScaleFactor(0.4)
+        }
+    }
+}
+
+/// La feuille du mois se pose, une fois : elle arrive de 16 points plus haut, de travers, passe un rien de l'autre côté et reste (le ticket, M15).
+/// Rien ne se déplace autour d'elle, et elle se lit et se touche dès la première image. Revenue d'un autre écran, elle est déjà posée.
+/// « Réduire les animations » : elle est posée d'emblée.
+private struct SheetLanding: ViewModifier {
+    @State private var p = 0.0
+    @Environment(\.accessibilityReduceMotion) private var still
+    func body(content: Content) -> some View {
+        content.modifier(Laid(p: still ? 1 : p)).onAppear { if p == 0 { withAnimation(still ? nil : Motion.scene(0.55)) { p = 1 } } }
+    }
+    private struct Laid: ViewModifier, Animatable {
+        var p: Double
+        var animatableData: Double { get { p } set { p = newValue } }
+        private static let turn = Keys([(at: 0, value: -2.5, ease: .pose), (at: 0.6, value: 0.7, ease: .inOut), (at: 1, value: 0, ease: .pose)])
+        func body(content: Content) -> some View {
+            content.rotationEffect(.degrees(Self.turn(p)), anchor: .top).offset(y: -16 * (1 - Ease.pose(span(p, 0, 0.6))))
+        }
     }
 }
 

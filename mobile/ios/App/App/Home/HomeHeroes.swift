@@ -333,7 +333,7 @@ private struct LastVisit: View {
             }
             .frame(minHeight: T.tap).contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle())
+        .buttonStyle(CardPress())
         .accessibilityElement(children: .ignore).accessibilityLabel("\(when)\u{00A0}: \(place.shortName)").accessibilityAddTraits(.isButton)
     }
 }

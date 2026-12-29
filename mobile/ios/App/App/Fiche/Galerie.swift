@@ -147,7 +147,7 @@ struct Visionneuse: View {
             let top = lying ? 8 : g.safeAreaInsets.top + 69, foot = lying ? 8 : g.safeAreaInsets.bottom + (strip ? 198 : 64)
             pages(UIEdgeInsets(top: top, left: 0, bottom: foot, right: 0)).offset(y: pull)
                 .overlay(alignment: .top) { head }
-                .overlay(alignment: .bottom) { if !lying { feet(strip).opacity(near ? 0 : 1).animation(nil, value: near) } }
+                .overlay(alignment: .bottom) { if !lying { feet(strip).modifier(Aside(away: near, to: .bottom, still: still)) } }
         }
         .background(T.cobalt.ignoresSafeArea())
         .statusBarHidden()
@@ -172,10 +172,10 @@ struct Visionneuse: View {
         HStack(alignment: .top) {
             if many {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("\(now + 1)").font(.custom("BowlbyOne-Regular", fixedSize: 40)).contentTransition(.numericText())
+                    ZStack { Text("\(now + 1)").font(.custom("BowlbyOne-Regular", fixedSize: 40)).id(now).transition(.inkRise) } // le rang s'imprime : un bord net monte
                     Text("/ \(photos.count)").font(.custom("BowlbyOne-Regular", fixedSize: 20))
                 }
-                .foregroundStyle(T.crema).animation(still ? nil : Motion.change, value: page).opacity(near ? 0 : 1)
+                .foregroundStyle(T.crema).animation(still ? nil : Motion.change, value: page).modifier(Aside(away: near, to: .top, still: still))
                 .accessibilityElement(children: .ignore).accessibilityLabel("Photo \(now + 1) sur \(photos.count)")
             }
             Spacer()
@@ -193,6 +193,16 @@ struct Visionneuse: View {
             if strip { FilmStrip(photos: photos, key: key, page: $page) }
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, T.s4)
+    }
+}
+
+/// Ce qui entoure la photo (rang, auteur, pellicule) se range derrière le bord de l'écran quand on s'approche, et en ressort : un bord net, pas une
+/// disparition sèche. Rangé, il ne se touche plus et ne se lit plus. Avec « Réduire les animations » : là, ou pas là.
+private struct Aside: ViewModifier {
+    let away: Bool, to: Edge, still: Bool
+    func body(content: Content) -> some View {
+        content.modifier(Unveil(p: away ? 0 : 1, from: to)).animation(still ? nil : Motion.change, value: away)
+            .allowsHitTesting(!away).accessibilityHidden(away)
     }
 }
 

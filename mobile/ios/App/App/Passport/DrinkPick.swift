@@ -110,17 +110,20 @@ struct DrinkPick: View {
 }
 
 /// Une pastille sur le Cobalt : un filet Crème ; choisie, elle est pleine et cochée. Sa largeur suit le mot, jamais l'attente.
+/// Choisie, l'aplat Crème la remplit depuis la gauche, bord net, le temps d'un appui ; animations réduites : un changement bref, sans trajet (`unveil`).
 private struct DrinkChip: View {
     let label: String
     let on, busy: Bool
+    @Environment(\.accessibilityReduceMotion) private var still
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: T.tap / 2, style: .circular) }
     var body: some View {
         HStack(spacing: 6) {
-            if on { if busy { GrainTurn(side: 16) } else { KitIcon(.check, size: 16, relativeTo: .subheadline) } }
+            if on { Group { if busy { GrainTurn(side: 16) } else { KitIcon(.check, size: 16, relativeTo: .subheadline) } }.transition(.identity) } // posée : l'aplat la découvre, elle ne fond pas
             Text(label).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
         }
         .foregroundStyle(on ? T.cobalt : T.crema).padding(.horizontal, T.s4).padding(.vertical, T.s1).frame(minHeight: T.tap)
-        .background { if on { shape.fill(T.crema) } }
+        .background { if on { shape.fill(T.crema).transition(.unveil(.leading)) } }
         .overlay(shape.strokeBorder(T.crema, lineWidth: T.strokeBold)).contentShape(shape)
+        .animation(still ? nil : Motion.touch, value: on) // animations réduites : pleine d'emblée, sa largeur ne glisse pas
     }
 }

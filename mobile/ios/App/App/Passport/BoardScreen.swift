@@ -308,11 +308,36 @@ private struct EmptyBoard: View {
 }
 
 /// Un sticker collé, qui se soulève sous le doigt, ou sa place imprimée avec ce qui en est fait.
+/// Celui qui vient d'être gagné (`PlancheFresh`) se colle une fois sur son dessin pâle, quand sa place se voit : sans vibration, le gain a déjà eu
+/// la sienne. Il se touche pendant ce temps comme les autres. « Réduire les animations » : il est collé, à plat.
 private struct BoardPiece: View {
     let slot: Passport.Slot, side: CGFloat, pick: (Passport.Slot) -> Void
+    @State private var fresh: Bool
+    @State private var seen = false
+    @State private var stuck = false
+
+    init(slot: Passport.Slot, side: CGFloat, pick: @escaping (Passport.Slot) -> Void) {
+        self.slot = slot; self.side = side; self.pick = pick
+        _fresh = State(initialValue: slot.isHeld && PlancheFresh.has(slot.id))
+    }
+
     var body: some View {
-        Button { Haptic.choice(); pick(slot) } label: { BoardArt(slot: slot, side: side, counted: true) }
-            .buttonStyle(PeelStyle()).accessibilityLabel(slot.onBoard)
+        Button { Haptic.choice(); pick(slot) } label: {
+            if fresh, case .held(let s) = slot {
+                // 0,35 s : l'écran finit d'arriver, puis il tombe. Un secret n'a pas de dessin pâle à couvrir.
+                StickDown(id: s.id, art: s.art, side: side, play: seen, delay: 0.35, awaiting: !StickerPress.isPrivate(s.art), quiet: true) { PlancheFresh.clear(s.id); stuck = true }
+                    .contentShape(Rectangle()).onSight(0.6) { if $0 { seen = true } }
+            } else { BoardArt(slot: slot, side: side, counted: true) }
+        }
+        .buttonStyle(PeelStyle()).accessibilityLabel(slot.onBoard)
+        .task(id: stuck) { await rest() }
+    }
+    /// Une fois plaqué, il redevient un sticker comme les autres, qui se soulève sous le doigt. Seulement si son dessin est gardé : sinon
+    /// l'échange laisserait un blanc, et il reste tel qu'il s'est collé.
+    private func rest() async {
+        guard stuck, case .held(let s) = slot, StickerPress.known(s.art, side: StickerGauge(s.art, side).side) != nil else { return }
+        try? await Task.sleep(nanoseconds: UInt64((StickDown.length - StickDown.contact + 0.1) * 1_000_000_000))
+        if !Task.isCancelled { fresh = false }
     }
 }
 

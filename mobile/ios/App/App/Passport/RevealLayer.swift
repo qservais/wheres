@@ -25,7 +25,7 @@ struct RevealLayer: View {
             await model.art(first) // l'image d'abord, même derrière une feuille : il se colle dessiné, sans page blanche avant lui
             if active, now.isEmpty, !Task.isCancelled { show() }
         }
-        .onChange(of: model.life) { _ in if !now.isEmpty { now = []; model.revealing = false } } // un autre membre : rien de l'ancien ne reste
+        .onChange(of: model.life) { _ in PlancheFresh.reset(); if !now.isEmpty { now = []; model.revealing = false } } // un autre membre : rien de l'ancien ne reste
     }
 
     private struct Due: Equatable { let active, free: Bool, first: String? }

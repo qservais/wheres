@@ -69,12 +69,24 @@ struct Scissors: Shape {
     }
 }
 
+/// Sous le doigt (`CardPress`) : une photo coupée descend sur son ombre, comme le bouton principal sur sa semelle. Faux partout ailleurs.
+private struct PhotoPressedKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var photoPressed: Bool { get { self[PhotoPressedKey.self] } set { self[PhotoPressedKey.self] = newValue } }
+}
+
 private struct Framed: ViewModifier {
     let frame: PhotoFrame
+    @Environment(\.photoPressed) private var pressed
+    /// L'ombre fait 3 pt : appuyée, la photo en garde 1. Sa place ne change pas, rien autour ne bouge.
+    private static let sink: CGFloat = 2
     func body(content: Content) -> some View {
         switch frame {
         case .edge: content.clipShape(Rectangle())
-        case .cut(let n): content.clipShape(Scissors(cut: n)).background { Scissors(cut: n).fill(T.espresso.opacity(0.18)).offset(y: 3) } // l'ombre du site, à plat
+        case .cut(let n):
+            content.clipShape(Scissors(cut: n)).offset(y: pressed ? Self.sink : 0)
+                .background { Scissors(cut: n).fill(T.espresso.opacity(0.18)).offset(y: 3) } // l'ombre du site, à plat
+                .animation(Motion.touch, value: pressed)
         case .sign:
             content.clipShape(Rectangle()).padding(frame.margin).background(T.crema)
                 .overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: 3) }

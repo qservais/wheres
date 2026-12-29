@@ -360,13 +360,15 @@ private struct StampCorners: Shape {
     }
 }
 
-/// Le sticker revient de l'aplat Praline : grand, il rapetisse jusqu'à sa place contre le cachet. Animations réduites : il y est.
+/// Le sticker revient de l'aplat Praline : grand et de travers, il rapetisse jusqu'à sa place contre le cachet, se redresse, puis s'y appuie
+/// (×1,04, l'appui du collage, `StickDown`) : il touche le papier, il n'y glisse pas. Animations réduites : il y est.
 private struct StickerLands: ViewModifier, Animatable {
     var p: Double
     let still: Bool
     var animatableData: Double { get { p } set { p = newValue } }
     func body(content: Content) -> some View {
         let far = still ? 0 : CGFloat(1 - p)
-        content.scaleEffect(1 + 1.9 * far, anchor: .bottomLeading).offset(x: 20 * far, y: -60 * far)
+        let touch = still ? 0 : span(p, 0.86, 1), press = CGFloat(touch < 0.4 ? touch / 0.4 : (1 - touch) / 0.6)
+        content.scaleEffect((1 + 1.9 * far) * (1 + 0.04 * press), anchor: .bottomLeading).rotationEffect(.degrees(9 * Double(far)), anchor: .bottomLeading).offset(x: 20 * far, y: -60 * far)
     }
 }

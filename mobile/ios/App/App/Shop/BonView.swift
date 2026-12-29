@@ -8,6 +8,7 @@ struct BonView: View {
     let active: Bool
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.accessibilityReduceMotion) private var still
     @State private var asking = false
     @State private var note: String?
 
@@ -46,7 +47,7 @@ struct BonView: View {
                     .foregroundStyle(T.cobalt)
             }
             VStack(alignment: .leading, spacing: T.s5) {
-                if let note { Text(note).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
+                if let note { Text(note).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).id(note).transition(.asymmetric(insertion: .unveil(.top), removal: .identity)) } // la réponse se découvre, bord net
                 HStack(alignment: .top, spacing: T.s5) {
                     about(open, usable: usable, now: now).frame(maxWidth: .infinity, alignment: .leading)
                     if !big, let photo = router.store.cafe(bon.cafe.route)?.photo { // l'endroit où il sert, à reconnaître dans la rue
@@ -109,7 +110,7 @@ struct BonView: View {
         Task {
             guard let out = await model.use(id) else { return }
             if out == .guest { return router.learned(signedIn: false) }
-            note = out == .done ? "C’est noté. Ton bon est rangé dans «\u{00A0}Utilisés ou expirés\u{00A0}»." : out.saidOfUse
+            withAnimation(still ? nil : Motion.change) { note = out == .done ? "C’est noté. Ton bon est rangé dans «\u{00A0}Utilisés ou expirés\u{00A0}»." : out.saidOfUse }
             if let note { UIAccessibility.post(notification: .announcement, argument: note) }
         }
     }

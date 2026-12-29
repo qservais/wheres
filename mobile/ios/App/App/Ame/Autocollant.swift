@@ -351,6 +351,8 @@ struct StickDown: View {
     /// Montre son emplacement tant qu'il n'est pas là. Jamais pour un secret.
     var awaiting = false
     var label: String?
+    /// Vrai : il se colle sans vibrer. Plusieurs stickers qui se suivent de près, une scène passée d'un toucher, un gain déjà fêté ailleurs.
+    var quiet = false
     /// Au moment où il touche le papier, une seule fois.
     var onStuck: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var still
@@ -365,7 +367,8 @@ struct StickDown: View {
             if awaiting, !stuck { StickerSlot(art: art, id: id, side: side).transition(.identity) }
             if let cut, play || done {
                 StickMotion(time: done ? Self.length : time, cut: cut, side: gauge.side).id(done).transition(.identity) // passé en route : une autre vue, déjà posée
-                    .offset(gauge.offset).rotationEffect(.degrees(StickerGauge.tilt(id)))
+                    .offset(gauge.offset).frame(width: gauge.size.width, height: gauge.size.height)
+                    .rotationEffect(.degrees(StickerGauge.tilt(id))) // le pivot de `StickerView` : posé, il est au point près là où elle le dessine
             }
         }
         .frame(width: gauge.size.width, height: gauge.size.height)
@@ -391,7 +394,7 @@ struct StickDown: View {
             guard !Task.isCancelled else { return }
         } else { cut = made; time = Self.length }
         stuck = true
-        Haptic.action()
+        if !quiet { Haptic.action() }
         onStuck()
     }
 }

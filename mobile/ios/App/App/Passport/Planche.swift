@@ -118,6 +118,17 @@ struct PlancheAlbum: Equatable {
     }
 }
 
+/// Les stickers qui viennent de se coller sous les yeux du membre (StickerReveal). La planche les recolle une fois, chacun à la place de son dessin
+/// pâle, puis les oublie. En mémoire seulement, cinq minutes au plus : passé ce temps, ce n'est plus une nouvelle.
+@MainActor enum PlancheFresh {
+    private static var stuck: [String: Date] = [:]
+    static func note(_ id: String) { stuck[id] = Date() }
+    static func has(_ id: String) -> Bool { stuck[id].map { Date().timeIntervalSince($0) < 300 } ?? false }
+    static func clear(_ id: String) { stuck[id] = nil }
+    /// Un autre membre : rien de l'ancien ne se rejoue.
+    static func reset() { stuck = [:] }
+}
+
 extension Passport.Slot {
     var isHeld: Bool { if case .held = self { true } else { false } }
     /// Ce que VoiceOver en dit sur la planche.

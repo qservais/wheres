@@ -72,7 +72,7 @@ struct ExchangeSheet: View {
         VStack(alignment: .leading, spacing: T.s4) {
             if item.state != .owned { Ledger(lines: lines(item.price, balance, possible: why == nil)) }
             if case .offer(let o) = item { terms(o, now: now) }
-            if let said = problem ?? why { Text(said).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityFocused($spoken) }
+            if let said = problem ?? why { Text(said).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityFocused($spoken).id(said).transition(.asymmetric(insertion: .unveil(.top), removal: .identity)) }
         }
         .padding(.horizontal, T.s4).padding(.top, T.s4)
         Spacer(minLength: T.s4)
@@ -157,7 +157,7 @@ struct ExchangeSheet: View {
         Task {
             guard let r = await model.exchange(item) else { before = nil; return }
             if r.outcome == .guest { return signIn() } // la session a expiré : on se reconnecte, puis on confirme de nouveau
-            guard r.outcome == .done else { before = nil; problem = r.outcome.said; spoken = true; return }
+            guard r.outcome == .done else { before = nil; withAnimation(still ? nil : Motion.change) { problem = r.outcome.said }; spoken = true; return }
             withAnimation(still ? nil : Motion.change) { got = r.got }
             UIAccessibility.post(notification: .screenChanged, argument: nil)
         }
@@ -177,7 +177,7 @@ struct ExchangeSheet: View {
                     Text("Le sticker «\u{00A0}\(s.name)\u{00A0}» reste dans ta collection, même quand le bon a servi.").font(.subheadline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            if let left = router.woffees { Ledger(lines: [.init(label: "Solde restant", woffees: left, strong: true)]) }
+            if let left = router.woffees { Ledger(lines: [.init(label: "Solde restant", woffees: left, from: before, strong: true)]) } // il descend sous les yeux, de ce qu'on avait à ce qu'il reste
         }
         .padding(.horizontal, T.s4).padding(.top, T.s4)
         Spacer(minLength: T.s4)
@@ -268,7 +268,8 @@ private struct SheetHead<Content: View>: View {
 
 /// Le compte, en grands chiffres côte à côte : le prix, le solde, le reste. En très grand texte, une ligne chacun.
 private struct Ledger: View {
-    struct Line { let label: String; let woffees: Int; var strong = false }
+    /// `from` : le nombre d'avant. Il descend alors jusqu'à `woffees`, une fois, à l'arrivée.
+    struct Line { let label: String; let woffees: Int; var from: Int?; var strong = false }
     let lines: [Line]
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
@@ -282,13 +283,34 @@ private struct Ledger: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(line.label).font(.footnote.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0) // un intitulé sur deux lignes : les trois nombres restent alignés
-            Text(tight: line.woffees.formatted(.number.locale(Locale(identifier: "fr_BE"))), size: DesignTokens.fsPoster).font(.poster).lineLimit(1).minimumScaleFactor(0.5)
+            Tally(to: line.woffees, from: line.from)
         }
         .foregroundStyle(T.cobalt).padding(.horizontal, T.s2).padding(.top, T.s2)
         .frame(maxWidth: .infinity, maxHeight: big ? nil : .infinity, alignment: .topLeading)
         .background(line.strong ? T.miel : .clear)
         .overlay(alignment: .leading) { if !first, !big { T.cobalt.frame(width: T.stroke) } }
         .accessibilityElement(children: .ignore).accessibilityLabel("\(line.label), \(Releve.said(line.woffees))")
+    }
+}
+
+/// Un nombre du compte. Avec un nombre d'avant, il descend jusqu'au sien pendant que le ticket se pose, au temps du solde de la Boutique (`land`) :
+/// les deux disent la même chose, du même geste. Net, chiffre après chiffre ; sa ligne garde sa hauteur. « Réduire les animations » : il est là.
+private struct Tally: View {
+    let to: Int
+    var from: Int?
+    @State private var shown: Double?
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        Digits(n: still ? Double(to) : shown ?? Double(from ?? to))
+            .onAppear { guard !still, let from, from != to, shown == nil else { return }; shown = Double(from); withAnimation(Motion.land.delay(0.4)) { shown = Double(to) } }
+            .onChange(of: to) { now in withAnimation(still || (shown == nil && from == nil) ? nil : Motion.land) { shown = Double(now) } } // parti de `from`, même arrivé après coup
+    }
+    private struct Digits: View, Animatable {
+        var n: Double
+        var animatableData: Double { get { n } set { n = newValue } }
+        var body: some View {
+            Text(tight: Int(n.rounded()).formatted(.number.locale(Locale(identifier: "fr_BE"))), size: DesignTokens.fsPoster).font(.poster).lineLimit(1).minimumScaleFactor(0.5)
+        }
     }
 }
 

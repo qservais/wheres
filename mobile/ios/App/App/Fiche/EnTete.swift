@@ -237,8 +237,8 @@ struct LikeButton: View {
             HStack(spacing: 5) {
                 HeartMark(liked: member.liked, ink: ink)
                 if let likes = member.likes, likes > 0 {
-                    Text("\(likes)").font(.subheadline.bold().monospacedDigit()).foregroundStyle(ink)
-                        .contentTransition(.numericText()).animation(still ? nil : Motion.change, value: likes).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                    ZStack { Text("\(likes)").font(.subheadline.bold().monospacedDigit()).foregroundStyle(ink).id(likes).transition(.inkRise) } // l'encre monte, bord net
+                        .animation(still ? nil : Motion.change, value: likes).dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 }
             }
             .padding(.horizontal, 10).frame(minWidth: T.tap, minHeight: T.tap).contentShape(Rectangle())

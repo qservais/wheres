@@ -142,10 +142,12 @@ struct MapPanelTop {
 private struct PanelTitle: View {
     let number: Int?, title: String, detail: String?
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         let big = type.isAccessibilitySize ? nil : number.map(String.init)
         HStack(spacing: T.s3) {
-            if let big { PosterFit(big, cap: 64, lines: 1...1, slams: false).fixedSize() }
+            // La carte a bougé, le compte change : il se réimprime derrière un bord net qui monte, une fois par cadrage.
+            if let big { ZStack { PosterFit(big, cap: 64, lines: 1...1, slams: false).fixedSize().id(big).transition(.inkRise) }.animation(still ? nil : Motion.change, value: big) }
             VStack(alignment: .leading, spacing: 2) {
                 PosterText(text: big.map { String(title.dropFirst($0.count + 1)) } ?? title, font: .lead)
                 if let detail { Text(detail).font(.subheadline.weight(.semibold)) }

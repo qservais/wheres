@@ -32,7 +32,9 @@ struct DockBar: View {
     /// La pastille sous le doigt : son abscisse depuis le milieu de la barre. nil : personne ne la tient, ou iOS a repris le geste.
     @GestureState private var finger: CGFloat?
     @State private var press = false
-    /// Les arrivées au doigt sur chaque onglet, et les coups de tampon : leurs pictos se jouent alors, jamais au repli, au retour ni au lancement.
+    /// L'onglet, ou le grain, sous le doigt : son dessin s'enfonce avant même que le doigt se lève.
+    @State private var held: DockTouch?
+    /// Les touchers de chaque onglet, et les coups de tampon : leurs pictos se jouent alors, jamais au repli, au retour ni au lancement.
     @State private var arrivals: [AppTab: Int] = [:]
     @State private var stamps = 0
     /// Les dernières actions, le temps qu'elles redescendent.
@@ -65,9 +67,16 @@ struct DockBar: View {
         .onAppear { last = actions; dock.set(apart: type.isAccessibilitySize) }
         .onChange(of: type.isAccessibilitySize) { dock.set(apart: $0) } // très grand texte : la navigation a sa bande, elle ne se replie plus (DockRoom)
         .onChange(of: actions) { if !$0.isEmpty { last = $0 } }
+        .onChange(of: goal) { _ in held = nil } // la barre change sous le doigt : rien ne reste enfoncé
+        #if DEBUG
+        .onChange(of: tab) { if Self.piloted { arrivals[$0, default: 0] += 1 } } // le pilote change d'onglet sans doigt : le picto joue quand même, pour le filmer
+        #endif
         .onChange(of: DockLift.Need(tab: tab, extra: acting ? max(0, tall - DockMetrics.height) : 0)) { lift.tell($0) }
     }
     private var leaving: AnyTransition { still ? .opacity : .move(edge: .bottom) }
+    #if DEBUG
+    private static let piloted = UserDefaults.standard.string(forKey: "WCScript") != nil
+    #endif
 
     // MARK: La barre
 
@@ -78,12 +87,12 @@ struct DockBar: View {
     private func bar(_ m: DockMetrics) -> some View {
         var goal = goal
         if let finger { goal.s = still ? Double(m.nearest(to: finger)) : m.under(finger) }
-        let look = DockLook(m: m, tab: tab, arrivals: arrivals, stamps: stamps, waiting: router.waiting != nil, still: still, pale: still && press)
+        let look = DockLook(m: m, tab: tab, arrivals: arrivals, stamps: stamps, held: finger == nil ? held : nil, waiting: router.waiting != nil, still: still, pale: still && press)
         return ZStack(alignment: .bottom) {
             DockDrawing(look: look, actions: acting ? actions : last, live: acting, tall: tall, place: goal.s, p: goal.p, s: goal.s, a: goal.a, press: press && !still ? 1 : 0) { rows = $0 }
                 .animation(Motion.touch, value: press)
                 .animation(pace, value: goal)
-            DockHands(router: router, dock: dock, m: m, tab: tab, cafe: cafe, closed: goal.p == 1, acting: acting, pace: pace, finger: finger, hold: $finger, press: $press, arrivals: $arrivals, stamps: $stamps)
+            DockHands(router: router, dock: dock, m: m, tab: tab, cafe: cafe, closed: goal.p == 1, acting: acting, pace: pace, finger: finger, hold: $finger, press: $press, held: $held, arrivals: $arrivals, stamps: $stamps)
         }
         .frame(width: m.wide)
         .accessibilityElement(children: .contain).accessibilitySortPriority(-1) // d'une pièce, lue après l'écran comme une barre du système
@@ -143,6 +152,8 @@ extension AppTab {
 }
 
 private struct DockGoal: Equatable { var p, s, a: Double }
+/// Ce que le doigt tient, hors le tampon, qui a sa semelle (`press`).
+private enum DockTouch: Equatable { case tab(AppTab), grain }
 
 // MARK: Le dessin
 
@@ -151,6 +162,7 @@ private struct DockLook {
     let tab: AppTab
     let arrivals: [AppTab: Int]
     let stamps: Int
+    let held: DockTouch?
     let waiting, still, pale: Bool
 }
 
@@ -220,7 +232,8 @@ private struct DockDrawing: View, Animatable {
         ZStack {
             ForEach(AppTab.allCases, id: \.self) { t in
                 // Le jumeau Cobalt de l'onglet ouvert s'efface dès qu'elle part : il réapparaîtrait derrière la pastille.
-                DockMark(tab: t, m: look.m, ink: .paper, covered: f.fold.p > 0 && abs(f.slot - AppTab.slot(t)) < 0.5, drop: f.fold.drop)
+                // Il joue le même geste, au même instant, que son jumeau Crema : au bord de la pastille qui arrive, les deux moitiés du picto se raccordent.
+                DockMark(tab: t, m: look.m, ink: .paper, covered: f.fold.p > 0 && abs(f.slot - AppTab.slot(t)) < 0.5, drop: f.fold.drop, count: look.arrivals[t] ?? 0, pressed: look.held == .tab(t))
                     .offset(x: look.m.x(slot: AppTab.slot(t)))
             }
         }
@@ -239,12 +252,13 @@ private struct DockDrawing: View, Animatable {
                 Capsule().fill(T.cobalt).frame(width: pose.pill.width, height: pose.pill.height).offset(x: pose.pillX, y: pose.pillY)
                 ZStack {
                     ForEach(AppTab.allCases, id: \.self) { t in
-                        DockMark(tab: t, m: m, ink: .pill, count: look.arrivals[t] ?? 0).offset(x: m.x(slot: AppTab.slot(t)))
+                        DockMark(tab: t, m: m, ink: .pill, count: look.arrivals[t] ?? 0, pressed: look.held == .tab(t)).offset(x: m.x(slot: AppTab.slot(t)))
                     }
                 }
                 .offset(y: -54 * CGFloat(f.fold.out))
                 // Il roule sans glisser : un tour de grain pour chaque tour de chemin.
                 Image(decorative: "NavBean").renderingMode(.template).resizable().frame(width: 26, height: 26)
+                    .modifier(DockSink(on: look.held == .grain)) // le grain sous le doigt, avant de se rouvrir
                     .rotationEffect(.radians(pose.roll)).offset(x: pose.pillX, y: pose.pillY + 50 * CGFloat(1 - f.fold.into))
                     .opacity(f.fold.into > 0 ? 1 : 0)
             }
@@ -257,6 +271,9 @@ private struct DockDrawing: View, Animatable {
         .modifier(DockWindow(frame: f))
     }
 
+    /// L'un se découvre par le bas pendant que l'autre se couvre vers le haut : un seul bord, qui monte. « Réduire les animations » : `unveil` fond.
+    private static let swap = AnyTransition.asymmetric(insertion: .unveil(.bottom), removal: .unveil(.top))
+
     /// Un disque Miel, plus haut que la barre : ni la forme, ni la couleur, ni la place d'un onglet. Il rentre dans le grain quand elle se referme.
     private func disc(_ f: DockFrame) -> some View {
         let side = look.m.stamp * f.pose.stamp
@@ -264,7 +281,8 @@ private struct DockDrawing: View, Animatable {
             Circle().fill(T.cobalt).frame(width: side, height: side).offset(y: f.pose.sole)
             Circle().fill(T.miel).overlay { Circle().strokeBorder(T.cobalt, lineWidth: T.stroke) }.frame(width: side, height: side)
             ZStack {
-                if look.waiting { GrainTurn(side: 26).dynamicTypeSize(.large) } else { NavPicto(.stamp, count: look.stamps, size: 28) }
+                // L'attente prend la place de l'outil derrière un bord net qui monte, et la rend de même : jamais un fondu.
+                if look.waiting { GrainTurn(side: 26).dynamicTypeSize(.large).frame(width: 28, height: 28).transition(Self.swap) } else { NavPicto(.stamp, count: look.stamps, size: 28).transition(Self.swap) }
             }
             .foregroundStyle(T.cobalt).scaleEffect(f.pose.stamp)
         }
@@ -347,6 +365,8 @@ private struct DockMark: View {
     var covered = false
     var drop = 0.0
     var count = 0
+    /// Sous le doigt.
+    var pressed = false
     /// 13 points pour les quatre, sans qu'aucun ne rétrécisse : c'est la place du mot qui s'adapte. Écran de 320 : l'affichage agrandi grossit déjà tout.
     private var font: Font { (m.narrow ? Font.caption2 : Font.footnote).bold().width(.condensed) }
     /// Le mot est-il de cette encre ? A : dans la pastille comme sur le papier. B : sur le papier seulement, pour les quatre. C : nulle part.
@@ -361,8 +381,17 @@ private struct DockMark: View {
                     .frame(width: max(0, m.wordRoom)).offset(y: m.wordY + (39 - m.wordY) * down)
             }
         }
+        .modifier(DockSink(on: pressed))
         .frame(width: m.cell, height: DockMetrics.height)
         .dynamicTypeSize(...m.wordCap) // comme une barre d'onglets du système : au-delà, la loupe de contenu (appui long)
+    }
+}
+/// Ce que le doigt tient s'enfonce d'un cran, sur place, et revient au lâcher (`touch`). « Réduire les animations » : il pâlit, sans bouger.
+private struct DockSink: ViewModifier {
+    let on: Bool
+    @Environment(\.accessibilityReduceMotion) private var still
+    func body(content: Content) -> some View {
+        content.scaleEffect(on && !still ? 0.92 : 1).opacity(on && still ? 0.8 : 1).animation(Motion.touch, value: on)
     }
 }
 /// Où se posent le picto et le mot, dessin par dessin. Ordonnées depuis le milieu de la capsule.
@@ -412,6 +441,7 @@ private struct DockHands: View {
     /// Celui de DockBar : la pastille le lit là-bas.
     let hold: GestureState<CGFloat?>
     @Binding var press: Bool
+    @Binding var held: DockTouch?
     @Binding var arrivals: [AppTab: Int]
     @Binding var stamps: Int
 
@@ -429,7 +459,7 @@ private struct DockHands: View {
             Color.clear.contentShape(Capsule()).onTapGesture {}.accessibilityHidden(true) // entre deux onglets, le doigt ne traverse pas la barre
             ForEach(AppTab.allCases, id: \.self) { t in
                 Button { touched(t) } label: { Color.clear.frame(width: m.cell, height: DockMetrics.height).contentShape(Rectangle()) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TouchProbe(what: .tab(t), held: $held))
                     .accessibilityLabel(t.title)
                     .accessibilityAddTraits(t == tab ? .isSelected : [])
                     .accessibilityShowsLargeContentViewer { Label { Text(t.title) } icon: { Image(t.plate) } }
@@ -442,7 +472,7 @@ private struct DockHands: View {
         .onChange(of: finger.map { m.nearest(to: $0) }) { [finger] now in if finger != nil, now != nil { Haptic.choice() } } // un cran à chaque place franchie
     }
     private func touched(_ t: AppTab) {
-        if t != tab { arrivals[t, default: 0] += 1 }
+        arrivals[t, default: 0] += 1 // le sien retouché répond aussi : il remonte ou dépile, et son picto le dit
         router.choose(t) // l'écran change tout de suite ; seule la pastille voyage
     }
     /// La pastille suit le doigt, l'écran attend le lâcher. Lâchée sur le tampon, sur l'onglet ouvert ou loin au-dessus de la barre, rien ne change.
@@ -471,7 +501,7 @@ private struct DockHands: View {
 
     private var grain: some View {
         Button { Haptic.choice(); dock.open() } label: { Color.clear.frame(width: DockMetrics.grain, height: DockMetrics.grain).contentShape(Circle()) }
-            .buttonStyle(.plain)
+            .buttonStyle(TouchProbe(what: .grain, held: $held))
             .accessibilityLabel("\(tab.title). Afficher la navigation")
             .offset(y: (DockMetrics.height - DockMetrics.grain) / 2)
     }
@@ -490,6 +520,15 @@ private struct StampGate: ViewModifier, Animatable {
 private struct PressProbe: ButtonStyle {
     @Binding var on: Bool
     func makeBody(configuration: Configuration) -> some View { configuration.label.onChange(of: configuration.isPressed) { on = $0 } }
+}
+
+/// Dit au dessin ce que le doigt tient. Un geste qui devient un glissé le lâche : la pastille prend le relais.
+private struct TouchProbe: ButtonStyle {
+    let what: DockTouch
+    @Binding var held: DockTouch?
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.onChange(of: configuration.isPressed) { down in if down { held = what } else if held == what { held = nil } }
+    }
 }
 
 /// VoiceOver annonce « onglet, 1 sur 4 » : le tampon, hors de ce groupe, reste un bouton.

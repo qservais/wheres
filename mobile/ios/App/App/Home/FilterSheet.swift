@@ -9,6 +9,7 @@ struct FilterSheet: View {
     @ObservedObject private var stickers = QuartierArts.shared
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
         let count = filter.apply(to: store.cafes, now: Clock.now()).count, unsure = VisitsNeeded.stops(filter, store) // sans les visites, zéro ne veut pas dire aucun
@@ -27,7 +28,11 @@ struct FilterSheet: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button(unsure ? "Voir les cafés" : count == 0 ? "Aucun café" : count == 1 ? "Voir le café" : "Voir les \(count) cafés") { dismiss() }
+            // Chaque critère coché refait le compte : ses chiffres roulent dans le bouton, qui garde sa place et sa couleur.
+            Button { dismiss() } label: {
+                Text(unsure ? "Voir les cafés" : count == 0 ? "Aucun café" : count == 1 ? "Voir le café" : "Voir les \(count) cafés")
+                    .contentTransition(.numericText()).animation(still ? nil : Motion.change, value: count)
+            }
                 .buttonStyle(ActStyle(main: true, on: .cobalt)).disabled(unsure || count == 0)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility2) // au-delà, le bouton prendrait la place des filtres
                 .padding(.horizontal, T.s4).padding(.top, T.s3).padding(.bottom, T.s2).background(T.cobalt.ignoresSafeArea())
@@ -61,9 +66,11 @@ struct FilterSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             if !filter.isEmpty {
                 Button { Haptic.choice(); filter = ExploreFilter() } label: { Text("Tout effacer").font(.subheadline.bold()).underline().frame(minHeight: T.tap).contentShape(Rectangle()) }.buttonStyle(PressStyle())
+                    .transition(still ? .identity : .unveil(.trailing)) // il vient avec le premier critère et repart avec le dernier, d'un bord net
             }
         }
         .foregroundStyle(T.crema).padding(.horizontal, T.s4).padding(.top, T.s6).frame(minHeight: 80)
+        .animation(still ? nil : Motion.change, value: filter.isEmpty)
     }
 
     // MARK: Les lignes
@@ -123,7 +130,10 @@ struct FilterSheet: View {
                     Text(name).font(.footnote.weight(on ? .bold : .semibold)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 }
                 .foregroundStyle(T.crema)
-                if let count { Text("\(count)").font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(T.crema).padding(.top, -T.s1) } // le même compte que les lignes
+                if let count { // le même compte que les lignes, qui roule comme le leur
+                    Text("\(count)").font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(T.crema).padding(.top, -T.s1)
+                        .contentTransition(.numericText()).animation(still ? nil : Motion.change, value: count)
+                }
             }
             .frame(width: 112).contentShape(Rectangle())
         }
@@ -150,7 +160,7 @@ private struct CheckLine: View {
                 if size.isAccessibilitySize { // aucun mot coupé : le compte passe dessous, le nom a toute la ligne
                     VStack(alignment: .leading, spacing: T.s1) {
                         PosterFit(label, tone: .cobalt, slams: false)
-                        if let count { Text(HomeEdition.cafes(count)).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true) }
+                        if let count { Text(HomeEdition.cafes(count)).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true).modifier(Recount(count: count)) }
                     }
                     .padding(.vertical, T.s2).frame(maxWidth: .infinity, alignment: .leading)
                 } else { line }
@@ -165,7 +175,13 @@ private struct CheckLine: View {
     @ViewBuilder private var line: some View {
         Text(label.poster).font(.custom("BowlbyOne-Regular", size: 20, relativeTo: .title3)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-        if let count { Text("\(count)").font(.body.weight(.semibold).monospacedDigit()) }
+        if let count { Text("\(count)").font(.body.weight(.semibold).monospacedDigit()).modifier(Recount(count: count)) }
+    }
+    /// Un critère coché ailleurs change ce que celui-ci donnerait : ses chiffres roulent, au lieu de sauter. Animations réduites : le nouveau compte, posé.
+    private struct Recount: ViewModifier {
+        let count: Int
+        @Environment(\.accessibilityReduceMotion) private var still
+        func body(content: Content) -> some View { content.contentTransition(.numericText()).animation(still ? nil : Motion.change, value: count) }
     }
     private var box: some View {
         Rectangle().fill(on ? T.miel : .clear).overlay { Rectangle().strokeBorder(on ? T.miel : T.crema, lineWidth: T.stroke) }

@@ -43,7 +43,7 @@ struct StickerReveal: View {
         }
         .background { ground.ignoresSafeArea() }
         .preference(key: RevealUp.self, value: true)
-        .contentShape(Rectangle()).simultaneousGesture(TapGesture().onEnded { if !landed { rushed = true } })
+        .contentShape(Rectangle()).simultaneousGesture(TapGesture().onEnded { if !landed, !rushed { rushed = true; Haptic.action() } }) // une vibration pour ce toucher : ceux qu'il pose se taisent
         .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { if landed { onContinue() } else { rushed = true } }
         .onAppear { UIAccessibility.post(notification: .screenChanged, argument: nil) }
@@ -57,7 +57,7 @@ struct StickerReveal: View {
 
     private func single(_ s: Passport.Sticker, _ room: CGSize) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            down(s, big ? 180 : huge(s, room), delay: 0).frame(maxWidth: .infinity).padding(.horizontal, -T.s2).padding(.bottom, T.s4)
+            down(s, big ? 180 : huge(s, room), 0, delay: 0).frame(maxWidth: .infinity).padding(.horizontal, -T.s2).padding(.bottom, T.s4)
             VStack(alignment: .leading, spacing: T.s2) {
                 hand("Collé\u{00A0}!").accessibilityHidden(true)
                 if secret { Text("Tu as découvert un sticker secret\u{00A0}!").font(.body.bold()).foregroundStyle(T.miel).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true) }
@@ -119,7 +119,7 @@ struct StickerReveal: View {
         let spots = stickers.count == 2 ? two : three
         return ZStack {
             ForEach(Array(zip(stickers, spots).enumerated()), id: \.element.0.id) { n, one in
-                down(one.0, one.1.side * k, delay: Double(n) * StickDown.gap).position(x: wide * one.1.x, y: tall * one.1.y)
+                down(one.0, one.1.side * k, n, delay: Double(n) * StickDown.gap).position(x: wide * one.1.x, y: tall * one.1.y)
             }
         }
         .frame(width: wide, height: tall).padding(.horizontal, -6)
@@ -127,7 +127,7 @@ struct StickerReveal: View {
     private var sheet: some View {
         StickerSheetLayout(rowGap: T.s3, gap: T.s1) {
             ForEach(Array(stickers.enumerated()), id: \.element.id) { n, s in
-                down(s, StickerSheetLayout.side(s.id, base: 128), delay: pace(n)).sheetSeed(s.id)
+                down(s, StickerSheetLayout.side(s.id, base: 128), n, delay: pace(n)).sheetSeed(s.id)
             }
         }
         .padding(.horizontal, -T.s2)
@@ -136,7 +136,7 @@ struct StickerReveal: View {
     private var column: some View {
         VStack(alignment: .leading, spacing: T.s5) {
             ForEach(Array(stickers.enumerated()), id: \.element.id) { n, s in
-                VStack(alignment: .leading, spacing: T.s1) { down(s, 180, delay: pace(n)); Text(s.name).font(.body.bold()).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true) }
+                VStack(alignment: .leading, spacing: T.s1) { down(s, 180, n, delay: pace(n)); Text(s.name).font(.body.bold()).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true) }
             }
         }
     }
@@ -145,8 +145,15 @@ struct StickerReveal: View {
 
     // MARK: Les pièces
 
-    private func down(_ s: Passport.Sticker, _ side: CGFloat, delay: Double) -> some View {
-        StickDown(id: s.id, art: s.art, side: side, delay: delay, done: rushed, label: "Sticker \(s.name)") {
+    /// L'aplat monte d'abord (`Motion.flat`, 0,31 s) : parti avec lui, le sticker tombait derrière son bord, et l'on ne voyait que le coin se lever.
+    private static let lead = 0.26
+    /// Une vibration au contact, jamais une rafale : les trois premiers d'une petite file, espacés de 0,24 s. Une grande feuille, une scène
+    /// sans mouvement (tous posés ensemble) ou passée d'un toucher : le premier seul, ou le toucher lui-même.
+    private func rings(_ n: Int) -> Bool { !rushed && (n == 0 || !still && n < 3 && stickers.count < 4) }
+
+    private func down(_ s: Passport.Sticker, _ side: CGFloat, _ n: Int, delay: Double) -> some View {
+        StickDown(id: s.id, art: s.art, side: side, delay: Self.lead + delay, done: rushed, label: "Sticker \(s.name)", quiet: !rings(n)) {
+            PlancheFresh.note(s.id) // sur la planche, il se collera une fois à la place de son dessin pâle
             onStuck(s)
             if s.art != nil, StickerPress.known(s.art, side: StickerGauge(s.art, side).side) != nil { drawn.insert(s.id) }
             withAnimation(still ? Motion.touch : Motion.unveil) { _ = stuck.insert(s.id) }
