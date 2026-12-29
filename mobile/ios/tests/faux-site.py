@@ -248,6 +248,8 @@ class Site(BaseHTTPRequestHandler):
             return self.reply(503, {}) if scenario() in ("panne", "indispo") else self.reply(401, {}) if scenario() == "invite" else self.reply(200, [{"providerId": "apple", "accountId": "000000.essai"}] if scenario() == "apple" else [])
         mine = reel and reel.get(url.path, url.query, scenario())
         if mine:
+            if url.path == "/api/me/journal/" and scenario() in ("copains", "copainsneuf") and "cafeId=" in url.query and "apres=" not in url.query and mine[1].get("signedIn"):
+                mine = (mine[0], {**mine[1], "friendsHere": "lea et 2 amis ont un tampon ici."}, *mine[2:])  # les vrais cafés aussi
             return self.reply(*mine)
         mine = faux_club.get(url.path, url.query, scenario(), {"friends": friends, "incoming": incoming, "outgoing": outgoing}) or faux_ecrire.get(url.path, url.query, scenario()) or faux_passeport.get(url.path, url.query, scenario())
         if mine:
