@@ -177,7 +177,7 @@ struct TicketCard<Main: View, Stub: View>: View {
     }
 }
 
-/// Le bouton d'un ticket : 44 pt. `main` : Miel, filet et semelle, un seul par vue ; `paper` : le même geste ailleurs ; `cobalt` : sur un coupon Miel.
+/// Le bouton d'un ticket : 44 pt. `main` : Miel, filet et semelle, un seul par vue ; `paper` : le même geste quand plusieurs tickets le portent ; `cobalt` : sur un coupon Miel.
 struct TicketAct: ButtonStyle {
     enum Look { case main, paper, cobalt }
     var look = Look.main
@@ -212,8 +212,6 @@ struct SmallTicket: View {
     let title: String, detail: String
     /// nil : plusieurs bons ici, on choisit d'abord.
     let bon: String?
-    /// L'action principale de l'écran.
-    var main = false
     /// Posé de travers, en degrés. En très grand texte, il est droit.
     var tilt = 0.0
     let open: () -> Void
@@ -222,7 +220,7 @@ struct SmallTicket: View {
         ticket.foregroundStyle(T.cobalt).rotationEffect(.degrees(size.isAccessibilitySize ? 0 : tilt))
     }
     @ViewBuilder private var ticket: some View {
-        if let bon { TicketCard(side: .trailing, notch: 9) { words } stub: { PresentButton(bon: bon, title: title, main: main) } }
+        if let bon { TicketCard(side: .trailing, notch: 9) { words } stub: { PresentButton(bon: bon, title: title) } }
         else { words.padding(T.s4).ticketPaper() }
     }
     private var words: some View {
@@ -243,13 +241,16 @@ struct SmallTicket: View {
     }
 }
 
-/// « Présenter » : l'écran du comptoir, par-dessus tout.
+/// « Présenter » : l'écran du comptoir, par-dessus tout. Le même bouton sur chaque bon d'une vue : aucun n'est plus disponible qu'un autre, et ce qui
+/// presse se dit par l'échéance (`Shop.pressing`). Seul dans sa vue, il est l'action Miel ; à plusieurs, tous prennent le papier (une seule action
+/// Miel par vue).
 struct PresentButton: View {
     let bon: String, title: String
-    var main = false
+    /// Plusieurs bons à présenter dans la même vue.
+    var several = false
     @EnvironmentObject private var router: AppRouter
     var body: some View {
-        Button("Présenter") { Haptic.action(); router.shop.counter = .init(id: bon) }.buttonStyle(TicketAct(look: main ? .main : .paper)).fixedSize()
+        Button("Présenter") { Haptic.action(); router.shop.counter = .init(id: bon) }.buttonStyle(TicketAct(look: several ? .paper : .main)).fixedSize()
             .accessibilityLabel("Présenter, \(title)").accessibilityHint("Affiche le code en grand, pour le comptoir")
     }
 }

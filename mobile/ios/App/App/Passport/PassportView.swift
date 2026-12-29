@@ -83,7 +83,12 @@ struct GuestPassport: View {
             // Très grand texte : l'action passe avant la phrase, qui la poussait hors de l'écran.
             Group {
                 if size.isAccessibilitySize { create; pitch } else { pitch; create }
-                Text("Gratuit, sans mot de passe à retenir. Déjà membre\u{00A0}? C’est le même bouton.").font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
+                // Sous le bouton, ce qu'il fait pour chacun : un membre s'y connecte, un nouveau y crée le sien.
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Connexion ou création").font(.footnote.bold()).foregroundStyle(T.cobalt)
+                    Text("Gratuit, sans mot de passe à retenir.").font(.footnote).foregroundStyle(T.muted)
+                }
+                .fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
             }
             .padding(.horizontal, inset)
         }
@@ -92,7 +97,7 @@ struct GuestPassport: View {
     }
 
     private var pitch: some View { Text("Un tampon par café visité, des stickers à collectionner quartier par quartier.").font(.body).fixedSize(horizontal: false, vertical: true) }
-    private var create: some View { Button("Créer mon passeport") { router.passportSignIn() }.buttonStyle(ActStyle(main: true)) }
+    private var create: some View { Button("Ouvrir mon passeport") { router.passportSignIn() }.buttonStyle(ActStyle(main: true)).accessibilityHint("Connexion ou création d’un compte") }
 
     private var book: some View {
         VStack(alignment: .leading, spacing: T.s4) {

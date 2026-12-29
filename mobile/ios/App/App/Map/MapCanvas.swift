@@ -114,21 +114,24 @@ struct MapCanvas: UIViewRepresentable {
         }
 
         func mark(_ map: MLNMapView) {
-            guard let here = view.here else { if let me { map.removeAnnotation(me); self.me = nil }; return }
+            guard let here = view.here else { if let me { map.removeAnnotation(me); self.me = nil; name(map) }; return } // plus de « Toi » : l'épingle reprend sa pointe
             if let me { if me.coordinate.latitude != here.latitude || me.coordinate.longitude != here.longitude { me.coordinate = here; name(map) }; return }
             let new = MLNPointAnnotation(); new.coordinate = here
             me = new; map.addAnnotation(new)
         }
 
-        /// « Toi » ne couvre jamais le nombre d'un regroupement, ni l'épingle du café choisi (MeMark).
+        /// « Toi » ne couvre jamais le nombre d'un regroupement, ni l'épingle du café choisi (MeMark). Et quand la pointe de l'épingle tombe
+        /// sur ton rond, c'est son dessin qui s'écarte, relié à sa vraie place (PinLean).
         private func name(_ map: MLNMapView) {
-            guard let me, let view = map.view(for: me) as? MeView else { return }
-            let at = map.convert(me.coordinate, toPointTo: map)
+            let spot = me.map { map.convert($0.coordinate, toPointTo: map) }
+            let tip = spot.flatMap { at in pin.map { map.convert($0.coordinate, toPointTo: map) }.map { CGPoint(x: $0.x - at.x, y: $0.y - at.y) } }
+            let lean = PinLean(tip: tip)
+            if let pin, let drawn = map.view(for: pin) as? PinView { drawn.lean(lean?.shift ?? .zero) }
+            guard let me, let at = spot, let view = map.view(for: me) as? MeView else { return }
             let groups = map.visibleFeatures(in: CGRect(origin: at, size: .zero).insetBy(dx: -70, dy: -80), styleLayerIdentifiers: ["clusters"]).map {
                 let p = map.convert($0.coordinate, toPointTo: map); return CGPoint(x: p.x - at.x, y: p.y - at.y)
             }
-            let tip = pin.map { map.convert($0.coordinate, toPointTo: map) }.map { CGPoint(x: $0.x - at.x, y: $0.y - at.y) }
-            view.show(MeMark(groups: groups, chosen: tip))
+            view.show(MeMark(groups: groups, chosen: lean?.drawn ?? tip))
         }
 
         // MARK: Toucher
@@ -241,7 +244,8 @@ private final class MeView: MLNAnnotationView {
     @available(*, unavailable) required init?(coder: NSCoder) { nil }
 }
 
-/// L'épingle du café choisi : elle tombe sur sa coordonnée, sèche, et six rayons Tomate s'ouvrent derrière elle, une fois. Ensuite elle ne bouge plus.
+/// L'épingle du café choisi : elle tombe sur sa coordonnée, sèche, et six rayons Tomate s'ouvrent derrière elle, une fois. Ensuite elle ne bouge plus,
+/// sauf pour dégager le rond « Toi » : le dessin glisse alors de côté, et un filet d'encre le tient à sa vraie place (`lean`).
 private final class PinView: MLNAnnotationView {
     /// Du milieu du corps d'une petite épingle à sa pointe.
     static let heart: CGFloat = 23
@@ -249,7 +253,12 @@ private final class PinView: MLNAnnotationView {
     /// Du milieu des rayons, qui est celui du corps, à la pointe.
     private static let reach: CGFloat = 44
     private let rays = UIImageView(image: AmeArt.spark.uiImage), body = UIImageView(image: AmeArt.pinSelected.uiImage)
+    /// Les rayons et le corps : ce qui s'écarte de « Toi ». Le filet et son pied, eux, restent sur la coordonnée.
+    private let art = UIView(), thread = CAShapeLayer(), foot = CAShapeLayer()
+    private var leans = CGVector.zero
     private var waits: Bool
+    /// La chute est en cours jusque-là : s'écarter en même temps brouillerait le geste.
+    private var busy = 0.0
 
     init(drops: Bool) {
         waits = drops
@@ -257,14 +266,45 @@ private final class PinView: MLNAnnotationView {
         frame = CGRect(x: 0, y: 0, width: Self.side, height: Self.side)
         centerOffset = CGVector(dx: 0, dy: -Self.reach); isUserInteractionEnabled = false; isEnabled = false
         layer.zPosition = 1 // devant « Toi » : sa pointe reste entière sur le rond
+        let ink = UIColor(hex: DesignTokens.espresso).cgColor, at = Self.anchor
+        thread.strokeColor = ink; thread.fillColor = nil; thread.lineWidth = 2.5; thread.lineCap = .round
+        foot.fillColor = ink; foot.path = UIBezierPath(ovalIn: CGRect(x: at.x - 3.5, y: at.y - 3.5, width: 7, height: 7)).cgPath; foot.isHidden = true
+        [thread, foot].forEach(layer.addSublayer)
+        art.frame = bounds; art.isUserInteractionEnabled = false
         rays.frame = bounds
         body.frame = CGRect(x: (Self.side - Self.pin.width) / 2, y: Self.side / 2 + Self.reach - Self.pin.height, width: Self.pin.width, height: Self.pin.height)
-        [rays, body].forEach(addSubview)
+        [rays, body].forEach(art.addSubview)
+        addSubview(art)
+    }
+    /// La pointe, là où la carte pose la coordonnée.
+    private static var anchor: CGPoint { CGPoint(x: side / 2, y: side / 2 + reach) }
+
+    /// Le dessin se pose à `shift` de sa coordonnée ; zéro : il y revient. Le pied marque la vraie place, le filet y mène.
+    /// Le glissement est court et sec, le filet se tire avec lui ; sans mouvement (Réduire les animations, chute en cours), tout est posé d'un coup.
+    func lean(_ shift: CGVector) {
+        guard shift != leans else { return }
+        leans = shift
+        let at = Self.anchor, away = shift != .zero, line = UIBezierPath()
+        if away { line.move(to: at); line.addLine(to: CGPoint(x: at.x + shift.dx, y: at.y + shift.dy)) }
+        let moves = window != nil && !UIAccessibility.isReduceMotionEnabled && CACurrentMediaTime() > busy
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        thread.path = line.cgPath; foot.isHidden = !away
+        CATransaction.commit()
+        let place = { self.art.transform = CGAffineTransform(translationX: shift.dx, y: shift.dy) }
+        guard moves else { return place() }
+        let c = DesignTokens.easeOut
+        if away {
+            let pull = CABasicAnimation(keyPath: "strokeEnd")
+            pull.fromValue = 0; pull.toValue = 1; pull.duration = 0.18
+            pull.timingFunction = CAMediaTimingFunction(controlPoints: Float(c.x1), Float(c.y1), Float(c.x2), Float(c.y2))
+            thread.add(pull, forKey: "filet")
+        }
+        UIViewPropertyAnimator(duration: 0.18, controlPoint1: CGPoint(x: c.x1, y: c.y1), controlPoint2: CGPoint(x: c.x2, y: c.y2), animations: place).startAnimation()
     }
     override func didMoveToWindow() {
         super.didMoveToWindow()
         guard waits, window != nil else { return }
-        waits = false; fall()
+        waits = false; busy = CACurrentMediaTime() + 0.5; fall()
     }
     /// La chute dure 0,15 s et s'arrête net ; les rayons partent du corps à cet instant, bord net.
     private func fall() {

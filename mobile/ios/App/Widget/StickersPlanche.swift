@@ -17,8 +17,13 @@ struct StickersEntry: TimelineEntry {
     var legende: String { total > 1 ? "stickers collés" : "sticker collé" }
     /// L'objectif, guillemets et nombre soudés à leur mot.
     var objectif: String? { next?.line.replacingOccurrences(of: "« ", with: "«\u{00A0}").replacingOccurrences(of: " »", with: "\u{00A0}»") }
-    /// Verrouillé, la place est étroite : l'objectif sur une ligne, le nom du sticker sur l'autre.
-    var objectifCourt: String? { next?.cafe == true ? objectif?.replacingOccurrences(of: " pour «", with: "\u{00A0}: «") : objectif }
+    /// Verrouillé, un seul message : le sticker visé en titre, ce qu'il reste dessous. Sans objectif, le total et son unité. Le total seul reste au médaillon.
+    var verrou: (titre: String, ligne: String?) {
+        guard total > 0 else { return ("Ta planche t’attend", nil) }
+        guard let next else { return (String(total), legende) }
+        // Unité inconnue (collection écrite avant `cafe`) : on ne la devine pas.
+        return (next.name, next.cafe != true ? "Encore \(next.left)" : next.left > 1 ? "\(next.left)\u{00A0}cafés restants" : "\(next.left)\u{00A0}café restant")
+    }
     var lu: String {
         if exemple { return "Exemple de planche de stickers" }
         if total == 0 { return "Ta planche t’attend. Ouvre ton passeport." }
@@ -79,7 +84,7 @@ struct MiniPlanche: View {
         Group {
             switch format {
             case .rond: MedaillonVerrou(silhouette: "Silhouette-collection", texte: entry.total == 0 ? nil : String(entry.total))
-            case .bandeau, .ligne: BandeauVerrou(silhouette: "Silhouette-collection", titre: entry.total == 0 ? "Ta planche t’attend" : String(entry.total), ligne: entry.total == 0 ? nil : entry.objectifCourt ?? entry.legende, lignes: entry.objectif == nil ? 1 : 2)
+            case .bandeau, .ligne: BandeauVerrou(silhouette: "Silhouette-collection", titre: entry.verrou.titre, ligne: entry.verrou.ligne)
             default: GeometryReader { g in if entry.colles.isEmpty { attente(g.size) } else { planche(g.size) } }
             }
         }
@@ -87,13 +92,13 @@ struct MiniPlanche: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(lu)
     }
-    /// Verrouillé : le nombre et l'objectif, qui est public, jamais les stickers obtenus ; masqué par iOS, plus rien.
+    /// Verrouillé : ce qui est écrit, pas plus. Le nombre au médaillon, l'objectif, qui est public, au bandeau ; jamais les stickers obtenus. Masqué par iOS, plus rien.
     private var lu: String {
         guard format.verrou else { return entry.lu }
         if masques.contains(.privacy) { return "Mes stickers" }
         guard entry.total > 0 else { return entry.lu }
         let compte = "\(entry.total) \(entry.legende)"
-        return entry.next.map { "\(compte). \($0.line)" } ?? compte
+        return format == .rond ? compte : entry.next?.line ?? compte
     }
 
     // MARK: La planche
@@ -159,21 +164,27 @@ struct MiniPlanche: View {
     // MARK: Rien à coller
 
     /// Pas de collection sur ce téléphone, ou des dessins pas encore arrivés : on le dit, sans rien montrer d'autre.
+    /// Un nombre ne reste jamais seul : « 21 », « stickers collés », puis seulement le réseau.
     private func attente(_ s: CGSize) -> some View {
         let vide = entry.total == 0, m = format == .grand ? 18 : Charte.marge
         let place = format == .moyen ? s.width - s.height * 0.84 - m - 18 : s.width - 2 * m
         let haut: CGFloat = format == .grand ? (vide ? 150 : 92) : format == .moyen ? 78 : vide ? 52 : 46
         let titre = vide ? "Ta planche t’attend" : String(entry.total), plafond: CGFloat = format == .grand ? 104 : 72
-        let y = m + 1 + CoupeTitre(titre, dans: CGSize(width: place, height: haut), plafond: plafond, lignes: 3).hauteur + 10 // la phrase suit l'encre du titre, pas son cadre
-        // Au petit, la phrase passe au-dessus du grain : sur les plus petits écrans, c'est lui qui cède (son encre commence à 7 % du haut de l'image).
-        let grain = format == .moyen ? s.height * 0.84 : format == .grand ? s.width * 0.5 : min(s.width * 0.42, (s.height - 5 - y - 17) / 0.927)
+        let pied = m + 1 + CoupeTitre(titre, dans: CGSize(width: place, height: haut), plafond: plafond, lignes: 3).hauteur // la suite part de l'encre du titre, pas de son cadre
+        let unite: CGFloat = vide ? 0 : 20, y = pied + (vide ? 10 : format == .grand ? 8 : 6) + unite
+        // Au petit, sans dessins, la phrase descend en colonne à gauche du grain. Vide, elle passe au-dessus : sur les plus petits écrans, c'est lui qui cède
+        // (son encre commence à 7 % du haut de l'image).
+        let colonne = format == .petit && !vide
+        let grain = format == .moyen ? s.height * 0.84 : format == .grand ? s.width * 0.5 : colonne ? s.width * 0.42 : min(s.width * 0.42, (s.height - 5 - y - 17) / 0.927)
         let mot = vide ? "Ouvre ton passeport" : format == .petit ? "Tes dessins arrivent" : "Tes dessins arrivent avec le réseau."
         return ZStack(alignment: .topLeading) {
             if format == .grand { emplacement(104).rotationEffect(.degrees(-8)).cadre(m, s.height * 0.70, 104, 104, .center) }
             Personnage(pose: "Collection", rendu: rendu).cadre(s.width - grain - (format == .petit ? 4 : 10), s.height - grain - 5, grain, grain, .bottom)
             TitreCale(text: titre, plafond: plafond, lignes: 3).foregroundStyle(encre).widgetAccentable().cadre(m, m + 1, place, haut)
+            if !vide { Text(entry.legende).font(.footnote.weight(.bold)).foregroundStyle(rendu.texte).lineLimit(1).minimumScaleFactor(0.75).cadre(m, y - unite, place, unite, .leading) }
             Text(mot).font(.footnote.weight(.semibold)).foregroundStyle(rendu.texte)
-                .lineLimit(format == .petit ? 1 : 2).minimumScaleFactor(0.75).cadre(m, y, place, format == .petit ? 18 : 36)
+                .lineLimit(format == .petit && vide ? 1 : 2).minimumScaleFactor(0.75)
+                .cadre(m, y, colonne ? s.width - m - grain - 6 : place, format == .petit && vide ? 18 : 36, colonne ? .topLeading : .leading)
         }
     }
 }

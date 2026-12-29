@@ -4,6 +4,7 @@ import WidgetKit
 
 // Le ticket de parcours du Coffee Tour : à gauche le prochain café et une case par étape, à droite un talon où le grain marche.
 // Une étape faite est une case tamponnée. Rien ne bouge entre deux étapes. Le même ticket sert sur l’écran verrouillé et dans la Dynamic Island.
+// La frise des étapes n'est que sur l'écran verrouillé, où elle a sa largeur : l'îlot garde la fraction et le prochain café.
 
 @available(iOS 16.2, *)
 struct TourActivity: Widget {
@@ -135,11 +136,12 @@ private struct TourLockScreen: View {
                     Text(label).font(.footnote.weight(.semibold)).foregroundStyle(ink.text).lineLimit(1)
                 }
                 .padding(.bottom, -1) // Bowlby One réserve 1,57 fois sa taille par ligne
-                Text(moment.caption).font(.footnote.weight(.semibold)).foregroundStyle(ink.text).lineLimit(1)
-                TicketTitle(moment: moment, max: 50).foregroundStyle(ink.title).padding(.top, 3).padding(.bottom, 10)
+                // À l'arrivée, le titre, le compte et les cases disent déjà tout : pas de phrase en plus, le titre prend sa place.
+                if moment != .finished { Text(moment.caption).font(.footnote.weight(.semibold)).foregroundStyle(ink.text).lineLimit(1) }
+                TicketTitle(moment: moment, max: 50).foregroundStyle(ink.title).padding(.top, 3).padding(.bottom, 14) // un nom sur deux lignes ne touche pas les cases
                 Track(state: state, next: moment.stop != nil, ink: ink, side: 24)
             }
-            .padding(EdgeInsets(top: 7, leading: 14, bottom: 11, trailing: 12))
+            .padding(EdgeInsets(top: 6, leading: 14, bottom: 10, trailing: 12))
         } stub: {
             VStack(spacing: -2) {
                 Count(state: state, size: 23).padding(.top, 3)
@@ -153,7 +155,7 @@ private struct TourLockScreen: View {
     private func words(_ ink: TourInk) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text(moment.caption).font(.footnote.weight(.semibold)).foregroundStyle(ink.text)
+                Text(moment == .finished ? label : moment.caption).font(.footnote.weight(.semibold)).foregroundStyle(ink.text)
                 Spacer(minLength: 8)
                 Count(state: state, size: 15).foregroundStyle(ink.title).layoutPriority(1)
             }
@@ -180,20 +182,18 @@ private struct TourIsland: View {
 
     var body: some View {
         let ink = TourInk.island(moment)
-        VStack(alignment: .leading, spacing: 6) {
-            Track(state: state, next: moment.stop != nil, ink: ink, side: 19)
-            TicketPaper(ink: ink, stub: TourSize.islandStub) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(moment == .finished ? label : moment.caption).font(.footnote.weight(.semibold)).foregroundStyle(ink.text).lineLimit(1)
-                    TicketTitle(moment: moment, max: 40).foregroundStyle(ink.title)
-                }
-                .padding(EdgeInsets(top: 6, leading: 12, bottom: 8, trailing: 14))
-            } stub: {
-                Image(decorative: moment.pose).resizable().scaledToFit().padding(.vertical, 3).frame(maxWidth: .infinity)
+        // Pas de frise ici : cinq petits repères entre le compte et le billet se lisaient mal. La fraction est en haut, le billet a toute la hauteur.
+        TicketPaper(ink: ink, stub: TourSize.islandStub) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(moment == .finished ? label : moment.caption).font(.footnote.weight(.semibold)).foregroundStyle(ink.text).lineLimit(1)
+                TicketTitle(moment: moment, max: 40).foregroundStyle(ink.title).padding(.top, 1)
             }
-            .frame(height: 57)
+            .padding(EdgeInsets(top: 7, leading: 12, bottom: 9, trailing: 14))
+        } stub: {
+            Image(decorative: moment.pose).resizable().scaledToFit().padding(.vertical, 4).frame(maxWidth: .infinity)
         }
-        .padding(.horizontal, TourSize.islandInset).padding(.bottom, 7)
+        .frame(height: 68)
+        .padding(.horizontal, TourSize.islandInset).padding(.top, 2).padding(.bottom, 7)
         .dynamicTypeSize(...TourSize.ticket)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Coffee Tour, \(label), \(state.count). \(moment.spoken)")
@@ -247,14 +247,14 @@ private struct TicketShape: Shape {
     }
 }
 
-/// Le mot énorme : il remplit la place que le ticket lui laisse, sur une ou deux lignes. Une étape passée, le nouveau café pousse l'ancien.
+/// Le mot énorme : il remplit la place que le ticket lui laisse, sur une ou deux lignes, selon ce qui s'écrit le plus grand. Une étape passée, le nouveau café pousse l'ancien.
 private struct TicketTitle: View {
     @Environment(\.accessibilityReduceMotion) private var still
     let moment: TourMoment
     let max: CGFloat
 
     var body: some View {
-        TitreCale(text: moment.title, plafond: max, lignes: moment == .finished ? 1 : 2, alignment: .leading)
+        TitreCale(text: moment.title, plafond: max, lignes: 2, alignment: .leading)
             .id(moment.title)
             .transition(still ? .opacity : .push(from: .trailing))
     }

@@ -219,12 +219,11 @@ struct MapList {
     }
     var title: String { plain ? (count == 1 ? "1 café" : "\(count) cafés") : count == 0 ? "Aucun café ici" : count == 1 ? "1 café ici" : "\(count) cafés ici" }
     /// Rien sous les yeux, mais des cafés trouvés plus loin : on le dit, ce n'est pas un échec.
-    /// Le compte du cadrage et celui de la pastille se lisent ensemble quand ils diffèrent.
+    /// Sous « 33 cafés ici » : les ouverts d'ici, et eux seuls. Le total de la ville se lit dans la pastille « Ouverts maintenant » (`openAll`) :
+    /// deux comptes sur une ligne se disputaient le regard.
     var detail: String? {
         if count == 0 { return away > 0 ? "\(away) ailleurs" : nil }
-        if saved { return nil }
-        let here = Self.opened(open)
-        return openAll > open ? "\(here) ici, \(openAll) en tout" : here
+        return saved ? nil : Self.opened(open)
     }
     /// Le titre une fois passé dans « Ailleurs » : le compte « ici » ne vaut plus pour ce qu'on lit.
     var awayDetail: String { (away == 1 ? "1 café" : "\(away) cafés") + (saved ? "" : ", \(Self.opened(openAll - open).lowercased())") }

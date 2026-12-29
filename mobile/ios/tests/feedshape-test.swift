@@ -45,7 +45,7 @@ import Foundation
 
         // La couverture prend le suivant en petit ; seule, elle est plus grande.
         let two = FeedShape.pages([cafe(1), cafe(2)], ratio: { _ in 0.8 })
-        precondition(two.count == 1 && FeedShape.pieces(two[0], width: 393).map(\.share) == [0.667, 0.3])
+        precondition(two.count == 1 && FeedShape.pieces(two[0], width: 393).map(\.share) == [0.575, 0.4] && FeedShape.pieces(two[0], width: 393)[1].drop == 56)
         precondition(FeedShape.pieces(FeedShape.pages([cafe(1)], ratio: { _ in 0.8 })[0], width: 393).map(\.share) == [0.763])
         precondition(FeedShape.blocks([cafe(1), cafe(2), cafe(3)], ratio: { _ in 0.8 }).count == 2)
 
@@ -89,6 +89,26 @@ import Foundation
         // La photo garde le premier mot : un café neuf sans photo ne fait pas la couverture.
         precondition(ids((0..<10).map { fresh($0, new: $0 == 5, photo: $0 != 5) }).first == "c0")
         precondition(ids((0..<4).map { fresh($0, new: $0 == 3, photo: $0 != 3) }) == ["c0", "c1", "c2", "c3"])
+
+        // La une : la première adresse à découvrir qui est ouverte passe devant, les autres gardent leur ordre ; personne de perdu.
+        func front(_ cafes: [Cafe], open: Set<String>) -> [String] { FeedShape.front(cafes, open: { open.contains($0.id) }).map(\.id) }
+        let eight = (0..<8).map { fresh($0, unvisited: true) }
+        precondition(front(eight, open: []) == eight.map(\.id), "tout est fermé : l'ordre de la sélection")
+        precondition(front(eight, open: ["c0", "c5"]) == eight.map(\.id), "la première est ouverte : rien ne bouge")
+        precondition(front(eight, open: ["c3", "c5"]) == ["c3", "c0", "c1", "c2", "c4", "c5", "c6", "c7"])
+        precondition(front((0..<8).map { fresh($0) }, open: ["c2"]).first == "c2", "journal pas lu : un café ouvert suffit")
+        // Déjà au journal, ou sans photo : jamais à la une pour cette raison.
+        let mixed = (0..<8).map { fresh($0, unvisited: $0 != 2, photo: $0 != 4) }
+        precondition(front(mixed, open: ["c2", "c4", "c6"]) == ["c6", "c0", "c1", "c2", "c3", "c4", "c5", "c7"])
+        precondition(front(mixed, open: ["c2", "c4"]) == mixed.map(\.id))
+        precondition(front([], open: ["c0"]).isEmpty)
+        for count in 0...9 {
+            let cafes = (0..<count).map { fresh($0, unvisited: $0 % 2 == 0) }
+            precondition(Set(front(cafes, open: ["c4", "c6"])) == Set(cafes.map(\.id)) && front(cafes, open: ["c4", "c6"]).count == count)
+        }
+        // Sa photo : plus d'un tiers de l'écran, et la place d'un nom à côté, même sur un écran court.
+        for short in [true, false] { precondition((0.4...0.56).contains(FeedShape.lead(short: short))) }
+        precondition(FeedShape.lead(short: true) < FeedShape.lead(short: false))
         print("feedshape : ok")
     }
 }

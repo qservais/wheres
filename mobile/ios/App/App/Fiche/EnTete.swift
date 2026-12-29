@@ -11,6 +11,8 @@ struct FicheHero: View {
     let photos: [FichePhoto]
     /// Ce qu'on voit de la photo, décidé une fois (HeroHeight).
     let height: CGFloat
+    /// Où tombe la première photo dans cette hauteur (HeroHeight.focus).
+    var focus: CGFloat = 0.5
     @ObservedObject var member: CafeMember
     let signedIn: Bool?
     @Binding var page: Int
@@ -33,7 +35,7 @@ struct FicheHero: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Galerie(photos: photos, name: cafe.shortName, key: cafe.slug, route: route, duo: closed, page: $page, space: space, look: look).frame(height: height)
+            Galerie(photos: photos, name: cafe.shortName, key: cafe.slug, route: route, duo: closed, lead: focus, page: $page, space: space, look: look).frame(height: height)
             band.padding(.top, -HeroHeight.tear)
         }
         .overlay(alignment: .top) { marks }

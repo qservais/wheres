@@ -37,7 +37,7 @@ struct Livret: Equatable {
     static let quartiersParPage = 6, villesParPage = 3
     let feuilles: [Feuille]
 
-    /// `tampons` : le nombre de pages de tampons connues (Folio.pages). Il y en a toujours une, celle du prochain.
+    /// `tampons` : le nombre de pages de tampons connues (`parMois`). Il y en a toujours une, celle du prochain.
     init(_ p: Passport, tampons: Int) {
         let slug = p.active?.slug ?? ""
         var out = [Feuille.ville(slug)]
@@ -79,6 +79,87 @@ struct Livret: Equatable {
         guard let span = Folio.span(page) else { return nil }
         let end = " \(year)", short = span.hasSuffix(end) ? String(span.dropLast(end.count)) : span
         return short.contains { $0.isNumber } ? span : short
+    }
+
+    // MARK: Les tampons, mois par mois
+
+    private static func cle(_ v: Passport.Visit) -> String { String((v.day ?? "").prefix(7)) }
+    /// Les pages de tampons : une page ne mélange jamais deux mois. La première garde une place pour le prochain ; sur chacune, du plus ancien au
+    /// plus récent. `visits` arrive du plus récent au plus ancien, comme le site le donne. Jamais zéro page.
+    static func parMois(_ visits: [Passport.Visit]) -> [[Passport.Visit]] {
+        var out: [[Passport.Visit]] = [], month: [Passport.Visit] = []
+        func close() {
+            var rest = month[...]
+            while !rest.isEmpty {
+                let room = out.isEmpty ? Folio.places - 1 : Folio.places
+                out.append(rest.prefix(room).reversed()); rest = rest.dropFirst(room)
+            }
+            month = []
+        }
+        for v in visits {
+            if let last = month.last, cle(last) != cle(v) { close() }
+            month.append(v)
+        }
+        close()
+        return out.isEmpty ? [[]] : out
+    }
+
+    /// Où l'on est dans les tampons : le mois, et la page parmi celles de ce mois. C'est le pied de la page, à la place du numéro de la feuille.
+    struct Repere: Equatable {
+        /// « décembre », « décembre 2025 » ; nil : des passages sans date, ou aucun passage.
+        let mois: String?
+        let part: Int
+        /// Combien de pages ce mois occupe ; nil tant que la suite se lit encore.
+        let of: Int?
+        /// Aucun passage : la page n'attend que le premier tampon.
+        var blank = false
+        /// « Décembre · 1/3 », « Décembre », « Octobre, suite », « Sans date » ; vierge : `empty`.
+        func label(empty: String) -> String {
+            if blank { return empty }
+            let name = mois.map { $0.prefix(1).uppercased() + $0.dropFirst() } ?? "Sans date"
+            if let of { return of > 1 ? "\(name) · \(part)/\(of)" : name }
+            return part > 1 ? "\(name), suite" : name
+        }
+    }
+    /// `complete` : le journal est lu jusqu'au bout. Sinon le mois le plus ancien peut encore grandir, et son total ne se dit pas.
+    static func repere(_ pages: [[Passport.Visit]], _ i: Int, year: Int, complete: Bool) -> Repere {
+        guard pages.indices.contains(i), let key = pages[i].first.map(cle) else { return Repere(mois: nil, part: 1, of: nil, blank: true) }
+        let same = { (n: Int) in pages[n].first.map(cle) == key }
+        var from = i, to = i
+        while from > 0, same(from - 1) { from -= 1 }
+        while to < pages.count - 1, same(to + 1) { to += 1 }
+        return Repere(mois: mois(pages[i], year: year), part: i - from + 1, of: complete || to < pages.count - 1 ? to - from + 1 : nil)
+    }
+
+    // MARK: Les quartiers
+
+    /// Combien de quartiers de cette ville sont finis, sur combien : l'unité de la page des quartiers, dite dès la page de la ville.
+    static func quartiers(_ p: Passport, in city: String) -> (done: Int, of: Int) {
+        let slots = p.districts(of: city)
+        return (slots.filter { if case .held = $0 { true } else { false } }.count, slots.count)
+    }
+    /// La prochaine sortie : le quartier le plus près d'être fini. Celui que le site vise déjà passe devant ; sinon le moins de cafés manquants,
+    /// puis le plus avancé, puis l'alphabet. Les comptes sont ceux du site : rien n'est calculé ici, on choisit seulement lequel montrer.
+    static func proche(_ p: Passport, in city: String) -> Passport.Goal? {
+        let open = p.goals.filter { $0.id.hasPrefix("quartier:\(city):") && $0.target > $0.current }
+        if let aimed = p.next?.goal, open.contains(aimed) { return aimed }
+        return open.min { a, b in (a.target - a.current, -a.share, a.name) < (b.target - b.current, -b.share, b.name) }
+    }
+    /// La liste des cafés qui manquent à ce quartier, d'après le lien que le site donne à l'objectif (`?q=Le+Carré&nonvisites=1`). Le « + » d'un
+    /// formulaire y vaut une espace. nil : le lien ne filtre pas sur un quartier, et le bouton ne le promet pas.
+    static func manquants(_ goal: Passport.Goal, path: String) -> String? {
+        guard let href = goal.href, let items = URLComponents(string: href.replacingOccurrences(of: "+", with: "%20"))?.queryItems,
+              let q = items.first(where: { $0.name == "q" })?.value, !q.isEmpty, items.contains(where: { $0.name == "nonvisites" && $0.value == "1" }) else { return nil }
+        var c = URLComponents()
+        c.path = path
+        c.queryItems = [URLQueryItem(name: "q", value: q), URLQueryItem(name: "nonvisites", value: "1")]
+        c.fragment = "toutes"
+        return c.string
+    }
+    /// Le tout premier passage du membre, quand le passeport n'en compte qu'un : la page de la ville le montre.
+    static func premier(_ p: Passport, in city: String) -> Passport.Visit? {
+        guard p.cafes == 1, p.recent.count == 1, let v = p.recent.first, v.place.city == city else { return nil }
+        return v
     }
 
     private static let days = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"]

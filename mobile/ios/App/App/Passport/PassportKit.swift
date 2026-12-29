@@ -157,6 +157,48 @@ private struct StickerColors: View {
     }
 }
 
+/// Une page du livret du Passeport : le papier, le pli et le coin de `PageFace` (Ame/Livret.swift), mais son pied dit le chapitre et la page dans ce
+/// chapitre (« Décembre · 1/3 », « Quartiers · 1/2 »), jamais le numéro de la feuille : la couverture compte des cafés, la page des quartiers compte
+/// des quartiers, et le pied ne compte plus du papier. Le numéro reste dit par VoiceOver, qui en a besoin pour se repérer. Hors d'un livret, sans pied.
+struct Feuillet<Content: View>: View {
+    var tone: Color = T.paperHi
+    /// Le pied et le pli : Cobalt sur le papier.
+    var ink: Color = T.cobalt
+    /// Le coin à tourner : Praline, ou Cobalt sur une page Crema ou Miel ; son chevron passe alors en Crema.
+    var corner = Color(hex: DesignTokens.praline)
+    /// Faux : le contenu va jusqu'aux bords et pose ses marges lui-même. Le pied garde sa place.
+    var inset = true
+    let foot: String
+    @ViewBuilder var content: Content
+    @Environment(\.leafPlace) private var place
+
+    var body: some View {
+        content
+            .padding(.leading, inset ? T.s5 : 0).padding(.trailing, inset ? T.s4 : 0).padding(.top, inset ? T.s4 : 0)
+            .padding(.bottom, place == nil ? (inset ? T.s4 : 0) : T.tap)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(tone)
+            .overlay(alignment: .leading) { Pli().fill(ink.opacity(0.16)).frame(width: 14).allowsHitTesting(false).accessibilityHidden(true) }
+            .overlay(alignment: .bottom) { if let place { pied(place) } }
+            .overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: 1).allowsHitTesting(false) }
+    }
+
+    /// Un dessin seulement : le livret pose ses vraies commandes par-dessus, à la même place.
+    private func pied(_ p: LeafPlace) -> some View {
+        HStack(spacing: 0) {
+            KitIcon(.chevronLeft, size: 18).foregroundStyle(ink).frame(width: T.tap, height: T.tap).opacity(p.back ? 1 : 0)
+            Text(foot).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity)
+            KitIcon(.chevronRight, size: 18).foregroundStyle(corner == T.cobalt ? T.crema : T.cobalt).offset(x: 6, y: 6).frame(width: T.tap, height: T.tap)
+                .background(alignment: .bottomTrailing) { Coin().fill(corner).frame(width: 54, height: 54) }.opacity(p.at < p.of ? 1 : 0)
+        }
+        .font(.footnote.bold()).dynamicTypeSize(...DynamicTypeSize.accessibility1) // le pied garde ses 44 points, VoiceOver dit la page
+        .allowsHitTesting(false).accessibilityHidden(true)
+    }
+    /// Les pages serrées contre le dos : quatre filets, pas un dégradé.
+    private struct Pli: Shape { func path(in r: CGRect) -> Path { Path { p in for x in stride(from: r.minX, to: r.maxX, by: 4) { p.addRect(CGRect(x: x, y: r.minY, width: 1, height: r.height)) } } } }
+    private struct Coin: Shape { func path(in r: CGRect) -> Path { Path { $0.move(to: CGPoint(x: r.maxX, y: r.minY)); $0.addLine(to: CGPoint(x: r.maxX, y: r.maxY)); $0.addLine(to: CGPoint(x: r.minX, y: r.maxY)); $0.closeSubpath() } } }
+}
+
 /// Des cases égales, en rangées ; la dernière, incomplète, se centre. `columns` : leur nombre ; sinon des cases de `cell` points, d'un bord à l'autre.
 struct Rangs: Layout {
     var columns: Int?

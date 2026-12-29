@@ -114,9 +114,10 @@ import XCTest
     func testPartage() {
         let app = XCUIApplication(bundleIdentifier: Self.app)
         let base = "http://127.0.0.1:" + reglage("PORT", "8791")
-        func ouvrir(_ pas: String) {
+        /// `plus` : `-WCWhatsApp YES` montre le bouton de lot, que le simulateur n'a pas sans WhatsApp. L'envoi, lui, n'est jamais simulé.
+        func ouvrir(_ pas: String, plus: [String] = []) {
             app.terminate()
-            app.launchArguments = ["-wc.v3.resume", "0", "-WCAPIBase", base, "-WCStampBase", base, "-WCScript", pas]
+            app.launchArguments = ["-wc.v3.resume", "0", "-WCAPIBase", base, "-WCStampBase", base, "-WCScript", pas] + plus
             app.launch(); pause(12)
         }
         func bouton(_ debut: String) {
@@ -128,9 +129,11 @@ import XCTest
         bouton("Partager"); pause(7); capture("cafe")
         let detail = "wait:3000;open:https://wheres.coffee/fr/passport/planche/;wait:3000;scroll:sticker:quartier:liege:guillemins;wait:2500"
         ouvrir(detail)
+        capture("detail-sans-whatsapp") // deux gestes seulement : « Partager l'image », « Enregistrer dans Photos »
         bouton("Partager"); pause(7); capture("sticker")
-        ouvrir(detail)
-        bouton("Ajouter à WhatsApp"); pause(2); capture("whatsapp")
+        ouvrir(detail, plus: ["-WCWhatsApp", "YES"])
+        capture("detail-whatsapp") // le troisième geste : « Ajouter un lot »
+        bouton("Ajouter un lot"); pause(2); capture("whatsapp")
         ouvrir(detail)
         bouton("Enregistrer"); pause(2); capture("photos-demande"); autoriser(); pause(2); capture("photos")
         app.terminate()

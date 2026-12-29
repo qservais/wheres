@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Moi : ma page d'identité, mes derniers stickers posés dessus, ce qui m'attend, puis où aller. La progression (cafés, stickers, journal) reste au Passeport.
+/// Moi : ma carte, mes derniers stickers posés dessus, ce qui m'attend, puis où aller. Les Réglages sont en tête, à portée de pouce dès l'ouverture.
+/// La progression (cafés, stickers, journal) reste au Passeport, et le document entier (numéro, lignes de lecture) à sa page.
 struct MeHome: View {
     @ObservedObject var model: MeModel
     @EnvironmentObject private var router: AppRouter
@@ -25,15 +26,18 @@ struct MeHome: View {
             }
             lines
         }
-        .overlay(alignment: .topTrailing) { if router.signedIn != false, trouble == nil, let page = model.me?.profileUrl { publicPage(page) } }
+        .overlay(alignment: .topTrailing) { settings }
         .onReceive(router.dock.$online) { online = $0 }
     }
 
-    /// À part des commandes de la page : elle arrive avec le compte, et rien d'autre ne doit bouger.
-    private func publicPage(_ page: String) -> some View {
+    /// Les Réglages, en tête et toujours à la même place : ils ne dépendent ni du compte ni d'une lecture, rien ne bouge donc quand le membre arrive.
+    private var settings: some View {
         TopActions {
-            Button { router.visit(page) } label: { Text(size > .xLarge ? "Ma page" : "Ma page publique").font(.subheadline.bold()).padding(.horizontal, T.s3).frame(minHeight: T.tap).contentShape(Rectangle()) }
-                .accessibilityLabel("Ma page publique").accessibilityShowsLargeContentViewer { Text("Ma page publique") }
+            Button { router.open(.settings) } label: {
+                HStack(spacing: 6) { KitIcon(.settings, size: 20, relativeTo: .subheadline); Text("Réglages").font(.subheadline.bold()) }
+                    .padding(.horizontal, T.s3).frame(minHeight: T.tap).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Réglages").accessibilityShowsLargeContentViewer { Label("Réglages", kit: .settings) }
         }
         .padding(.top, T.s2).padding(.trailing, T.s4).accessibilitySortPriority(1)
     }
@@ -61,23 +65,25 @@ struct MeHome: View {
          Tile(tone: .cobalt, title: "Classement", pose: .trophy) { router.visit("/fr/classement/") }]
     }
 
-    /// Une ligne chacune : quelqu'un attend ma réponse, en miel ; la rédaction vient de me donner la sienne, sur du papier.
+    /// Une ligne chacune, sur le papier : la rédaction vient de répondre, puis quelqu'un attend ma réponse. La demande touche la mosaïque : son compteur
+    /// se lit à côté de « Mes amis », où elle mène. L'affiche de la demande, elle, est sur la page des amis.
     @ViewBuilder private func news(_ me: Me) -> some View {
-        let n = me.counts.friendRequests
-        if n > 0 { asked(n) }
-        if let c = model.contributions?.news(now: Clock.now()) { answered(c) }
+        let n = me.counts.friendRequests, said = model.contributions?.news(now: Clock.now())
+        if let said { answered(said) }
+        if n > 0 { asked(n, ruled: said != nil) }
     }
-    private func asked(_ n: Int) -> some View {
+    private func asked(_ n: Int, ruled: Bool) -> some View {
         Button { router.open(.friends) } label: {
             HStack(spacing: T.s3) {
-                PosterFit(n == 1 ? "Une demande d’ami" : "\(n) demandes d’amis", tone: .miel, cap: size.isAccessibilitySize ? 48 : 28, slams: false).frame(maxWidth: .infinity, alignment: .leading)
-                KitIcon(.arrowRight, size: 24)
+                FriendCount(n: n).frame(minWidth: DesignTokens.iconRow)
+                Text(n == 1 ? "demande d’ami" : "demandes d’amis").font(.body.bold()).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                if !size.isAccessibilitySize { KitIcon(.chevronRight, size: 16) }
             }
-            .foregroundStyle(T.cobalt).padding(.horizontal, T.s4).padding(.vertical, T.s2).frame(minHeight: T.rowH).background(T.miel)
-            .overlay(alignment: .top) { T.cobalt.frame(height: T.strokeBold) } // une autre porte que la bande du passeport, sur le même Miel
+            .foregroundStyle(T.cobalt).padding(.horizontal, T.s4).padding(.vertical, T.s2).frame(minHeight: T.rowH).contentShape(Rectangle())
+            .overlay(alignment: .top) { if ruled { Hairline().padding(.horizontal, T.s4) } }
         }
         .buttonStyle(PressStyle())
-        .accessibilityElement(children: .ignore).accessibilityLabel(n == 1 ? "Une demande d’ami t’attend" : "\(n) demandes d’amis t’attendent").accessibilityAddTraits(.isButton)
+        .accessibilityElement(children: .ignore).accessibilityLabel(n == 1 ? "Une demande d’ami t’attend" : "\(n) demandes d’amis t’attendent").accessibilityHint("Ouvre Mes amis").accessibilityAddTraits(.isButton)
     }
     private func answered(_ c: Contributions.Item) -> some View {
         let said = c.message?.title ?? "\(c.name)\u{00A0}: \(c.statusLabel.prefix(1).lowercased())\(c.statusLabel.dropFirst())"
@@ -85,18 +91,19 @@ struct MeHome: View {
             HStack(spacing: T.s3) {
                 KitIcon(.review).frame(minWidth: DesignTokens.iconRow)
                 Text(said).font(.body.bold()).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                KitIcon(.chevronRight, size: 16)
+                if !size.isAccessibilitySize { KitIcon(.chevronRight, size: 16) }
             }
-            .foregroundStyle(T.cobalt).padding(.horizontal, T.s4).padding(.vertical, T.s3).frame(minHeight: T.rowH)
+            .foregroundStyle(T.cobalt).padding(.horizontal, T.s4).padding(.vertical, T.s2).frame(minHeight: T.rowH).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
     }
 
-    /// Les lignes calmes. Portefeuille, Réglages et Aide ne viennent pas du compte : ils s'ouvrent aussi sans réponse, et les deux derniers sans compte.
+    /// Les lignes calmes. Portefeuille et Aide ne viennent pas du compte : ils s'ouvrent aussi sans réponse, et l'Aide sans compte. Les Réglages sont en tête.
     private var lines: some View {
         VStack(spacing: 0) {
             if router.signedIn == false { MeLink(title: "À visiter", to: .screen(.toVisit)) }
             else {
+                if let page = model.me?.profileUrl { MeLink(title: "Ma page publique", detail: "Ce que les autres membres voient de toi", to: .site(page)) }
                 if model.me != nil { MeLink(title: "Mes contributions", detail: model.contributions?.detail, to: .screen(.contributions)) }
                 MeLink(title: "Mon portefeuille", detail: "Woffees, bons et relevé", value: router.woffees.map(Releve.figure), to: .screen(.woffees))
                 if let me = model.me {
@@ -104,7 +111,6 @@ struct MeHome: View {
                     if me.admin { MeLink(title: "Gestion", value: me.counts.gestion == 0 ? nil : "\(me.counts.gestion)", to: .site("/fr/profil/gestion/")) }
                 }
             }
-            MeLink(title: "Réglages", detail: router.signedIn == false ? "Rappels, position et notifications" : "Compte, confidentialité, rappels", to: .screen(.settings))
             MeLink(title: "Aide et infos", to: .screen(.help))
         }
         .padding(.horizontal, T.s4).padding(.top, T.s3).padding(.bottom, T.s5).background(T.crema)
@@ -136,7 +142,7 @@ private struct GuestCover: View {
     }
 }
 
-/// Le titulaire : la même page d'identité qu'au Passeport, et ses derniers stickers collés à cheval sur la bande. Un toucher ouvre le Passeport.
+/// Le titulaire : sa carte, et ses derniers stickers collés à cheval sur la bande. La carte ouvre le document, la bande le Passeport.
 private struct MemberCover: View {
     let me: Me?
     let active: Bool
@@ -155,7 +161,7 @@ private struct MemberCover: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            page.padding(.horizontal, 14).padding(.top, 72).padding(.bottom, 26).frame(maxWidth: .infinity)
+            page.padding(.horizontal, 14).padding(.top, 72).padding(.bottom, known?.latest.isEmpty == false && !size.isAccessibilitySize ? 34 : T.s5).frame(maxWidth: .infinity)
                 .background { T.cobalt.ignoresSafeArea(edges: .top) }
             band
         }
@@ -172,21 +178,17 @@ private struct MemberCover: View {
 
     // MARK: Le papier
 
-    private var page: some View {
-        VStack(alignment: .trailing, spacing: T.s3) {
-            if let me {
-                let doc = paper.heard.value
-                IdentityPage(name: me.name.hasPrefix("@") ? String(me.name.dropFirst()) : me.name, initial: me.initial, number: doc?.memberNo, since: doc?.since.flatMap(Self.month), photo: photo, mrz: doc?.mrz ?? [])
-                    .accessibilityAddTraits(.isHeader).topTitle()
-                if me.profileUrl == nil, size.isAccessibilitySize { hidden }
-            } else {
-                IdentityPage(name: "", initial: "", number: nil, since: nil).accessibilityLabel("Chargement").topTitle()
+    @ViewBuilder private var page: some View {
+        if let me {
+            let doc = paper.heard.value
+            Button { router.go("/fr/passport/document/") } label: {
+                MeCard(name: me.name.hasPrefix("@") ? String(me.name.dropFirst()) : me.name, initial: me.initial, since: doc?.since.flatMap(Self.month), photo: photo, shown: me.profileUrl != nil)
             }
+            .buttonStyle(PressStyle()).accessibilityHint("Ouvre ton document").accessibilityAddTraits(.isHeader).topTitle()
+        } else {
+            MeCard(name: "", initial: "", since: nil, photo: nil, shown: nil).accessibilityLabel("Chargement").topTitle()
         }
-        .overlay(alignment: .topTrailing) { if me != nil, me?.profileUrl == nil, !size.isAccessibilitySize { hidden.frame(height: T.tap).offset(y: -64) } }
     }
-    /// À la place du lien vers la page publique, dans la rangée du haut.
-    private var hidden: some View { Label("Profil privé", kit: .lock, size: 18).font(.subheadline.weight(.semibold)).foregroundStyle(T.crema) }
     /// « Octobre 2026 ».
     private static func month(_ day: String) -> String? { Jour.month(String(day.prefix(7))).map { $0.prefix(1).uppercased() + $0.dropFirst() } }
 
@@ -275,6 +277,115 @@ private struct MemberCover: View {
         let life = router.passport.life, answer = await router.relay("/api/me/passport/")
         guard life == router.passport.life, !Task.isCancelled else { return }
         heard.hear(answer, Passport.init); waiting = false
+    }
+}
+
+/// Ma carte de membre : le repère « Moi », le portrait, le pseudo, depuis quand, et si la page est publique. Plus basse que la page d'identité du Passeport,
+/// sans numéro ni lignes de lecture : le document entier a sa page (`/fr/passport/document/`). Sans nom : la même, en pointillés, à la même hauteur.
+private struct MeCard: View {
+    let name: String
+    let initial: String
+    /// « Octobre 2026 ».
+    let since: String?
+    let photo: UIImage?
+    /// La page publique existe. nil : on ne le sait pas encore.
+    let shown: Bool?
+    @Environment(\.dynamicTypeSize) private var type
+    private static let small = Font.custom("BowlbyOne-Regular", size: DesignTokens.fsXs, relativeTo: .footnote)
+
+    private var blank: Bool { name.isEmpty }
+
+    var body: some View {
+        let tall = type.isAccessibilitySize
+        VStack(alignment: .leading, spacing: T.s3) {
+            head
+            HStack(alignment: .top, spacing: 14) { if !tall { portrait }; facts }
+                .overlay { if !blank, type <= .xLarge { GeometryReader { g in if g.size.width >= 308 { seal } } } } // plus étroit ou plus grand, il couvrirait la date
+        }
+        .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s4)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .foregroundStyle(T.cobalt).background(T.paperHi)
+        .background { Rectangle().fill(T.espresso.opacity(0.2)).offset(x: 2, y: 4) } // l'ombre du papier, à plat
+        .rotationEffect(.degrees(tall ? 0 : -1.4))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore).accessibilityLabel(spoken)
+    }
+
+    /// Le repère de l'écran, imprimé sur la carte : « Moi » à gauche, l'état du profil à droite, un filet dessous.
+    private var head: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            SideBySide(alignment: .firstTextBaseline, gap: T.s2, stacked: 0) {
+                PosterText(text: "Moi", font: .section).frame(maxWidth: .infinity, alignment: .leading)
+                if let shown, !blank { state(shown) }
+            }
+            Rectangle().fill(T.cobalt).frame(height: T.stroke)
+        }
+    }
+    @ViewBuilder private func state(_ shown: Bool) -> some View {
+        if shown { Text("Profil public".poster).font(Self.small).lineLimit(1) }
+        else { Label { Text("Profil privé".poster).font(Self.small) } icon: { KitIcon(.lock, size: 14, relativeTo: .footnote) }.lineLimit(1) }
+    }
+
+    @ViewBuilder private var portrait: some View {
+        if blank { EmptySlot(.rect).frame(width: 84, height: 98) }
+        else {
+            Tone.praline.ground.frame(width: 84, height: 98).overlay {
+                if let photo { Image(uiImage: photo).resizable().scaledToFill() }
+                else { Text(initial.poster).font(.custom("BowlbyOne-Regular", fixedSize: 68)).foregroundStyle(Tone.praline.title).fixedSize().offset(y: 3) }
+            }
+            .clipped()
+        }
+    }
+
+    private var facts: some View {
+        VStack(alignment: .leading, spacing: T.s2) {
+            if blank {
+                Text("Pseudo").font(.footnote).foregroundStyle(T.muted); EmptyLine(width: 160, height: 26)
+                Text("Membre depuis").font(.footnote).foregroundStyle(T.muted); EmptyLine(width: 110)
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Pseudo").font(.footnote).foregroundStyle(T.muted)
+                    PosterFit(Self.cut(name), cap: type.isAccessibilitySize ? 48 : 28, lines: 1...2, slams: false)
+                }
+                if let since { // deux lignes courtes : le cachet garde la droite
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Membre depuis").font(.footnote).foregroundStyle(T.muted)
+                        Text(since).font(.subheadline.weight(.semibold))
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: type.isAccessibilitySize ? nil : 98, alignment: .topLeading)
+    }
+
+    /// Un long pseudo sans espace passe à la ligne après son tiret le plus central, comme sur le document.
+    private static func cut(_ name: String) -> String {
+        guard name.count > 9, !name.contains(" ") else { return name }
+        let half = name.count / 2, dashes = name.indices.filter { name[$0] == "-" && $0 != name.startIndex && name.index(after: $0) != name.endIndex }
+        guard let at = dashes.min(by: { abs(name.distance(from: name.startIndex, to: $0) - half) < abs(name.distance(from: name.startIndex, to: $1) - half) }) else { return name }
+        return name[...at] + "\n" + name[name.index(after: at)...]
+    }
+
+    /// Le cachet de membre du kit, en une encre, calé en bas de la carte.
+    private var seal: some View {
+        Image(decorative: "Identity-member").resizable().scaledToFit().frame(width: 76).foregroundStyle(T.cobalt)
+            .rotationEffect(.degrees(12)).offset(x: T.s2, y: T.s2)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).allowsHitTesting(false)
+    }
+
+    private var spoken: String {
+        blank ? "Moi" : ["Moi", name, since.map { "membre depuis \($0.lowercased())" }, shown.map { $0 ? "profil public" : "profil privé" }].compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+/// Combien de demandes attendent : le nombre en affiche, Espresso dans une pastille Miel, comme les comptes de la bande.
+private struct FriendCount: View {
+    let n: Int
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 30
+    var body: some View {
+        Text("\(n)").font(.bowlby(16, .body)).foregroundStyle(T.espresso).monospacedDigit().lineLimit(1).fixedSize()
+            .padding(.horizontal, T.s2).frame(minWidth: side, minHeight: side).background(T.miel, in: Capsule())
+            .accessibilityHidden(true)
     }
 }
 

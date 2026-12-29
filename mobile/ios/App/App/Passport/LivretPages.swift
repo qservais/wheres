@@ -1,6 +1,7 @@
 import SwiftUI
 
-// Les pages du livret, sauf celle des tampons (PassportPages.swift) : la ville en cours, ses quartiers, la semaine, les villes. Une composition chacune.
+// Les pages du livret, sauf celle des tampons (PassportPages.swift) : la ville en cours, ses quartiers, la semaine, les villes. Une composition chacune,
+// et une unité par niveau : des cafés sur la ville, des quartiers sur leur page, des mois sur les tampons. Le pied dit le chapitre (`Feuillet`).
 
 /// Le titre d'une page, et au feutre, en face, où l'on en est.
 struct FeuilleTitle: View {
@@ -28,98 +29,250 @@ struct FeuilleTitle: View {
 
 // MARK: La ville
 
-/// La ville en cours : son nom en affiche sur l'aplat, son timbre, une case par café ; dessous, le prochain sticker et la suite.
+/// La ville en cours, du plus large au plus précis, une unité par niveau : sur l'aplat, les cafés de la ville ; dessous, ses quartiers finis ;
+/// puis le quartier le plus près de l'être, et le bouton qui mène à ses cafés manquants.
 struct VillePage: View {
     let passport: Passport
+    /// Tourner jusqu'à une autre page du livret (les quartiers, les tampons, les villes).
+    var turn: (Feuille) -> Void = { _ in }
     let open: (Passport.Slot) -> Void
+    static let foot = "Tourne la page"
     var body: some View {
+        // « Mes villes » se tient près du nom de la ville dès qu'il y en a plusieurs.
+        let villes: (() -> Void)? = passport.cities.count > 1 ? { turn(.villes(0)) } : nil
         if let city = passport.active {
-            if city.complete { VilleComplete(city: city, art: Self.finished[city.slug]) }
-            else { VilleEnCours(city: city, next: passport.next, open: open) }
+            if city.complete { VilleComplete(city: city, art: Self.finished[city.slug], villes: villes) }
+            else { VilleEnCours(passport: passport, city: city, villes: villes, turn: turn, open: open) }
         } else { VilleVierge() }
     }
     /// Le dessin d'une ville complète, comme sur le site (CITY_COMPLETE_STICKERS, src/lib/stickers.ts) : l'API ne le donne pas. Une autre ville : son timbre.
     private static let finished = ["liege": "/brand/stickers/png/06-city-complete-liege.png"]
-    /// Le prochain sticker est-il déjà montré par cette page ?
-    static func shows(_ p: Passport) -> Bool { p.next != nil && p.active.map { !$0.complete && $0.cafes > 0 } ?? false }
+    /// Le prochain sticker est-il déjà dit par cette page ? Sinon la racine le pose sous le livret. Le premier tampon prend sa place sur la page ;
+    /// le quartier visé le montre ; le carnet complet compte des quartiers finis, que la page écrit déjà.
+    static func shows(_ p: Passport) -> Bool {
+        guard let next = p.next?.goal, let city = p.active, !city.complete, city.cafes > 0 else { return false }
+        if Livret.premier(p, in: city.slug) != nil { return false }
+        guard let near = Livret.proche(p, in: city.slug) else { return true }
+        return near == next || next.id == "carnet-complet:\(city.slug)"
+    }
+    /// Un petit écran resserre l'aplat du haut : le pied de la page reste au-dessus de la barre.
+    static var head: CGFloat { ShellView.short ? 192 : 232 }
 }
 
 private struct VilleEnCours: View {
+    let passport: Passport
     let city: Passport.City
-    let next: (goal: Passport.Goal, text: String)?
+    let villes: (() -> Void)?
+    let turn: (Feuille) -> Void
     let open: (Passport.Slot) -> Void
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        PageFace(inset: false) {
+        Feuillet(inset: false, foot: VillePage.foot) {
             VStack(spacing: 0) {
-                VilleHead(city: city, goal: Livret.palier(next?.goal, in: city.slug))
-                if city.cafes == 0 { VilleDepart() } else { suite }
+                VilleHead(city: city, goal: Livret.palier(passport.next?.goal, in: city.slug), villes: villes)
+                if city.cafes == 0 { VilleDepart() }
+                else if let first = Livret.premier(passport, in: city.slug) { below { PremierTampon(visit: first, city: city.name) { turn(.tampons(0)) }; gap } action: { explore() } }
+                else if let near = Livret.proche(passport, in: city.slug) { below { quartiers; gap; Sortie(goal: near, open: open); gap } action: { missing(near) } }
+                else { below { quartiers; gap; goal; gap } action: { explore() } }
             }
         }
     }
-    private var suite: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Très grand texte : l'action d'abord, elle reste au-dessus de la barre.
-            if size.isAccessibilitySize { explore; goal.padding(.top, T.s4) } else { goal; Spacer(minLength: T.s1); explore }
+    /// Ce qui se lit, puis ce qui se fait. La place en trop se partage entre les lignes (`gap`) : sur un grand écran, aucun vide ne s'ouvre d'un
+    /// seul tenant au-dessus du bouton ; sur un petit, il n'y en a pas. Très grand texte : l'action d'abord, elle reste au-dessus de la barre.
+    private func below<Read: View, Act: View>(@ViewBuilder _ read: () -> Read, @ViewBuilder action: () -> Act) -> some View {
+        let big = size.isAccessibilitySize
+        return VStack(alignment: .leading, spacing: 0) {
+            if big { action().padding(.top, T.s3); VStack(alignment: .leading, spacing: T.s2) { read() }.padding(.top, T.s3) }
+            else { read(); action(); Spacer(minLength: 0).frame(maxHeight: T.s2) }
         }
-        .padding(.leading, T.s5).padding(.trailing, T.s4).padding(.top, T.s3).padding(.bottom, size.isAccessibilitySize ? T.s4 : 0).frame(maxHeight: .infinity)
+        .padding(.leading, T.s5).padding(.trailing, T.s4).padding(.bottom, big ? T.s4 : 0).frame(maxHeight: .infinity)
+    }
+    private var gap: some View { Spacer(minLength: T.s1) }
+    /// « Quartiers terminés · 1 sur 8 » : la page des quartiers ne se cache plus derrière le nom de la ville.
+    @ViewBuilder private var quartiers: some View {
+        let q = Livret.quartiers(passport, in: city.slug)
+        if q.of > 0 { QuartiersLine(done: q.done, of: q.of) { turn(.quartiers(city.slug, 0)) } }
     }
     @ViewBuilder private var goal: some View {
-        if let next { NextSticker(goal: next.goal, text: next.text, side: 108, open: open) }
-        else if let hint = city.progress?.hint { Text(hint).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
+        // Sans la ligne des quartiers au-dessus de lui, le dessin reprend sa grande taille.
+        let lined = Livret.quartiers(passport, in: city.slug).of > 0, side: CGFloat = ShellView.short ? (lined ? 56 : 76) : lined ? 64 : 100
+        if let next = passport.next { NextSticker(goal: next.goal, text: next.text, side: side, open: open).padding(.top, T.s2) }
+        else if let hint = city.progress?.hint { Text(hint).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).padding(.top, T.s3) }
     }
-    private var explore: some View {
+    private func explore() -> some View {
         Button { router.go(city.path + "?nonvisites=1#toutes") } label: { Label("Continuer à explorer", kit: .explore) }.buttonStyle(ActStyle(main: true))
             .accessibilityLabel("Explorer \(city.name), les cafés pas encore visités").accessibilityInputLabels(["Continuer à explorer", "Explorer \(city.name)"])
     }
+    /// Les cafés qui manquent à ce quartier, si le lien du site les filtre ; sinon le bouton ne promet que la ville.
+    @ViewBuilder private func missing(_ near: Passport.Goal) -> some View {
+        if let path = Livret.manquants(near, path: city.path) {
+            Button { router.go(path) } label: { Label("Voir les cafés manquants", kit: .explore) }.buttonStyle(ActStyle(main: true))
+                .accessibilityLabel("Voir les cafés manquants du quartier \(near.name)").accessibilityInputLabels(["Voir les cafés manquants", "Cafés manquants"])
+        } else { explore() }
+    }
 }
 
-/// L'aplat Cobalt du haut. Le timbre a sa colonne : le nom de la ville ne passe jamais dessous.
+/// L'aplat Cobalt du haut. Le timbre a sa colonne : le nom de la ville ne passe jamais dessous. Avec plusieurs villes, le timbre y mène.
 private struct VilleHead: View {
     let city: Passport.City
     let goal: Int?
+    var villes: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        let big = size.isAccessibilitySize
+        let big = size.isAccessibilitySize, short = ShellView.short
         VStack(alignment: .leading, spacing: T.s2) {
             HStack(alignment: .top, spacing: T.s2) {
                 VStack(alignment: .leading, spacing: T.s2) {
                     Text("Ma ville en cours").font(.subheadline.bold()).dynamicTypeSize(...DynamicTypeSize.accessibility3) // au-delà, elle dominerait le nom de la ville
-                    PosterFit(city.name, tone: .cobalt, cap: 92, budget: big ? nil : 84, lines: 1...2, slams: false)
+                    PosterFit(city.name, tone: .cobalt, cap: 92, budget: big ? nil : short ? 66 : 84, lines: 1...2, slams: false)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if city.stamp != nil, !big { StickerArt(path: city.stamp, side: 88).rotationEffect(.degrees(6)).padding(.top, -T.s2) }
+                if city.stamp != nil, !big { stamp }
             }
+            if let villes, big || city.stamp == nil { VillesLink(act: villes) } // sans timbre, le lien s'écrit sous le nom
             Spacer(minLength: 0)
             VilleCount(city: city, ink: T.miel).dynamicTypeSize(...DynamicTypeSize.accessibility3)
             if let p = city.progress, p.target > 0 { CityCells(done: p.current, of: p.target, goal: goal).accessibilityHidden(true) } // le compte est écrit
         }
         .foregroundStyle(T.crema)
-        .padding(.leading, T.s5).padding(.trailing, T.s4).padding(.vertical, T.s4)
-        .frame(maxWidth: .infinity, minHeight: 232, alignment: .topLeading)
+        .padding(.leading, T.s5).padding(.trailing, T.s4).padding(.vertical, short ? T.s2 : T.s4)
+        .frame(maxWidth: .infinity, minHeight: VillePage.head, alignment: .topLeading)
         .fixedSize(horizontal: false, vertical: true) // la place en trop va dessous : jamais de vide entre le nom et le compte
         .background { ZStack { T.cobalt; Trame(.grain, tone: .cobalt) } }
     }
+    @ViewBuilder private var stamp: some View {
+        let art = StickerArt(path: city.stamp, side: 88).rotationEffect(.degrees(6))
+        if let villes {
+            Button(action: villes) {
+                VStack(spacing: 0) {
+                    art
+                    HStack(spacing: 2) { Text("Mes villes").font(.footnote.bold()).lineLimit(1); KitIcon(.chevronRight, size: 12) }.fixedSize()
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle()).padding(.top, -T.s2)
+            .accessibilityElement(children: .ignore).accessibilityLabel("Mes villes").accessibilityHint("Ouvre la page de tes villes").accessibilityAddTraits(.isButton)
+        } else { art.padding(.top, -T.s2) }
+    }
 }
 
-/// « 12 cafés sur 38 » : le nombre en Bowlby, la suite en texte.
+/// « Mes villes », écrit : pour le très grand texte, ou une ville sans timbre.
+private struct VillesLink: View {
+    var ink = T.crema
+    let act: () -> Void
+    var body: some View {
+        Button(action: act) {
+            HStack(spacing: T.s1) { Text("Mes villes").font(.subheadline.bold()).underline(); KitIcon(.chevronRight, size: 14) }
+                .foregroundStyle(ink).frame(minHeight: T.tap, alignment: .leading).contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle()).accessibilityHint("Ouvre la page de tes villes")
+    }
+}
+
+/// « 12 cafés différents visités sur 38 » : le nombre en Bowlby, son unité entière à côté. Ici on compte des cafés, rien d'autre.
 private struct VilleCount: View {
     let city: Passport.City
     let ink: Color
     @ScaledMetric(relativeTo: .title2) private var tall: CGFloat = 25
     var body: some View {
-        let n = city.progress?.current ?? city.cafes, one = n < 2
+        let n = city.progress?.current ?? city.cafes
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(tight: n.formatted(.number.locale(Locale(identifier: "fr_BE"))), size: tall).font(.custom("BowlbyOne-Regular", fixedSize: tall)).foregroundStyle(ink)
-            Text(city.progress.map { "\(one ? "café" : "cafés") sur \($0.target)" } ?? (one ? "café exploré" : "cafés explorés")).font(.subheadline.bold())
+            Text(Self.unit(city, n)).font(.subheadline.bold()).lineLimit(2).minimumScaleFactor(0.9).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(Self.spoken(city))
     }
+    /// Sans cible connue, on ne dit pas « sur ».
+    static func unit(_ city: Passport.City, _ n: Int) -> String {
+        guard let p = city.progress else { return n < 2 ? "café visité" : "cafés différents visités" }
+        return n < 2 ? "café visité sur \(p.target)" : "cafés différents visités sur \(p.target)"
+    }
     static func spoken(_ city: Passport.City) -> String {
-        let count = city.progress.map { "\(plural($0.current, "café", "cafés")) sur \($0.target)" } ?? plural(city.cafes, "café exploré", "cafés explorés")
+        let n = city.progress?.current ?? city.cafes, count = "\(n.formatted(.number.locale(Locale(identifier: "fr_BE"))))\u{00A0}\(unit(city, n))"
         return city.complete ? count + ". Ville complète." : count
+    }
+}
+
+/// Le niveau des quartiers, en une ligne qui s'ouvre : combien sont finis, sur combien.
+private struct QuartiersLine: View {
+    let done: Int, of: Int
+    let act: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        let big = size.isAccessibilitySize
+        let line = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: T.s2))
+        Button(action: act) {
+            line {
+                Text("Quartiers terminés").font(.subheadline.weight(.heavy)).frame(maxWidth: big ? nil : .infinity, alignment: .leading)
+                HStack(spacing: T.s1) {
+                    Text("\(done) sur \(of)").font(.custom("BowlbyOne-Regular", size: 15, relativeTo: .subheadline))
+                    KitIcon(.chevronRight, size: 14)
+                }
+            }
+            .foregroundStyle(T.cobalt).frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading).contentShape(Rectangle())
+            .overlay(alignment: .bottom) { T.cobalt.frame(height: 1) }
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityElement(children: .ignore).accessibilityLabel("Quartiers terminés\u{00A0}: \(done) sur \(of)").accessibilityHint("Ouvre la page des quartiers").accessibilityAddTraits(.isButton)
+    }
+}
+
+/// La prochaine sortie : un quartier, son sticker imprimé d'avance en une encre, et ses cafés comptés. Le toucher ouvre le sticker.
+private struct Sortie: View {
+    let goal: Passport.Goal
+    let open: (Passport.Slot) -> Void
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        let big = size.isAccessibilitySize, side: CGFloat = big ? 96 : ShellView.short ? 56 : 64, left = goal.target - goal.current
+        let line = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(spacing: T.s3))
+        Button { open(.toWin(goal)) } label: {
+            line {
+                StickerSlot(art: goal.art, id: goal.id, side: side).frame(width: side, height: side)
+                VStack(alignment: .leading, spacing: 1) {
+                    // Le feutre fête le dernier café ; le compte, dessous, reste écrit en clair.
+                    if left == 1, !big { Text("plus qu’un café\u{00A0}!").font(Annotation.font(16)).foregroundStyle(T.tomateText).rotationEffect(.degrees(-2.5), anchor: .leading).lineLimit(1).minimumScaleFactor(0.85) } // 13 pt au moins
+                    else { Text(left == 1 ? "Plus qu’un café" : "Le plus près d’être fini").font(.footnote.weight(.semibold)) }
+                    Text(goal.name.poster).font(.custom("BowlbyOne-Regular", size: 17, relativeTo: .headline)).lineLimit(big ? nil : 1).minimumScaleFactor(big ? 1 : 0.6)
+                    Text("\(plural(goal.current, "café visité", "cafés visités")) sur \(goal.target)").font(.subheadline.bold()).fixedSize(horizontal: false, vertical: true)
+                }
+                .multilineTextAlignment(.leading)
+            }
+            .foregroundStyle(T.cobalt).frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading).contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
+        .accessibilityLabel("Quartier le plus près d’être fini\u{00A0}: \(goal.name), \(plural(goal.current, "café visité", "cafés visités")) sur \(goal.target)").accessibilityHint("Montre son sticker")
+    }
+}
+
+/// Le tout premier passage : son cachet, son café, sa ville et son jour, dès le retour du ticket. Le toucher tourne jusqu'à la page des tampons.
+private struct PremierTampon: View {
+    let visit: Passport.Visit
+    let city: String
+    let act: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        let big = size.isAccessibilitySize, sure = visit.status == .confirmed, side: CGFloat = big ? 180 : ShellView.short ? 104 : 124
+        let line = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(spacing: T.s3))
+        Button(action: act) {
+            line {
+                CachetView(id: visit.id, day: visit.day, side: side, pale: !sure).frame(width: side, height: (side * 0.69).rounded(.up)) // 0,69 : la boîte d'un cachet de travers
+                VStack(alignment: .leading, spacing: 2) {
+                    Text((sure ? "Ton premier tampon" : "Ta première visite").poster).font(.custom("BowlbyOne-Regular", size: 16, relativeTo: .headline)).fixedSize(horizontal: false, vertical: true)
+                    Text(visit.place.shortName).font(.subheadline.weight(.heavy)).lineLimit(big ? nil : 2)
+                    Text("\(Livret.quand(visit.day, now: Clock.now()))\u{00A0}· \(city)").font(.footnote.weight(.semibold))
+                    if !sure { Text(visit.status.label).font(.footnote) }
+                }
+                .multilineTextAlignment(.leading)
+            }
+            .foregroundStyle(T.cobalt).frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading).contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle()).padding(.top, T.s3)
+        .unveil() // le papier se pose une fois ; le choc du tampon a eu lieu au comptoir
+        .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
+        .accessibilityLabel("\(sure ? "Ton premier tampon" : "Ta première visite")\u{00A0}: \(visit.place.shortName), \(Jour.full(visit.day)), \(city), \(visit.status.label)").accessibilityHint("Ouvre la page des tampons")
     }
 }
 
@@ -149,13 +302,14 @@ private struct VilleDepart: View {
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
+        let side: CGFloat = ShellView.short ? 84 : 104
         VStack(alignment: .leading, spacing: 0) {
             if size.isAccessibilitySize { find.padding(.bottom, T.s4) } // l'action d'abord : sous la phrase, la barre la cachait
             HStack(spacing: T.s3) {
-                if !size.isAccessibilitySize { GrainView(.checkIn).frame(width: 104, height: 104).accessibilityHidden(true) }
+                if !size.isAccessibilitySize { GrainView(.checkIn).frame(width: side, height: side).accessibilityHidden(true) }
                 Text("Pousse la porte d’un café, puis touche le tampon jaune.").font(.subheadline.weight(.heavy)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
             }
-            if !size.isAccessibilitySize { Spacer(minLength: T.s2); find }
+            if !size.isAccessibilitySize { Spacer(minLength: T.s2); find; Spacer(minLength: 0).frame(maxHeight: T.s2) }
         }
         .padding(.leading, T.s5).padding(.trailing, T.s4).padding(.top, T.s3).padding(.bottom, size.isAccessibilitySize ? T.s4 : 0).frame(maxHeight: .infinity)
     }
@@ -165,14 +319,14 @@ private struct VilleDepart: View {
 /// La première fois : une vraie page de garde, sans un chiffre.
 private struct VilleVierge: View {
     var body: some View {
-        PageFace(inset: false) {
+        Feuillet(inset: false, foot: VillePage.foot) {
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
-                    PosterFit("Ton passeport est vierge", tone: .cobalt, cap: 58, budget: 188, lines: 2...3, slams: false)
+                    PosterFit("Ton passeport est vierge", tone: .cobalt, cap: 58, budget: VillePage.head - 44, lines: 2...3, slams: false)
                     Spacer(minLength: 0)
                 }
                 .padding(.leading, T.s5).padding(.trailing, T.s4).padding(.vertical, 20)
-                .frame(maxWidth: .infinity, minHeight: 232, alignment: .topLeading)
+                .frame(maxWidth: .infinity, minHeight: VillePage.head, alignment: .topLeading)
                 .background { ZStack { T.cobalt; Trame(.grain, tone: .cobalt) } }
                 VilleDepart()
             }
@@ -180,22 +334,23 @@ private struct VilleVierge: View {
     }
 }
 
-/// Toutes les cases sont pleines : la page entière passe au Miel.
+/// Toutes les cases sont pleines : la page entière passe au Miel. Avec d'autres villes, le bouton y mène : ici, plus rien ne reste à faire.
 private struct VilleComplete: View {
     let city: Passport.City
     let art: String?
+    let villes: (() -> Void)?
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        let big = size.isAccessibilitySize
-        PageFace(tone: T.miel, corner: T.cobalt, inset: false) {
-            VStack(alignment: .leading, spacing: T.s3) {
-                PosterFit(city.name, tone: .miel, cap: 96, budget: big ? nil : 120, lines: 1...2, slams: false)
+        let big = size.isAccessibilitySize, short = ShellView.short
+        Feuillet(tone: T.miel, corner: T.cobalt, inset: false, foot: "Ville complète") {
+            VStack(alignment: .leading, spacing: short ? T.s2 : T.s3) {
+                PosterFit(city.name, tone: .miel, cap: 96, budget: big ? nil : short ? 92 : 120, lines: 1...2, slams: false)
                 // Les cases pleines et la note au feutre disent le compte ; sans cible connue, il s'écrit.
                 if let p = city.progress, p.target > 0 { CityCells(done: p.current, of: p.target, goal: nil, tone: .miel, label: VilleCount.spoken(city)) }
                 else { VilleCount(city: city, ink: T.espresso).foregroundStyle(T.cobalt) }
                 Spacer(minLength: 0)
-                trophy.frame(maxWidth: .infinity)
+                trophy(short ? 0.86 : 1).frame(maxWidth: .infinity)
                 Spacer(minLength: 0)
                 foot(big)
             }
@@ -203,9 +358,9 @@ private struct VilleComplete: View {
             .background { ZStack { T.miel; Trame(.grain, tone: .miel) } }
         }
     }
-    @ViewBuilder private var trophy: some View {
-        if let art { StickerView(art: art, id: "city-complete-\(city.slug)", side: 196, tilted: false, label: "Sticker de la ville complète").rotationEffect(.degrees(-6)).frame(height: 140) }
-        else if city.stamp != nil { StickerArt(path: city.stamp, side: 176).rotationEffect(.degrees(-6)).frame(height: 140) }
+    @ViewBuilder private func trophy(_ k: CGFloat) -> some View {
+        if let art { StickerView(art: art, id: "city-complete-\(city.slug)", side: 196 * k, tilted: false, label: "Sticker de la ville complète").rotationEffect(.degrees(-6)).frame(height: 140 * k) }
+        else if city.stamp != nil { StickerArt(path: city.stamp, side: 176 * k).rotationEffect(.degrees(-6)).frame(height: 140 * k) }
     }
     private func foot(_ big: Bool) -> some View {
         let line = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(spacing: T.s3))
@@ -213,7 +368,8 @@ private struct VilleComplete: View {
             if let p = city.progress {
                 Text("les \(p.target), tous\u{00A0}!").font(Annotation.font(18)).foregroundStyle(T.espresso).rotationEffect(.degrees(big ? 0 : -3)).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true)
             }
-            Button("Voir les cafés") { router.go(city.path) }.buttonStyle(ActStyle())
+            if let villes { Button("Mes villes", action: villes).buttonStyle(ActStyle()).accessibilityHint("Ouvre la page de tes villes") }
+            else { Button("Voir les cafés") { router.go(city.path) }.buttonStyle(ActStyle()) }
         }
     }
 }
@@ -226,21 +382,36 @@ struct QuartiersPage: View {
     let slots: [Passport.Slot]
     let at: Int
     let room: CGFloat
+    /// La hauteur de la page entière, quand elle est connue : les dessins s'y règlent, et le dernier compte ne glisse pas sous le pied.
+    var high: CGFloat?
     let open: (Passport.Slot) -> Void
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         let big = size.isAccessibilitySize, held = slots.filter { if case .held = $0 { true } else { false } }.count
         let page = Livret.part(slots, at, Livret.quartiersParPage), columns = big ? 1 : page.full > 4 ? 3 : 2 // quatre au plus : deux colonnes, en plus grand
-        let side = big ? 120 : min(columns == 2 ? 118 : 100, (room - T.s2 * CGFloat(columns - 1)) / CGFloat(columns))
-        PageFace(tone: T.crema, corner: T.cobalt) {
+        let wide = min(columns == 2 ? 118 : 100, (room - T.s2 * CGFloat(columns - 1)) / CGFloat(columns))
+        let side = big ? 120 : max(64, min(wide, fit(page.items, columns) ?? wide))
+        let pages = Livret.pages(slots.count, max(1, page.full))
+        Feuillet(tone: T.crema, corner: T.cobalt, foot: pages > 1 ? "Quartiers · \(at + 1)/\(pages)" : "Quartiers") {
             VStack(alignment: .leading, spacing: T.s3) {
-                FeuilleTitle(text: "Quartiers de \(city)", note: "\(held) sur \(slots.count)")
+                // Trop long pour sa ligne, le titre perd la ville, que l'intercalaire porte déjà : il ne prend pas deux lignes aux dessins.
+                FeuilleTitle(text: big || !long ? "Quartiers de \(city)" : "Quartiers", note: "\(held) sur \(slots.count)")
                 Rangs(columns: columns, gap: T.s2, rowGap: T.s3) {
                     ForEach(page.items) { s in QuartierCell(slot: s, side: side, open: open) }
                 }
             }
         }
+    }
+    /// « Quartiers de Liège » en Bowlby 21 tient-il à côté de la note au feutre ? Une estimation : 15,5 points par capitale.
+    private var long: Bool { CGFloat("Quartiers de \(city)".count) * 15.5 > room - 76 }
+    /// Le côté d'un dessin pour que toutes les rangées tiennent au-dessus du pied : le titre, le nom (deux lignes s'il est long) et le compte
+    /// prennent leur place d'abord.
+    private func fit(_ items: [Passport.Slot], _ columns: Int) -> CGFloat? {
+        guard let high, !items.isEmpty else { return nil }
+        let rows = CGFloat((items.count + columns - 1) / columns)
+        let names: CGFloat = items.contains { $0.name.count > (columns == 2 ? 15 : 11) } ? 36 : 18
+        return ((high - T.tap - T.s4 - 30 - T.s3 - T.s3 * (rows - 1)) / rows - names - 22 - T.s1 * 2).rounded(.down)
     }
 }
 
@@ -283,10 +454,11 @@ struct SemainePage: View {
     let quest: Passport.Quest?
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        PageFace(tone: T.miel, corner: T.cobalt, inset: false) {
+        let tight: CGFloat = ShellView.short ? 30 : 0 // petit écran : le nombre cède la place, le billet de la quête reste entier
+        Feuillet(tone: T.miel, corner: T.cobalt, inset: false, foot: "Semaine") {
             VStack(alignment: .leading, spacing: T.s2) {
                 SectionTitle(text: "Cette semaine")
-                if let streak { Serie(streak: streak, tall: quest == nil ? 158 : quest?.done == false ? 92 : 128) }
+                if let streak { Serie(streak: streak, tall: (quest == nil ? 158 : quest?.done == false ? 92 : 128) - tight) }
                 Spacer(minLength: 0)
                 if let quest { Quete(quest: quest) }
             }
@@ -306,7 +478,7 @@ private struct Serie: View {
         VStack(alignment: .leading, spacing: T.s2) {
             HStack(alignment: .bottom, spacing: T.s3) {
                 if streak.weeks > 0 { number(big) } else { PosterFit("Pas de série en cours", tone: .miel, cap: 40, lines: 2...3, slams: false).frame(maxWidth: .infinity, alignment: .leading) }
-                if !big { GrainView(.cycling).frame(width: 112, height: 112).accessibilityHidden(true) } // sa colonne à lui : il ne roule sur aucun chiffre
+                if !big { GrainView(.cycling).frame(width: ShellView.short ? 92 : 112, height: ShellView.short ? 92 : 112).accessibilityHidden(true) } // sa colonne à lui : il ne roule sur aucun chiffre
             }
             if streak.thisWeek, !big, !streak.joker { HStack(spacing: T.s2) { said.frame(maxWidth: .infinity, alignment: .leading); valid(big) } } // le record, en face de l'étiquette
             else {
@@ -387,14 +559,18 @@ struct VillesPage: View {
     let cities: [Passport.City]
     let count: Int
     let room: CGFloat
+    /// La hauteur de la page entière, quand elle est connue : trois timbres y tiennent au-dessus du pied.
+    var high: CGFloat?
+    var foot = "Mes villes"
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        PageFace(tone: T.crema, corner: T.cobalt) {
+        let fit = high.map { (($0 - T.tap - T.s4 - 50) / CGFloat(Livret.villesParPage) / 0.7).rounded(.down) } ?? 164
+        Feuillet(tone: T.crema, corner: T.cobalt, foot: foot) {
             VStack(alignment: .leading, spacing: size.isAccessibilitySize ? T.s4 : 0) {
                 FeuilleTitle(text: "Mes villes", note: plural(count, "ville", "villes")).padding(.bottom, T.s4)
                 ForEach(Array(cities.enumerated()), id: \.element.id) { n, c in
-                    Button { router.nav.push(.passport(.city(c.slug))) } label: { VilleTimbre(city: c, right: !n.isMultiple(of: 2), side: min(164, room * 0.55)) }
+                    Button { router.nav.push(.passport(.city(c.slug))) } label: { VilleTimbre(city: c, right: !n.isMultiple(of: 2), side: max(96, min(164, room * 0.55, fit))) }
                         .buttonStyle(PressStyle()).accessibilityElement(children: .combine)
                 }
             }
@@ -433,6 +609,6 @@ private struct VilleTimbre: View {
         }
         .foregroundStyle(T.cobalt).multilineTextAlignment(side == .trailing ? .trailing : .leading)
     }
-    private var count: String { city.progress.map { "\(plural($0.current, "café", "cafés")) sur \($0.target)" } ?? plural(city.cafes, "café exploré", "cafés explorés") }
+    private var count: String { city.progress.map { "\(plural($0.current, "café visité", "cafés visités")) sur \($0.target)" } ?? plural(city.cafes, "café visité", "cafés visités") }
     private var state: String { city.complete ? "Ville complète" : city.discovered ? "Ville découverte" : "À découvrir" }
 }

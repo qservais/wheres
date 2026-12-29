@@ -102,7 +102,7 @@ private struct PlancheHead: View {
         title
             .dynamicTypeSize(...DynamicTypeSize.accessibility1) // le titre laisse la place aux stickers
             .foregroundStyle(Teinte.crema)
-            .padding(.leading, 16).padding(.trailing, grain == nil ? 16 : big ? 124 : 112).padding(.top, big ? 18 : 8).padding(.bottom, big ? 20 : 14)
+            .padding(.leading, 16).padding(.trailing, grain == nil ? 16 : big ? 124 : 98).padding(.top, big ? 18 : 8).padding(.bottom, big ? 20 : 14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(alignment: .topTrailing) { if let grain { grain } }
             .clipShape(Couture()) // la couture coupe le grain aux jambes
@@ -128,13 +128,15 @@ private struct PlancheHead: View {
             }
             .transition(.identity)
         } else {
-            (Text("MA PLANCHE ") + Text(count > 0 ? "\(count)" : "").foregroundColor(Teinte.miel)).font(.bowlby(24)).lineLimit(1).minimumScaleFactor(0.6).transition(.identity)
+            // « Ma planche · 9 » : sans le point, le nombre se lisait comme un numéro de page.
+            (Text(count > 0 ? "MA PLANCHE\u{00A0}· " : "MA PLANCHE") + Text(count > 0 ? "\(count)" : "").foregroundColor(Teinte.miel)).font(.bowlby(24)).lineLimit(1).minimumScaleFactor(0.6).transition(.identity)
         }
     }
-    /// Le grain montre son passeport. Aux très grandes tailles, la place revient aux mots.
+    /// Le grain montre son passeport. Volet replié, il est plus petit et monte d'un cran : la couture le coupe aux jambes, plus à la tête.
+    /// Aux très grandes tailles, la place revient aux mots.
     private var grain: (some View)? {
-        size.isAccessibilitySize ? nil : Image(decorative: "GrainPlanche").renderingMode(.template).resizable().frame(width: big ? 132 : 92, height: big ? 132 : 92)
-            .foregroundStyle(Teinte.crema).padding(.top, big ? 22 : 4).padding(.trailing, big ? 0 : 8)
+        size.isAccessibilitySize ? nil : Image(decorative: "GrainPlanche").renderingMode(.template).resizable().frame(width: big ? 132 : 78, height: big ? 132 : 78)
+            .foregroundStyle(Teinte.crema).padding(.top, big ? 22 : 0).padding(.trailing, big ? 0 : 10)
     }
 }
 

@@ -30,6 +30,8 @@ struct Galerie: View {
     let route: CafeRoute
     /// Fermé pour de bon : la photo passe en deux encres.
     let duo: Bool
+    /// Où tombe la première photo dans la fenêtre, de haut en bas (HeroHeight.focus). Les suivantes restent centrées.
+    var lead: CGFloat = 0.5
     @Binding var page: Int
     let space: Namespace.ID
     let look: (Int) -> Void
@@ -53,7 +55,7 @@ struct Galerie: View {
     }
     @ViewBuilder private func face(_ i: Int, _ photo: FichePhoto) -> some View {
         if duo { DuoPhoto(photo: photo, key: key) } else if i == 0 {
-            PrintedPhoto(urls: [photo.url] + photo.others, key: key, ratio: nil).landing(for: route, ready: page == 0)
+            PrintedPhoto(urls: [photo.url] + photo.others, key: key, focus: UnitPoint(x: 0.5, y: lead), ratio: nil).landing(for: route, ready: page == 0)
         } else { PrintedPhoto(urls: [photo.url] + photo.others, key: key, ratio: nil) }
     }
 

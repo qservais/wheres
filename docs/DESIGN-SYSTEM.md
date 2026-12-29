@@ -61,7 +61,7 @@ Le même kit, en SwiftUI, dans `mobile/ios/App/App/` : `Design/` (couleurs, comm
 | Nom | Quand | Piège |
 |---|---|---|
 | `PosterFit` | Le titre d'un écran : chaque ligne va d'une marge à l'autre ; `\n` impose la coupe | Il claque à l'arrivée (`slams: false` pour l'éviter). Aux tailles d'accessibilité, une seule taille, 48 au plus, et les lignes se replient |
-| `TapedTitle` | Le titre d'une section, sur un papier scotché. Un groupe calme (réglages) prend `InkTab` | Il se balance sous le doigt : dans un bouton, `.allowsHitTesting(false)` |
+| `TapedTitle` | Le titre d'une section, sur un papier scotché. Un groupe calme (réglages, aide, gestion) prend `InkHead` : le mot à l'encre sur le papier, un filet fin dessous ; `InkTab` reste aux intercalaires et aux textes | Il se balance sous le doigt : dans un bouton, `.allowsHitTesting(false)` |
 | `Affiche`, `NameTag` | Une tête en aplat avec sa mascotte ; le nom d'un café qui mord le pied de sa photo | En très grand texte, la mascotte de l'affiche s'en va et l'étiquette passe sous la photo |
 | `Tone` | Un aplat et ses encres (`ground`, `ink`, `title`, `mark`) | Cobalt sur Praline : gros titres seulement, 4,23:1 |
 | `.torn`, `TornEdge` | Un bord de papier déchiré | La graine vient de `TornEdge.seed(id)` ; `hashValue` change à chaque lancement, et le bord avec |

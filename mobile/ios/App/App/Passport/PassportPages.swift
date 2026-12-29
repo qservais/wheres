@@ -1,38 +1,49 @@
 import SwiftUI
 
-// La page des tampons : six places, ses cachets, et la place du prochain.
+// La page des tampons : un mois par page, six places au plus, ses cachets, et sur la plus récente la place du prochain.
 
 struct TamponsPage: View {
+    /// Les passages d'un même mois : une page ne mélange jamais deux mois (`Livret.parMois`).
     let visits: [Passport.Visit]
     /// La page la plus récente : le prochain tampon y a sa place.
     let first: Bool
     /// La largeur du contenu de la page, et la hauteur de la page entière.
     let room: CGFloat, high: CGFloat
+    /// Le pied : le mois, et la page parmi celles de ce mois (« Décembre · 1/3 »).
+    var foot = "Mes tampons"
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         let big = size.isAccessibilitySize, shown = big ? Array(visits.suffix(2)) : visits
-        let blank = big ? 0 : max(0, Folio.places - visits.count - (first ? 1 : 0))
-        PageFace {
+        // Seule la page en cours a des places à remplir. Un mois passé ne montre que ses cachets : un ou deux, en grand, au milieu de la page.
+        let blank = big || !first ? 0 : max(0, Folio.places - visits.count - 1), columns = big || lone ? 1 : 2
+        Feuillet(foot: foot) {
             VStack(alignment: .leading, spacing: T.s2) {
                 FeuilleTitle(text: "Mes tampons", note: months)
-                Rangs(columns: big ? 1 : 2, gap: T.s2, rowGap: big ? T.s4 : T.s1) {
+                if !first, !big { Spacer(minLength: 0) }
+                Rangs(columns: columns, gap: T.s2, rowGap: big ? T.s4 : lone ? T.s3 : T.s1) {
                     ForEach(shown) { v in TamponCell(visit: v, side: side) { router.go(v.place.path) } }
                     if first { NextTampon(virgin: visits.isEmpty, side: side) { router.stampHere() } }
                     ForEach(0..<blank, id: \.self) { _ in TamponSpot(side: side, name: " ") { EmptySlot(.rect).frame(width: side * 0.86, height: side * 0.5).opacity(0.5) }.accessibilityHidden(true) }
                 }
+                if !first, !big { Spacer(minLength: 0); Spacer(minLength: 0) } // un peu au-dessus du milieu, comme on tamponne
             }
+            .frame(maxHeight: big ? nil : .infinity, alignment: .top)
         }
     }
+    /// Un mois passé à un ou deux tampons : une colonne, en plus grand.
+    private var lone: Bool { !first && visits.count <= 2 }
     private var months: String? { Livret.mois(visits, year: Cafe.calendar.component(.year, from: Clock.now())) }
-    /// Deux colonnes, trois rangées. Les cachets prennent toute la hauteur que laissent le titre et les noms, sans quitter leur colonne.
+    /// Les cachets prennent toute la hauteur que laissent le titre et les noms, sans quitter leur colonne.
     private var side: CGFloat {
         if size.isAccessibilitySize { return min(200, room * 0.9) }
-        let fit = (room - T.s2) / 2 / 1.06, noted = stride(from: 0, to: visits.count, by: 2).filter { i in visits[i..<min(i + 2, visits.count)].contains { $0.status != .confirmed } }.count
-        let title: CGFloat = FeuilleTitle.short(months) ? 30 : 48, words = CGFloat(3 + noted) * 18 // un statut ajoute une ligne à sa rangée
-        let row = (high - T.tap - T.s4 - title - T.s2 - T.s1 * 2 - words) / 3
-        return max(90, min(168, fit, (row - 4) / 0.69)) // 0,69 : la boîte d'un cachet de travers, voir `tall`
+        let cells = first ? Folio.places : visits.count, per = lone ? 1 : 2, rows = CGFloat(max(1, (cells + per - 1) / per))
+        let fit = lone ? min(208, room * 0.74) : (room - T.s2) / 2 / 1.06
+        let noted = stride(from: 0, to: visits.count, by: per).filter { i in visits[i..<min(i + per, visits.count)].contains { $0.status != .confirmed } }.count
+        let title: CGFloat = FeuilleTitle.short(months) ? 30 : 48, words = (rows + CGFloat(noted)) * 18 // un statut ajoute une ligne à sa rangée
+        let row = (high - T.tap - T.s4 - title - T.s2 - (lone ? T.s3 : T.s1) * (rows - 1) - words) / rows
+        return max(90, min(lone ? 208 : 168, fit, (row - 4) / 0.69)) // 0,69 : la boîte d'un cachet de travers, voir `tall`
     }
 }
 

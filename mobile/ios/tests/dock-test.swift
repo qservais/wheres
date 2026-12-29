@@ -65,6 +65,44 @@ import Foundation
             }
         }
 
+        // Les trois dessins (-WCBarre). A est celui des nombres ci-dessus : le choisir ne change rien.
+        precondition(DockMetrics(screen: 393, home: true, style: .a) == m && m.wide == m.width && m.tall == DockMetrics.height && m.peak == DockMetrics.rise)
+        for screen in [320, 375, 393, 440] as [CGFloat] {
+            for home in [true, false] {
+                let a = DockMetrics(screen: screen, home: home), at = "écran \(screen)"
+                for style in DockMetrics.Style.allCases {
+                    let o = DockMetrics(screen: screen, home: home, style: style), open = o.pose(Fold(p: 0), slot: 3), shut = o.pose(Fold(p: 1), slot: 3)
+                    // La même réserve, le même pied, le même grain : passer de l'un à l'autre ne déplace aucun écran.
+                    precondition(o.room(safeBottom: 0) == a.room(safeBottom: 0) && o.foot == a.foot && o.wide == a.wide, "\(at), \(style) : la réserve change")
+                    near(open.sink + open.bar.height / 2, 30, "\(at), \(style) : le pied de la capsule"); near(shut.sink + shut.bar.height / 2, 30, "\(at), \(style) : le pied du grain")
+                    precondition(shut.bar == CGSize(width: 48, height: 48) && shut.pill == shut.bar && shut.pillX == 0 && shut.pillY == 0, "\(at), \(style) : replié, c'est le grain")
+                    // Des cibles de 44 au moins, et une pastille qui tient dans la capsule avec sa marge.
+                    precondition(o.cell >= 44 && DockMetrics.height >= 44 && o.width <= o.wide, "\(at), \(style) : cible trop petite")
+                    precondition(open.pill.width <= o.cell && abs(open.pillY) + open.pill.height / 2 <= o.tall / 2 - DockMetrics.inset + 0.001, "\(at), \(style) : la pastille sort de la capsule")
+                    // Le sommet du tampon : sous la réserve de fin de page, et le même à 3 points près d'un dessin à l'autre.
+                    near(o.crest, Double(o.foot + 30 - open.stampY + o.stamp / 2 + 3), "\(at), \(style) : le sommet")
+                    precondition(o.crest < o.room(safeBottom: 0) - 6 && abs(o.crest - a.crest) <= 3, "\(at), \(style) : le tampon dépasse la réserve")
+                    // Le tampon dépasse la capsule par le haut, et sa semelle reste dedans.
+                    precondition(open.stampY - o.stamp / 2 < open.sink - open.bar.height / 2 - 3.9 && open.stampY + o.stamp / 2 + open.sole <= 30 - 2, "\(at), \(style) : le tampon")
+                    for slot in [0.0, 1, 3, 4] { // l'échange des calques, comme en A
+                        let f = o.pose(Fold(p: 0.15), slot: slot)
+                        precondition(abs(f.pillX) - f.pill.width / 2 > o.stamp * f.stamp / 2, "\(at), \(style), place \(slot) : l'échange des calques se verrait")
+                    }
+                    var before = open // sans saut, dans les trois
+                    for i in 1...1000 {
+                        let now = o.pose(Fold(p: Double(i) / 1000), slot: 3)
+                        precondition(abs(now.pill.height - before.pill.height) < 0.1 && abs(now.pillY - before.pillY) < 0.1 && abs(now.sink - before.sink) < 0.1, "\(at), \(style) : saut à \(i)")
+                        before = now
+                    }
+                }
+            }
+        }
+        near(m.crest, 93, "le sommet du tampon, avec indicateur"); near(DockMetrics(screen: 375, home: false).crest, 83, "iPhone à bouton")
+        let b = DockMetrics(screen: 375, home: true, style: .b), c = DockMetrics(screen: 393, home: true, style: .c)
+        precondition(b.rest == CGSize(width: 46, height: 30) && b.pose(Fold(p: 0), slot: 3).pillY == -9 && b.cell == 68.75, "B : la pastille n'entoure que le picto")
+        precondition(c.width == 308 && c.cell == 58 && c.tall == 52 && c.rest == CGSize(width: 40, height: 40) && c.wide == 369, "C : plus courte et plus basse")
+        near(c.pose(Fold(p: 0), slot: 0).stampY, -7, "C : le tampon"); near(c.x(slot: 0), -119, "C : Accueil"); near(c.x(slot: 3), 61, "C : Passeport")
+
         // Les jetons partagés disent la même chose que ce calcul, qui se compile sans eux.
         precondition(DockMetrics(screen: 1024, home: true).width == DesignTokens.dockMax && DockMetrics.height == DesignTokens.tabbarH && DockMetrics.grain == DesignTokens.grain)
         precondition(m.stamp == DesignTokens.stamp && DockMetrics.rise == DesignTokens.stampRise && DockMetrics.sole == DesignTokens.sole)

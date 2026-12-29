@@ -2,13 +2,22 @@ import SwiftUI
 import UIKit
 
 // « Mes stickers pour WhatsApp » : les stickers obtenus, rangés en lots que WhatsApp accepte, un lot à la fois (github.com/WhatsApp/stickers).
+// L'écran ne montre un lot que si WhatsApp est là pour le recevoir. Sinon, il n'y a ni lot ni famille à choisir : le sticker d'où l'on vient, et son
+// image à partager. Ce que WhatsApp fait du lot une fois ouvert se vérifie sur un vrai iPhone : l'écran n'en promet rien de plus que « ajouter ».
 
 enum WhatsApp {
     enum Outcome { case opened, missing, drawings, failed }
     private static let door = URL(string: "whatsapp://")!, pack = URL(string: "whatsapp://stickerPack")!
 
     /// Le schéma est déclaré dans Info.plist (LSApplicationQueriesSchemes).
-    @MainActor static var installed: Bool { UIApplication.shared.canOpenURL(door) }
+    /// `-WCWhatsApp YES` ou `NO` au lancement d'un build Debug : photographier les deux états sur un simulateur, qui n'a pas WhatsApp.
+    /// L'envoi, lui, n'est jamais simulé : sans WhatsApp, il échoue et l'écran le dit.
+    @MainActor static var installed: Bool {
+        #if DEBUG
+        if UserDefaults.standard.object(forKey: "WCWhatsApp") != nil { return UserDefaults.standard.bool(forKey: "WCWhatsApp") }
+        #endif
+        return UIApplication.shared.canOpenURL(door)
+    }
 
     /// Tout le lot, ou rien : un dessin qui manque ne le raccourcit jamais en silence. Le presse-papiers n'est touché qu'au dernier moment.
     @MainActor static func add(_ lot: StickerLot, from passport: PassportModel) async -> Outcome {
@@ -52,12 +61,15 @@ struct WhatsAppPackView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
     @State private var chosen: String?
-    @State private var ready = true
+    /// WhatsApp est là. Donné par l'écran d'avant, pour que la bonne page s'ouvre du premier coup, puis relu ici.
+    @State private var ready: Bool
     @State private var busy = false
     /// Le sticker qui part en image.
     @State private var sending: String?
     @State private var trouble: String?
     @State private var job: Task<Void, Never>?
+
+    init(passport: PassportModel, first: StickerObtenu, ready: Bool) { self.passport = passport; self.first = first; _ready = State(initialValue: ready) }
 
     /// Le lot du sticker touché d'abord.
     private var lots: [StickerLot] {
@@ -67,7 +79,7 @@ struct WhatsAppPackView: View {
 
     var body: some View {
         let lots = lots, lot = lots.first { $0.id == chosen } ?? lots.first
-        Group { if let lot { shelf(lots, lot) } else { few } }
+        Group { if !ready { alone } else if let lot { shelf(lots, lot) } else { few } }
             .overlay(alignment: .topTrailing) { CloseCut { dismiss() }.padding(T.s4) }
             .environment(\.shellTab, nil)
             .onAppear { ready = WhatsApp.installed }
@@ -84,9 +96,8 @@ struct WhatsAppPackView: View {
                 if let trouble {
                     Label(trouble, kit: .alert).font(.subheadline.weight(.semibold)).foregroundStyle(T.miel).padding(.horizontal, T.s4)
                 } else {
-                    Text(ready ? "Tu confirmes l’ajout dans WhatsApp. Le lot y reste\u{00A0}: tes prochains stickers feront un nouveau lot."
-                        : "WhatsApp n’est pas installé sur cet iPhone. Tes stickers se partagent un par un, en image.")
-                        .font(.subheadline).foregroundStyle(T.crema).padding(.horizontal, T.s4)
+                    Text("Tu confirmes l’ajout dans WhatsApp. Le lot y reste\u{00A0}: tes prochains stickers feront un nouveau lot.")
+                        .font(.subheadline).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true).padding(.horizontal, T.s4)
                 }
                 if lots.count > 1 { choice(lots, lot) }
                 LotPouch(lot: lot).id(lot.id).transition(.unveil(.top)).padding(.horizontal, T.s4)
@@ -94,12 +105,10 @@ struct WhatsAppPackView: View {
             .padding(.bottom, T.s5).animation(Motion.change, value: lot.id).animation(Motion.change, value: trouble)
         }
         .background(T.cobalt.ignoresSafeArea())
+        // Le lot montré est celui qui part : le bouton le nomme à VoiceOver, qui ne voit pas la pochette en le lisant.
         .actionFooter {
-            if ready {
-                Button("Ajouter à WhatsApp") { add(lot) }.buttonStyle(ActStyle(main: true, busy: busy)).disabled(busy)
-            } else {
-                Button("Partager l’image") { share(first) }.buttonStyle(ActStyle(busy: busy)).disabled(busy).accessibilityLabel("Partager l’image de \(first.name)")
-            }
+            Button("Ajouter le lot à WhatsApp") { add(lot) }.buttonStyle(ActStyle(main: true, busy: busy)).disabled(busy)
+                .accessibilityLabel("Ajouter le lot \(lot.title) à WhatsApp").accessibilityValue(plural(lot.stickers.count, "sticker", "stickers"))
         }
     }
 
@@ -119,8 +128,18 @@ struct WhatsAppPackView: View {
     /// WhatsApp refuse un lot de moins de trois. On le dit, et l'image part quand même. Ce qu'il a déjà est là, à côté du grain, posé sur la couture.
     private var few: some View {
         var seen = Set<String>()
-        let mine = passport.obtained.filter { seen.insert($0.art).inserted }, one = mine.count < 2, title = one ? "Encore deux stickers" : "Encore un sticker"
-        return ScrollView {
+        let mine = passport.obtained.filter { seen.insert($0.art).inserted }, one = mine.count < 2
+        return leaf(one ? "Encore deux stickers" : "Encore un sticker",
+                    "WhatsApp demande au moins trois stickers par lot. " + (one ? "Tu en as un. En attendant, partage-le en image." : "Tu en as deux. En attendant, partage-les en image."),
+                    show: mine, send: [first] + mine.filter { $0.art != first.art })
+    }
+    /// Sans WhatsApp : ni lot, ni famille à choisir. Le sticker d'où l'on vient, et lui seul, part en image.
+    private var alone: some View {
+        leaf("En image", "WhatsApp n’est pas installé sur cet iPhone\u{00A0}: pas de lot à ajouter. Ton sticker se partage en image.", show: [first], send: [first])
+    }
+    /// Une feuille Miel et Crema : le titre, ce qu'on a en main sur la couture, la raison, puis un bouton par image qui peut partir.
+    private func leaf(_ title: String, _ words: String, show mine: [StickerObtenu], send: [StickerObtenu]) -> some View {
+        ScrollView {
             VStack(spacing: 0) {
                 VStack(spacing: T.s5) {
                     PosterFit(title, tone: .miel, cap: 66, lines: 1...2).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 72)
@@ -129,14 +148,15 @@ struct WhatsAppPackView: View {
                 .padding(.horizontal, T.s4).frame(maxWidth: .infinity)
                 .background { T.miel.clipShape(TornEdge(.bottom, depth: 10, seed: TornEdge.seed(title))).ignoresSafeArea(edges: .top) }
                 VStack(alignment: .leading, spacing: T.s4) {
-                    Text("WhatsApp demande au moins trois stickers par lot. " + (one ? "Tu en as un. En attendant, partage-le en image." : "Tu en as deux. En attendant, partage-les en image."))
-                        .font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-                    if let trouble { Label(trouble, kit: .alert).font(.subheadline.weight(.semibold)).foregroundStyle(T.tomateText).fixedSize(horizontal: false, vertical: true) }
-                    // Un bouton par sticker, celui d'où l'on vient en tête et en Miel.
-                    ForEach([first] + mine.filter { $0.art != first.art }) { s in
-                        Button { share(s) } label: { Label("Partager \(s.name)", kit: .share) }.buttonStyle(ActStyle(main: s == first, busy: busy && sending == s.id)).disabled(busy)
+                    Text(words).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+                    if let trouble { Label(trouble, kit: .alert).font(.subheadline.weight(.semibold)).foregroundStyle(T.tomateText).fixedSize(horizontal: false, vertical: true).transition(.unveil(.top)) }
+                    // Un bouton par sticker, celui d'où l'on vient en tête et en Miel. Chacun dit quelle image part.
+                    ForEach(send) { s in
+                        Button { share(s) } label: { Label("Partager \(s.name) en image", kit: .share) }.buttonStyle(ActStyle(main: s == first, busy: busy && sending == s.id)).disabled(busy)
+                            .accessibilityHint("Ouvre la feuille de partage d’iOS")
                     }
                 }
+                .animation(Motion.change, value: trouble)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, T.s4).padding(.top, 40).padding(.bottom, T.s6)
             }
         }

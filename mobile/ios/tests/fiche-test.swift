@@ -77,6 +77,24 @@ import Foundation
         precondition(up.visible(width: 375, screen: 667, clock: 20, name: 77) < 280, "un petit écran : elle se tasse")
         precondition(up.visible(width: 393, screen: 852, clock: 59, name: 300, huge: true) == 176, "très grand texte : le nom et l'ouverture passent devant")
         precondition(up.visible(width: 852, screen: 393, clock: 0, name: 77) <= 197, "couché : jamais plus de la moitié")
+        // Le cadrage de la première photo : une façade debout descend vers la rue sans passer son enseigne ; le reste est centré.
+        let window = up.visible(width: 393, screen: 852, clock: 59, name: 92), cut = up.focus(width: 393, visible: window), tall393: CGFloat = 393 / 0.75
+        precondition(cut > 0.6 && cut <= 2 / 3, "debout, à 393 : la fenêtre descend, deux tiers au plus (\(cut))")
+        precondition((tall393 - window) * cut <= tall393 * 0.3, "l'enseigne, à 30 % du haut, reste dans la fenêtre")
+        precondition(up.focus(width: 375, visible: 172) == 0.5, "fenêtre trop basse pour l'enseigne et le trottoir : centrée")
+        precondition(HeroHeight().focus(width: 393, visible: 296) > 0.5, "format inconnu : comme une photo debout")
+        precondition(square.focus(width: 393, visible: 271) == 0.5 && wide.focus(width: 393, visible: 233) == 0.5 && HeroHeight(bare: true).focus(width: 393, visible: 231) == 0.5, "carrée, couchée, dessin : centrées")
+        precondition(up.focus(width: 393, visible: 600) == 0.5 && up.focus(width: 0, visible: 0) == 0.5, "rien à couper, ou rien à mesurer")
+        // Les intercalaires : entiers au-dessus du tampon, ou sous le premier écran. 627 de place et 102 de réserve : un iPhone de 852.
+        precondition(HeroHeight.fold(block: 560, strip: 56, room: 627, below: 102) == nil, "sans bon : ils tiennent, rien ne bouge")
+        precondition(HeroHeight.fold(block: 577, strip: 56, room: 627, below: 102) == nil, "ils mordent de 6 sur la réserve, loin du tampon")
+        precondition(HeroHeight.fold(block: 578, strip: 56, room: 627, below: 102) == 729, "un point de plus : ils commencent au bord de l'écran")
+        precondition(HeroHeight.fold(block: 643, strip: 56, room: 627, below: 102) == 729, "avec un bon : sous le premier écran")
+        precondition(HeroHeight.push(top: 594, height: 83, room: 627, below: 102) == 135, "un bon que la barre couperait : il descend au bord de l'écran")
+        precondition(HeroHeight.push(top: 540, height: 83, room: 627, below: 102) == 0 && HeroHeight.push(top: 700, height: 83, room: 627, below: 102) == 0, "entier au-dessus, ou déjà dessous : il ne bouge pas")
+        precondition(HeroHeight.push(top: 852 - 123 - HeroHeight.dock - 83, height: 83, room: 627, below: 102) == 0, "là où la photo le pose (visible) : il reste")
+        precondition(HeroHeight.push(top: 594, height: 0, room: 627, below: 102) == 0 && HeroHeight.push(top: 594, height: 83, room: 0, below: 0) == 0, "pas de pièce, ou pas encore de mesure")
+        precondition(HeroHeight.fold(block: 0, strip: 56, room: 627, below: 102) == nil && HeroHeight.fold(block: 900, strip: 0, room: 627, below: 102) == nil, "pas encore mesuré, ou pas d'intercalaires")
     }
 
     static func scroll() {

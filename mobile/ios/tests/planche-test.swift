@@ -5,8 +5,8 @@ import Foundation
     static func sticker(_ id: String, _ name: String, _ family: String, _ day: String? = nil, art: String? = "/brand/stickers/png/x.png") -> [String: Any] {
         ["id": id, "name": name, "family": family, "awardedOn": day as Any? ?? NSNull(), "art": art as Any? ?? NSNull()]
     }
-    static func goal(_ id: String, _ name: String, _ family: String, href: String? = nil, art: String? = nil) -> [String: Any] {
-        ["id": id, "name": name, "family": family, "current": 1, "target": 5, "href": href as Any? ?? NSNull(), "art": art as Any? ?? NSNull()]
+    static func goal(_ id: String, _ name: String, _ family: String, href: String? = nil, art: String? = nil, _ current: Int = 1, of target: Int = 5) -> [String: Any] {
+        ["id": id, "name": name, "family": family, "current": current, "target": target, "href": href as Any? ?? NSNull(), "art": art as Any? ?? NSNull()]
     }
     static func passport(_ stickers: [[String: Any]], _ goals: [[String: Any]]) -> Passport {
         Passport(["signedIn": true, "counts": ["cafes": 3, "stickers": stickers.count], "cities": [[String: Any]](), "stickers": stickers, "goals": goals])!
@@ -15,7 +15,7 @@ import Foundation
     static func names(_ a: PlancheAlbum, _ family: String) -> [String] { a.families.first { $0.id == family }?.slots.map(\.name) ?? [] }
 
     static func main() {
-        familles(); place(); rangees(); secrets(); partenaires(); dernier(); vues(); mots()
+        familles(); place(); rangees(); secrets(); partenaires(); dernier(); proche(); vues(); mots()
         print("planche : ok")
     }
 
@@ -82,6 +82,21 @@ import Foundation
         precondition(album([sticker("a", "A", "avis", "2026-11-02"), sticker("b", "B", "avis", "2026-12-01"), sticker("c", "C", "avis")]).newest?.id == "b")
         precondition(album([sticker("a", "A", "avis", "2026-12-01"), sticker("b", "B", "avis", "2026-12-01")]).newest?.id == "a", "le même jour : le premier reçu")
         precondition(album([sticker("a", "A", "avis"), sticker("b", "B", "avis")]).newest?.id == "a", "sans date")
+    }
+
+    /// Ce que « À gagner » montre en tête : l'objectif public le plus avancé, jamais le dernier sticker collé.
+    static func proche() {
+        let held = [sticker("a", "A", "avis", "2026-12-01")]
+        let a = album(held, [goal("lent", "Lent", "ville", 1, of: 10), goal("presque", "Presque", "quartier", 4, of: 5), goal("moitie", "Moitié", "avis", 1, of: 2)])
+        precondition(a.nearest?.id == "presque" && a.nearest?.fraction == "4/5" && a.newest?.id == "a", "la plus grande part faite")
+        precondition(album(held, [goal("grand", "Grand", "ville", 5, of: 10), goal("petit", "Petit", "ville", 1, of: 2)]).nearest?.id == "petit", "à part égale, le moins de pas")
+        let twins = [goal("z", "Zoé", "ville", 0, of: 3), goal("b", "Éa", "ville", 0, of: 3)]
+        precondition(album(held, twins).nearest?.id == "b" && album(held, twins.reversed()).nearest?.id == "b", "puis l'alphabet : toujours le même")
+        precondition(album(held).nearest == nil && album(held, [goal("vide", "Vide", "ville", 0, of: 0), goal("plein", "Plein", "ville", 5, of: 5)]).nearest == nil, "ni sans nombre, ni déjà plein")
+        // Un secret qui fuirait serait le plus avancé : il n'est jamais montré, ni son compte.
+        let leak = album(held, [goal("s", "Fuite", "secret", 9, of: 10), goal("t", "Fuite", "avis", art: "/api/me/secrets/t.png", 9, of: 10), goal("v", "Ville", "ville", 1, of: 10)])
+        precondition(leak.nearest?.id == "v", "un secret n'est jamais l'objectif en tête")
+        precondition(album(held, [goal("a", "A", "avis", 4, of: 5)]).nearest == nil, "déjà collé : plus un objectif")
     }
 
     static func vues() {

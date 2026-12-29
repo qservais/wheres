@@ -4,36 +4,131 @@ import SwiftUI
 
 // MARK: À découvrir
 
+/// La sélection. Chez un membre, elle s'ouvre sur la une : une adresse où il n'est pas encore passé, ouverte si possible, sa photo contre le bord,
+/// son nom et son état à côté. Elle tient au-dessus de la barre dès l'ouverture, sur un écran court aussi. Les autres suivent en gabarits du catalogue.
 struct HomePicks: View {
     @ObservedObject var store: ExploreStore
     let edition: HomeEdition
     let member: Bool
     let now: Date
+    /// L'ordre montré, gardé : un café qui ferme pendant qu'on lit ne change pas la une. Il se refait quand la sélection change (journal lu, visite,
+    /// liste relue) ou qu'on revient à elle.
+    @State private var held: [String] = []
+    @State private var seen = true
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
-        let bind = type.isAccessibilitySize ? "\u{00A0}" : " " // très grand texte : « À » ne reste pas seul sur sa ligne
+        let big = type.isAccessibilitySize, bind = big ? "\u{00A0}" : " " // très grand texte : « À » ne reste pas seul sur sa ligne
+        let picks = shown, lead = member && !big ? picks.first : nil
         VStack(alignment: .leading, spacing: 34) { // l'écart du catalogue entre deux gabarits
-            TapedTitle("À\(bind)découvrir" + (member ? "" : "\nà\(bind)\(edition.city)"), size: .points(26)).padding(.horizontal, T.s4).padding(.bottom, T.s2 - 34) // la première photo commence sous le papier
-            if let closed = edition.closed {
-                Text(closed).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s4 - 34)
+            if lead == nil {
+                TapedTitle("À\(bind)découvrir" + (member ? "" : "\nà\(bind)\(edition.city)"), size: .points(26)).padding(.horizontal, T.s4).padding(.bottom, T.s2 - 34) // la première photo commence sous le papier
+                if let closed = edition.closed { closedNote(closed).padding(.top, T.s2).padding(.bottom, T.s4 - 34) }
             }
             if edition.total == 0 { if store.phase == .failed { failed } else { HomeComing() } } else {
-                ForEach(FeedShape.pages(edition.picks, ratio: \.shape), id: \.id) { CafePage(page: $0, now: now, place: { place($0) }) } // les gabarits du catalogue
+                if let lead {
+                    // Le papier du titre est dans la pièce, donc dans son bouton : VoiceOver garde son en-tête, juste avant.
+                    Color.clear.frame(height: 1).padding(.bottom, -35).accessibilityElement().accessibilityLabel("À découvrir").accessibilityAddTraits(.isHeader)
+                    HomeLead(cafe: lead, status: lead.status(at: now), place: place(lead)).id(lead.id).transition(still ? .identity : .unveil(.bottom))
+                    if let closed = edition.closed { closedNote(closed).padding(.top, T.s3 - 34) }
+                }
+                ForEach(FeedShape.pages(lead == nil ? picks : Array(picks.dropFirst()), cover: lead == nil, right: lead != nil, ratio: \.shape), id: \.id) { // les gabarits du catalogue
+                    CafePage(page: $0, now: now, place: { place($0) }).transition(still ? .identity : .unveil(.bottom)) // jamais le fondu du système
+                }
                 if !member { // chez un membre, l'action principale le dit déjà plus haut
                     Button(edition.all) { HomeDoor.catalogue() }.buttonStyle(ActStyle()).padding(.horizontal, T.s4)
                 }
             }
         }
-        .padding(.top, T.s6 + T.s3)
+        .padding(.top, lead != nil ? (ShellView.short ? T.s4 : T.s5) : T.s6 + T.s3)
         .frame(maxWidth: 600, alignment: .leading) // sur un très large écran, une photo n'occupe pas tout le mur
         .frame(maxWidth: .infinity)
+        .onSight(0) { seen = $0; if $0 { hold(moving: false) } }
+        .onChange(of: edition.picks.map(\.id)) { _ in if seen { hold(moving: true) } }
+    }
+
+    /// La sélection, la une devant. Ce qui est gardé vaut tant que ce sont les mêmes cafés.
+    private var wanted: [Cafe] { FeedShape.front(edition.picks, open: { $0.status(at: now).isOpen }) }
+    private var shown: [Cafe] {
+        let known = Dictionary(store.cafes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }), kept = held.compactMap { known[$0] }
+        return kept.count == held.count && !kept.isEmpty ? kept : wanted
+    }
+    /// `moving` : la sélection vient de changer sous les yeux, la nouvelle une monte d'un bord net. Au retour sur la page, elle est posée.
+    private func hold(moving: Bool) {
+        let next = wanted.map(\.id)
+        guard next != held else { return }
+        if moving, !held.isEmpty, !still { withAnimation(Motion.unveil) { held = next } } else { held = next }
+    }
+
+    private func closedNote(_ text: String) -> some View {
+        Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).padding(.horizontal, T.s4)
     }
     private func place(_ cafe: Cafe) -> String {
         [cafe.quartier, cafe.branch ?? cafe.twinStreet, store.distance(to: cafe)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\u{00A0}· ")
     }
     private var failed: some View {
         StateMessage(title: "La liste n’a pas pu être chargée", text: Trouble.now.text, pose: Trouble.now.pose) { RetryButton { Task { await store.refresh() } } }
+    }
+}
+
+/// La une : la photo coupée contre le bord gauche, le papier « À découvrir » à cheval sur son bord droit, puis le nom en étiquette, qui la mord aussi,
+/// l'état et le quartier. Toute la pièce est le bouton. « pas encore visité » ne s'écrit que si le journal du membre le dit.
+private struct HomeLead: View {
+    let cafe: Cafe
+    let status: OpenStatus
+    let place: String
+    private var mark: PhotoMark? { PhotoMark.first(of: cafe.badges) }
+    private var fresh: Bool { cafe.unvisited == true }
+    /// Ce que l'étiquette du nom et le papier du titre prennent sur la photo, par son bord droit. Le papier a ainsi la place de ses deux mots sur une
+    /// ligne, du plus petit écran au plus grand.
+    private static let bite: CGFloat = 22, tape: CGFloat = 36
+
+    var body: some View {
+        CafeDoor(cafe: cafe, status: status) {
+            LeadSpread(share: FeedShape.lead(short: ShellView.short), gap: T.s3) {
+                PrintedPhoto(cafe.photo, key: cafe.slug, width: 640, ratio: FeedShape.frame(cafe.shape, in: .pair), framing: .card(mark, key: cafe.slug))
+                    .source(of: cafe.route)
+                    .photoTag(mark, alignment: .bottomLeading) // en haut, le papier du titre ; en bas à gauche, rien ne la gêne
+                words
+            }
+            .contentShape(Rectangle())
+        }
+        .accessibilityValue(fresh ? "Pas encore visité" : "")
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: T.s2) {
+            TapedTitle("À découvrir", size: .points(22)).allowsHitTesting(false).padding(.leading, -(Self.tape + T.s3)).padding(.bottom, T.s1)
+            Group {
+                if fresh { Text("pas encore visité").font(Annotation.font()).foregroundStyle(T.tomateText).fixedSize(horizontal: false, vertical: true).padding(.leading, T.s1) }
+                NameTag(cafe.shortName, size: 24).padding(.leading, -(Self.bite + T.s3))
+                VStack(alignment: .leading, spacing: 2) {
+                    OpenLine(status: status, font: .subheadline, stacked: true)
+                    if !place.isEmpty { WhereLine(place: place).font(.footnote).foregroundStyle(T.muted).multilineTextAlignment(.leading) }
+                }
+                .fixedSize(horizontal: false, vertical: true).padding(.leading, T.s1)
+            }
+            .padding(.trailing, T.s4)
+        }
+    }
+}
+
+/// La photo à sa part de la largeur, contre le bord ; les mots prennent le reste, depuis le haut. Une seule passe : ni lecture de l'écran, ni saut.
+private struct LeadSpread: Layout {
+    let share: CGFloat, gap: CGFloat
+    private func parts(_ width: CGFloat) -> (photo: CGFloat, words: CGFloat) { let photo = (share * width).rounded(); return (photo, max(0, width - photo - gap)) }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 393, parts = parts(width)
+        guard subviews.count == 2 else { return CGSize(width: width, height: 0) }
+        let photo = subviews[0].sizeThatFits(ProposedViewSize(width: parts.photo, height: nil)), words = subviews[1].sizeThatFits(ProposedViewSize(width: parts.words, height: nil))
+        return CGSize(width: width, height: max(photo.height, words.height))
+    }
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        let parts = parts(b.width)
+        subviews[0].place(at: b.origin, proposal: ProposedViewSize(width: parts.photo, height: nil))
+        subviews[1].place(at: CGPoint(x: b.minX + parts.photo + gap, y: b.minY), proposal: ProposedViewSize(width: parts.words, height: nil))
     }
 }
 

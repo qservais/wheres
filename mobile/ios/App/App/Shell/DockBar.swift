@@ -8,7 +8,18 @@ import SwiftUI
 /// Interrompu, chacun repart d'où il est, à la vitesse où il est. Les cotes et les fenêtres sont dans Shared/CafeGuide.swift (DockMetrics, Fold).
 ///
 /// Le dessin ne prend pas le doigt : `DockHands`, posé dessus, ne bouge pas et ne se recalcule pas pendant le mouvement.
+///
+/// Trois dessins du même composant (`DockMetrics.Style`), pour les comparer : seules changent la pastille, la place des mots et la taille de la capsule.
 struct DockBar: View {
+    /// `-WCBarre A|B|C` (debug), lu une fois. A : la pastille porte le picto et le mot. B : elle n'entoure que le picto, les quatre mots sont sur le
+    /// papier. C : les pictos seuls ; les noms restent dits par VoiceOver et montrés par la loupe de contenu.
+    static let style: DockMetrics.Style = {
+        #if DEBUG
+        if let asked = UserDefaults.standard.string(forKey: "WCBarre"), let style = DockMetrics.Style(rawValue: asked.uppercased()) { return style }
+        #endif
+        return .a
+    }()
+
     @ObservedObject var router: AppRouter
     @ObservedObject var dock: Dock
     @ObservedObject private var lift = DockLift.shared
@@ -28,6 +39,7 @@ struct DockBar: View {
     @State private var last: [DockAction] = []
     @State private var rows: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.dynamicTypeSize) private var type
 
     private var actions: [DockAction] { dock.actions(for: tab) }
     private var acting: Bool { !actions.isEmpty }
@@ -42,7 +54,7 @@ struct DockBar: View {
         ZStack(alignment: .bottom) {
             message
             GeometryReader { g in
-                let m = DockMetrics(screen: g.size.width, home: home)
+                let m = DockMetrics(screen: g.size.width, home: home, style: Self.style)
                 ZStack(alignment: .bottom) { if !dock.typing { bar(m).transition(leaving) } }
                     .frame(width: g.size.width, height: g.size.height, alignment: .bottom)
             }
@@ -50,7 +62,8 @@ struct DockBar: View {
             if dock.lifted, acting { typed.transition(leaving) }
         }
         .animation(Motion.change, value: dock.notice).animation(Motion.change, value: router.waiting).animation(Motion.change, value: dock.typing)
-        .onAppear { last = actions }
+        .onAppear { last = actions; dock.set(apart: type.isAccessibilitySize) }
+        .onChange(of: type.isAccessibilitySize) { dock.set(apart: $0) } // très grand texte : la navigation a sa bande, elle ne se replie plus (DockRoom)
         .onChange(of: actions) { if !$0.isEmpty { last = $0 } }
         .onChange(of: DockLift.Need(tab: tab, extra: acting ? max(0, tall - DockMetrics.height) : 0)) { lift.tell($0) }
     }
@@ -72,7 +85,7 @@ struct DockBar: View {
                 .animation(pace, value: goal)
             DockHands(router: router, dock: dock, m: m, tab: tab, cafe: cafe, closed: goal.p == 1, acting: acting, pace: pace, finger: finger, hold: $finger, press: $press, arrivals: $arrivals, stamps: $stamps)
         }
-        .frame(width: m.width)
+        .frame(width: m.wide)
         .accessibilityElement(children: .contain).accessibilitySortPriority(-1) // d'une pièce, lue après l'écran comme une barre du système
         .padding(.top, DockMetrics.rise + T.s2) // de quoi sortir tout entière, tampon compris
         .padding(.bottom, m.foot)
@@ -108,7 +121,7 @@ struct DockBar: View {
         let foot = dock.footing(tab)
         if dock.typing { return foot + (dock.lifted && acting ? T.s2 + tall : 0) }
         let above = acting ? extra : DockMetrics.rise // le tampon dépasse ; les actions, non
-        return DockMetrics(screen: 393, home: home).foot + DockMetrics.height + above - floor + foot
+        return DockMetrics(screen: 393, home: home).foot + DockMetrics.height + above - floor + foot // au large : le sommet du tampon est à 2 points près le même dans les trois dessins
     }
 }
 
@@ -165,7 +178,7 @@ private struct DockDrawing: View, Animatable {
                 calm(p: 0, a: 1).opacity(a)
             } else { face(p: p, s: s, a: a) }
         }
-        .frame(width: look.m.width, height: DockMetrics.height)
+        .frame(width: look.m.wide, height: DockMetrics.height)
     }
 
     /// La pastille change de place d'un coup : l'animation du fondu ne la fait pas glisser.
@@ -183,7 +196,7 @@ private struct DockDrawing: View, Animatable {
             disc(frame).accessibilityHidden(true).zIndex(1)
             row(frame).zIndex(3)
         }
-        .frame(width: look.m.width, height: DockMetrics.height)
+        .frame(width: look.m.wide, height: DockMetrics.height)
     }
 
     /// La marge claire et l'ombre à plat : la même découpe, deux fois.
@@ -207,8 +220,7 @@ private struct DockDrawing: View, Animatable {
         ZStack {
             ForEach(AppTab.allCases, id: \.self) { t in
                 // Le jumeau Cobalt de l'onglet ouvert s'efface dès qu'elle part : il réapparaîtrait derrière la pastille.
-                DockMark(tab: t, narrow: look.m.narrow, cell: look.m.cell, drop: f.fold.drop)
-                    .opacity(f.fold.p > 0 && abs(f.slot - AppTab.slot(t)) < 0.5 ? 0 : 1)
+                DockMark(tab: t, m: look.m, ink: .paper, covered: f.fold.p > 0 && abs(f.slot - AppTab.slot(t)) < 0.5, drop: f.fold.drop)
                     .offset(x: look.m.x(slot: AppTab.slot(t)))
             }
         }
@@ -219,23 +231,28 @@ private struct DockDrawing: View, Animatable {
 
     /// Une fenêtre Cobalt sur les mêmes onglets, en Crema. Elle s'en va au centre, où elle est le grain.
     private func pill(_ f: DockFrame) -> some View {
-        let pose = f.pose
+        let pose = f.pose, m = look.m
         return ZStack {
-            Capsule().fill(T.cobalt).frame(width: pose.pill.width, height: pose.pill.height).offset(x: pose.pillX)
+            // C : la pastille est un sticker posé sur la barre, avec son ombre à plat. Elle la perd en devenant la barre elle-même.
+            if m.shade > 0 { Capsule().fill(T.espresso).opacity(0.2).frame(width: pose.pill.width, height: pose.pill.height).offset(x: pose.pillX, y: pose.pillY + m.shade * (1 - CGFloat(f.fold.close))) }
             ZStack {
-                ForEach(AppTab.allCases, id: \.self) { t in
-                    DockMark(tab: t, narrow: look.m.narrow, cell: look.m.cell, count: look.arrivals[t] ?? 0).offset(x: look.m.x(slot: AppTab.slot(t)))
+                Capsule().fill(T.cobalt).frame(width: pose.pill.width, height: pose.pill.height).offset(x: pose.pillX, y: pose.pillY)
+                ZStack {
+                    ForEach(AppTab.allCases, id: \.self) { t in
+                        DockMark(tab: t, m: m, ink: .pill, count: look.arrivals[t] ?? 0).offset(x: m.x(slot: AppTab.slot(t)))
+                    }
                 }
+                .offset(y: -54 * CGFloat(f.fold.out))
+                // Il roule sans glisser : un tour de grain pour chaque tour de chemin.
+                Image(decorative: "NavBean").renderingMode(.template).resizable().frame(width: 26, height: 26)
+                    .rotationEffect(.radians(pose.roll)).offset(x: pose.pillX, y: pose.pillY + 50 * CGFloat(1 - f.fold.into))
+                    .opacity(f.fold.into > 0 ? 1 : 0)
             }
-            .offset(y: -54 * CGFloat(f.fold.out))
-            // Il roule sans glisser : un tour de grain pour chaque tour de chemin.
-            Image(decorative: "NavBean").renderingMode(.template).resizable().frame(width: 26, height: 26)
-                .rotationEffect(.radians(pose.roll)).offset(x: pose.pillX, y: 50 * CGFloat(1 - f.fold.into))
-                .opacity(f.fold.into > 0 ? 1 : 0)
+            .foregroundStyle(T.crema)
+            .frame(width: m.wide, height: DockMetrics.height)
+            .mask { Capsule().frame(width: pose.pill.width, height: pose.pill.height).offset(x: pose.pillX, y: pose.pillY) }
         }
-        .foregroundStyle(T.crema)
-        .frame(width: look.m.width, height: DockMetrics.height)
-        .mask { Capsule().frame(width: pose.pill.width, height: pose.pill.height).offset(x: pose.pillX) }
+        .frame(width: m.wide, height: DockMetrics.height)
         .offset(y: DockFrame.under * f.off)
         .modifier(DockWindow(frame: f))
     }
@@ -253,7 +270,7 @@ private struct DockDrawing: View, Animatable {
         }
         .opacity(look.pale ? 0.8 : 1)
         .offset(y: f.pose.stampY + DockFrame.away * f.off)
-        .frame(width: look.m.width, height: DockMetrics.height)
+        .frame(width: look.m.wide, height: DockMetrics.height)
         .mask { // au-dessus de la capsule et dedans : il descend derrière son bord, jamais dessous
             ZStack {
                 Rectangle().frame(height: 200).offset(y: f.mid - 100)
@@ -270,7 +287,7 @@ private struct DockDrawing: View, Animatable {
             if !actions.isEmpty {
                 DockActions(actions: actions)
                     .background { GeometryReader { g in Color.clear.onAppear { measured(g.size.height) }.onChange(of: g.size.height) { measured($0) } } }
-                    .padding(DockMetrics.inset).frame(width: look.m.width)
+                    .padding(DockMetrics.inset).frame(width: look.m.wide)
                     .offset(y: (tall + 2) * CGFloat(1 - span(f.a, 0.3, 1)))
             }
         }
@@ -295,10 +312,10 @@ private struct DockFrame: Equatable {
 
     init(m: DockMetrics, fold: Fold, slot: Double, press: Double, a: Double, tall: CGFloat) {
         self.m = m; self.fold = fold; self.slot = slot; self.a = a
-        let pose = m.pose(fold, slot: slot, press: press), grown = (tall - DockMetrics.height) * CGFloat(a)
+        let pose = m.pose(fold, slot: slot, press: press), grown = (tall - m.tall) * CGFloat(a) // C : la capsule reprend la taille de A pour porter des actions
         self.pose = pose
         off = CGFloat(span(a, 0, 0.55))
-        bar = CGSize(width: pose.bar.width, height: pose.bar.height + grown)
+        bar = CGSize(width: pose.bar.width + (m.wide - m.width) * CGFloat(a), height: pose.bar.height + grown)
         mid = pose.sink - grown / 2
     }
     var disc: Bool { fold.p < 1 && off < 1 }
@@ -319,28 +336,49 @@ private struct DockWindow: ViewModifier {
     }
 }
 
-/// Un onglet dessiné : le picto, puis le mot. `drop` : le mot sort par le bas, le picto se recentre.
+/// Un onglet dessiné : le picto, puis le mot quand le dessin en a un. `drop` : le mot sort par le bas, le picto se recentre.
 private struct DockMark: View {
+    /// Sur le papier de la barre, en Cobalt ; ou dans la pastille, en Crema.
+    enum Ink { case paper, pill }
     let tab: AppTab
-    let narrow: Bool
-    let cell: CGFloat
+    let m: DockMetrics
+    let ink: Ink
+    /// La pastille s'en va de cet onglet : ce qu'elle portait ne réapparaît pas derrière elle.
+    var covered = false
     var drop = 0.0
     var count = 0
-    /// 13 points, plus étroits qu'au large : « Passeport » tient dans la pastille sans que ses bouts ronds le mordent. Écran de 320 : l'affichage agrandi grossit déjà tout.
-    private var font: Font { (narrow ? Font.caption2 : Font.footnote).bold().width(.condensed) }
+    /// 13 points pour les quatre, sans qu'aucun ne rétrécisse : c'est la place du mot qui s'adapte. Écran de 320 : l'affichage agrandi grossit déjà tout.
+    private var font: Font { (m.narrow ? Font.caption2 : Font.footnote).bold().width(.condensed) }
+    /// Le mot est-il de cette encre ? A : dans la pastille comme sur le papier. B : sur le papier seulement, pour les quatre. C : nulle part.
+    private var worded: Bool { switch m.style { case .a: !covered; case .b: ink == .paper; case .c: false } }
     var body: some View {
         let down = CGFloat(drop)
         ZStack {
-            NavPicto(tab.picto, count: count).offset(y: -10 + 10 * down)
-            // Le bas de la pastille est rond : à la hauteur du pied des lettres, elle a déjà perdu 8 pt de chaque côté. Le mot remonte d'un rien et garde 9 pt de marge.
-            Text(tab.title).font(font).lineLimit(1).minimumScaleFactor(0.75)
-                .frame(width: max(0, cell - 18)).offset(y: 11 + 27.5 * down)
+            // C : dans la pastille, le dessin gagne un cran, comme sous une loupe.
+            NavPicto(tab.picto, count: count, size: ink == .pill ? m.inked : 24).offset(y: m.pictoY * (1 - down)).opacity(covered ? 0 : 1)
+            if worded {
+                Text(tab.title).font(font).lineLimit(1).minimumScaleFactor(0.9)
+                    .frame(width: max(0, m.wordRoom)).offset(y: m.wordY + (39 - m.wordY) * down)
+            }
         }
-        .frame(width: cell, height: DockMetrics.height)
-        .dynamicTypeSize(...DynamicTypeSize.xLarge) // comme une barre d'onglets du système : au-delà, la loupe de contenu (appui long)
+        .frame(width: m.cell, height: DockMetrics.height)
+        .dynamicTypeSize(...m.wordCap) // comme une barre d'onglets du système : au-delà, la loupe de contenu (appui long)
     }
 }
-private extension DockMetrics { var narrow: Bool { width < 316 } }
+/// Où se posent le picto et le mot, dessin par dessin. Ordonnées depuis le milieu de la capsule.
+private extension DockMetrics {
+    var narrow: Bool { wide < 316 }
+    /// A : un demi-point plus haut qu'au centre, le mot remonte avec lui. B : au milieu de sa pastille. C : au milieu de la capsule.
+    var pictoY: CGFloat { switch style { case .a: -10.5; case .b: -lift; case .c: 0 } }
+    /// A : la pastille finit en demi-cercle. Au pied des lettres (4,7 sous ce milieu), elle a déjà perdu 4,6 pt de chaque côté ; « Passeport » y garde
+    /// 3 pt à 375, 5 à 393. Plus bas, le P et le t touchaient l'arrondi ; plus étroit, le mot rétrécissait seul. B : sur le papier, rien ne le borde.
+    var wordY: CGFloat { style == .b ? 15.5 : 9.5 }
+    var wordRoom: CGFloat { style == .b ? cell - 4 : cell - 13 }
+    /// Un cran de texte en plus tant que « Passeport » tient à son corps : les quatre mots gardent la même taille.
+    var wordCap: DynamicTypeSize { style == .a && cell < 72 ? .large : .xLarge }
+    var inked: CGFloat { style == .c ? 26 : 24 }
+    var shade: CGFloat { style == .c ? 2.5 : 0 }
+}
 
 /// Un message bref, découpé comme la barre. Déjà dit à VoiceOver (Dock.say).
 private struct DockNotice: View {
@@ -428,7 +466,7 @@ private struct DockHands: View {
             .accessibilityLabel(cafe.map { "Tamponner \($0)" } ?? "Tamponner").accessibilityHint(cafe == nil ? "Choisis d’abord le café" : "")
             .accessibilityValue(router.waiting == nil ? "" : "Un instant")
             .accessibilityShowsLargeContentViewer { Label { Text("Tamponner") } icon: { Image("NavStamp") } }
-            .offset(y: -DockMetrics.rise)
+            .offset(y: -m.peak)
     }
 
     private var grain: some View {

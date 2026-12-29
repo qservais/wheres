@@ -36,6 +36,7 @@ La Carte native :
 
 ```sh
 swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext}.swift ios/tests/carte-test.swift -o /tmp/carte && /tmp/carte
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext}.swift ios/App/App/Map/PinLean.swift ios/tests/carte-epingle-test.swift -o /tmp/epingle && /tmp/epingle
 ```
 
 Attendu : `carte native : ok`. Cadrage dans la partie découverte, hauteurs du panneau, liste (chaque café une seule fois, « à confirmer » jamais fermé), « Autour de moi », fond absent ou à moitié en cache, réseau revenu, liens de la carte du site, reprise sans rien qui vienne de la position.
@@ -120,7 +121,7 @@ Attendu : `Boutique : ok`, `modèle de la Boutique : ok`, puis `fausse boutique 
 
 Retour arrière : `WCShellV3` à `false` dans `Info.plist`, ou `-WCShellV3 NO` au lancement, rend l'app d'avant (`NativeRoot.swift`).
 
-Étapes du pilote en plus : `tab:Accueil|Carte|Passeport|Boutique`, `follow:<url>` (lien touché dans une page), `moi`, `visiter`, `scroll:filtres`, `scroll:recherche`, `choisir:<slug>` (une ligne de « Où es-tu ? »), `lire:<js>` (écrit dans le journal, avec `-WCPerf YES`, la valeur d'une expression sans point-virgule prise dans la page). `-WCKit YES` ouvre la galerie du kit. `-WCWidth 375` et `-WCHeight 647` dessinent l'app à cette taille (647 + la barre d'état : un écran de 375 × 667).
+Étapes du pilote en plus : `tab:Accueil|Carte|Passeport|Boutique`, `follow:<url>` (lien touché dans une page), `moi`, `visiter`, `scroll:filtres`, `scroll:recherche`, `choisir:<slug>` (une ligne de « Où es-tu ? »), `lire:<js>` (écrit dans le journal, avec `-WCPerf YES`, la valeur d'une expression sans point-virgule prise dans la page). `-WCKit YES` ouvre la galerie du kit. `-WCBarre A|B|C` choisit le dessin de la barre à comparer (Debug, lu une fois au lancement ; A par défaut : la pastille porte le picto et le mot ; B : pastille autour du picto seul, quatre mots sur le papier ; C : pictos seuls). `-WCWhatsApp YES|NO` montre le détail d'un sticker avec ou sans le bouton « Ajouter un lot » (Debug ; l'envoi n'est jamais simulé, il échoue sans WhatsApp et l'écran le dit). Sur le ticket d'un tampon, une fois la scène finie : `scroll:feuille:souvenir` déplie « Ajouter un souvenir », `scroll:feuille:stickers` touche les stickers gagnés (l'aplat Praline remonte). `-WCWidth 375` et `-WCHeight 647` dessinent l'app à cette taille (647 + la barre d'état : un écran de 375 × 667).
 
 ### Moi : les adresses
 
@@ -182,7 +183,7 @@ Le code ne vit que dans `ShopModel.bon`, tant que l'écran du bon est affiché. 
 
 ### La Carte, à rejouer après toute retouche de `Map/` ou de `Shell/`
 
-« Toi » ne couvre jamais le nombre d’un regroupement (`MeMark`) : `simctl location` à 40 m d’un café, zoomer et dézoomer. Au doigt : toucher un regroupement, puis un café, ouvrir sa fiche, revenir, changer d'onglet et revenir : cadrage, choix et hauteur identiques. Panneau déplié, liste lancée, toucher une ligne : la fiche arrive barre ouverte. Retoucher Carte depuis la fiche : retour à la racine.
+« Toi » ne couvre jamais le nombre d’un regroupement (`MeMark`) : `simctl location` à 40 m d’un café, zoomer et dézoomer. Position à 10 m d'un café choisi (`PinLean`) : le dessin de l'épingle s'écarte, un filet le relie au rond, « Toi » se lit dessous ; dézoomer puis zoomer : elle revient sur sa pointe dès qu'il y a de l'air. Au doigt : toucher un regroupement, puis un café, ouvrir sa fiche, revenir, changer d'onglet et revenir : cadrage, choix et hauteur identiques. Panneau déplié, liste lancée, toucher une ligne : la fiche arrive barre ouverte. Retoucher Carte depuis la fiche : retour à la racine.
 
 En Debug : `-WCCam <lat>,<lon>,<zoom>` impose le premier cadrage (comparer au site), `-WCCarteCoupee YES` coupe le réseau du fond et vide son cache, `-WCCarteCoupee cache` le coupe en gardant ce qui a déjà été vu (message après 8 s, cafés toujours là ; un relais HTTPS lancé sur le port 9099 le rétablit, pour essayer « Réessayer »), `-WCPerf YES` écrit la cadence des images de chaque mouvement quand le suivant commence.
 

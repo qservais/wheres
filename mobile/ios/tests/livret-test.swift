@@ -3,7 +3,11 @@ import Foundation
 // Le livret du Passeport, sans simulateur (README.md). Membres, cafés et passages inventés.
 @main struct LivretTest {
     static func city(_ slug: String) -> [String: Any] { ["slug": slug, "name": slug.capitalized, "countrySlug": "belgique", "cafes": 3, "discovered": true, "complete": false] }
-    static func goal(_ id: String, _ target: Int = 5) -> [String: Any] { ["id": id, "name": id, "family": "ville", "current": 1, "target": target] }
+    static func goal(_ id: String, _ target: Int = 5, now: Int = 1, href: String? = nil) -> [String: Any] {
+        var g: [String: Any] = ["id": id, "name": id, "family": "ville", "current": now, "target": target]
+        g["href"] = href
+        return g
+    }
     static func visit(_ id: String, _ day: String?) -> [String: Any] {
         ["id": id, "day": day as Any? ?? NSNull(), "status": "confirmed", "cafe": ["id": "01A", "slug": "cafe-test", "name": "Café Test", "citySlug": "liege", "cityName": "Liège", "countrySlug": "belgique"]]
     }
@@ -18,7 +22,7 @@ import Foundation
     }
 
     static func main() {
-        ordre(); garder(); palier(); mots()
+        ordre(); garder(); palier(); mots(); mois(); sorties()
         print("livret : ok")
     }
 
@@ -56,5 +60,50 @@ import Foundation
         let now = ISO8601DateFormatter().date(from: "2026-12-28T09:00:00Z")!
         let said = ["2026-12-28", "2026-12-27", "2026-12-26", "2026-12-22", "2026-12-21", "2026-10", nil].map { Livret.quand($0, now: now) }
         precondition(said == ["Aujourd’hui", "Hier", "Samedi", "Mardi", "21 déc.", "Octobre 2026", "Sans date"], "\(said)")
+    }
+
+    /// Les tampons : un mois par page, la place du prochain sur la première, et le repère « Décembre · 1/3 ».
+    static func mois() {
+        let v = { (i: Int, day: String?) in Passport.Visit(visit("\(i)", day))! }
+        // Huit en décembre, sept en novembre, un en octobre, un sans date : du plus récent au plus ancien.
+        let all = (0..<8).map { v($0, "2026-12-\(28 - $0)") } + (8..<15).map { v($0, "2026-11-\(30 - $0)") } + [v(15, "2026-10"), v(16, nil)]
+        let p = Livret.parMois(all)
+        precondition(p.map(\.count) == [5, 3, 6, 1, 1, 1], "\(p.map(\.count))")
+        precondition(p[0].map(\.id) == ["4", "3", "2", "1", "0"] && p[1].map(\.id) == ["7", "6", "5"] && p[2].first?.id == "13", "sur chaque page, du plus ancien au plus récent")
+        precondition(p.allSatisfy { page in Set(page.map { String(($0.day ?? "").prefix(7)) }).count == 1 }, "une page ne mélange jamais deux mois")
+        precondition(Livret.parMois([]) == [[]] && Livret.parMois(Array(all.prefix(5))).count == 1 && Livret.parMois(Array(all.prefix(6))).count == 2, "jamais zéro page ; cinq sur la première")
+        let said = { (i: Int, done: Bool) in Livret.repere(p, i, year: 2026, complete: done).label(empty: "Mes tampons") }
+        precondition((0..<6).map { said($0, true) } == ["Décembre · 1/2", "Décembre · 2/2", "Novembre · 1/2", "Novembre · 2/2", "Octobre", "Sans date"], "\((0..<6).map { said($0, true) })")
+        // La suite se lit encore : le mois le plus ancien peut grandir, son total ne se dit pas. Les autres sont sûrs.
+        let part = Array(p.prefix(4))
+        precondition(Livret.repere(part, 0, year: 2026, complete: false).label(empty: "") == "Décembre · 1/2" && Livret.repere(part, 2, year: 2026, complete: false).label(empty: "") == "Novembre")
+        precondition(Livret.repere(part, 3, year: 2026, complete: false).label(empty: "") == "Novembre, suite")
+        precondition(Livret.repere([[]], 0, year: 2026, complete: false).label(empty: "Mes tampons") == "Mes tampons" && Livret.repere(p, 9, year: 2026, complete: true).blank)
+        precondition(Livret.repere([[v(1, "2025-12-02")]], 0, year: 2026, complete: true).label(empty: "") == "Décembre 2025", "une autre année s'écrit")
+    }
+
+    /// La page de la ville : les quartiers finis, le quartier le plus près de l'être, ses cafés manquants, et le premier tampon.
+    static func sorties() {
+        let q = { (name: String, now: Int, target: Int) in goal("quartier:liege:\(name)", target, now: now, href: "/fr/belgique/liege/?q=Le+Carr%C3%A9&nonvisites=1#toutes") }
+        var b: [String: Any] = ["signedIn": true, "counts": ["cafes": 6, "cities": 1, "stickers": 1], "cities": [city("liege")], "activeCity": "liege"]
+        b["stickers"] = [["id": "quartier:liege:guillemins", "name": "Guillemins"], ["id": "quartier:namur:centre", "name": "Centre"]]
+        b["goals"] = [q("centre", 4, 9), q("avroy", 1, 3), q("carre", 3, 4), q("longdoz", 0, 1), goal("quartier:namur:gare", 2, now: 1), goal("or:liege", 19, now: 6)]
+        b["next"] = ["id": "or:liege", "text": "Plus que 13 cafés."]
+        let p = Passport(b)!
+        precondition(Livret.quartiers(p, in: "liege") == (1, 5) && Livret.quartiers(p, in: "gand") == (0, 0), "finis et total, dans cette ville seulement")
+        precondition(Livret.proche(p, in: "liege")?.id == "quartier:liege:carre", "un café manquant : à égalité, le plus avancé (3 sur 4 avant 0 sur 1)")
+        precondition(Livret.proche(p, in: "gand") == nil)
+        b["next"] = ["id": "quartier:liege:centre", "text": "Encore 5."]
+        precondition(Livret.proche(Passport(b)!, in: "liege")?.id == "quartier:liege:centre", "le quartier que le site vise passe devant")
+        let near = Livret.proche(p, in: "liege")!
+        precondition(Livret.manquants(near, path: "/fr/belgique/liege/") == "/fr/belgique/liege/?q=Le%20Carr%C3%A9&nonvisites=1#toutes", "\(Livret.manquants(near, path: "/fr/belgique/liege/") ?? "nil")")
+        let plain = Passport.Goal(id: "x", name: "x", text: "", family: "", art: nil, current: 0, target: 1, href: "/fr/belgique/liege/?nonvisites=1#toutes")
+        precondition(Livret.manquants(plain, path: "/fr/") == nil && Livret.manquants(Passport.Goal(id: "x", name: "x", text: "", family: "", art: nil, current: 0, target: 1, href: nil), path: "/fr/") == nil, "sans filtre de quartier, le bouton ne le promet pas")
+
+        // Le premier tampon : un seul café, un seul passage, dans la ville affichée.
+        var one: [String: Any] = ["signedIn": true, "counts": ["cafes": 1, "cities": 1, "stickers": 0], "cities": [city("liege")], "activeCity": "liege", "recent": [visit("01V", "2026-12-28")]]
+        precondition(Livret.premier(Passport(one)!, in: "liege")?.id == "01V" && Livret.premier(Passport(one)!, in: "namur") == nil)
+        one["counts"] = ["cafes": 2, "cities": 1, "stickers": 0]
+        precondition(Livret.premier(Passport(one)!, in: "liege") == nil && Livret.premier(p, in: "liege") == nil, "au deuxième café, la page reprend son cours")
     }
 }

@@ -28,7 +28,7 @@ SORTIE=; COMPILER=1; DD="${TMPDIR:-/tmp}/wheres-recette-dd"; LISTE=; PORT=8765; 
 
 ecrans() {
   cat <<LISTE
-accueil|actif|wait:3500
+accueil|actif|wait:7000
 accueil-milieu|actif|wait:3500;defiler:900;wait:1500
 accueil-bas|actif|wait:3500;bas;wait:2000
 accueil-selection|actif|wait:3500;scroll:selection;wait:1500
@@ -46,6 +46,10 @@ liste-quartier|actif|wait:3000;push:q=Centre;wait:2500
 catalogue|actif|wait:3000;open:$S/explore/;wait:2500
 catalogue-resultats|actif|wait:3000;open:$S/explore/;wait:1500;query:mug;wait:2000
 barre-grain|actif|wait:3500;defiler:600;replier;wait:1500
+barre-b|actif|wait:3500;tab:Passeport;wait:2500|-WCBarre B
+barre-c|actif|wait:3500;tab:Passeport;wait:2500|-WCBarre C
+barre-grain-b|actif|wait:3500;defiler:600;replier;wait:1500|-WCBarre B
+barre-grain-c|actif|wait:3500;defiler:600;replier;wait:1500|-WCBarre C
 fiche|actif|wait:3000;pushcafe:{fiche};wait:4000
 fiche-bon|actif|wait:3000;pushcafe:{bon};wait:4000
 fiche-horaires|actif|wait:3000;pushcafe:{fiche};wait:3500;scroll:horaires;wait:1500
@@ -70,6 +74,7 @@ passeport-bas|actif|wait:3000;tab:Passeport;wait:4500;bas;wait:2000
 passeport-invite|invite|wait:3000;tab:Passeport;wait:4500
 passeport-neuf|neuf|wait:3000;tab:Passeport;wait:4500
 passeport-unseul|unseul|wait:3000;tab:Passeport;wait:4500
+passeport-premier|neuf|wait:3000;pushcafe:{fiche};wait:3000;tamponner;wait:3500;scroll:feuille:confirmer;wait:7000;scroll:feuille:passer;wait:1500;scroll:feuille:fermer;wait:1500;tab:Passeport;wait:4500
 passeport-ville|villefinie|wait:3000;tab:Passeport;wait:4500
 passeport-pleine|pleine|wait:3000;tab:Passeport;wait:4500
 passeport-revelation|attente|wait:3000;tab:Passeport;wait:4500
@@ -81,6 +86,7 @@ planche-pleine|pleine|wait:3000;open:$S/passport/planche/;wait:5000
 planche-gagner|actif|wait:3000;open:$S/passport/planche/?filtre=a-gagner;wait:4000
 planche-bas|actif|wait:3000;open:$S/passport/planche/;wait:3000;scroll:mystere;wait:1500
 planche-detail|actif|wait:3000;open:$S/passport/planche/;wait:3000;scroll:sticker:quartier:liege:guillemins;wait:2500
+planche-detail-whatsapp|actif|wait:3000;open:$S/passport/planche/;wait:3000;scroll:sticker:quartier:liege:guillemins;wait:2500|-WCWhatsApp YES
 planche-detail-gagner|actif|wait:3000;open:$S/passport/planche/;wait:3000;scroll:sticker:quartier:liege:outremeuse;wait:2500
 journal|actif|wait:3000;open:$S/passport/journal/;wait:4000
 journal-cafes|actif|wait:3000;open:$S/passport/journal/?vue=cafes;wait:4000
@@ -94,6 +100,8 @@ tampon-ticket|actif|wait:3000;pushcafe:{gagne};wait:3000;tamponner;wait:3500;scr
 tampon-ticket-pose|actif|wait:3000;pushcafe:{gagne};wait:3000;tamponner;wait:3500;scroll:feuille:confirmer;wait:7000;scroll:feuille:passer;wait:1500
 tampon-premier|neuf|wait:3000;pushcafe:{fiche};wait:3000;tamponner;wait:3500;scroll:feuille:confirmer;wait:7000
 tampon-premier-pose|neuf|wait:3000;pushcafe:{fiche};wait:3000;tamponner;wait:3500;scroll:feuille:confirmer;wait:7000;scroll:feuille:passer;wait:1500
+tampon-souvenir|actif|wait:3000;pushcafe:{gagne};wait:3000;tamponner;wait:3500;scroll:feuille:confirmer;wait:7000;scroll:feuille:passer;wait:1500;scroll:feuille:souvenir;wait:1500
+tampon-stickers-revus|neuf|wait:3000;pushcafe:{fiche};wait:3000;tamponner;wait:3500;scroll:feuille:confirmer;wait:7000;scroll:feuille:passer;wait:1500;scroll:feuille:stickers;wait:2000
 boutique|actif|wait:3000;tab:Boutique;wait:3500
 boutique-stickers|actif|wait:3000;tab:Boutique;wait:3500;scroll:boutique:stickers;wait:1500
 boutique-offres|actif|wait:3000;tab:Boutique;wait:3500;scroll:boutique:offres;wait:1500
@@ -121,6 +129,7 @@ gestion|gerant|wait:3000;open:$S/profil/gestion/;wait:3500
 horsligne-accueil|horsligne|wait:4000;reseau:0;wait:2500
 horsligne-muet|horsligne|wait:16500
 horsligne-fiche|horsligne|wait:4000;pushcafe:{fiche};wait:4000
+horsligne-fiche-coupe|horsligne|wait:4000;pushcafe:{fiche};wait:3000;reseau:0;wait:3500
 horsligne-passeport|actif|wait:3000;tab:Passeport;wait:4500;reseau:0;wait:1500
 kit|actif|wait:2500|-WCKit YES
 LISTE

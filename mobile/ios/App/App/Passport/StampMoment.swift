@@ -37,6 +37,8 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
     @State private var glued: [Passport.Sticker] = []
     /// La scène est finie : le facultatif peut venir.
     @State private var settled = false
+    /// « Ajouter un souvenir » est déplié.
+    @State private var keeping = false
     @State private var away = false
     /// Le titre, le papier sous la photo, les actions : mesurés tant que rien n'est envoyé, figés ensuite.
     @State private var crown: CGFloat = 0
@@ -72,8 +74,9 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
         .task(id: ticket?.visitId) { await read() }
         .task(id: ticket?.visitId) { if let ticket, !inks(ticket) { lay() } } // rien à encrer : le ticket vient tout de suite
         #if DEBUG
-        .onChange(of: router.anchor) { step in // pilote de debug : « scroll:feuille:passer », « scroll:feuille:detail », « scroll:feuille:suite »
+        .onChange(of: router.anchor) { step in // pilote de debug : « scroll:feuille:passer », « scroll:feuille:detail », « scroll:feuille:suite », « scroll:feuille:souvenir », « scroll:feuille:stickers »
             if step == "feuille:passer" { pass(); router.anchor = nil } else if step == "feuille:detail" { open = true; router.anchor = nil }
+            else if step == "feuille:souvenir", settled { keeping = true; router.anchor = nil } else if step == "feuille:stickers", settled { router.anchor = nil; again() }
             else if step == "feuille:suite", settled, let then = ticket?.then { router.anchor = nil; go(then) }
         }
         #endif
@@ -89,7 +92,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
                     }
                     card(fit).padding(.top, laid ? 30 : 0)
                     if ticket == nil { under.padding(.top, T.s5).id("dessous") }
-                    if settled, let ticket { after(ticket).padding(.top, T.s5).transition(.unveil(.top)) }
+                    if settled, let ticket { after(ticket).padding(.top, T.s4).transition(.unveil(.top)) }
                 }
                 .padding(.horizontal, T.s4).padding(.bottom, T.s5).frame(maxWidth: .infinity).id("haut")
             }
@@ -106,11 +109,15 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
                 guard now else { return }
                 Task { await InkTime.pause(0.05); withAnimation(still ? nil : Motion.change) { reader.scrollTo("ticket", anchor: .bottom) } }
             }
+            .onChange(of: keeping) { now in // les pastilles se déplient au-dessus du bouton, jamais dessous
+                guard now else { return }
+                Task { await InkTime.pause(0.05); withAnimation(still ? nil : Motion.change) { reader.scrollTo("souvenir", anchor: .bottom) } }
+            }
         }
     }
 
     private func card(_ fit: VisitFit) -> some View {
-        VisitCard(cafe: cafe, place: place, fit: fit, ticket: ticket, laid: laid, rushed: rushed, counted: counted, open: $open, glued: glued, onHit: hit, onPaper: { keep($0, $paper) })
+        VisitCard(cafe: cafe, place: place, fit: fit, ticket: ticket, laid: laid, rushed: rushed, counted: counted, open: $open, glued: glued, onStickers: again, onHit: hit, onPaper: { keep($0, $paper) })
             .modifier(PageDent(share: dent, settled: calm)).modifier(Unveil(p: away ? 0 : 1, from: .top, bleed: 40)).offset(y: away ? -10 : 0)
             .zIndex(1)
     }
@@ -129,22 +136,21 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
 
     // MARK: Après le ticket
 
-    /// Une seule proposition à la fois, et toujours facultative : le bon à déclarer, la question du site quand il en pose une, sinon la boisson.
-    /// Quand rien n'est demandé, une ligne dit d'abord la suite (Stamp.Ticket.Then). Répondre n'ouvre pas la suivante. Les trois champs du passage restent à portée dans tous les cas.
+    /// Sous le billet, des lignes et rien de plus : le ticket se range tout de suite, sans rien remplir. Une seule proposition à la fois (le bon à
+    /// déclarer, la question du site quand il en pose une, sinon la suite du serveur, Stamp.Ticket.Then, sur une ligne), puis « Ajouter un souvenir »,
+    /// replié : la boisson, la note et la photo n'en sortent que si on le demande.
     @ViewBuilder private func after(_ t: Stamp.Ticket) -> some View {
-        VStack(alignment: .leading, spacing: T.s4) {
-            if !t.won.isEmpty, glued.isEmpty { waiting(t.won.count) }
+        VStack(alignment: .leading, spacing: T.s2) {
+            if !t.won.isEmpty, glued.isEmpty { waiting(t.won.count).padding(.bottom, T.s2) }
             if AppRouter.isV3 {
                 if let bon = t.bon {
-                    BonAsk(title: bon.title) { dismiss(); router.visit(ShopScreen.bon(bon.id).site) }
-                    complete(t)
+                    BonAsk(title: bon.title) { dismiss(); router.visit(ShopScreen.bon(bon.id).site) }.padding(.bottom, T.s2)
                 } else if let q = t.question {
                     QuestionAsk(question: q, visit: t.visitId)
-                    complete(t)
                 } else {
                     next(t)
-                    DrinkPick(visit: t.visitId, model: router.write) { write(t) }
                 }
+                Souvenir(visit: t.visitId, model: router.write, open: $keeping) { write(t) }.id("souvenir")
             } else if let url = t.url(cafe: cafe.url) {
                 CobaltLink("Voir mon ticket") { dismiss(); passport.shownOnSite(t.won); router.showTicket(cafe, url) }
                     .accessibilityHint("Ouvre le ticket complet sur le site\u{00A0}: stickers, note, photo")
@@ -152,14 +158,10 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
-    /// La suite, juste sous le billet : la phrase du serveur et son lien. « Ranger le ticket » reste le bouton. Un café fermé pour de bon ne demande pas d'avis.
+    /// La suite, juste sous le billet : la phrase du serveur et son lien, sur une seule ligne. « Ranger le ticket » reste le bouton. Un café fermé pour
+    /// de bon ne demande pas d'avis.
     @ViewBuilder private func next(_ t: Stamp.Ticket) -> some View {
-        if let then = t.then, then.way != .review || cafe.status != "closed" {
-            VStack(alignment: .leading, spacing: 0) {
-                if let text = then.text { Text(text).font(.body).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true) }
-                CobaltLink(then.cta) { go(then) }
-            }
-        }
+        if let then = t.then, then.way != .review || cafe.status != "closed" { ThenLine(text: then.text, cta: then.cta) { go(then) } }
     }
     private func go(_ then: Stamp.Ticket.Then) {
         dismiss()
@@ -167,9 +169,6 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
         case .site(let path): router.visit(path)
         case .review: router.write(.review(Spot(id: cafe.id, name: cafe.shortName)))
         }
-    }
-    private func complete(_ t: Stamp.Ticket) -> some View {
-        CobaltLink("Compléter mon passage") { write(t) }.accessibilityHint("Boisson, note et photo, facultatives")
     }
     private func write(_ t: Stamp.Ticket) { dismiss(); router.write(.visit(t.visitId)) }
     /// Leur dessin n'est pas arrivé : ils ne sont pas perdus, et le Passeport les collera.
@@ -184,7 +183,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
     // MARK: La suite des gestes
 
     private func inks(_ t: Stamp.Ticket) -> Bool { t.fresh || t.status != .confirmed && !t.back }
-    /// « Compléter mon passage » met une autre feuille à la place : celle-ci s'efface, plus rien ne s'y colle.
+    /// « Une note » ou « Une photo » met une autre feuille à la place : celle-ci s'efface, plus rien ne s'y colle.
     private var there: Bool { if case .stamp = router.sheet { return true } else { return false } }
 
     private func read() async {
@@ -248,7 +247,14 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
         settle()
         UIAccessibility.post(notification: .screenChanged, argument: nil)
     }
+    /// Les stickers du ticket, touchés : l'aplat Praline les remontre. Ils sont déjà comptés comme vus, et « Continuer » les recolle où ils étaient.
+    private func again() {
+        guard laid, settled, !glued.isEmpty, shown.isEmpty, !away else { return }
+        Haptic.choice()
+        withAnimation(still ? Motion.touch : InkTime.pace(Motion.flat)) { shown = glued }
+    }
     private func putAway() {
+        Haptic.action()
         withAnimation(still ? nil : InkTime.pace(.easeIn(duration: InkTime.leaving))) { away = true; settled = false }
         Task { if !still { await InkTime.pause(InkTime.leaving) }; dismiss() }
     }
@@ -266,6 +272,38 @@ private struct StampedBand: View {
             .dynamicTypeSize(...DynamicTypeSize.xxLarge).foregroundStyle(T.cobalt).padding(.horizontal, T.s3)
             .frame(maxWidth: .infinity, minHeight: 104).background { T.miel.padding(.horizontal, -40) }
             .rotationEffect(.degrees(-4)).allowsHitTesting(false).accessibilityHidden(true) // le ticket le dit
+    }
+}
+
+/// La suite d'une visite, en une ligne qui se touche d'un bout à l'autre : ce qu'il reste à faire, puis les mots du lien et sa flèche. Sans phrase,
+/// le lien seul. En très grand texte, la phrase passe au-dessus du lien.
+private struct ThenLine: View {
+    let text: String?
+    let cta: String
+    let act: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        Button(action: act) {
+            Group {
+                if let text, !size.isAccessibilitySize {
+                    ViewThatFits(in: .horizontal) { // tout sur une ligne ; une phrase longue passe au-dessus du lien, dans la même ligne à toucher
+                        HStack(alignment: .firstTextBaseline, spacing: T.s3) { said(text).lineLimit(1); Spacer(minLength: 0); link.fixedSize() }
+                        VStack(alignment: .leading, spacing: 2) { said(text); link }
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: T.s1) { if let text { said(text) }; link }
+                }
+            }
+            .foregroundStyle(T.crema).padding(.vertical, T.s2).frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading).contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+    }
+    private func said(_ text: String) -> some View { Text(text).font(.subheadline).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
+    private var link: some View {
+        HStack(spacing: T.s1) {
+            Text(cta).font(.subheadline.bold()).underline().multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            KitIcon(.arrowRight, size: 16, relativeTo: .subheadline)
+        }
     }
 }
 

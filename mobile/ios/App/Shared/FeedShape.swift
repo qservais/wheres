@@ -62,11 +62,14 @@ enum FeedShape {
 
     /// La part de l'écran que prend chaque pièce, de gauche à droite pour un duo, et ce dont elle descend. Un écran de 320 resserre l'écart d'un duo.
     struct Piece: Equatable { let share: CGFloat, right: Bool, drop: CGFloat }
+    /// La couverture d'un quartier et le café suivant : le second prend 40 % de la largeur, assez pour sa photo, son étiquette et un nom lisible
+    /// à côté du premier, et commence un peu plus bas, sur l'aplat.
+    static let coverLead: CGFloat = 0.575, coverNeighbour: CGFloat = 0.4, coverDrop: CGFloat = 56
     static func pieces(_ page: Page, width: CGFloat) -> [Piece] {
         switch page.block {
         case .cover(let all):
             if all.count < 2 { return [Piece(share: 0.763, right: page.right, drop: 0)] }
-            return [Piece(share: 0.667, right: page.right, drop: 0), Piece(share: 0.3, right: !page.right, drop: 120)]
+            return [Piece(share: coverLead, right: page.right, drop: 0), Piece(share: coverNeighbour, right: !page.right, drop: coverDrop)]
         case .landscape: return [Piece(share: 0.766, right: page.right, drop: 0)]
         case .solo: return [Piece(share: 0.6, right: page.right, drop: 0)]
         case .duo(let a, _, let bigFirst):
@@ -89,4 +92,18 @@ enum FeedShape {
         let shown = ranked.filter { $0.photo != nil } + ranked.filter { $0.photo == nil }, n = min(8, shown.count)
         return Array(shown.prefix(n - n % 2))
     }
+
+    /// La une de l'Accueil : dans la sélection, la première adresse à découvrir où l'on peut entrer maintenant passe devant. Les autres gardent leur ordre.
+    /// Elle a une photo et n'est pas déjà au journal du membre. Tout est fermé, ou la première est ouverte : rien ne bouge.
+    /// `open` : ce que dit l'horaire à l'instant du rangement ; l'appelant garde ensuite l'ordre, une heure qui passe ne change pas la une sous les yeux.
+    static func front(_ picks: [Cafe], open: (Cafe) -> Bool) -> [Cafe] {
+        guard let n = picks.firstIndex(where: { $0.photo != nil && $0.unvisited != false && open($0) }), n > 0 else { return picks }
+        var out = picks
+        out.insert(out.remove(at: n), at: 0)
+        return out
+    }
+
+    /// La part de la largeur que prend la photo de la une, contre le bord gauche ; le reste est à son nom. Un écran court la resserre :
+    /// la photo, le nom et l'état tiennent alors au-dessus de la barre.
+    static func lead(short: Bool) -> CGFloat { short ? 0.42 : 0.52 }
 }

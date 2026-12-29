@@ -1,7 +1,8 @@
 import SwiftUI
 
 // L'Accueil : la couverture illustrée de la ville, puis ce qu'on y trouve. Une page de magazine, pas une liste : les cafés, la recherche et les filtres
-// sont un geste plus loin (Screen.catalogue). Il n'attend ni la liste ni le Passeport pour s'imprimer.
+// sont un geste plus loin (Screen.catalogue). Il n'attend ni la liste ni le Passeport pour s'imprimer. Un membre y voit d'abord une adresse où il
+// n'est pas encore passé : son compte tient en une ligne, le reste est au Passeport.
 
 /// Ce que la page imprime, tiré de la liste une seule fois par rendu. Aucune règle neuve : celles de l'accueil du site (src/domain/cafes.ts).
 struct HomeEdition {
@@ -77,6 +78,10 @@ struct HomePage: View {
                 cover(edition, now).id(HomeView.topID).zIndex(1)
                 VStack(alignment: .leading, spacing: 0) { // cinq sections de hauteurs très inégales : paresseuse, la pile se trompait de longueur et le bas de page restait vide
                     HomePicks(store: store, edition: edition, member: member, now: now).id(Part.selection)
+                    if member {
+                        MemberLast(passport: AppRouter.shared.passport, store: store, now: now)
+                        Ticker(items: edition.names, tone: .miel).padding(.top, T.s6) // le bandeau du site, que l'invité a sous son plan
+                    }
                     if !edition.envies.isEmpty { HomeEnvies(envies: edition.envies).padding(.top, T.s6).id(Part.envies) }
                     if !edition.quartiers.isEmpty { HomeQuartiers(quartiers: edition.quartiers, saved: store.staleSince != nil).id(Part.quartiers) }
                     if !member { HomeSteps().id(Part.comment) }
@@ -91,7 +96,7 @@ struct HomePage: View {
     @ViewBuilder private func cover(_ edition: HomeEdition, _ now: Date) -> some View {
         let note = store.refreshing ? nil : store.staleSince.map(ExploreView.stale)
         if member {
-            MemberHero(passport: AppRouter.shared.passport, store: store, edition: edition, note: note, lit: lit, now: now)
+            MemberHero(passport: AppRouter.shared.passport, edition: edition, note: note, lit: lit)
         } else {
             VStack(spacing: 0) {
                 GuestHero(edition: edition, note: note, lit: lit, walks: walks)

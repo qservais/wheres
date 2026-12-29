@@ -53,14 +53,14 @@ struct NearbyCarte: View {
     private var nom: Color { rendu.monochrome ? .primary : Charte.crema }
 
     private func petit(_ s: CGSize) -> some View {
-        let m = Charte.marge, papier = s.height - Self.papier(entry, format), grain = s.width * (entry.spot == nil ? 0.50 : 0.48), place = s.width - grain - m - (entry.spot == nil ? 6 : 12) // ni le nombre ni le mot ne touchent le dessin
+        let m = Charte.marge, papier = s.height - Self.papier(entry, format), grain = s.width * (entry.spot == nil ? 0.50 : 0.44), place = s.width - grain - m - (entry.spot == nil ? 6 : 8) // ni la distance ni le mot ne touchent le dessin, qui cède la place à l'unité
         let haut: CGFloat = entry.mention == nil ? 0 : 19 // la mention prend sa ligne au nom, pas à la distance
         return ZStack(alignment: .topLeading) {
             Personnage(pose: entry.message.pose, rendu: rendu).cadre(s.width - grain - 5, s.height - grain - 4, grain, grain, .bottom)
             TitreCale(text: entry.spot?.name ?? entry.message.text, plafond: 40).foregroundStyle(nom)
                 .cadre(m, m + 1 + haut, s.width - 2 * m, s.height - grain - m - haut - (entry.spot == nil ? 5 : 12))
             if let mention = entry.mention { note(mention, 14).cadre(m, m - 4, s.width - 2 * m, 19, .leading) }
-            if let spot = entry.spot { distance(spot.distance, x: m, y: papier + 11, place: place, dessous: true) }
+            if let spot = entry.spot { distance(spot.distance, x: m, y: papier + 9, place: place, dessous: true) }
             else { Text(entry.court).font(.footnote.weight(.semibold)).foregroundStyle(rendu.texte).lineLimit(2).minimumScaleFactor(0.8).cadre(m, papier + 9, place, 34, .leading) }
         }
     }
@@ -86,14 +86,19 @@ struct NearbyCarte: View {
         Text(texte).font(Charte.feutre(taille)).foregroundStyle(rendu.monochrome ? .primary : Charte.miel).lineLimit(1).minimumScaleFactor(0.7).rotationEffect(.degrees(-2), anchor: .bottomLeading)
     }
 
-    /// « 120 » en grand, « m d'ici » à la main : dessous, ou à la suite.
+    /// « 310 m » d'un seul bloc, en Bowlby : le nombre et son unité sur la même ligne de base, l'unité plus petite. « d'ici » à la main : dessous, ou à la suite.
     private func distance(_ texte: String, x: CGFloat, y: CGFloat, place: CGFloat, dessous: Bool) -> some View {
-        let parts = texte.split(separator: "\u{00A0}"), nombre = String(parts.first ?? ""), unite = "\(parts.dropFirst().joined()) d’ici"
-        let large = min(place, 90), taille = min(30, large / max(0.01, CoupeTitre.largeur(nombre))), fin = CoupeTitre.largeur(nombre) * taille
+        let parts = texte.split(separator: "\u{00A0}"), nombre = String(parts.first ?? ""), unite = parts.dropFirst().joined()
+        let petite: CGFloat = dessous ? 13 : 15, jour: CGFloat = unite.isEmpty ? 0 : 4, queue = CoupeTitre.largeur(unite.uppercased()) * petite
+        // Le nombre prend ce que l'unité lui laisse : « 9,9 km » tient encore à côté du dessin.
+        let taille = max(petite, min(dessous ? 26 : 30, (min(place, 150) - jour - queue) / max(0.01, CoupeTitre.largeur(nombre)))), fin = CoupeTitre.largeur(nombre) * taille
+        let suite = x + fin + jour + queue + 6
         return ZStack(alignment: .topLeading) {
-            TitreCale(text: nombre, plafond: 30, lignes: 1).foregroundStyle(rendu.titre).cadre(x, y, large, 23)
-            Text(unite).font(Charte.feutre(dessous ? 13 : 15)).foregroundStyle(rendu.texte).lineLimit(1).minimumScaleFactor(0.7)
-                .cadre(dessous ? x : x + fin + 6, dessous ? y + 25 : y + 3, dessous ? place : place - fin - 6, 18, .leading)
+            TitreCale(text: nombre, plafond: taille, lignes: 1, alignment: .bottomLeading).cadre(x, y, fin + 1, 23)
+            TitreCale(text: unite, plafond: petite, lignes: 1, alignment: .bottomLeading).cadre(x + fin + jour, y, queue + 1, 23)
+            Text("d’ici").font(Charte.feutre(dessous ? 13 : 15)).foregroundStyle(rendu.texte).lineLimit(1).minimumScaleFactor(0.7)
+                .cadre(dessous ? x : suite, dessous ? y + 26 : y + 4, dessous ? place : max(0, x + place - suite), 18, .leading)
         }
+        .foregroundStyle(rendu.titre)
     }
 }

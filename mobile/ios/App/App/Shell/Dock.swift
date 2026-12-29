@@ -34,13 +34,23 @@ final class Dock: ObservableObject {
     @Published var online = true
     private var grain = Grain()
 
+    /// Très grand texte : la navigation a sa bande de papier sous le contenu, qui s'arrête au-dessus d'elle (DockRoom). Se replier ne rendrait aucune
+    /// place à la lecture : la barre reste ouverte, avec ses noms. C'est la barre qui le dit, à l'affichage et quand le réglage change.
+    @Published private(set) var apart = false
+    func set(apart on: Bool) {
+        guard apart != on else { return }
+        apart = on
+        if on { open() }
+    }
+
     func scrolled(to y: Double, end: Double) {
-        grain.scrolled(to: y, end: end, held: typing || UIAccessibility.isVoiceOverRunning || !actions(for: AppRouter.shared.nav.tab).isEmpty) // VoiceOver garde ses onglets sous le doigt ; une décision reste atteignable
+        // VoiceOver garde ses onglets sous le doigt ; une décision reste atteignable ; en très grand texte, rien à gagner.
+        grain.scrolled(to: y, end: end, held: typing || apart || UIAccessibility.isVoiceOverRunning || !actions(for: AppRouter.shared.nav.tab).isEmpty)
         if grain.collapsed != collapsed { collapsed = grain.collapsed }
     }
     func open() { grain.open(); if collapsed { collapsed = false } }
     #if DEBUG
-    func fold() { collapsed = true } // pilote : replier où que l'on soit, même en plein mouvement
+    func fold() { if !apart { collapsed = true } } // pilote : replier où que l'on soit, même en plein mouvement
     #endif
 
     // MARK: Les actions d'un écran, à la place des onglets

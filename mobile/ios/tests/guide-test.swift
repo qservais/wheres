@@ -358,6 +358,7 @@ import Foundation
         precondition(link("https://wheres.coffee/fr/explore/?tag=matcha&tag=maintenant&q=carr%C3%A9") == .explore(ExploreFilter(query: "carré", tags: ["matcha"], openNow: true)))
         precondition(link("https://wheres.coffee/fr/explore/?tag=ouvert") == .explore(ExploreFilter(tags: ["ouvert"])) && link("https://wheres.coffee/fr/explore/?tag=matcha&tag=demain") == .explore(ExploreFilter(tags: ["matcha", "demain"])))
         precondition(link("https://wheres.coffee/fr/explore/?tri=likes&utm_source=x") == .explore(nil) && link("https://wheres.coffee/fr/explore/?q=a&nonvisites=1") == .explore(ExploreFilter(query: "a", tags: ["nonvisites"])))
+        precondition(link("https://wheres.coffee/fr/explore/?q=Le+Carr%C3%A9&nonvisites=1") == .explore(ExploreFilter(query: "Le Carré", tags: ["nonvisites"])), "le « + » d'un lien du site est une espace")
         precondition(link("https://wheres.coffee/fr/explore/?tag=inconnu&tag=matcha") == .explore(ExploreFilter(tags: ["matcha"])) && link("https://wheres.coffee/fr/passport/") == .web)
         let unserved = { (s: String) in SiteLink.unserved(URL(string: "https://wheres.coffee/fr/" + s)!) }
         precondition(unserved("explore/?tag=inconnu") != nil && unserved("carte/?tag=inconnu&tag=matcha") != nil && unserved("explore/?tri=likes") != nil && unserved("explore/?tag=maintenant&tag=demain&nonvisites=1&q=a") == nil && unserved("explore/") == nil, "ce qui n'est pas appliqué se dit")

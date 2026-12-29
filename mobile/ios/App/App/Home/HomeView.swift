@@ -33,6 +33,7 @@ struct HomeView: View {
         .screenTop(back: nil, title: AppTab.home.title, tone: member ? .cobalt : nil, plate: .never, room: false) { RootActions() }
         .background(T.crema.ignoresSafeArea())
         .background { SessionWatch(member: $member, known: passport) }
+        .background { JournalAhead(active: active) }
         .task { await store.refreshIfOld() }
         .onReceive(AppRouter.shared.dock.$online.dropFirst()) { _ in again() }
         .onChange(of: phase) { now in if now == .active { again() } }
@@ -76,6 +77,35 @@ private struct SessionWatch: View {
         guard let signedIn else { return }
         if signedIn != member { member = signedIn }
         if signedIn { DispatchQueue.main.async { known() } } // après l'oubli du membre d'avant
+    }
+}
+
+/// Le journal du membre, lu d'avance : « À découvrir » sait alors où il est déjà passé, sans attendre qu'il demande « Pas encore visités ».
+/// Rien n'attend cette lecture : la page est déjà là, et la sélection se range quand elle arrive. Une panne se tait, la sélection reste celle de tous.
+/// Quand le filtre est demandé, AppRouter.readVisits lit lui-même, avec ses messages (VisitsNeeded) : on lui laisse la main.
+private struct JournalAhead: View {
+    let active: Bool
+    @EnvironmentObject private var router: AppRouter
+    /// Une visite, un autre membre : le journal a changé.
+    @State private var round = 0
+    @State private var life = 0
+
+    var body: some View {
+        Color.clear.accessibilityHidden(true)
+            .task(id: [active, router.signedIn == true, round, life] as [AnyHashable]) { if active { await read() } }
+            .onReceive(router.passport.$round.dropFirst()) { round = $0 }
+            .onReceive(router.passport.$life.dropFirst()) { life = $0 }
+    }
+    private var asked: Bool { router.filter.tags.contains(Envies.unvisited) }
+    private func read() async {
+        guard router.signedIn == true, !asked else { return }
+        let life = router.passport.life, round = router.passport.round
+        var visits = Heard<Set<String>>()
+        visits.hearVisits(await router.relay("/api/me/journal/"), signedIn: true)
+        // Un départ, une visite ou le filtre demandé entre-temps : cette réponse date d'avant, une autre lecture est en route.
+        guard !Task.isCancelled, router.signedIn == true, !asked, life == router.passport.life, round == router.passport.round else { return }
+        guard let ids = visits.value, ids != router.store.visits.value else { return }
+        router.store.learn(visits)
     }
 }
 

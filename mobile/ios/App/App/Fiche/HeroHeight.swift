@@ -46,4 +46,34 @@ struct HeroHeight: Equatable {
         tall = min(tall, screen / 2) // un écran large et bas : la photo n'en prend jamais plus de la moitié
         return max(120, (tall - clock).rounded())
     }
+
+    /// La ligne de l'enseigne sur une façade photographiée debout, du haut de la photo : le rez-de-chaussée en occupe les deux tiers bas.
+    private static let sign: CGFloat = 0.29
+    /// Où tombe la première photo dans sa fenêtre, de 0 (son haut) à 1 (son bas). Une photo debout perd son haut et son bas dans une fenêtre couchée :
+    /// centrée, elle garde les étages et scie ce qui est posé sur le trottoir. La fenêtre descend donc vers la rue, sans jamais passer la ligne de
+    /// l'enseigne, et jamais au-delà des deux tiers. Une fenêtre trop basse pour montrer les deux reste centrée. Le reste (carrée, couchée, dessin) aussi.
+    func focus(width: CGFloat, visible: CGFloat) -> CGFloat {
+        let shape = ratio ?? 0.8
+        guard !bare, shape < 0.95, width > 0, visible > 0 else { return 0.5 }
+        let share = visible * shape / width // la part de la photo qu'on voit
+        guard share < 1 else { return 0.5 }
+        return min(2 / 3, max(0.5, Self.sign / (1 - share)))
+    }
+
+    /// Les intercalaires au premier écran : entiers au-dessus du tampon de la barre, ou pas du tout. `block` : la photo, le nom et ce qui se décide ;
+    /// `strip` : les intercalaires ; `room` : la place entre les commandes du haut et la réserve de la barre ; `below` : cette réserve, jusqu'au bord.
+    /// Rend la hauteur que le bloc doit prendre pour que les intercalaires commencent sous l'écran ; nil : ils tiennent, rien ne bouge.
+    static func fold(block: CGFloat, strip: CGFloat, room: CGFloat, below: CGFloat) -> CGFloat? {
+        guard block > 0, strip > 0, block + strip > room + air else { return nil }
+        return room + below
+    }
+    /// Une pièce du premier écran (le bon, l'empreinte du jour) : entière au-dessus du tampon, ou sous l'écran, jamais coupée par la barre. `top` : son
+    /// haut, compté depuis celui de la page. Rend ce dont elle doit descendre ; 0 : elle tient, ou elle est déjà dessous.
+    static func push(top: CGFloat, height: CGFloat, room: CGFloat, below: CGFloat) -> CGFloat {
+        let limit = room + below - dock + 1 // la même ligne que celle où `visible` pose le bas du bon
+        guard height > 0, room > 0, top < limit, top + height > limit else { return 0 }
+        return room + below - top
+    }
+    /// Ce dont les intercalaires peuvent mordre sur la réserve de la barre sans toucher le sommet du tampon.
+    static let air: CGFloat = 6
 }

@@ -69,7 +69,7 @@ struct ShopView: View {
         return VStack(alignment: .leading, spacing: T.s3) {
             if model.failed { OfflineBanner(text: "\(Trouble.now.title). Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
             if shop.signedIn, let bon = shop.next(on: today) {
-                SmallTicket(title: bon.title, detail: "\(bon.cafe.name)\n\(bon.said(now: now))", bon: bon.id, main: true, tilt: -1.2) { router.nav.push(.shop(.bon(bon.id))) }
+                SmallTicket(title: bon.title, detail: "\(bon.cafe.name)\n\(bon.said(now: now))", bon: bon.id, tilt: -1.2) { router.nav.push(.shop(.bon(bon.id))) }
             }
             if some {
                 Button { router.nav.push(.shop(.bons)) } label: { NavRow(title: "Tous mes bons", value: usable > 1 ? "\(usable) à utiliser" : nil, line: false) }.buttonStyle(PressStyle())
@@ -173,9 +173,12 @@ private struct ShopShape: View {
         VStack(alignment: .leading, spacing: -RubriqueLap.lap) {
             Color.clear.frame(height: RubriqueLap.lap + T.s3)
             Rubrique(title: "Série du mois", tone: .cobalt) {
-                HStack(spacing: T.s4) {
-                    VStack(alignment: .leading, spacing: T.s3) { EmptyLine(width: 150, height: 30, tone: .cobalt); EmptyLine(width: 110, tone: .cobalt); EmptyLine(width: 80, tone: .cobalt) }.frame(maxWidth: .infinity, alignment: .leading)
-                    if !size.isAccessibilitySize { EmptySlot(.round, tone: .cobalt).frame(width: 190, height: 190) }
+                VStack(alignment: .leading, spacing: T.s4) { // la même forme que la série : sa phrase, puis une rangée
+                    VStack(alignment: .leading, spacing: T.s2) { EmptyLine(width: 300, tone: .cobalt); EmptyLine(width: 220, tone: .cobalt) }
+                    HStack(alignment: .top, spacing: T.s3) {
+                        VStack(alignment: .leading, spacing: T.s3) { EmptyLine(width: 140, height: 34, tone: .cobalt); EmptyLine(width: 76, height: 26, tone: .cobalt) }.padding(.top, T.s2).frame(maxWidth: .infinity, alignment: .leading)
+                        if !size.isAccessibilitySize { EmptySlot(.round, tone: .cobalt).frame(width: 172, height: 172) }
+                    }
                 }
                 .padding(.horizontal, T.s4)
             }
@@ -207,14 +210,14 @@ private struct SerieScene: View {
     }
     /// Trois stickers et le bord franc du suivant : ça se fait glisser, et ça se voit.
     private var side: CGFloat { max(92, (wide - T.s4) / 3.3 - T.s3) }
-    /// Le côté de la vedette.
-    private var star: CGFloat { min(236, wide * (beside ? 0.52 : 0.6)) }
-    /// La phrase de la série tient à côté de la vedette ; sur un petit écran ou en grand texte, elle passe au-dessus.
-    private var beside: Bool { wide >= 360 && size <= .xLarge }
+    /// Le côté de la vedette : un peu moins de la moitié de l'écran, son nom et son prix tiennent à côté.
+    private var star: CGFloat { stacked ? min(236, wide * 0.6) : min(200, wide * 0.46) }
+    /// En très grand texte ou sur un écran étroit, la vedette passe au-dessus de son nom.
+    private var stacked: Bool { size.isAccessibilitySize || wide < 340 }
 
     var body: some View {
         let items = self.items
-        Rubrique(title: section.title, tone: .cobalt, note: beside && !items.isEmpty ? nil : section.intro) {
+        Rubrique(title: section.title, tone: .cobalt, note: section.intro) {
             VStack(alignment: .leading, spacing: T.s5) {
                 if let first = items.first { lead(first) }
                 if items.count > 1 { row(Array(items.dropFirst())) }
@@ -225,42 +228,33 @@ private struct SerieScene: View {
     }
     private func sort() { if Set(order) != Set(section.items.map(\.id)) { order = Shop.window(section.items) } }
 
-    /// La vedette : le dessin prend plus de la moitié de l'écran, la phrase de la série et son nom à sa gauche.
+    /// La vedette : la phrase de la série court au-dessus, sur toute la largeur (`Rubrique.note`) ; ici, une seule rangée, le nom et le prix puis le dessin.
+    /// Calés en haut : au premier écran, le prix se lit au-dessus de la barre, et c'est le bas du dessin qui passe dessous.
     private func lead(_ s: Shop.Sticker) -> some View {
         button(s) {
             VStack(alignment: .leading, spacing: T.s3) {
-                HStack(alignment: .top, spacing: T.s3) {
-                    if beside {
-                        VStack(alignment: .leading, spacing: T.s3) {
-                            intro.hidden() // sa place ; le texte est posé dessus, hors du bouton, pour que VoiceOver le lise
-                            Spacer(minLength: 0)
-                            PosterFit(CouponTitle.cut(s.name, at: 10), tone: .cobalt, cap: 44, slams: false)
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                if stacked {
+                    ShopSticker(sticker: s, side: star, guest: guest, leans: true).frame(maxWidth: .infinity)
+                    named(s)
+                } else {
+                    HStack(alignment: .top, spacing: T.s3) {
+                        named(s).padding(.top, T.s2).frame(maxWidth: .infinity, alignment: .leading)
+                        ShopSticker(sticker: s, side: star, guest: guest, leans: true)
                     }
-                    ShopSticker(sticker: s, side: star, guest: guest, leans: true).frame(maxWidth: beside ? nil : .infinity)
                 }
-                .fixedSize(horizontal: false, vertical: true) // la colonne prend la hauteur du sticker : son nom se pose en bas
-                if !beside { PosterFit(s.name, tone: .cobalt, cap: 44, lines: 1...2, slams: false) }
                 if let line = s.line { Text(line).font(.subheadline).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
-                SideBySide(alignment: .center) { facts(s) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .overlay(alignment: .topLeading) {
-            if beside {
-                HStack(alignment: .top, spacing: T.s3) {
-                    intro
-                    Color.clear.frame(width: StickerGauge(s.art, star).size.width, height: 1) // la vedette, dessous
-                }
-                .allowsHitTesting(false).accessibilitySortPriority(1)
-            }
-        }
-        .accessibilityElement(children: .contain)
         .padding(.horizontal, T.s4)
     }
-    private var intro: some View {
-        Text(section.intro).font(.subheadline).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+    /// Le nom en affiche, le prix juste dessous, et ce qui manque à côté.
+    private func named(_ s: Shop.Sticker) -> some View {
+        VStack(alignment: .leading, spacing: T.s3) {
+            PosterFit(stacked ? s.name : CouponTitle.cut(s.name, at: 10), tone: .cobalt, cap: 44, lines: 1...2, slams: false)
+            VStack(alignment: .leading, spacing: T.s1) { facts(s) }
+        }
+        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
     }
 
     private func row(_ items: [Shop.Sticker]) -> some View {
@@ -411,6 +405,7 @@ enum CouponTitle {
 // MARK: Les stickers
 
 /// Les stickers à échanger, deux par deux, séparés par une croix d'encre ouverte, comme une planche avant la coupe. Le dernier, seul, prend toute la largeur.
+/// Le grain replié se pose au milieu de l'écran : de part et d'autre de la croix, une gouttière large comme lui, où aucun nom ni aucun prix ne s'écrit.
 private struct StickerWall: View {
     let items: [Shop.Sticker]
     let guest: Bool
@@ -418,6 +413,12 @@ private struct StickerWall: View {
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dynamicTypeSize) private var size
     private static let rule: CGFloat = 1.5
+    /// La moitié du grain, et un peu d'air.
+    private static let gutter: CGFloat = DockMetrics.grain / 2 + T.s2
+    /// La largeur de l'écran, jamais celle de la vue (comme la série).
+    private let wide = UIScreen.main.bounds.width
+    /// Ce qui reste à une case entre la marge et la gouttière.
+    private var room: CGFloat { max(88, wide / 2 - T.s4 - Self.gutter) }
 
     private var rows: [[Shop.Sticker]] {
         let n = size.isAccessibilitySize ? 1 : 2
@@ -433,25 +434,30 @@ private struct StickerWall: View {
     }
     @ViewBuilder private func line(_ row: [Shop.Sticker]) -> some View {
         if row.count > 1 {
-            HStack(alignment: .top, spacing: 0) { ForEach(row, id: \.id) { s in button(s) { cell(s) } } }
+            HStack(alignment: .top, spacing: 0) { ForEach(row, id: \.id) { s in button(s) { cell(s, at: s.id == row.first?.id ? .leading : .trailing) } } }
                 .overlay { T.cobalt.frame(width: Self.rule).allowsHitTesting(false) }
         } else if let s = row.first {
             button(s) { if size.isAccessibilitySize { cell(s) } else { alone(s) } }
         }
     }
-    private func cell(_ s: Shop.Sticker) -> some View {
+    /// `at` : son côté de la croix. nil : seule sur sa ligne, en très grand texte.
+    private func cell(_ s: Shop.Sticker, at edge: HorizontalEdge? = nil) -> some View {
         VStack(alignment: .leading, spacing: T.s2) {
-            ShopSticker(sticker: s, side: 132, guest: guest).frame(maxWidth: .infinity, minHeight: 158)
+            ShopSticker(sticker: s, side: edge == nil ? 132 : min(132, room), guest: guest).frame(maxWidth: .infinity, minHeight: 158)
             words(s)
         }
-        .padding(T.s4).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, T.s4).padding(.leading, edge == .trailing ? Self.gutter : T.s4).padding(.trailing, edge == .leading ? Self.gutter : T.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
+    /// Deux moitiés, comme les lignes du dessus sans leur trait : le nom et le prix dans la marge des autres, le dessin en face.
     private func alone(_ s: Shop.Sticker) -> some View {
-        HStack(spacing: T.s5) {
-            ShopSticker(sticker: s, side: 150, guest: guest)
-            VStack(alignment: .leading, spacing: T.s2) { words(s) }.frame(maxWidth: .infinity, alignment: .leading)
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: T.s2) { words(s) }
+                .padding(.leading, T.s4).padding(.trailing, Self.gutter).frame(maxWidth: .infinity, alignment: .leading)
+            ShopSticker(sticker: s, side: min(150, room), guest: guest)
+                .padding(.leading, Self.gutter).padding(.trailing, T.s4).frame(maxWidth: .infinity)
         }
-        .padding(.horizontal, T.s4).padding(.vertical, T.s5)
+        .padding(.vertical, T.s5)
     }
     @ViewBuilder private func words(_ s: Shop.Sticker) -> some View {
         Text(s.name).font(.body.weight(.semibold)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
@@ -524,17 +530,17 @@ struct BonsView: View {
     }
 
     private func list(_ shop: Shop, now: Date) -> some View {
-        let today = Heure.key(now), usable = shop.usable(on: today), past = shop.past(on: today)
+        let today = Heure.key(now), usable = shop.usable(on: today), past = shop.past(on: today), pressing = shop.pressing(on: today)
         return VStack(alignment: .leading, spacing: 0) {
             if usable.isEmpty {
                 let told = model.unsure || model.failed // un échange incertain se lit avant « aucun bon », pas après la scène
                 if told { VStack(alignment: .leading, spacing: T.s3) { warnings }.padding(.horizontal, T.s4).padding(.top, 64).frame(maxWidth: .infinity, alignment: .leading).background(T.miel) }
-                SceneState(tone: .miel, title: "Aucun bon à utiliser", text: "Échange tes woffees contre un café, une remise ou une douceur chez nos partenaires.", pose: .celebrate, top: told ? T.s5 : 64) { Button("Voir les offres") { router.shopHome() }.buttonStyle(ActStyle(main: true)) }.topTitle()
+                SceneState(tone: .miel, title: "Aucun bon à utiliser", text: "Échange tes woffees contre un café, une remise ou une douceur chez nos partenaires.", pose: .celebrate, top: told ? T.s5 : 64) { Button("Voir les offres") { Haptic.action(); router.shopHome() }.buttonStyle(ActStyle(main: true)) }.topTitle()
             } else {
                 BonsHead {
                     warnings
                     InkTab("À utiliser")
-                    ForEach(usable) { BonTicket(bon: $0, now: now, main: $0.id == usable.first?.id) }
+                    ForEach(usable) { BonTicket(bon: $0, now: now, first: $0.id == pressing, several: usable.count > 1) }
                 }
             }
             if !past.isEmpty {
@@ -569,13 +575,18 @@ private struct BonsHead<Content: View>: View {
     }
 }
 
-/// Un bon à utiliser : le ticket ouvre son détail, « Présenter » le tend au comptoir.
+/// Un bon à utiliser : le ticket ouvre son détail, « Présenter » le tend au comptoir. Tous ceux d'une liste portent le même bouton (Miel pour un bon
+/// seul, papier à plusieurs) ; celui qui expire avant les autres le dit au feutre, au-dessus de sa date.
 struct BonTicket: View {
     let bon: Shop.Bon
     let now: Date
-    /// Une seule action Miel par vue : celle du premier.
-    var main = true
+    /// Son dernier jour tombe avant celui des autres (`Shop.pressing`).
+    var first = false
+    /// D'autres bons sont à présenter dans la même liste : tous portent alors le même bouton de papier.
+    var several = false
+    private static let urgent = "Expire en premier"
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         TicketCard {
             Button { Haptic.choice(); router.nav.push(.shop(.bon(bon.id))) } label: {
@@ -591,11 +602,15 @@ struct BonTicket: View {
             }
             .buttonStyle(PressStyle())
             .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
-            .accessibilityLabel("\(bon.title), \(bon.cafe.name). \(bon.said(now: now))").accessibilityHint("Affiche le bon et ses conditions")
+            .accessibilityLabel("\(bon.title), \(bon.cafe.name). \(bon.said(now: now))\(first ? ". \(Self.urgent)" : "")").accessibilityHint("Affiche le bon et ses conditions")
         } stub: {
             SideBySide(alignment: .center) {
-                Text(bon.said(now: now)).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
-                PresentButton(bon: bon.id, title: bon.title, main: main)
+                VStack(alignment: .leading, spacing: 0) {
+                    if first { Text(Self.urgent).font(Annotation.font()).foregroundStyle(T.tomateText).rotationEffect(.degrees(size.isAccessibilitySize ? 0 : -2), anchor: .leading) }
+                    Text(bon.said(now: now)).font(.subheadline.weight(.semibold))
+                }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
+                PresentButton(bon: bon.id, title: bon.title, several: several)
             }
         }
         .foregroundStyle(T.cobalt)

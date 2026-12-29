@@ -1,6 +1,49 @@
 import SwiftUI
 
-/// « Qu'as-tu pris ? », sous le ticket posé : une pastille, un toucher, et c'est envoyé. Facultatif, jamais réclamé. L'envoi est celui de la feuille
+/// « Ajouter un souvenir » : une ligne sous le ticket, repliée tant qu'on ne la touche pas. Dépliée, elle montre la boisson, la note et la photo.
+/// Rien de tout cela n'est demandé : le ticket se range sans y passer. Un souvenir déjà noté se lit sur la ligne, même repliée.
+struct Souvenir: View {
+    let visit: String
+    @ObservedObject var model: WriteModel
+    @Binding var open: Bool
+    /// « Une note », « Une photo » : la feuille d'écriture.
+    let onWrite: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.dynamicTypeSize) private var size
+
+    private var kept: Bool { !(model.facts[visit]?.drink ?? "").isEmpty }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.s2) {
+            Button { Haptic.choice(); withAnimation(still ? Motion.touch : Motion.change) { open.toggle() } } label: {
+                // Très grand texte : « Facultatif » passe sous le titre. Côte à côte, il lui prenait la ligne et l'un des deux finissait coupé.
+                let big = size.isAccessibilitySize
+                let state = Text(kept ? "Boisson notée" : "Facultatif").font(.subheadline).lineLimit(big ? nil : 1)
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).id(kept).transition(.nextStep)
+                HStack(spacing: T.s2) {
+                    KitIcon(kept ? .check : .plus, size: 18, relativeTo: .body)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Ajouter un souvenir").font(.body.bold()).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        if big { state }
+                    }
+                    Spacer(minLength: T.s2)
+                    if !big { state }
+                    KitIcon(.chevronDown, size: 16, relativeTo: .subheadline).rotationEffect(.degrees(open ? 180 : 0))
+                }
+                .frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle())
+            .accessibilityLabel("Ajouter un souvenir").accessibilityValue((kept ? "Boisson notée, " : "Facultatif, ") + (open ? "déplié" : "replié"))
+            .accessibilityHint("Boisson, note et photo")
+            if open { DrinkPick(visit: visit, model: model, onWrite: onWrite).padding(.bottom, T.s2).transition(.unveil(.top)) }
+        }
+        .foregroundStyle(T.crema)
+        .overlay(alignment: .top) { Rectangle().fill(T.crema).frame(height: 1).accessibilityHidden(true) } // un filet plein, comme une ligne de reçu
+        .animation(still ? nil : Motion.change, value: kept)
+    }
+}
+
+/// « Qu'as-tu pris ? », sous « Ajouter un souvenir » : une pastille, un toucher, et c'est envoyé. Facultatif, jamais réclamé. L'envoi est celui de la feuille
 /// d'écriture (WriteModel) : ce qui n'est pas parti y reste en brouillon, la feuille le retrouve.
 struct DrinkPick: View {
     let visit: String
@@ -17,11 +60,7 @@ struct DrinkPick: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.s2) {
-            SideBySide(alignment: .firstTextBaseline, gap: T.s2, stacked: 0) {
-                Text("Qu’as-tu pris\u{00A0}?").font(.body.bold())
-                Text("Facultatif").font(.subheadline)
-            }
-            .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+            Text("Qu’as-tu pris\u{00A0}?").font(.subheadline.bold()).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader) // « Facultatif » est dit par la ligne qui déplie
             if size.isAccessibilitySize { Flow { chips } } else {
                 ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: T.s2) { chips }.padding(.horizontal, T.s4) }.padding(.horizontal, -T.s4)
             }

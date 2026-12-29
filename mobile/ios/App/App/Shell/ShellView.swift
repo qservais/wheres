@@ -31,6 +31,15 @@ struct ShellView: View {
         #endif
     }
 
+    /// La largeur où l'app se dessine.
+    private static var width: CGFloat {
+        #if DEBUG
+        min(UIScreen.main.bounds.width, asked("WCWidth"))
+        #else
+        UIScreen.main.bounds.width
+        #endif
+    }
+
     var body: some View {
         ZStack {
             ForEach(AppTab.allCases, id: \.self) { tab in
@@ -44,6 +53,7 @@ struct ShellView: View {
         }
         .overlay(alignment: .bottom) { DockBar(router: router, dock: router.dock, tab: router.nav.tab, cafe: router.path.last?.cafe.flatMap(router.cafe)?.shortName, floor: floor) }
         .environment(\.dockFloor, floor)
+        .environment(\.dockCrest, DockMetrics(screen: Self.width, home: floor > 0, style: DockBar.style).crest)
         .overlay { RevealLayer(model: router.passport, active: router.nav.tab == .passport && router.nav.page == nil && router.sheet == nil) }
         #if DEBUG
         .frame(maxWidth: Self.asked("WCWidth"), maxHeight: Self.asked("WCHeight")).frame(maxHeight: .infinity, alignment: .top) // un écran plus petit que celui du simulateur
@@ -289,11 +299,17 @@ private struct TabStack: View {
 /// La place de la barre, toujours la même, repliée ou non : rien ne bouge quand elle change, et rien ne finit dessous. Posée dans chaque écran natif :
 /// autour de la pile, elle ne descend pas jusqu'aux écrans. Des actions empilées, en très grand texte, l'agrandissent d'autant. Pendant une saisie la
 /// barre s'efface : il ne reste que la place des actions, posées sur le clavier. Une page du site reçoit la sienne par `--shell-bottom`.
+///
+/// À taille normale, la page passe derrière la capsule : la réserve n'est qu'une fin de défilement. Un premier écran qui doit se lire en entier se
+/// compose dans la zone sûre, qui s'arrête au-dessus du tampon (`dockCrest`).
+/// En très grand texte, une ligne fait la hauteur de la barre : ce qui passait derrière ne se lisait plus. La réserve devient une bande de papier,
+/// sans trait, comme celle de l'heure en haut : le contenu s'arrête net à son bord, à toutes les positions de défilement, et la barre y reste ouverte.
 private struct DockRoom: ViewModifier {
     @ObservedObject var dock: Dock
     @ObservedObject private var lift = DockLift.shared
     @Environment(\.shellTab) private var tab
     @Environment(\.dockFloor) private var floor
+    @Environment(\.dynamicTypeSize) private var type
     init(dock: Dock) { self.dock = dock }
 
     private var height: CGFloat {
@@ -303,10 +319,26 @@ private struct DockRoom: ViewModifier {
         return acting ? DockMetrics.height + extra + T.s2 + DesignTokens.dockAir : 0
     }
     func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: height).allowsHitTesting(false).accessibilityHidden(true) }
+        let apart = type.isAccessibilitySize
+        content
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Color.clear.frame(height: height)
+                    .background { if apart { T.crema.ignoresSafeArea(.container, edges: .bottom) } } // jusqu'au bord de l'écran, jamais sous le clavier
+                    .allowsHitTesting(apart) // le doigt posé sur la bande n'atteint pas ce qu'elle cache
+                    .accessibilityHidden(true)
+            }
+            .environment(\.dockApart, apart)
     }
 }
-extension EnvironmentValues { @Entry fileprivate var dockFloor: CGFloat = 34 }
+extension EnvironmentValues {
+    @Entry fileprivate var dockFloor: CGFloat = 34
+    /// Du bord bas de l'écran au sommet de la barre ouverte (le haut du tampon, marge de vinyle comprise) : 93 avec un indicateur d'accueil, 83 sans.
+    /// Dans un écran natif, la zone sûre s'arrête 9 points plus haut (`DockMetrics.room`) : ce qui tient dans la zone sûre ne passe sous rien.
+    /// À lire pour ce qui se place depuis le bord de l'écran (une carte, une photo à fond perdu) et doit rester dégagé.
+    @Entry var dockCrest: CGFloat = 93
+    /// Très grand texte : la barre a sa bande de papier, le contenu s'arrête à son bord. Rien à réserver de plus dans l'écran.
+    @Entry var dockApart = false
+}
 
 /// Le haut du Passeport : son nom, et à droite une seule capsule découpée, avec le solde, À visiter et Moi. Le livret passe dessous, sous un bord net.
 /// Les trois autres racines composent leur haut elles-mêmes (`screenTop`, CarteView).

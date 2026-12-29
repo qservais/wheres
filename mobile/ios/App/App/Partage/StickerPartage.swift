@@ -2,8 +2,12 @@ import LinkPresentation
 import Photos
 import SwiftUI
 
-// Sortir un sticker de l'app : la feuille d'iOS, Photos, WhatsApp. Messenger, Instagram et les autres passent par la feuille, avec l'image :
-// aucune ne prend de lot de stickers, et Instagram Stories demande un identifiant d'app Meta, donc l'app n'annonce aucune intégration.
+// Sortir un sticker de l'app. Trois gestes, chacun sous son nom, jamais l'un pour l'autre :
+//   « Partager l'image » : la feuille d'iOS, avec le fichier PNG. C'est par elle que passent Messages, Messenger, Instagram et les autres :
+//     aucune ne prend de lot de stickers, et Instagram Stories demande un identifiant d'app Meta. L'app ne nomme donc aucune d'elles et n'annonce
+//     aucune intégration ; ce que l'app d'en face fait du fond transparent ne se promet pas ici.
+//   « Enregistrer » : le même fichier, dans Photos.
+//   « Ajouter un lot » : plusieurs stickers d'un coup, dans WhatsApp. Le bouton n'existe que si WhatsApp est sur l'iPhone.
 
 /// Les gestes d'un sticker obtenu, sous son nom dans la page de détail : `StickerShareActions(sticker: sticker)`.
 /// Se vérifie elle-même : un sticker que la collection du membre n'a pas, ou pas encore révélé, ne montre rien.
@@ -21,6 +25,9 @@ private struct StickerShareRow: View {
     @ObservedObject var passport: PassportModel
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.scenePhase) private var phase
+    /// WhatsApp est sur l'iPhone : sans lui, pas de bouton de lot.
+    @State private var lots = false
     @State private var work: Work?
     @State private var job: Task<Void, Never>?
     @State private var saved = false
@@ -33,20 +40,27 @@ private struct StickerShareRow: View {
     var body: some View {
         if let mine {
             VStack(alignment: .leading, spacing: T.s3) {
-                Button { share(mine) } label: { Label("Partager", kit: .share) }
-                    .buttonStyle(ActStyle(main: true, busy: work == .share)).disabled(work == .share).accessibilityHint("Envoie l’image, fond transparent")
+                Button { share(mine) } label: { Label("Partager l’image", kit: .share) }
+                    .buttonStyle(ActStyle(main: true, busy: work == .share)).disabled(work == .share).accessibilityHint("Ouvre la feuille de partage d’iOS")
                 SideBySide(alignment: .center, gap: T.s2) {
-                    Button { save(mine) } label: { Label(saved ? "Dans Photos" : big ? "Enregistrer dans Photos" : "Enregistrer", kit: saved ? .check : .photo) }
+                    // Seul sur sa ligne, il a la place de dire où va l'image.
+                    Button { save(mine) } label: { Label(saved ? "Dans Photos" : big || !lots ? "Enregistrer dans Photos" : "Enregistrer", kit: saved ? .check : .photo) }
                         .buttonStyle(ActStyle(busy: work == .save)).disabled(work == .save)
                         .allowsHitTesting(!saved).accessibilityRemoveTraits(saved ? .isButton : []) // fait : un constat, pas un bouton éteint
                         .accessibilityLabel(saved ? "Enregistré dans Photos" : "Enregistrer dans Photos")
-                    Button { if work == nil { Haptic.choice(); packing = true } } label: { Label(big ? "Ajouter à WhatsApp" : "WhatsApp", kit: .package) }
-                        .buttonStyle(ActStyle()).accessibilityLabel("Ajouter à WhatsApp")
+                    if lots {
+                        Button { if work == nil { Haptic.choice(); packing = true } } label: { Label(big ? "Ajouter un lot à WhatsApp" : "Ajouter un lot", kit: .package) }
+                            .buttonStyle(ActStyle()).accessibilityLabel("Ajouter un lot à WhatsApp").accessibilityHint("Montre le lot avant de l’envoyer")
+                    }
                 }
+                // Le bouton court ne dit pas où va le lot : la ligne le dit.
+                if lots, !big { Text("Le lot réunit tes stickers pour WhatsApp.").font(.footnote).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true) }
                 if let trouble { note(trouble).transition(.unveil(.top)) }
             }
             .animation(Motion.change, value: trouble).animation(Motion.change, value: saved)
-            .sheet(isPresented: $packing) { WhatsAppPackView(passport: passport, first: mine).covering() }
+            .sheet(isPresented: $packing) { WhatsAppPackView(passport: passport, first: mine, ready: lots).covering() }
+            .onAppear { lots = WhatsApp.installed }
+            .onChange(of: phase) { if $0 == .active { lots = WhatsApp.installed } } // installée, ou retirée, pendant qu'on était ailleurs
             .onDisappear { if work == .share { job?.cancel() } } // page fermée : la feuille d'iOS ne s'ouvre pas après coup ; un enregistrement demandé, lui, finit
             .onReceive(passport.$life.dropFirst()) { _ in packing = false; StickerSending.close() }
         }
@@ -63,7 +77,7 @@ private struct StickerShareRow: View {
     private func words(_ trouble: Trouble) -> String {
         switch trouble {
         case .drawing: "Le dessin n’a pas pu être chargé. Vérifie ta connexion, puis réessaie."
-        case .refused: "L’app n’a pas le droit d’ajouter une image à Photos. Autorise-la dans les réglages, ou passe par Partager."
+        case .refused: "L’app n’a pas le droit d’ajouter une image à Photos. Autorise-la dans les réglages, ou passe par «\u{00A0}Partager l’image\u{00A0}»."
         case .sheet: "Le partage ne s’est pas ouvert. Réessaie."
         case .photos: "Photos n’a pas gardé l’image. Vérifie qu’il reste de la place, puis réessaie."
         }

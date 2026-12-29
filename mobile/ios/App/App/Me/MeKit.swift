@@ -291,14 +291,27 @@ struct MeShape: View {
     }
 }
 
-/// Un intercalaire d'encre et ses lignes. Aucun effet : on vient ici pour faire, pas pour regarder.
+/// L'intertitre d'une page calme : le mot à l'encre sur le papier, un filet fin dessous, d'un bord à l'autre de la colonne. Il range sans appeler :
+/// ce sont les lignes qu'on touche. L'aplat Cobalt (`InkTab`) reste aux intercalaires qu'on feuillette et aux textes.
+struct InkHead: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        PosterText(text: text, font: .bar).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).foregroundStyle(T.cobalt)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .bottom) { Rectangle().fill(T.cobalt).frame(height: 1).accessibilityHidden(true) } // la police garde déjà son blanc sous la ligne de base
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Un intertitre à l'encre et ses lignes. Aucun effet : on vient ici pour faire, pas pour regarder.
 struct MeGroup<Content: View>: View {
     var title: String?
     var note: String?
     @ViewBuilder let content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let title { InkTab(title).padding(.bottom, T.s2) }
+            if let title { InkHead(title).padding(.bottom, note == nil ? T.s1 : T.s2) }
             if let note { Text(note).font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).padding(.bottom, T.s1) }
             content
         }

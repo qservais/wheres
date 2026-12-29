@@ -1,7 +1,8 @@
 """Le Passeport du faux site (faux-site.py) : GET /api/me/passport/, journal, month, year ; POST /api/me/stickers/ et /api/scc/reveal/.
 
 Formes : docs/api-mobile.md. Membre, cafés, passages et chiffres inventés ; les stickers sont ceux que tout le monde voit sur le site.
-Scénarios de plus : neuf (rien), attente (un sticker mérité, à demander), perdu (la demande l'attribue, sa réponse n'arrive pas), limite (la
+Scénarios de plus : neuf (rien ; après un tampon posé dans l'app, le passeport d'un seul café), premier (un seul passage, confirmé aujourd'hui :
+le premier tampon, sans rien tamponner), attente (un sticker mérité, à demander), perdu (la demande l'attribue, sa réponse n'arrive pas), limite (la
 première demande reçoit un 429, Retry-After 6), indispo (tout le Passeport répond 503), invite. `reset` remet les stickers à demander.
 """
 import time, urllib.parse
@@ -41,8 +42,16 @@ def won(id, name, text, family, art, on="2026-11-02"):
     return {"id": id, "name": name, "description": text, "family": family, "art": ART + art + ".png", "seen": True, "awardedOn": on}
 
 
-def goal(id, name, text, family, art, now, target, href="/fr/belgique/liege/?nonvisites=1#toutes"):
+CITY = "/fr/belgique/liege/"
+
+
+def goal(id, name, text, family, art, now, target, href=CITY + "?nonvisites=1#toutes"):
     return {"id": id, "name": name, "description": text, "family": family, "art": art and ART + art + ".png", "current": now, "target": target, "href": href}
+
+
+def quartier(slug, name, art, now, target):
+    """Comme le site (reachHref, src/lib/sticker-collection.ts) : le lien d'un quartier filtre ses cafés pas encore visités, espaces en « + »."""
+    return goal(f"quartier:liege:{slug}", name, f"Tous les cafés du quartier {name}.", "quartier", art, now, target, CITY + "?" + urllib.parse.urlencode({"q": name, "nonvisites": "1"}) + "#toutes")
 
 
 STICKERS = [
@@ -60,18 +69,36 @@ STICKERS = [
 NEW = won("hors-sentiers", "Hors des sentiers", "5 cafés de Liège hors du Centre et du Carré.", "voyage", "30-hors-sentiers", "2026-12-28")
 GOALS = [
     goal("or:liege", "Liège · Or", "19 cafés de Liège.", "ville", "04-half-city", 12, 19),
-    goal("quartier:liege:hors-chateau", "Hors-Château", "Tous les cafés du quartier Hors-Château.", "quartier", "08-hors-chateau", 3, 4),
-    goal("quartier:liege:outremeuse", "Outremeuse", "Tous les cafés du quartier Outremeuse.", "quartier", "07-outremeuse", 2, 4),
-    goal("quartier:liege:centre", "Centre", "Tous les cafés du quartier Centre.", "quartier", "quartiers/centre", 4, 9),
-    goal("quartier:liege:saint-paul-cathedrale", "Saint-Paul", "Tous les cafés du quartier Saint-Paul.", "quartier", "quartiers/saint-paul-cathedrale", 1, 5),
-    goal("quartier:liege:longdoz-mediacite", "Longdoz", "Tous les cafés du quartier Longdoz.", "quartier", "quartiers/longdoz-mediacite", 0, 2),
-    goal("quartier:liege:saint-jacques-avroy", "Avroy", "Tous les cafés du quartier Avroy.", "quartier", "quartiers/saint-jacques-avroy", 1, 3),
+    quartier("hors-chateau", "Hors-Château", "08-hors-chateau", 3, 4),
+    quartier("outremeuse", "Outremeuse", "07-outremeuse", 2, 4),
+    quartier("centre", "Centre", "quartiers/centre", 4, 9),
+    quartier("saint-paul-cathedrale", "Saint-Paul / Cathédrale", "quartiers/saint-paul-cathedrale", 1, 5),
+    quartier("longdoz-mediacite", "Longdoz", "quartiers/longdoz-mediacite", 0, 2),
+    quartier("saint-jacques-avroy", "Avroy", "quartiers/saint-jacques-avroy", 1, 3),
     goal("theme:liege:matcha", "Matcha Club", "Des cafés de Liège qui servent du matcha.", "theme", "18-matcha-club", 2, 5),
     goal("theme:liege:brunch", "Brunch", "Des cafés de Liège qui servent le brunch.", "theme", "19-brunch", 1, 5),
     goal("new-city", "Nouvelle ville", "Des cafés visités dans 2 villes.", "voyage", "27-new-city", 1, 2, None),
     goal("cafe-prefere", "Mon café préféré", "5 visites confirmées du même café, 5 jours différents.", "habitudes", "45-cafe-prefere", 3, 5, None),
     goal("grand-bonheur", "Petit café grand bonheur", "Ton premier avis publié.", "avis", "43-grand-bonheur", 0, 1, None),
 ]
+
+
+def only():
+    """Le seul passage d'un passeport d'un café : celui qu'on vient de tamponner, sinon un passage confirmé aujourd'hui."""
+    return visits(True)[:1] or [{"id": "01PREMIER", "day": day(0), "status": "confirmed", "drink": "Flat white", "cafe": place(1), "note": None, "photo": None}]
+
+
+def first_passport():
+    """Après le premier tampon : un café, sa ville, ses deux stickers de bienvenue, et des objectifs qui commencent."""
+    v = only()[0]
+    here = next((c[3] for c in CAFES if c[0] == v["cafe"]["id"]), None)
+    districts = [{**g, "current": int(g["name"] == here)} for g in GOALS if g["family"] == "quartier"]
+    return {
+        "signedIn": True, "woffees": state["woffees"], "counts": {"cafes": 1, "cities": 1, "stickers": 3}, "pending": False, "activeCity": "liege",
+        "cities": [{"slug": "liege", "name": "Liège", "countrySlug": "belgique", "cafes": 1, "discovered": True, "complete": False, "progress": {"current": 1, "target": 37, "hint": "Encore 36 cafés à découvrir."}, "firstDay": v["day"], "stamp": "/brand/city-stamps/png/liege.png"}],
+        "recent": [{k: v[k] for k in ("id", "day", "status", "drink", "cafe")}], "stickers": [{**x, "awardedOn": v["day"]} for x in STICKERS[-3:]],
+        "goals": [goal("bronze:liege", "Liège · Bronze", "5 cafés de Liège.", "ville", "02-bronze-5", 1, 5), *districts],
+        "next": {"id": "bronze:liege", "text": "Plus que 4 cafés à Liège pour décrocher le sticker Bronze !"}, "streak": {"weeks": 1, "best": 1, "joker": False, "thisWeek": v["status"] == "confirmed"}, "quest": None}
 
 
 def get(path, query, s):
@@ -83,7 +110,10 @@ def get(path, query, s):
         return 200, {"signedIn": False}, {}
     if s == "indispo":
         return 503, {"error": "indisponible"}, {}
-    empty, pending = not visits() if monde else s == "neuf", s in ("attente", "perdu", "limite") and not state["won"]
+    one = not monde and (s == "premier" or s == "neuf" and bool(today))  # un seul café : le premier tampon
+    empty, pending = not visits() if monde else s == "neuf" and not today, s in ("attente", "perdu", "limite") and not state["won"]
+    if path == "/api/me/passport/" and one:
+        return 200, first_passport(), {}
     if path == "/api/me/passport/":
         got = [] if empty else ([NEW] if state["won"] else []) + STICKERS
         return 200, {
@@ -93,7 +123,7 @@ def get(path, query, s):
             "next": None if empty else {"id": "or:liege", "text": "Plus que 7 cafés à Liège pour décrocher le sticker Or !"}, "streak": {"weeks": 0 if empty else 3, "best": 0 if empty else 5, "joker": False, "thisWeek": not empty},
             "quest": None if empty else {"label": "Retourne dans un café de ton passeport.", "href": "/fr/passport/journal/?vue=cafes", "cta": "Voir mes cafés", "done": False, "woffees": 20}}, {}
     if path == "/api/me/journal/":
-        every = visits(empty)
+        every = only() if one else visits(empty)
         rows = [v for v in every if (not q.get("cafeId") or v["cafe"]["id"] == q["cafeId"]) and (not q.get("statut") or v["status"] == q["statut"]) and (not q.get("annee") or (v["day"] or "").startswith(q["annee"]))]
         after = q.get("apres", "")
         if after and not after.startswith("suite+"):

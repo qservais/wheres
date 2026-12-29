@@ -41,7 +41,8 @@ struct BoardScreen: View {
     private func page(_ album: PlancheAlbum?, wide: CGFloat) -> some View {
         let leaf = min(430, max(0, wide - 2 * T.s2 - 2 * T.s3)) // ce que la feuille laisse aux stickers
         return VStack(spacing: 0) {
-            BoardHead(wide: wide, count: model.stickers.count, newest: album?.newest, blank: album?.blank == true, late: model.heard.late || !online && album != nil).zIndex(1)
+            BoardHead(wide: wide, count: model.stickers.count, newest: album?.newest, nearest: album?.nearest, view: album?.blank == false ? view : .all,
+                      blank: album?.blank == true, late: model.heard.late || !online && album != nil) { open = $0 }.zIndex(1)
             if let album { BoardSheet(album: album, view: album.blank ? .all : view, leaf: leaf) { open = $0 } } else { waiting(leaf) }
         }
         .padding(.bottom, T.s6)
@@ -95,13 +96,19 @@ private struct BoardFilter: View {
 // MARK: L'en-tête
 
 /// Le titre et le compte sur Cobalt ; sur Miel, avec la mascotte, tant que rien n'est collé.
+/// L'en-tête dit la même chose que le filtre : « Tout » et « Obtenus » montrent ce qui est collé et le dernier sticker ; « À gagner », l'objectif
+/// public le plus avancé, son compte et son dessin en une encre. Un secret n'y passe jamais : `nearest` ne lit que les objectifs de la feuille.
 private struct BoardHead: View {
-    let wide: CGFloat, count: Int, newest: Passport.Sticker?, blank: Bool, late: Bool
+    let wide: CGFloat, count: Int, newest: Passport.Sticker?, nearest: Passport.Goal?, view: BoardView, blank: Bool, late: Bool
+    let pick: (Passport.Slot) -> Void
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dynamicTypeSize) private var size
     private var big: Bool { size.isAccessibilitySize }
-    /// Plus grand que tous ceux de la feuille : c'est lui qu'on voit en premier.
-    private var hero: CGFloat { min(204, wide * 0.52) }
+    private var ahead: Bool { view == .toWin }
+    /// Plus grand que tous ceux de la feuille : c'est lui qu'on voit en premier. Le dessin à gagner cède un peu de place à sa fraction.
+    private var hero: CGFloat { ahead ? min(180, wide * 0.46) : min(204, wide * 0.52) }
+    /// Un bord net descend : ce qui était là sort par le bas pendant que la suite entre par le haut, sur la même ligne.
+    private var wipe: AnyTransition { .asymmetric(insertion: .unveil(.top), removal: .unveil(.bottom)) }
     /// Un dessin tout en long ou tout en large se réduit : il ne touche ni le titre, ni le compte.
     private func side(_ art: String?) -> CGFloat {
         let box = StickerGauge(art, hero).size
@@ -114,23 +121,60 @@ private struct BoardHead: View {
         VStack(alignment: .leading, spacing: T.s4) {
             PosterFit("Ma\nplanche", tone: blank ? .miel : .cobalt, cap: cap, lines: 2...2).topTitle()
             if late { OfflineBanner(text: PassportLate.text(router.passport.heard.readAt)) }
-            if blank { start } else if let newest { total(newest) }
+            if blank { start } else { tally }
         }
         .padding(.horizontal, T.s4).padding(.top, 64 + T.s2).padding(.bottom, blank ? T.s5 : T.s6).frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .bottomTrailing) { if blank, !big { GrainView(.collection).frame(maxWidth: 200).padding(.leading, 190).offset(y: 24) } }
     }
 
-    private func total(_ newest: Passport.Sticker) -> some View {
-        let words = plural(count, "sticker collé", "stickers collés")
-        return VStack(alignment: .leading, spacing: T.s2) {
-            BoardCount(count: count, wide: wide)
-            Text(count == 1 ? "sticker collé" : "stickers collés").font(.headline.bold()).foregroundStyle(T.crema)
+    /// Le grand nombre et ses mots, puis le dessin qui passe la couture. Chacun change à sa façon avec le filtre.
+    private var tally: some View {
+        ZStack(alignment: .topLeading) {
+            if ahead { if let nearest { next(nearest).transition(wipe) } } else if newest != nil { total.transition(wipe) }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .padding(.trailing, big ? 0 : hero + T.s1).frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .ignore).accessibilityLabel(words)
-        // Il est déjà dans la feuille : ici, c'est un décor.
-        .overlay(alignment: .bottomTrailing) { if !big { LiftedSticker(art: newest.art, id: newest.id, side: side(newest.art)).id(newest.id).offset(x: 2, y: T.s6 + 46).allowsHitTesting(false) } }
+        .overlay(alignment: .bottomTrailing) { if !big { lead.offset(x: 2, y: T.s6 + 46) } }
+    }
+
+    private var total: some View {
+        VStack(alignment: .leading, spacing: T.s2) {
+            BoardCount(word: String(count), wide: wide)
+            Text(count == 1 ? "sticker collé" : "stickers collés").font(.headline.bold()).foregroundStyle(T.crema)
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel(plural(count, "sticker collé", "stickers collés"))
+    }
+
+    /// « À gagner » : le compte de l'objectif le plus avancé, son nom, et la porte vers sa page.
+    private func next(_ goal: Passport.Goal) -> some View {
+        let kicker = goal.current > 0 ? "Le plus avancé" : "Pour commencer"
+        return Button { Haptic.choice(); pick(.toWin(goal)) } label: {
+            VStack(alignment: .leading, spacing: T.s2) {
+                BoardCount(word: goal.fraction, wide: wide)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(goal.name).font(.headline.bold()).lineLimit(2)
+                    Text(kicker).font(.subheadline)
+                }
+                .foregroundStyle(T.crema).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel("\(kicker)\u{00A0}: \(goal.name), \(goal.spoken)").accessibilityHint("Ouvre ce sticker")
+    }
+
+    /// Ce qui passe la couture. Collé : le dernier sticker, un décor, il est déjà dans la feuille ; il se pose à son arrivée et repart derrière un bord net.
+    /// À gagner : le dessin imprimé d'avance, qui monte de la feuille et s'ouvre au doigt. VoiceOver a déjà la ligne d'à côté.
+    @ViewBuilder private var lead: some View {
+        if ahead {
+            if let nearest {
+                Button { Haptic.choice(); pick(.toWin(nearest)) } label: { StickerSlot(art: nearest.art, id: nearest.id, side: side(nearest.art), urgent: true) }
+                    .buttonStyle(PeelStyle()).accessibilityHidden(true).id(nearest.id).transition(.unveil(.bottom))
+            }
+        } else if let newest {
+            LiftedSticker(art: newest.art, id: newest.id, side: side(newest.art)).id(newest.id).allowsHitTesting(false)
+                .transition(.asymmetric(insertion: .identity, removal: .unveil(.top)))
+        }
     }
 
     private var start: some View {
@@ -143,14 +187,15 @@ private struct BoardHead: View {
 }
 
 /// Le compte, calé sur la marge et serré. Dans Bowlby, le 1 a la chasse des autres chiffres : « 13 » s'écrirait « 1 3 ». L'interligne de la police part aussi.
+/// `word` : un nombre (« 13 ») ou une fraction (« 4/6 »), qui rapetisse pour tenir à côté du dessin.
 private struct BoardCount: View {
-    let count: Int, wide: CGFloat
+    let word: String, wide: CGFloat
     @ScaledMetric(relativeTo: .largeTitle) private var scaled: CGFloat = 90
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        let word = String(count)
-        let em: CGFloat = min(scaled, size.isAccessibilitySize ? 126 : min(96, wide * 0.235)) * (word.count > 2 ? 0.7 : 1)
+        let fit: CGFloat = word.count < 3 ? 1 : word.count == 3 ? 0.7 : word.count == 4 ? 0.58 : word.count == 5 ? 0.48 : 0.4
+        let em: CGFloat = min(scaled, size.isAccessibilitySize ? 126 : min(96, wide * 0.235)) * fit
         let lead: CGFloat = word.hasPrefix("1") ? -0.1 : word.hasPrefix("4") ? 0 : -0.03 // l'encre touche la marge, comme le titre ; le 4 n'a pas de blanc à gauche
         set(word.map(String.init), em).font(.custom("BowlbyOne-Regular", fixedSize: em)).foregroundStyle(T.miel).lineLimit(1).fixedSize()
             .padding(.leading, lead * em).padding(.top, -0.32 * em).padding(.bottom, -0.42 * em)

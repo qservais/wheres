@@ -16,6 +16,8 @@ struct PlancheAlbum: Equatable {
     let blank: Bool
     /// Il reste un objectif à gagner.
     let open: Bool
+    /// L'objectif public le plus avancé : c'est lui que « À gagner » montre en tête. nil : plus rien à gagner, ou aucun objectif chiffré.
+    let nearest: Passport.Goal?
 
     /// `stickers` : ceux qui sont déjà collés (PassportModel.stickers). Un gain qui attend sa révélation n'est ni dans la feuille, ni dans les places.
     init(_ passport: Passport, stickers: [Passport.Sticker]) {
@@ -31,6 +33,7 @@ struct PlancheAlbum: Equatable {
         newest = Self.newest(stickers)
         blank = stickers.isEmpty
         open = !goals.isEmpty
+        nearest = Self.nearest(goals)
     }
 
     /// Une famille garde son compte, quoi qu'on en montre.
@@ -99,6 +102,14 @@ struct PlancheAlbum: Equatable {
         case .orderedSame: a.id < b.id
         }
     }
+    /// La plus grande part faite ; à part égale, celui qui demande le moins de pas, puis l'alphabet. Un objectif sans nombre, ou déjà plein, n'est pas « à gagner ».
+    private static func nearest(_ goals: [Passport.Goal]) -> Passport.Goal? {
+        goals.filter { $0.target > 0 && $0.current < $0.target }.min { a, b in
+            if a.share != b.share { return a.share > b.share }
+            let left = (a.target - a.current, b.target - b.current)
+            return left.0 != left.1 ? left.0 < left.1 : before(.toWin(a), .toWin(b))
+        }
+    }
     /// Le plus récent ; le même jour, ou sans date, le premier reçu.
     private static func newest(_ stickers: [Passport.Sticker]) -> Passport.Sticker? {
         guard var last = stickers.first else { return nil }
@@ -125,6 +136,8 @@ extension Passport.Sticker {
 extension Passport.Goal {
     /// Le bouton dit où mène le lien du site : une liste déjà triée sur ce qui compte, ou tout le guide. nil : pas de lien, pas de bouton.
     var step: String? { href.map { $0.contains("nonvisites=1") ? "Voir les cafés qui comptent" : "Explorer" } }
+    /// « 4/6 », pour la police d'affiche.
+    var fraction: String { "\(current)/\(target)" }
     /// « 4 sur 6, encore 2 ».
     var spoken: String { "\(current) sur \(target)" + (target > current ? ", encore \(target - current)" : "") }
 }

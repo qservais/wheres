@@ -92,10 +92,14 @@ struct CarteView: View {
     /// La croix : plus de café choisi, la liste d'ici revient.
     private func leave() { Haptic.choice(); set { map.context.chosen = nil } }
 
-    /// « Outremeuse · 180 m · déjà visité ». `seen: false` : sans la visite.
-    private func place(_ cafe: Cafe, seen: Bool = true) -> String {
-        [cafe.branch, cafe.quartier, store.distance(to: cafe), seen && map.visited.contains(cafe.id) ? "déjà visité" : nil].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\u{00A0}· ")
-    }
+    /// « Outremeuse · 180 m · déjà visité » : où il est, puis à quelle distance.
+    private func place(_ cafe: Cafe) -> String { [spot(cafe), reach(cafe)].filter { !$0.isEmpty }.joined(separator: Self.dot) }
+    /// L'adresse d'une enseigne et le quartier.
+    private func spot(_ cafe: Cafe) -> String { Self.line([cafe.branch, cafe.quartier]) }
+    /// La distance depuis toi, et la visite.
+    private func reach(_ cafe: Cafe) -> String { Self.line([store.distance(to: cafe), map.visited.contains(cafe.id) ? "déjà visité" : nil]) }
+    private static let dot = "\u{00A0}· "
+    private static func line(_ parts: [String?]) -> String { parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: dot) }
 
     /// Recherche validée, ou filtres refermés : si rien de trouvé n'est sous les yeux, la carte y va. Sinon elle ne bouge pas.
     private func reveal(_ zone: (PanelStep) -> MapZone) {
@@ -201,7 +205,7 @@ struct CarteView: View {
 
     @ViewBuilder private func page(_ list: MapList, now: Date, open: Double, low: Double, panel: MapPanelTop, zone: @escaping (PanelStep) -> MapZone) -> some View {
         if let cafe = list.chosen {
-            ChosenPage(cafe: cafe, status: cafe.status(at: now), place: place(cafe), brief: place(cafe, seen: false), others: Others(list), open: open, low: low, panel: panel, pick: { pick($0, zone) }, leave: leave)
+            ChosenPage(cafe: cafe, status: cafe.status(at: now), place: place(cafe), spot: spot(cafe), reach: reach(cafe), others: Others(list), open: open, low: low, panel: panel, pick: { pick($0, zone) }, leave: leave)
                 .id(cafe.id).transition(still ? .identity : .asymmetric(insertion: .unveil(.bottom), removal: .identity)) // un autre café : sa page monte à la place
         }
     }
@@ -261,8 +265,8 @@ private struct ChosenPage: View {
     /// En dessous, petit écran : tout se resserre d'un cran.
     static let snug = 250.0
     let cafe: Cafe, status: OpenStatus, place: String
-    /// Le même lieu, sans « déjà visité » : sur petit écran, l'épingle Miel le dit déjà.
-    let brief: String
+    /// Le lieu en deux temps, quand une ligne ne suffit pas : le quartier (deux lignes au plus), puis la distance sur la sienne.
+    let spot: String, reach: String
     let others: Others
     /// La hauteur lisible à mi-hauteur, au-dessus de la barre.
     let open: Double
@@ -314,17 +318,12 @@ private struct ChosenPage: View {
             NavigationLink(value: Screen.cafe(cafe.route)) { Text("Voir le café") }.buttonStyle(ActStyle(main: true)).padding(.top, tight ? T.s2 : T.s3)
         }
     }
-    /// Le lieu sur deux lignes : on coupe à la place du premier point, il ne reste pas pendu en bout de ligne.
-    private var broken: String {
-        guard let dot = place.range(of: "\u{00A0}· ") else { return place }
-        return place.replacingCharacters(in: dot, with: "\n")
-    }
-    /// Trop long pour un petit écran : le quartier se coupe, jamais la distance.
-    private var clipped: some View {
-        let parts = brief.components(separatedBy: "\u{00A0}· ")
-        return HStack(spacing: 0) {
-            Text(parts[0]).lineLimit(1)
-            if parts.count > 1 { Text("\u{00A0}· " + parts.dropFirst().joined(separator: "\u{00A0}· ")).lineLimit(1).fixedSize() }
+    /// Trop long pour une ligne, à 375 pt surtout : le quartier s'écrit en entier, sur deux lignes s'il le faut, et la distance a la sienne.
+    /// Rien ne finit en points de suspension.
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if !spot.isEmpty { Text(spot).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
+            if !reach.isEmpty { Text(reach).lineLimit(1) }
         }
     }
     /// 34, ou 24 au-delà de 16 signes.
@@ -332,47 +331,84 @@ private struct ChosenPage: View {
 
     private var facts: some View {
         VStack(alignment: .leading, spacing: T.s1) {
-            Group {
-                if tight { ViewThatFits(in: .horizontal) { Text(place).lineLimit(1); Text(brief).lineLimit(1); clipped } } else if !place.isEmpty {
-                    ViewThatFits(in: .horizontal) { Text(place).lineLimit(1); Text(broken).fixedSize(horizontal: false, vertical: true) }
-                }
+            if !place.isEmpty {
+                ViewThatFits(in: .horizontal) { Text(place).lineLimit(1); stacked }
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt)
             }
-            .font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt)
             OpenLine(status: status, stacked: true) // des horaires gardés sur le téléphone s'y disent « enregistrés »
         }
     }
 
+    /// Au-dessus du tampon de la barre, entre la dernière ligne du bandeau et lui.
+    private static let clear: CGFloat = 6
+
+    /// Le bandeau des autres cafés ne passe jamais sous la barre : il prend la plus grande forme qui tient entre la déchirure et le tampon.
+    /// La planche entière quand on tire la feuille, sinon une bande de photos, sinon son seul titre. Dessous, l'aplat Cobalt continue sous la barre.
     private var band: some View {
-        VStack(alignment: .leading, spacing: T.s3) {
-            HStack(alignment: .firstTextBaseline, spacing: T.s2) {
-                PosterText(text: others.title, font: .section).accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                Text(others.count).font(.subheadline.weight(.semibold))
-            }
-            .foregroundStyle(T.crema).padding(.horizontal, T.s4)
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: T.s2) { ForEach(others.cafes, id: \.id) { other in OtherCafe(cafe: other) { pick(other) } } }.padding(.horizontal, T.s4)
-            }
-            .frame(height: OtherCafe.height)
+        ViewThatFits(in: .vertical) {
+            sheet
+            strip(96); strip(80); strip(64)
+            Button(action: panel.up) { heading.contentShape(Rectangle()) }.buttonStyle(PressStyle())
+                .accessibilityLabel("\(others.title), \(others.count)").accessibilityHint("Ouvre la liste des cafés")
+            Color.clear.frame(height: 0).accessibilityHidden(true)
         }
-        .padding(.top, 22).padding(.bottom, low + T.s4)
+        .padding(.top, 20).padding(.bottom, low + Self.clear)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background { T.cobalt.torn(.top, depth: 10, seed: TornEdge.seed(cafe.slug)) }
+    }
+
+    private var heading: some View {
+        HStack(alignment: .firstTextBaseline, spacing: T.s2) {
+            PosterText(text: others.title, font: .section).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            Text(others.count).font(.subheadline.weight(.semibold))
+        }
+        .foregroundStyle(T.crema).padding(.horizontal, T.s4)
+    }
+
+    /// La planche : le titre, puis les photos et leurs noms.
+    private var sheet: some View {
+        VStack(alignment: .leading, spacing: T.s3) {
+            heading
+            row(tall: OtherCafe.full, named: true).frame(height: OtherCafe.height)
+        }
+    }
+
+    /// La bande : le titre et le compte à gauche, les photos seules à droite, à la hauteur qui reste. Chaque photo dit son nom à VoiceOver.
+    private func strip(_ tall: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 2) {
+                PosterText(text: others.title, font: .section).accessibilityAddTraits(.isHeader)
+                Text(others.count).font(.subheadline.weight(.semibold))
+            }
+            .foregroundStyle(T.crema).fixedSize().padding(.leading, T.s4)
+            row(tall: tall, named: false).frame(height: tall)
+        }
+    }
+
+    private func row(tall: CGFloat, named: Bool) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(alignment: .top, spacing: T.s2) { ForEach(others.cafes, id: \.id) { other in OtherCafe(cafe: other, tall: tall, named: named) { pick(other) } } }.padding(.horizontal, T.s4)
+        }
     }
 }
 
 /// Un autre café : sa photo, et son nom dessous quand on tire la feuille. Le toucher le choisit, la carte y va.
 private struct OtherCafe: View {
-    static let height: CGFloat = 164
+    static let full: CGFloat = 120, height: CGFloat = 164
     let cafe: Cafe
+    var tall = OtherCafe.full
+    /// Faux : la photo seule, dans la bande. Le nom reste dit.
+    var named = true
     let act: () -> Void
+    private var wide: CGFloat { (tall * PhotoFrame.portrait).rounded() }
     var body: some View {
         Button(action: act) {
             VStack(alignment: .leading, spacing: T.s1) {
-                PrintedPhoto(cafe.photo, key: cafe.slug, width: 320, ratio: PhotoFrame.portrait).frame(width: 96, height: 120)
-                Text(cafe.shortName).font(.footnote.weight(.semibold)).foregroundStyle(T.crema).lineLimit(2).multilineTextAlignment(.leading)
+                PrintedPhoto(cafe.photo, key: cafe.slug, width: 320, ratio: PhotoFrame.portrait).frame(width: wide, height: tall)
+                if named { Text(cafe.shortName).font(.footnote.weight(.semibold)).foregroundStyle(T.crema).lineLimit(2).multilineTextAlignment(.leading) }
             }
-            .frame(width: 96, alignment: .leading).contentShape(Rectangle())
+            .frame(width: wide, alignment: .leading).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel([cafe.shortName, cafe.branch, cafe.quartier].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")).accessibilityHint("Le choisit sur la carte")

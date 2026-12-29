@@ -274,7 +274,8 @@ extension ExploreStore {
 }
 
 extension AppRouter {
-    /// Le journal se lit quand on le demande, puis à chaque changement du passeport (VisitsKeeper). Invité et panne se disent (VisitsNeeded).
+    /// Le journal se lit quand on demande « Pas encore visités », puis à chaque changement du passeport (VisitsKeeper). Invité et panne se disent (VisitsNeeded).
+    /// L'Accueil le lit aussi d'avance, en silence, pour ranger « À découvrir » (JournalAhead, HomeView.swift).
     func readVisits() async {
         guard filter.tags.contains(Envies.unvisited) else { return }
         let life = passport.life, round = passport.round

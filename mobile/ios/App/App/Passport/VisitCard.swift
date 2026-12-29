@@ -23,8 +23,10 @@ struct VisitCard: View {
     /// Le talon compte, de 0 à 1.
     var counted = 0.0
     var open: Binding<Bool> = .constant(false)
-    /// Les stickers déjà collés : le premier déborde sur la couture, le nombre des autres s'écrit à côté.
+    /// Les stickers déjà collés, contre le cachet : deux silhouettes au plus, la première déborde sur la couture.
     var glued: [Passport.Sticker] = []
+    /// Les stickers se touchent : on les revoit en grand.
+    var onStickers: () -> Void = {}
     /// Au choc, une seule fois.
     var onHit: () -> Void = {}
     /// La hauteur du papier sous la photo, avant l'envoi : la photo prend ce qui reste.
@@ -109,8 +111,27 @@ struct VisitCard: View {
     private var inks: Bool { ticket.map { $0.fresh || $0.status != .confirmed && !$0.back } ?? false }
     private var day: String? { ticket.map { $0.visitedOn ?? Heure.key($0.confirmedAt ?? Clock.now()) } }
 
-    /// Sur le ticket : un sticker va venir, il lui laisse sa place ; sinon, le cachet la prend.
-    private var small: CGFloat { ticket.map { $0.fresh && $0.won.isEmpty } == true ? fit.full : fit.small }
+    /// Sur le ticket : un sticker va venir, le cachet lui laisse sa place, et les deux se touchent ; sinon, le cachet la prend toute.
+    /// Une matrice ronde a ses blancs de côté ; les autres vont d'un bord à l'autre, et cèdent ce que les stickers demandent.
+    private var small: CGFloat {
+        guard let t = ticket else { return fit.small }
+        if t.won.isEmpty { return t.fresh ? fit.full : fit.small }
+        if big || Cachet(t.visitId).frame == .circular { return fit.small }
+        return min(fit.small, max(150, fit.width - 40 + WonPile.out + WonPile.bite - WonPile.wide(pile, t.won.count)))
+    }
+    /// Où finit l'encre, depuis la marge du texte : les stickers partent de là, et mordent à peine sur le cadre. Une matrice ronde ne remplit que le
+    /// milieu de son dessin ; les autres vont presque d'un bord à l'autre.
+    private var inkEnd: CGFloat {
+        let round = ticket.map { Cachet($0.visitId).frame == .circular } ?? false
+        return small * (round ? 0.55 : 0.96)
+    }
+    /// Le côté d'un sticker du ticket : seul, il est aussi grand que le cachet ; à deux, ils se partagent la place.
+    private var pile: CGFloat { (ticket?.won.count ?? glued.count) > 1 ? min(118, fit.width * 0.33) : min(148, fit.width * 0.41) }
+    /// La place que les stickers tiennent à côté du cachet, dès le ticket posé : rien ne bouge quand ils reviennent de l'aplat Praline.
+    private var stuck: CGFloat? {
+        guard laid, !big, let t = ticket, !t.won.isEmpty else { return nil }
+        return WonPile.tall(pile, t.won.count) - WonPile.down
+    }
 
     /// Le cachet rond laisse un blanc de chaque côté de sa matrice : sur le ticket, il se cale sur la marge du texte, et le sticker a sa place à côté.
     private var flush: CGFloat {
@@ -129,11 +150,11 @@ struct VisitCard: View {
             .scaleEffect(k)
             .frame(width: room.width, height: big && !laid ? nil : room.height)
             .offset(x: flush)
-            .frame(maxWidth: .infinity, alignment: laid ? .leading : .center)
+            .frame(maxWidth: .infinity, minHeight: stuck, alignment: laid ? .leading : .center)
             if big { reward }
         }
         .id("place")
-        .overlay(alignment: .bottomTrailing) { if !big { reward.offset(x: 30, y: 34) } }
+        .overlay(alignment: .bottomLeading) { if !big { reward.offset(x: inkEnd - WonPile.bite, y: WonPile.down) } }
     }
     /// Le papier sous le tampon : la place et ses quatre équerres, ou le cachet qui y est déjà.
     @ViewBuilder private var page: some View {
@@ -170,33 +191,31 @@ struct VisitCard: View {
 
     // MARK: Le sticker gagné
 
+    /// Le gain, contre le cachet : un sticker, ou deux silhouettes décalées. Le groupe se touche, et l'aplat Praline les remontre en grand.
     @ViewBuilder private var reward: some View {
-        if laid, let first = glued.first {
-            VStack(alignment: big ? .leading : .trailing, spacing: T.s1) {
-                // Le total, en mots : « +1 » se lisait comme un woffee, « et 1 autre » ne disait pas de quoi.
-                if glued.count > 1 { Text(plural(glued.count, "sticker", "stickers")).font(.subheadline.bold()).padding(.trailing, big ? 0 : 20) }
-                StickerView(art: first.art, id: first.id, side: min(126, fit.width * 0.34))
-            }
-            .transition(.modifier(active: StickerLands(p: 0, still: still), identity: StickerLands(p: 1, still: still)))
-            .allowsHitTesting(false)
-            .accessibilityElement(children: .ignore).accessibilityLabel(glued.map { "Sticker \($0.name)" }.joined(separator: ", "))
+        if laid, !glued.isEmpty {
+            Button(action: onStickers) { WonPile(stickers: glued, side: pile) }
+                .buttonStyle(PeelStyle())
+                .transition(.modifier(active: StickerLands(p: 0, still: still), identity: StickerLands(p: 1, still: still)))
+                .accessibilityLabel((glued.count == 1 ? "Sticker gagné\u{00A0}: " : plural(glued.count, "sticker gagné", "stickers gagnés") + "\u{00A0}: ") + glued.map(\.name).joined(separator: ", "))
+                .accessibilityHint(glued.count == 1 ? "Le revoir en grand" : "Les revoir en grand")
         }
     }
 
     // MARK: Le talon
 
     private func stub(_ t: Stamp.Ticket) -> some View {
-        let lines = details(t), count = WoffeeCount(woffees: t.woffees, share: counted)
-        return VStack(alignment: .leading, spacing: T.s1) {
-            if lines.isEmpty { count } else {
-                ViewThatFits(in: .horizontal) { // le nombre garde son mot ; un gros gain sur un petit écran envoie « Le détail » dessous
-                    if !big { HStack(spacing: 0) { count; Spacer(minLength: T.s2); VisitUnfold(open: open) } }
+        let lines = details(t), count = Gain(woffees: t.woffees, share: counted)
+        return VStack(alignment: .leading, spacing: 0) {
+            if lines.isEmpty { count.frame(minHeight: T.tap) } else {
+                ViewThatFits(in: .horizontal) { // le nombre garde son mot ; un gros gain en très grand texte envoie « Le détail » dessous
+                    if !big { HStack(alignment: .center, spacing: 0) { count; Spacer(minLength: T.s2); VisitUnfold(open: open) } }
                     VStack(alignment: .leading, spacing: 0) { count; VisitUnfold(open: open) }
                 }
             }
-            if open.wrappedValue { VisitLines(lines: lines).transition(.unveil(.top)) }
+            if open.wrappedValue { VisitLines(lines: lines).padding(.top, T.s1).transition(.unveil(.top)) }
         }
-        .padding(.horizontal, 20).padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20).padding(.vertical, T.s2).frame(maxWidth: .infinity, alignment: .leading)
         .modifier(TicketHalf(cut: .top)).id("ticket")
     }
 }
@@ -248,7 +267,7 @@ private struct VisitUnfold: View {
     let open: Binding<Bool>
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
-        Button { withAnimation(still ? Motion.touch : Motion.change) { open.wrappedValue.toggle() } } label: {
+        Button { Haptic.choice(); withAnimation(still ? Motion.touch : Motion.change) { open.wrappedValue.toggle() } } label: {
             HStack(spacing: T.s1) {
                 Text("Le détail").font(.subheadline.bold())
                 KitIcon(.chevronDown, size: 16, relativeTo: .subheadline).rotationEffect(.degrees(open.wrappedValue ? 180 : 0))
@@ -275,6 +294,52 @@ private struct VisitLines: View {
     }
 }
 
+/// Le gain du talon : il se compte encore, mais à la taille d'une ligne de reçu. Le cachet, le sticker et le nom du café restent les plus grands du billet.
+private struct Gain: View, Animatable {
+    let woffees: Int
+    var share = 1.0
+    var animatableData: Double { get { share } set { share = newValue } }
+    var body: some View {
+        let now = Int((Double(woffees) * (1 - pow(1 - min(1, max(0, share)), 2))).rounded())
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(tight: "+\(woffees)", size: 30).hidden().overlay(alignment: .leading) { Text(tight: "+\(now)", size: 30).fixedSize() } // la place du total, dès le premier chiffre
+                .font(.custom("BowlbyOne-Regular", size: 30, relativeTo: .title2)).lineLimit(1).dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            Text(woffees < 2 ? "woffee" : "woffees").font(.subheadline.bold()).lineLimit(1)
+        }
+        .foregroundStyle(T.cobalt)
+        .accessibilityElement(children: .ignore).accessibilityLabel(plural(woffees, "woffee gagné", "woffees gagnés"))
+    }
+}
+
+/// Les stickers d'une visite, collés ensemble contre le cachet : le premier devant, le deuxième glissé derrière, plus haut et plus loin. Au-delà de
+/// deux, une étiquette dit le compte, en mots ; aucun dessin n'est inventé pour ceux qu'on ne voit pas.
+private struct WonPile: View {
+    let stickers: [Passport.Sticker]
+    let side: CGFloat
+    /// Ce que le groupe peut dépasser dans la marge de droite, ce qu'il passe sous la couture, et ce qu'il mord sur le cachet.
+    static let out: CGFloat = 12, down: CGFloat = 34, bite: CGFloat = 8
+    /// La place d'un groupe, à peu près : un dessin tient dans son côté.
+    static func wide(_ side: CGFloat, _ count: Int) -> CGFloat { side * (count > 1 ? 1 + shift.x : 1) }
+    static func tall(_ side: CGFloat, _ count: Int) -> CGFloat { side * (count > 1 ? 1 + shift.y : 1) }
+    private static let shift: (x: CGFloat, y: CGFloat) = (0.48, 0.34)
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            if stickers.count > 1 {
+                StickerView(art: stickers[1].art, id: stickers[1].id, side: side * 0.92).padding(.leading, side * Self.shift.x).padding(.bottom, side * Self.shift.y)
+            }
+            if let first = stickers.first { StickerView(art: first.art, id: first.id, side: side) }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if stickers.count > 2 { // « +1 » se lisait comme un woffee
+                Text(plural(stickers.count, "sticker", "stickers")).font(.footnote.bold()).foregroundStyle(T.crema).lineLimit(1).fixedSize()
+                    .padding(.horizontal, T.s2).padding(.vertical, T.s1).background(T.cobalt).rotationEffect(.degrees(-4)).offset(x: T.s2, y: -T.s2)
+            }
+        }
+        .contentShape(Rectangle())
+    }
+}
+
 /// Les quatre équerres de la place du tampon. `pinch` : elles se resserrent pendant l'envoi.
 private struct StampCorners: Shape {
     var pinch: Double
@@ -295,13 +360,13 @@ private struct StampCorners: Shape {
     }
 }
 
-/// Le sticker revient de l'aplat Praline : grand, il rapetisse jusqu'à sa place sur la couture. Animations réduites : il y est.
+/// Le sticker revient de l'aplat Praline : grand, il rapetisse jusqu'à sa place contre le cachet. Animations réduites : il y est.
 private struct StickerLands: ViewModifier, Animatable {
     var p: Double
     let still: Bool
     var animatableData: Double { get { p } set { p = newValue } }
     func body(content: Content) -> some View {
         let far = still ? 0 : CGFloat(1 - p)
-        content.scaleEffect(1 + 1.9 * far, anchor: .bottomTrailing).offset(x: -40 * far, y: -60 * far)
+        content.scaleEffect(1 + 1.9 * far, anchor: .bottomLeading).offset(x: 20 * far, y: -60 * far)
     }
 }

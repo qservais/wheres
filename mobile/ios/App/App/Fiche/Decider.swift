@@ -120,28 +120,43 @@ struct AddressLine: View {
     }
 }
 
-/// Y aller, et tamponner : la seule action Miel de l'écran.
+/// Y aller, et tamponner : la seule action Miel de l'écran. Sans réseau, tamponner est impossible : « Réessayer » prend sa place, à sa taille, sans le
+/// Miel. Le service seul répond mal : l'essai reste permis, l'avertissement est juste au-dessus (FicheTrouble).
 struct FicheActions: View {
     /// On lit d'abord le passage du jour.
     let opening: Bool
+    /// La fiche n'a pas pu être relue.
+    var failed = false
     let go: () -> Void
     let stamp: () -> Void
+    var retry: () async -> Void = {}
+    @ObservedObject private var dock = AppRouter.shared.dock
+    @State private var trying = false
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.accessibilityReduceMotion) private var still
+    /// La lecture a échoué et le téléphone n'a pas de réseau : les deux le disent, on ne retire rien sur un seul indice.
+    private var cut: Bool { failed && !dock.online }
     var body: some View {
-        if size.isAccessibilitySize { pile } else {
-            ViewThatFits(in: .horizontal) { // 320 points, ou un texte agrandi : le dessin de l'itinéraire s'efface, puis l'une passe sous l'autre
-                HStack(alignment: .top, spacing: 10) { going(drawn: true).frame(width: size > .xLarge ? nil : 132); stamping }
-                HStack(alignment: .top, spacing: 10) { going(drawn: false); stamping }
-                pile
+        Group {
+            if size.isAccessibilitySize { pile } else {
+                ViewThatFits(in: .horizontal) { // 320 points, ou un texte agrandi : le dessin de l'itinéraire s'efface, puis l'une passe sous l'autre
+                    HStack(alignment: .top, spacing: 10) { going(drawn: true).frame(width: size > .xLarge ? nil : 132); main }
+                    HStack(alignment: .top, spacing: 10) { going(drawn: false); main }
+                    pile
+                }
             }
         }
+        .animation(still ? nil : Motion.change, value: cut)
     }
-    private var pile: some View { VStack(spacing: T.s3) { stamping; going(drawn: true) } }
+    private var pile: some View { VStack(spacing: T.s3) { main; going(drawn: true) } }
     private func going(drawn: Bool) -> some View {
         Button { Haptic.action(); go() } label: {
             Group { if drawn { Label("Y aller", kit: .route) } else { Text("Y aller") } }.fixedSize(horizontal: !size.isAccessibilitySize, vertical: false)
         }
         .buttonStyle(ActStyle()).accessibilityHint("Ouvre l’itinéraire dans Plans")
+    }
+    @ViewBuilder private var main: some View {
+        if cut { again.transition(.unveil(.bottom)) } else { stamping.transition(.unveil(.bottom)) }
     }
     private var stamping: some View {
         Button(action: stamp) {
@@ -151,18 +166,62 @@ struct FicheActions: View {
         }
         .buttonStyle(ActStyle(main: true)).accessibilityHint("Ouvre le tampon de ce café")
     }
+    private var again: some View {
+        Button { Haptic.action(); trying = true; Task { await Retry.seen(retry); trying = false } } label: {
+            Label("Réessayer", kit: .refresh).fixedSize(horizontal: !size.isAccessibilitySize, vertical: false)
+        }
+        .buttonStyle(ActStyle(busy: trying)).disabled(trying).accessibilityHint("Relit la fiche. Tamponner demande du réseau.")
+    }
 }
 
-/// Avant de toucher « Tamponner », pas après avoir tout rempli. Le réseau n'est en cause que si le téléphone n'en a pas.
-struct UnsentNote: View {
+/// Une relecture demandée au doigt se voit au moins une demi-seconde : sans réseau l'échec est immédiat, et le bouton ne ferait que clignoter.
+@MainActor private enum Retry {
+    static func seen(_ retry: () async -> Void) async {
+        let began = ProcessInfo.processInfo.systemUptime
+        await retry()
+        let left = 0.5 - (ProcessInfo.processInfo.systemUptime - began)
+        if left > 0 { try? await Task.sleep(nanoseconds: UInt64(left * 1_000_000_000)) }
+    }
+}
+
+/// La fiche n'a pas pu être relue : la cause et ce qu'elle change, dites au-dessus des actions, pas après avoir tout rempli. Deux états, deux
+/// papiers. Sans réseau : le panneau Miel du hors-ligne, et « Réessayer » a pris la place de « Tamponner » (FicheActions). Du réseau mais pas de
+/// réponse : un papier clair barré de Tomate, l'essai reste permis, « Réessayer » est à côté de l'avertissement.
+struct FicheTrouble: View {
     let retry: () async -> Void
     @ObservedObject private var dock = AppRouter.shared.dock
+    @State private var trying = false
+    @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
+        ZStack { if dock.online { silent.transition(.unveil(.top)) } else { offline.transition(.unveil(.top)) } } // le réseau revient ou s'en va : un papier remplace l'autre
+            .animation(still ? nil : Motion.change, value: dock.online)
+    }
+
+    private var offline: some View {
+        words(.offline, sign: .offline, ink: T.cobalt, then: "Ouverture à confirmer. Tamponner demande du réseau.")
+            .padding(T.s3).frame(maxWidth: .infinity, alignment: .leading).background(T.miel)
+    }
+    private var silent: some View {
         SideBySide(alignment: .center) {
-            Text(dock.online ? "Le service ne répond pas. Ton tampon risque de ne pas s’enregistrer." : "Tamponner demande du réseau\u{00A0}: rien ne s’enregistre hors ligne.")
-                .font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            Button("Réessayer") { Haptic.action(); Task { await retry() } }.buttonStyle(SmallAct())
+            words(.silent, sign: .alert, ink: T.tomateText, then: "Ouverture à confirmer. Ton tampon risque de ne pas s’enregistrer.").frame(maxWidth: .infinity, alignment: .leading)
+            Button("Réessayer") { Haptic.action(); trying = true; Task { await Retry.seen(retry); trying = false } }
+                .buttonStyle(SmallAct()).disabled(trying).accessibilityHint("Relit la fiche")
         }
+        .padding(.vertical, T.s2).padding(.leading, T.s3 + 4).padding(.trailing, T.s2)
+        .background(T.paperHi)
+        .overlay(alignment: .leading) { Rectangle().fill(T.tomate).frame(width: 4).accessibilityHidden(true) }
+    }
+    /// La cause en gras, à l'encre de son état ; ce qu'elle change, dessous, en Cobalt. Une seule phrase pour VoiceOver.
+    private func words(_ cause: Trouble, sign: KitIcon.Name, ink: Color, then rest: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            KitIcon(sign, size: 18, relativeTo: .footnote).foregroundStyle(ink)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(cause.title).font(.footnote.bold()).foregroundStyle(ink)
+                Text(rest).font(.footnote).foregroundStyle(T.cobalt)
+            }
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel("\(cause.title). \(rest)")
     }
 }
 
@@ -192,6 +251,39 @@ struct TodayStamp: View {
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton).accessibilityLabel(trace.text).accessibilityHint("Ouvre ton journal de ce café")
+    }
+}
+
+// MARK: Le premier écran
+
+/// La place du premier écran, donnée par la fiche : entre les commandes du haut et la réserve de la barre, puis cette réserve jusqu'au bord.
+struct FirstScreen: Equatable {
+    var room: CGFloat = 0, below: CGFloat = 0
+    /// Le repère où la fiche mesure ses pièces : le haut de la page.
+    static let page = "fiche"
+}
+extension EnvironmentValues { @Entry var firstScreen = FirstScreen() }
+
+/// Le bon ou l'empreinte du jour arrivent après la photo, et en très grand texte ils sont hauts : la barre les couperait en deux. La pièce tient
+/// entière au-dessus du tampon, ou elle descend sous le premier écran (HeroHeight.push). Le repère est pris au-dessus de l'écart : il ne bouge pas
+/// quand la pièce descend.
+struct WholeOrBelow: ViewModifier {
+    @Environment(\.firstScreen) private var screen
+    @State private var top: CGFloat = 0
+    @State private var height: CGFloat = 0
+    func body(content: Content) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Color.clear.frame(height: HeroHeight.push(top: top, height: height, room: screen.room, below: screen.below))
+                .background(alignment: .top) {
+                    GeometryReader { g in
+                        let y = g.frame(in: .named(FirstScreen.page)).minY
+                        Color.clear.onAppear { top = y }.onChange(of: y) { top = $0 }
+                    }
+                    .frame(height: 0)
+                }
+                .accessibilityHidden(true)
+            content.background(GeometryReader { g in Color.clear.onAppear { height = g.size.height }.onChange(of: g.size.height) { height = $0 } })
+        }
     }
 }
 

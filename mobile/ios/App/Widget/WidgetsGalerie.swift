@@ -44,7 +44,7 @@ struct WidgetsGalerie: View {
                 ForEach([Self.caferiere, Self.darius, NearbyEntry(message: .bonjour)], id: \.message.text) { e in
                     HStack(spacing: 14) { verrou(NearbyCarte(entry: e, format: .rond, rendu: .verrou), 72); verrou(NearbyCarte(entry: e, format: .bandeau, rendu: .verrou), 160) }
                 }
-                ForEach([Self.planche, StickersEntry()], id: \.total) { e in
+                ForEach([Self.planche, StickersEntry(total: 9), StickersEntry()], id: \.total) { e in // un objectif, aucun objectif, pas de planche
                     HStack(spacing: 14) { verrou(MiniPlanche(entry: e, format: .rond, rendu: .verrou), 72); verrou(MiniPlanche(entry: e, format: .bandeau, rendu: .verrou), 160) }
                 }
             }

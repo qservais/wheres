@@ -1,3 +1,4 @@
+import Combine
 import MapKit
 import SwiftUI
 
@@ -65,6 +66,8 @@ struct CafeView: View {
         .task(id: router.wish) { await member.resume() }
         .onChange(of: router.sheet == nil) { shut in if shut, onScreen { router.reread() } } // un tampon vient peut-être d'entrer au journal
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in if onScreen { router.reread() } }
+        // Le réseau s'en va ou revient : on le sait tout de suite, sans attendre la relecture suivante. « Tamponner » se retire ou revient avec lui.
+        .onReceive(router.dock.$online.removeDuplicates().dropFirst()) { _ in if onScreen { Task { await reload(force: true) } } }
         .onChange(of: phase) { now in
             guard now == .active, failed || detail?.isStale(at: Date()) != false else { return }
             checked = false // pas d'« Ouvert jusqu’à 18 h » périmé pendant la relecture
@@ -81,9 +84,12 @@ struct CafeView: View {
 
     /// La hauteur des intercalaires collés sous le bandeau.
     @State private var segRoom: CGFloat = 56
+    /// La hauteur de la tête et de ce qui se décide, avant qu'on ne l'allonge (HeroHeight.fold).
+    @State private var natural: CGFloat = 0
 
-    private func reload() async {
-        guard failed || detail?.isStale(at: Date()) != false else { return }
+    /// `force` : demandée au doigt, ou le réseau vient de changer ; on relit même une fiche encore fraîche.
+    private func reload(force: Bool = false) async {
+        guard force || failed || detail?.isStale(at: Date()) != false else { return }
         if let fresh = await store.detail(route) { detail = fresh; failed = false; SansPrix.note(fresh.cafe.id, priced: Self.priced(fresh)) } else if !Task.isCancelled { failed = true }
         checked = true
         await store.refreshIfOld() // les horaires affichés viennent de la liste : jamais plus de cinq minutes de retard
@@ -162,7 +168,12 @@ struct CafeView: View {
     /// Un seul calcul pour les deux écrans : celui d'Accueil, sur la même liste (le serveur y a mis les jours fériés incertains), au même instant.
     /// Hors de la liste : ce que dit le serveur, et rien tant qu'il n'a pas répondu.
     private func status(at now: Date) -> OpenStatus? {
-        if let listed = store.cafe(route) { return listed.status(at: now) }
+        if let listed = store.cafe(route) {
+            guard failed else { return listed.status(at: now) }
+            var kept = listed
+            kept.stale = true // la fiche ne se relit plus : l'horaire se dit, le présent ne s'affirme pas, même si la liste a moins de cinq minutes
+            return kept.status(at: now)
+        }
         if failed { return .unsure }
         guard let detail, checked || !detail.isStale(at: Date()) else { return nil }
         return detail.serverStatus
@@ -198,6 +209,10 @@ struct CafeView: View {
                                 .background(GeometryReader { g in Color.clear.onAppear { scroll.edge = g.size.height }.onChange(of: g.size.height) { scroll.edge = $0 } })
                             decide(cafe, d, proxy).padding(.horizontal, T.s4).padding(.top, T.s1).padding(.bottom, T.s4)
                         }
+                        .background(GeometryReader { g in Color.clear.onAppear { natural = g.size.height }.onChange(of: g.size.height) { natural = $0 } })
+                        // Un bon, une empreinte du jour, une panne : ce qui se décide s'allonge, et la barre tomberait au milieu des intercalaires. Ils
+                        // tiennent entiers au-dessus du tampon, ou ils commencent sous le premier écran.
+                        .frame(minHeight: tabs.count > 1 ? fold(screen) : nil, alignment: .top)
                         .background(GeometryReader { g in Color.clear.onAppear { scroll.pin = g.size.height }.onChange(of: g.size.height) { scroll.pin = $0 } })
                         Section {
                             view(on, cafe, d, photos, proxy).id(on).modifier(Unrolled(plays: picked))
@@ -206,6 +221,7 @@ struct CafeView: View {
                             if tabs.count > 1 { strip(tabs, on, priced: d.map { Self.priced($0) } ?? !SansPrix.has(cafe.id)) }
                         }
                     }
+                    .coordinateSpace(name: FirstScreen.page).environment(\.firstScreen, first(screen))
                     .background(GrainProbe()).background(ScrollProbe(handle: scroll))
                 }
                 .modifier(GrainScroll(active: router.path.last == .cafe(route)))
@@ -236,9 +252,18 @@ struct CafeView: View {
         let shape = frame.shape(photos: photos, closed: cafe.status == "closed", bon: member.bon != nil || router.signedIn != false)
         let name = FicheHero.room(cafe.shortName, width: width - T.s4 * 2)
         let height = shape.visible(width: width, screen: whole, clock: clock, name: name, huge: size.isAccessibilitySize)
-        return FicheHero(cafe: cafe, detail: d, route: route, photos: photos, height: height, member: member, signedIn: router.signedIn, page: $page, space: lens, settled: frame.settled, look: look)
+        return FicheHero(cafe: cafe, detail: d, route: route, photos: photos, height: height, focus: shape.focus(width: width, visible: height), member: member, signedIn: router.signedIn, page: $page, space: lens, settled: frame.settled, look: look)
             .padding(.top, -HeroHeight.bar)
             .onDisappear { frame.settled = true }
+    }
+
+    private func first(_ screen: GeometryProxy) -> FirstScreen {
+        let space = frame.space(room: screen.size.height, below: screen.safeAreaInsets.bottom)
+        return FirstScreen(room: space.room, below: space.below)
+    }
+    private func fold(_ screen: GeometryProxy) -> CGFloat? {
+        let space = first(screen)
+        return HeroHeight.fold(block: natural, strip: segRoom, room: space.room, below: space.below)
     }
 
     private static func priced(_ d: CafeDetail) -> Bool { d.cafe.menu.map { $0.priced == true } ?? true }
@@ -311,14 +336,16 @@ struct CafeView: View {
             }
         }
         .animation(still ? nil : Motion.change, value: member.bon)
+        .animation(still ? nil : Motion.change, value: failed)
     }
     private static let gap: CGFloat = 10
     @ViewBuilder private func act(_ cafe: Cafe) -> some View {
-        FicheActions(opening: router.opening == cafe.id, go: { Self.directions(to: cafe) }, stamp: { router.stamp(cafe) }).padding(.top, Self.gap)
-        if failed { UnsentNote(retry: reload).padding(.top, Self.gap) }
-        TodayStamp(passport: router.passport, cafe: cafe.id, journal: member.journal, above: Self.gap) { pick(.journal) }
+        // La panne se dit au-dessus des actions, avec l'état qu'elle met en doute : on la lit avant de toucher « Tamponner », pas après.
+        if failed { FicheTrouble { await reload(force: true) }.padding(.top, Self.gap).transition(.unveil(.top)) }
+        FicheActions(opening: router.opening == cafe.id, failed: failed, go: { Self.directions(to: cafe) }, stamp: { router.stamp(cafe) }, retry: { await reload(force: true) }).padding(.top, Self.gap)
+        TodayStamp(passport: router.passport, cafe: cafe.id, journal: member.journal, above: Self.gap) { pick(.journal) }.modifier(WholeOrBelow())
         TimelineView(.everyMinute) { tick in // passé minuit, un bon expiré s'en va
-            if let bon = member.bon, bon.valid(on: Heure.key(Clock.now(tick.date))) { ticket(bon).padding(.top, Self.gap).transition(.unveil(.top)) }
+            if let bon = member.bon, bon.valid(on: Heure.key(Clock.now(tick.date))) { ticket(bon).padding(.top, Self.gap).modifier(WholeOrBelow()).transition(.unveil(.top)) }
         }
     }
     /// Les notes précisent l'état : elles se lisent avant l'adresse.
@@ -332,7 +359,7 @@ struct CafeView: View {
     /// Sous l'état : ce qui vient bientôt le contredire, puis d'où il sort et de quand.
     private func under(_ cafe: Cafe, _ d: CafeDetail?, now: Date) -> [String] {
         guard cafe.status != "closed" else { return [] }
-        if failed, let saved = store.lastSuccess { return [cafe.comingUp(from: now), (Trouble.now == .offline ? "Hors ligne\u{00A0}: horaires" : "Horaires") + " enregistrés le \(ExploreView.stamp(saved))"].compactMap { $0 } }
+        if failed { return [cafe.comingUp(from: now), store.lastSuccess.map { "Dernière lecture le \(ExploreView.stamp($0))" }].compactMap { $0 } } // la cause est dans le panneau, juste dessous
         return [cafe.comingUp(from: now), cafe.week.isEmpty ? nil : FicheInfos.verified(d?.cafe, now: now).map { "Horaires vérifiés le \($0)" }].compactMap { $0 }
     }
 
@@ -369,6 +396,14 @@ private enum SansPrix {
     private var kept: HeroHeight?
     /// La tête a quitté l'écran une fois : son entrée ne rejoue pas.
     var settled = false
+    private var first: (room: CGFloat, below: CGFloat)?
+    /// La place du premier écran, prise à l'ouverture et gardée tant que l'écran ne change pas de taille : le clavier de la carte réduit le cadre et
+    /// la barre s'efface pendant une saisie, la page ne doit pas s'allonger sous le doigt pour autant.
+    func space(room: CGFloat, below: CGFloat) -> (room: CGFloat, below: CGFloat) {
+        if let first, abs(first.room + first.below - room - below) < 1 { return first }
+        first = (room, below)
+        return (room, below)
+    }
     func shape(photos: [FichePhoto], closed: Bool, bon: Bool) -> HeroHeight {
         if let kept { return kept }
         let urls = photos.first.map { [$0.url] + $0.others } ?? []

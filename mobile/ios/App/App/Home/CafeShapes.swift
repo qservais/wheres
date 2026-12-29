@@ -42,7 +42,8 @@ extension Cafe {
 
 /// La photo coupée, son nom qui en mord le pied, et son état. `right` : contre le bord droit de l'écran, le nom déborde alors vers l'intérieur.
 struct CafePiece: View {
-    enum Role { case cover, neighbour, wide, big, small, solo, column }
+    /// `cover` : la couverture seule. `lead` et `neighbour` : la couverture et le café suivant, posés ensemble.
+    enum Role { case cover, lead, neighbour, wide, big, small, solo, column }
     let cafe: Cafe
     let status: OpenStatus
     let place: String
@@ -53,66 +54,114 @@ struct CafePiece: View {
 
     var body: some View {
         CafeDoor(cafe: cafe, status: status) {
-            VStack(alignment: .leading, spacing: 0) {
-                photo
-                NameTag(cafe.shortName, size: name).padding(.top, role == .column ? T.s2 : -bite).padding(.leading, nudge).padding(.trailing, right ? T.s2 : 0)
-                aside.padding(.top, 5)
-                words.padding(.top, 5).padding(.leading, role == .column ? 0 : right ? T.s1 : T.s4).padding(.trailing, role == .neighbour ? 0 : T.s2) // sa colonne est comptée au point près
+            Group {
+                if let ceiling { // la paire d'ouverture : la photo cède de la hauteur au texte, jamais l'inverse
+                    PieceFit(ratio: ratio, flat: CoverPair.flat, bite: bite, per: ceiling.per, less: ceiling.less) { photo(nil); below }
+                } else {
+                    VStack(alignment: .leading, spacing: 0) { photo(ratio); below.padding(.top, role == .column ? T.s2 : -bite) }
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         }
     }
 
-    private var photo: some View {
-        PrintedPhoto(cafe.photo, key: cafe.slug, width: role == .cover || role == .column ? 1080 : 640, ratio: ratio, framing: .card(mark, key: cafe.slug))
+    /// Le nom, la rue s'il a un homonyme, puis son état.
+    private var below: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            NameTag(cafe.shortName, size: name).padding(.leading, nudge).padding(.trailing, right ? T.s2 : 0)
+            Group {
+                if let twin {
+                    Text(twin).font(.footnote.weight(.semibold)).foregroundStyle(T.cobalt).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 5)
+                }
+                words.padding(.top, 5)
+            }
+            .padding(.leading, role == .column ? 0 : right ? T.s1 : T.s4).padding(.trailing, T.s2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// `ratio` nil : la photo prend la hauteur que `PieceFit` lui laisse ; son point focal reste le sien.
+    private func photo(_ ratio: CGFloat?) -> some View {
+        PrintedPhoto(cafe.photo, key: cafe.slug, width: role == .cover || role == .lead || role == .column ? 1080 : 640, ratio: ratio, framing: .card(mark, key: cafe.slug))
             .source(of: cafe.route)
-            .photoTag(role == .neighbour ? nil : mark, alignment: right || role == .column ? .topLeading : .topTrailing) // 118 pt : l'étiquette couvrirait la photo
+            .photoTag(mark, alignment: right || role == .column ? .topLeading : .topTrailing)
     }
     private var ratio: CGFloat {
         switch role {
         case .column: PhotoFrame.square // très grand texte : en 4:5, elle remplissait l'écran et le nom passait sous la barre
-        case .cover: FeedShape.frame(cafe.shape, in: .cover)
+        case .cover, .lead: FeedShape.frame(cafe.shape, in: .cover)
         case .wide, .solo: FeedShape.frame(cafe.shape, in: .wide)
         case .neighbour, .big, .small: FeedShape.frame(cafe.shape, in: .pair)
         }
     }
-    private var name: CGFloat { switch role { case .cover: 32; case .solo, .column: 26; case .wide: 24; case .big: 22; case .small: 17; case .neighbour: 15 } }
-    /// Ce que l'étiquette prend sur la photo : 14 pour la plus petite, 26 pour la plus grande.
+    /// Le plus haut que la pièce peut être, texte compris : `per` fois sa largeur, moins `less`. La paire finit ainsi à la même hauteur.
+    private var ceiling: (per: CGFloat, less: CGFloat)? {
+        switch role {
+        case .lead: return (per: CoverPair.tall / CoverPair.lead, less: 0)
+        case .neighbour: return (per: CoverPair.tall / CoverPair.neighbour, less: CoverPair.drop)
+        default: return nil
+        }
+    }
+    /// Dans la paire, deux tailles voisines : le second café est un café, pas une légende du premier.
+    private var name: CGFloat { switch role { case .cover: 32; case .lead: 28; case .solo, .column: 26; case .wide: 24; case .big: 22; case .neighbour: 20; case .small: 17 } }
+    /// Ce que l'étiquette prend sur la photo : 16 pour la plus petite, 26 pour la plus grande.
     private var bite: CGFloat { min(26, 4 + name * 0.7) }
     private var nudge: CGFloat {
         if role == .column { return 0 }
         if !right { return T.s4 }
-        switch role { case .wide, .cover, .solo: return -28; default: return -12 }
+        switch role { case .wide, .cover, .solo: return -28; case .lead, .neighbour: return -8; default: return -12 } // la paire se touche presque : le nom ne passe pas sur le voisin
     }
 
-    /// Le petit voisin n'a pas la place d'une étiquette sur sa photo : sa distinction s'écrit à la main, dessous.
-    @ViewBuilder private var aside: some View {
-        if role == .neighbour, let mark {
-            Text(mark.label).font(Annotation.font()).foregroundStyle(T.tomateText).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, right ? T.s1 : T.s4).padding(.trailing, T.s2)
-        }
+    /// Deux cafés du même nom : la rue, ou l'adresse dite dans le nom, juste sous l'étiquette.
+    private var twin: String? { Cafe.twinLine(cafe.branch ?? cafe.twinStreet) }
+    /// Le lieu, sans ce que `twin` dit déjà.
+    private var spot: String {
+        guard let said = cafe.branch ?? cafe.twinStreet else { return place }
+        return place.components(separatedBy: "\u{00A0}· ").filter { $0 != said }.joined(separator: "\u{00A0}· ")
     }
 
-    /// L'état seul, en un mot ou deux.
-    private var brief: OpenStatus {
-        var s = status
-        s.lead = status.isOpen ? "Ouvert" : status.state == .unsure ? "À confirmer" : "Fermé"; s.rest = nil
-        return s
-    }
-    @ViewBuilder private var words: some View {
-        if role == .neighbour, !status.saved { // colonne étroite : le même signe, puis l'heure dessous, au bord ; VoiceOver dit la phrase entière
-            VStack(alignment: .leading, spacing: 2) {
-                OpenLine(status: brief, font: .footnote)
-                if let rest = status.rest { Text(rest.replacingOccurrences(of: "à ", with: "à\u{00A0}")).font(.footnote).foregroundStyle(T.cobalt).multilineTextAlignment(.leading) }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        } else {
-            VStack(alignment: .leading, spacing: 2) {
-                OpenLine(status: status, font: role == .small || role == .neighbour ? .footnote : .subheadline, stacked: true)
-                if !place.isEmpty { WhereLine(place: place).font(.footnote).foregroundStyle(T.muted).multilineTextAlignment(.leading) }
-            }
-            .fixedSize(horizontal: false, vertical: true)
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            OpenLine(status: status, font: role == .small ? .footnote : .subheadline, stacked: true) // colonne étroite : l'heure passe dessous
+            if !spot.isEmpty { WhereLine(place: spot).font(.footnote).foregroundStyle(T.muted).multilineTextAlignment(.leading) }
         }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// La couverture d'un quartier et le café suivant : leurs parts de la largeur, et la hauteur que la paire ne dépasse pas, texte compris.
+/// Le second prend 40 % : assez pour sa photo, son étiquette et un nom lisible à côté du premier.
+enum CoverPair {
+    static let lead = FeedShape.coverLead, neighbour = FeedShape.coverNeighbour
+    /// Ce dont le second descend : il commence sur l'aplat, plus bas que le premier.
+    static let drop = FeedShape.coverDrop
+    /// La hauteur de la paire, en part de la largeur de l'écran : sous la tête du catalogue, les deux noms restent au-dessus de la barre.
+    static let tall: CGFloat = 0.84
+    /// Le cadre le plus plat qu'une photo accepte pour y tenir (celui d'un duo, `FeedShape.frame`).
+    static let flat: CGFloat = 1.05
+}
+
+/// La photo, puis le texte qui en mord le pied. La photo garde son cadre tant que la pièce tient sous son plafond ; sinon elle raccourcit,
+/// jusqu'à `flat` au plus. Une seule passe : le texte est mesuré, la photo prend le reste.
+private struct PieceFit: Layout {
+    let ratio: CGFloat, flat: CGFloat, bite: CGFloat, per: CGFloat, less: CGFloat
+
+    private func heights(_ width: CGFloat, _ subviews: Subviews) -> (photo: CGFloat, text: CGFloat) {
+        let text = subviews.count > 1 ? subviews[1].sizeThatFits(ProposedViewSize(width: width, height: nil)).height : 0
+        let own = width / max(ratio, 0.1), room = per * width - less - (text - bite)
+        return (min(own, max(room, width / flat)), text)
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let asked = proposal.width ?? 200, width = asked.isFinite ? asked : 200
+        let h = heights(width, subviews)
+        return CGSize(width: width, height: h.photo + max(0, h.text - bite))
+    }
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count > 1 else { return }
+        let h = heights(b.width, subviews)
+        subviews[0].place(at: b.origin, proposal: ProposedViewSize(width: b.width, height: h.photo))
+        subviews[1].place(at: CGPoint(x: b.minX, y: b.minY + h.photo - bite), proposal: ProposedViewSize(width: b.width, height: nil))
     }
 }
 
@@ -134,7 +183,7 @@ struct CafePage: View {
     }
     private func seated(_ cafe: Cafe, _ n: Int) -> some View {
         switch page.block {
-        case .cover: piece(cafe, n == 0 ? .cover : .neighbour, n == 0 ? page.right : !page.right)
+        case .cover(let all): piece(cafe, n > 0 ? .neighbour : all.count > 1 ? .lead : .cover, n == 0 ? page.right : !page.right)
         case .landscape: piece(cafe, .wide, page.right)
         case .solo: piece(cafe, .solo, page.right)
         case .duo(_, _, let bigFirst): piece(cafe, (n == 0) == bigFirst ? .big : .small, n == 1)
@@ -148,17 +197,18 @@ struct CafePage: View {
 /// Chaque pièce contre son bord, à sa part de la largeur, plus ou moins bas. Une seule passe : ni lecture de l'écran, ni saut.
 private struct CafeSpread: Layout {
     let page: FeedShape.Page
+    private func pieces(_ width: CGFloat) -> [FeedShape.Piece] { FeedShape.pieces(page, width: width) }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? 393
         var tall: CGFloat = 0
-        for (view, piece) in zip(subviews, FeedShape.pieces(page, width: width)) {
+        for (view, piece) in zip(subviews, pieces(width)) {
             let size = view.sizeThatFits(ProposedViewSize(width: piece.share * width, height: nil))
             tall = max(tall, piece.drop + size.height)
         }
         return CGSize(width: width, height: tall)
     }
     func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (view, piece) in zip(subviews, FeedShape.pieces(page, width: b.width)) {
+        for (view, piece) in zip(subviews, pieces(b.width)) {
             let wide = piece.share * b.width, x = piece.right ? b.maxX - wide : b.minX
             view.place(at: CGPoint(x: x, y: b.minY + piece.drop), proposal: ProposedViewSize(width: wide, height: nil))
         }
@@ -182,7 +232,7 @@ struct QuartierCover: View {
     @ScaledMetric(relativeTo: .title2) private var usual: CGFloat = 28
     @ScaledMetric(relativeTo: .title2) private var large: CGFloat = 34
 
-    /// L'aplat descend de 182 sous l'en-tête : les photos commencent dessus et finissent sur le papier.
+    /// L'aplat descend de 182 sous l'en-tête : les photos commencent dessus et finissent sur le papier (la plus courte fait 56 + 143 pt à 375).
     private static let below: CGFloat = 182, sticker: CGFloat = 134
     private var stuck: String? { size.isAccessibilitySize ? nil : art }
 
@@ -275,9 +325,9 @@ struct FeedPlaceholder: View {
             VStack(alignment: .leading, spacing: T.s3) { EmptyLine(width: 200, height: 26, tone: .praline); EmptyLine(width: 130, tone: .praline) }
                 .padding(.leading, T.s4).padding(.top, T.s5).frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
                 .background { Tone.praline.ground.padding(.bottom, -182) }
-            HStack(alignment: .top, spacing: 13) {
+            HStack(alignment: .top, spacing: 10) { // la paire d'ouverture, à ses cotes (`CoverPair`)
                 cutout(0).layoutPriority(1)
-                cutout(1).frame(width: 118).padding(.top, 120)
+                cutout(1).frame(width: 150).padding(.top, CoverPair.drop)
             }
         }
         .padding(.top, T.s5)

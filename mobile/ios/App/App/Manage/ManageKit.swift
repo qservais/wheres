@@ -38,14 +38,14 @@ struct DeskPage<Head: View, Content: View>: View {
     }
 }
 
-/// Une partie : son onglet d'encre au bord gauche, une note, ses lignes.
+/// Une partie : son intertitre à l'encre (comme Réglages, `InkHead`), une note, ses lignes.
 struct DeskGroup<Content: View>: View {
     let title: String
     var note: String?
     @ViewBuilder let content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            InkTab(title).padding(.bottom, T.s2)
+            InkHead(title).padding(.bottom, T.s2)
             if let note { Text(note).font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).padding(.bottom, T.s2) }
             content
         }

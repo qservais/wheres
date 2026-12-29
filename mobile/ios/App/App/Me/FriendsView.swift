@@ -208,7 +208,7 @@ private struct Board: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.s3) {
-            InkTab("Ce mois-ci entre amis", margin: 0)
+            InkHead("Ce mois-ci entre amis").padding(.horizontal, T.s4)
             VStack(alignment: .leading, spacing: 6) { ForEach(rows, id: \.name) { line($0) } }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

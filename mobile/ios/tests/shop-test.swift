@@ -47,6 +47,10 @@ import Foundation
         precondition(some.next(on: "2026-12-28")?.id == "TOT" && some.next(on: "2027-01-06")?.id == "TARD" && some.next(on: "2027-03-01")?.id == "SANS", "sans date limite : il attend")
         precondition(some.usable(on: "2026-12-28").map(\.id) == ["TOT", "TARD", "SANS"], "« Mes bons » suit le même ordre")
         precondition(shop(bon("P", "used")).next(on: "2026-12-28") == nil)
+        // « Expire en premier » : seulement s'il y a un choix, et un dernier jour qui tranche.
+        precondition(some.pressing(on: "2026-12-28") == "TOT" && some.pressing(on: "2027-01-06") == "TARD" && some.pressing(on: "2027-03-01") == nil, "l'échéance met un bon devant, jamais un bon seul")
+        let tie = shop([bon("UN", "active", lastDay: "\"2027-01-05\""), bon("DEUX", "active", lastDay: "\"2027-01-05\"")].joined(separator: ","))
+        precondition(tie.pressing(on: "2026-12-28") == nil && shop([bon("X", "active"), bon("Y", "active")].joined(separator: ",")).pressing(on: "2026-12-28") == nil && shop(bon("Z", "active", lastDay: "\"2027-01-05\"")).pressing(on: "2026-12-28") == nil, "à égalité ou sans date, aucun n'est dit premier")
         func sticker(_ id: String, _ state: String, _ missing: Int = 0) -> Shop.Sticker { read(#"{"id":"\#(id)","name":"\#(id)","art":"/a.webp","price":120,"state":"\#(state)","missing":\#(missing),"line":null,"requires":\#(state == "locked" ? "\"Doppio\"" : "null")}"#) }
         let serie = [sticker("eu", "owned"), sticker("verrou", "locked"), sticker("cher", "missing", 200), sticker("la", "available"), sticker("presque", "missing", 20)]
         precondition(Shop.window(serie) == ["la", "presque", "cher", "verrou", "eu"], "\(Shop.window(serie))")

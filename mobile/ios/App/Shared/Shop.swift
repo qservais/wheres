@@ -85,6 +85,13 @@ struct Shop: Decodable, Equatable {
     }
     /// Celui que la Boutique montre.
     func next(on today: String) -> Bon? { usable(on: today).first }
+    /// Parmi plusieurs bons à utiliser, celui dont le dernier jour tombe avant tous les autres : son échéance le met devant, rien d'autre.
+    /// nil : un seul bon, aucun dernier jour, ou le même jour pour les deux premiers.
+    func pressing(on today: String) -> String? {
+        let all = usable(on: today)
+        guard all.count > 1, let first = all[0].lastDay, all[1].lastDay != first else { return nil }
+        return all[0].id
+    }
     /// L'ordre de la vitrine : ce qu'on peut s'offrir, ce qui s'approche (le moins cher à atteindre devant), ce qui attend une étape, ce qu'on a. Dans chaque part, celui du site.
     static func window(_ items: [Sticker]) -> [String] {
         func rank(_ s: State) -> Int { switch s { case .available, .guest: 0; case .missing: 1; case .owned: 3; default: 2 } }

@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// Les deux couvertures : l'invité voit le titre de la maison et le plan de la ville ; le membre, où il en est.
+// Les deux couvertures : l'invité voit le titre de la maison et le plan de la ville ; le membre, un bandeau de ville, puis les cafés.
 
 // MARK: L'invité
 
@@ -17,7 +17,7 @@ struct GuestHero: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             words.padding(.horizontal, T.s4)
-            CityPlan(city: edition.city, walks: walks && !big, walker: !big).padding(.top, big ? T.s5 : 74) // la place du grain, debout sur la couture
+            CityPlan(city: edition.city, walks: walks && !big, walker: !big).padding(.top, T.s6 + T.s2) // la tête du grain passe la couture, sans toucher la loupe
         }
     }
 
@@ -71,25 +71,26 @@ struct HomeMain: View {
     }
 }
 
-/// Le plan illustré de la ville, bord à bord, et le grain qui en sort. Tout le plan mène aux cafés.
+/// Le plan illustré de la ville, bord à bord, cadré comme à l'écran Ville : le fleuve et chaque nom de quartier entiers. Le grain, lui, sort du cadre :
+/// la tête au-dessus de la couture, les pieds sur le pont. Tout le plan mène aux cafés.
 private struct CityPlan: View {
     let city: String
     let walks: Bool
     /// En très grand texte, le grain laisse la place aux mots.
     let walker: Bool
-    /// La coupe du haut passe sous les deux repères de Hors-Château : aucun n'est entamé.
-    private static let window: CGFloat = 452
+    /// Le cadre du grain : son dessin en occupe le milieu, 82 % de la hauteur. Il dépasse la couture de 30 pt, pas plus : au-dessus, il y a la loupe.
+    private static let grain: CGFloat = 140, rise: CGFloat = 41
 
     var body: some View {
         Button { HomeDoor.catalogue() } label: {
-            PlanSheet().frame(height: Self.window).frame(maxWidth: .infinity)
+            PlanSheet().aspectRatio(PlanSheet.shown.width / PlanSheet.shown.height, contentMode: .fit).frame(maxWidth: .infinity)
                 .overlay(alignment: .top) { Rectangle().fill(T.cobalt).frame(height: T.stroke) }
                 .contentShape(Rectangle())
         }
         .buttonStyle(PlanPress())
         .accessibilityLabel("Plan illustré de \(city)").accessibilityHint("Affiche tous les cafés")
-        .overlay(alignment: .topLeading) {
-            if walker { GrainPlayer(.walk, playing: walks).frame(width: 196).offset(x: -2, y: -54) }
+        .overlay(alignment: .topTrailing) {
+            if walker { GrainPlayer(.walk, playing: walks).frame(width: Self.grain).offset(x: T.s2, y: -Self.rise).allowsHitTesting(false) }
         }
     }
 }
@@ -110,16 +111,19 @@ private struct PlanSheet: View {
     @Environment(\.accessibilityReduceMotion) private var still
 
     private static let sheet = CGSize(width: 690, height: 559)
+    /// Ce qu'on en garde, en points du dessin : sans son cadre à l'ouest, sans la rose des vents à l'est, sans la légende du sud. Aucun nom de quartier
+    /// ni repère n'est entamé, à aucune largeur (le même cadrage que l'écran Ville) ; « Guillemins », le plus au sud, garde 25 pt sous lui.
+    private static let west: CGFloat = 4, east: CGFloat = 60, south: CGFloat = 512
+    static let shown = CGSize(width: sheet.width - west - east, height: south)
 
     var body: some View {
         GeometryReader { g in
-            let k = max(1, (g.size.width + 28) / Self.sheet.width) // un écran plus large que le plan : il s'agrandit
-            let low = min(0, g.size.height - Self.sheet.height * k) // calé en bas : le Centre et la Meuse, sans coupe au pied
+            let k = g.size.width / Self.shown.width // tout le plan dans la largeur : il rétrécit ou grandit avec l'écran, il ne se coupe plus
             ZStack(alignment: .topLeading) {
                 T.paperLo
                 if let plan {
                     Image(uiImage: plan).resizable().frame(width: Self.sheet.width * k, height: Self.sheet.height * k)
-                        .offset(x: -14, y: low).modifier(Unveil(p: printed || still ? 1 : 0, from: .bottom))
+                        .offset(x: -Self.west * k).modifier(Unveil(p: printed || still ? 1 : 0, from: .bottom))
                 }
             }
             .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
@@ -163,16 +167,13 @@ enum HomeTally: Equatable {
 
 struct MemberHero: View {
     @ObservedObject var passport: PassportModel
-    let store: ExploreStore
     let edition: HomeEdition
     let note: String?
     let lit: Bool
-    let now: Date
     /// Douze secondes d'attente : une lecture d'avance ratée se tait (PassportModel.load), ici on le dit.
     @State private var silent = false
     @State private var online = AppRouter.shared.dock.online
     @Environment(\.accessibilityReduceMotion) private var still
-    @Environment(\.dynamicTypeSize) private var type
 
     private var waiting: Bool { passport.heard.shown == .waiting }
     /// Une note à la fois : celle de la liste, sinon celle du passeport qui manque ou qui date. Sans réseau ni passeport lu, elle n'attend pas.
@@ -181,18 +182,16 @@ struct MemberHero: View {
         return note ?? (passport.heard.late || passport.heard.shown == .failed || waiting && silent ? "Ton passeport ne répond pas. Tes cafés sont toujours là." : nil)
     }
 
+    /// Un bandeau, la recherche, le catalogue : trois lignes, et la page est aux cafés. L'objectif, les quartiers et le dernier passage sont au Passeport.
     var body: some View {
-        let first = type.isAccessibilitySize || ShellView.short // l'action passe alors avant les nouvelles : après elles, elle serait sous la barre
-        let read = passport.heard.value, city = read?.active?.name ?? edition.city, said = self.said
+        let tally = HomeTally(passport.heard), city = passport.heard.value?.active?.name ?? edition.city, said = self.said, short = ShellView.short
         VStack(alignment: .leading, spacing: 0) {
-            MemberCount(tally: HomeTally(passport.heard), city: city, total: edition.total, lit: lit)
+            MemberBand(tally: tally, city: city, total: edition.total, lit: lit)
             VStack(alignment: .leading, spacing: 0) {
-                HomeSearch().padding(.top, -MemberCount.under) // à cheval sur la couture
-                if let said { HomeNote(text: said).padding(.top, T.s4).transition(.unveil(.top)) }
-                if first { door.padding(.top, T.s4) }
-                if let next = read?.next { Text(next.goal.phrase(next.text)).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).padding(.top, T.s4) }
-                if let last = read?.recent.first { LastVisit(visit: last, photo: photo(of: last), now: now).padding(.top, T.s4) }
-                if !first { door.padding(.top, T.s5) }
+                HomeSearch().padding(.top, -MemberBand.under) // à cheval sur la couture
+                if let said { HomeNote(text: said).padding(.top, short ? T.s3 : T.s4).transition(.unveil(.top)) }
+                // Sans compte du membre, l'aplat dit déjà combien de cafés a le guide : le bouton ne le répète pas.
+                HomeMain(title: edition.door(tally == .bare ? "Explorer \(edition.city)" : edition.all)).padding(.top, short ? T.s3 : T.s4)
             }
             .padding(.horizontal, T.s4)
             .animation(still ? nil : Motion.change, value: said)
@@ -204,71 +203,93 @@ struct MemberHero: View {
             silent = true
         }
     }
-    /// Sans compte du membre, l'aplat dit déjà combien de cafés a le guide : le bouton ne le répète pas.
-    private var door: some View { HomeMain(title: edition.door(HomeTally(passport.heard) == .bare ? "Explorer \(edition.city)" : edition.all)) }
-    private func photo(of visit: Passport.Visit) -> Cafe.Photo? { store.cafes.first { $0.id == visit.place.id }?.photo }
 }
 
-/// L'aplat Cobalt : la ville, le nombre, un grain par café. Il monte sous l'heure.
-private struct MemberCount: View {
+/// Le bandeau de ville : son nom scotché, et « 12 cafés visités sur 38 » d'un trait. Il monte sous l'heure et tient en deux lignes : c'est une
+/// enseigne, pas un tableau. Le toucher ouvre le Passeport, où est le détail.
+private struct MemberBand: View {
     let tally: HomeTally
     let city: String
     let total: Int
     let lit: Bool
     @Environment(\.dynamicTypeSize) private var type
-    @ScaledMetric(relativeTo: .title2) private var words: CGFloat = 27
+    @ScaledMetric(relativeTo: .title3) private var words: CGFloat = 21
     /// Ce que l'aplat garde sous la recherche : la moitié du champ.
     static let under = DesignTokens.fieldH / 2
+    /// La hauteur du nombre : la ligne la tient d'avance, rien ne saute quand le passeport répond.
+    private static let tall: CGFloat = 64
 
     var body: some View {
-        content.padding(.horizontal, T.s4).padding(.bottom, T.s5 + Self.under)
-            .frame(maxWidth: .infinity, minHeight: 330 + Self.under, alignment: .topLeading)
-            .topTitle() // l'aplat passé, l'heure retrouve son papier
-            .background { T.cobalt.padding(.top, -600) } // tirée vers le bas, la page reste Cobalt
+        VStack(alignment: .leading, spacing: T.s3) {
+            TapedTitle(city, tone: .cobalt, size: .points(24))
+            Button { AppRouter.shared.choose(.passport) } label: {
+                line.frame(maxWidth: .infinity, minHeight: type.isAccessibilitySize ? T.tap : Self.tall * 0.76, alignment: .bottomLeading).contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle())
+            .accessibilityElement(children: .ignore).accessibilityLabel(spoken).accessibilityAddTraits(.isButton).accessibilityHint("Ouvre ton passeport")
+        }
+        .padding(.horizontal, T.s4).padding(.top, T.s1).padding(.bottom, (ShellView.short ? T.s3 : T.s4) + Self.under)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .topTitle() // l'aplat passé, l'heure retrouve son papier
+        .background { T.cobalt.padding(.top, -600) } // tirée vers le bas, la page reste Cobalt
     }
 
-    @ViewBuilder private var content: some View {
+    @ViewBuilder private var line: some View {
         switch tally {
         case .count(let n, let target): count(n, target)
-        case .start: named("Ton premier tampon\nt’attend au comptoir.")
-        case .bare: named(total == 0 ? nil : "\(HomeEdition.cafes(total))\ndans le guide.")
+        case .start: phrase("Ton premier tampon\nt’attend au comptoir.")
+        case .bare: if total > 0 { phrase("\(HomeEdition.cafes(total))\ndans le guide.") }
         }
     }
-    private var tape: some View { TapedTitle(city, tone: .cobalt, size: .points(24)) }
-
-    /// Sans nombre à montrer, la ville tient l'affiche d'une marge à l'autre, et une phrase en Miel prend la place des grains.
-    private func named(_ line: String?) -> some View {
-        VStack(alignment: .leading, spacing: T.s5) {
-            PosterFit(city, tone: .cobalt, cap: 124, slams: false).dynamicTypeSize(.large).slam(when: lit, em: 90) // un dessin, comme le nombre : d'une marge à l'autre à toutes les tailles de texte
-            if let line { PosterFit(line, tone: .cobalt, cap: words, ink: T.miel, slams: false).accessibilityRemoveTraits(.isHeader) }
+    private var spoken: String {
+        switch tally {
+        case .count(let n, let target): "\(city). \(Self.visited(n)) sur \(target)"
+        case .start: "\(city). Ton premier tampon t’attend au comptoir."
+        case .bare: total > 0 ? "\(city). \(HomeEdition.cafes(total)) dans le guide." : city
         }
-        .padding(.top, 80)
+    }
+    /// « visités » : au catalogue, « 2 cafés sur 38 » compte des résultats. Ici, on compte des passages.
+    static func visited(_ n: Int) -> String { n == 1 ? "1 café visité" : "\(n) cafés visités" }
+
+    /// Deux lignes en Miel, à la place du nombre : un membre sans tampon, ou un passeport pas encore lu.
+    private func phrase(_ text: String) -> some View {
+        PosterFit(text, tone: .cobalt, cap: words * 1.1, lines: 1...2, ink: T.miel, slams: false).accessibilityRemoveTraits(.isHeader)
     }
 
-    private func count(_ n: Int, _ target: Int) -> some View {
-        VStack(alignment: .leading, spacing: T.s4) {
-            tape
-            Group {
-                if type.isAccessibilitySize {
-                    VStack(alignment: .leading, spacing: T.s4) {
-                        digits(n)
-                        PosterFit("\(n == 1 ? "café" : "cafés") sur \(target)", tone: .cobalt, slams: false)
-                    }
-                } else {
-                    HStack(alignment: .bottom, spacing: 14) { // les mots gardent leur place, le nombre prend le reste
-                        digits(n).layoutPriority(1)
-                        PosterFit("\(n == 1 ? "café" : "cafés")\nsur \(target)", tone: .cobalt, cap: words, slams: false).frame(width: words * 4.4)
-                    }
-                }
+    /// Le nombre en Miel, ses mots en Crema sur deux lignes, pied contre pied. Le nombre est un dessin : sa taille ne suit pas celle du texte, les mots si.
+    @ViewBuilder private func count(_ n: Int, _ target: Int) -> some View {
+        let said = n == 1 ? "café visité" : "cafés visités"
+        if type.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: T.s2) {
+                digits(n)
+                PosterFit("\(said) sur \(target)", tone: .cobalt, slams: false).accessibilityRemoveTraits(.isHeader)
             }
-            .accessibilityElement(children: .ignore).accessibilityLabel("\(n) \(n == 1 ? "café" : "cafés") sur \(target)")
-            BeanCount(done: n, of: target, tone: .cobalt)
+        } else {
+            HStack(alignment: .bottom, spacing: T.s3) {
+                digits(n).fixedSize()
+                PosterFit("\(said)\nsur \(target)", tone: .cobalt, cap: words, lines: 2...2, slams: false).accessibilityRemoveTraits(.isHeader)
+                KitIcon(.chevronRight, size: 16).foregroundStyle(T.crema).padding(.bottom, T.s1)
+            }
         }
-        .padding(.top, T.s1)
     }
-    /// Le nombre est un dessin : sa taille ne suit pas celle du texte, les mots à côté si. Calé sur l'encre : son pied est exactement celui des mots.
     private func digits(_ n: Int) -> some View {
-        PosterFit("\(n)", cap: 158, ink: T.miel, slams: false).dynamicTypeSize(.large).slam(when: lit, em: 120)
+        PosterFit("\(n)", cap: Self.tall, ink: T.miel, slams: false).dynamicTypeSize(.large).slam(when: lit, em: Self.tall)
+    }
+}
+
+/// Le dernier passage, en pied de sélection : une ligne de souvenir, pas un bilan. Absent tant que le passeport n'a rien dit.
+struct MemberLast: View {
+    @ObservedObject var passport: PassportModel
+    let store: ExploreStore
+    let now: Date
+    var body: some View {
+        if let last = passport.heard.value?.recent.first {
+            LastVisit(visit: last, photo: store.cafes.first { $0.id == last.place.id }?.photo, now: now)
+                .padding(.vertical, T.s3)
+                .overlay(alignment: .top) { PaperEdge() }.overlay(alignment: .bottom) { PaperEdge() }
+                .padding(.horizontal, T.s4).padding(.top, T.s6)
+                .frame(maxWidth: 600, alignment: .leading).frame(maxWidth: .infinity)
+        }
     }
 }
 

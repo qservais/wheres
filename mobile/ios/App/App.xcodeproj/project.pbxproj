@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		4057F8EF3FA7F2A03D70E3CB /* PinLean.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06BF16EA6FF880EB9E0CF672 /* PinLean.swift */; };
 		1F11E4FE49E6A4731CDDC183 /* VisitCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0026148AA78AAC57FA7B99B /* VisitCard.swift */; };
 		91F3300F282B5DD004B8BAAA /* StickerReveal.swift in Sources */ = {isa = PBXBuildFile; fileRef = C049CBB3190B4576D3F72775 /* StickerReveal.swift */; };
 		D690F24A4DEF92E3790A7387 /* DrinkPick.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BD7C23289B8B4BF98773F9C /* DrinkPick.swift */; };
@@ -236,6 +237,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		06BF16EA6FF880EB9E0CF672 /* PinLean.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PinLean.swift"; sourceTree = "<group>"; };
 		F0026148AA78AAC57FA7B99B /* VisitCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VisitCard.swift"; sourceTree = "<group>"; };
 		C049CBB3190B4576D3F72775 /* StickerReveal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StickerReveal.swift"; sourceTree = "<group>"; };
 		1BD7C23289B8B4BF98773F9C /* DrinkPick.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DrinkPick.swift"; sourceTree = "<group>"; };
@@ -557,6 +559,7 @@
 		C0FFEE219400000000000005 /* Map */ = {
 			isa = PBXGroup;
 			children = (
+				06BF16EA6FF880EB9E0CF672 /* PinLean.swift */,
 				C0FFEE219400000000000001 /* CarteView.swift */,
 				C0FFEE219400000000000002 /* MapCanvas.swift */,
 				C0FFEE219400000000000003 /* MapPanel.swift */,
@@ -968,6 +971,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4057F8EF3FA7F2A03D70E3CB /* PinLean.swift in Sources */,
 				1F11E4FE49E6A4731CDDC183 /* VisitCard.swift in Sources */,
 				91F3300F282B5DD004B8BAAA /* StickerReveal.swift in Sources */,
 				D690F24A4DEF92E3790A7387 /* DrinkPick.swift in Sources */,

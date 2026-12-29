@@ -28,45 +28,48 @@ struct LivretView: View {
     }
 
     private struct Key: Equatable { let round: Int, life: Int }
-    /// La page du prochain tampon vient du Passeport ; dès que le journal dit la même chose, il donne aussi les pages d'avant.
-    private var stamps: [[Passport.Visit]] {
-        guard let log = journal.heard.value, log.visits.prefix(passport.recent.count).map(\.id) == passport.recent.map(\.id) else { return Folio.pages(passport.recent) }
-        return Folio.pages(log.visits)
+    /// Les tampons, un mois par page. La page du prochain vient du Passeport ; dès que le journal dit la même chose, il donne aussi les mois d'avant.
+    /// `complete` : tout est lu, le nombre de pages d'un mois ne grandira plus.
+    private var stamps: Stamps {
+        guard let log = journal.heard.value, log.visits.prefix(passport.recent.count).map(\.id) == passport.recent.map(\.id) else { return (Livret.parMois(passport.recent), false) }
+        return (Livret.parMois(log.visits), log.next == nil)
     }
+    private typealias Stamps = (pages: [[Passport.Visit]], complete: Bool)
 
     var body: some View {
-        let stamps = stamps, livret = Livret(passport, tampons: stamps.count)
+        let stamps = stamps, livret = Livret(passport, tampons: stamps.pages.count)
         Group { if size.isAccessibilitySize { unfolded(livret, stamps) } else { book(livret, stamps) } }
             .task(id: Key(round: model.round, life: model.life)) { if !passport.recent.isEmpty { journal.sync(router, round: model.round, life: model.life) } }
             .task(id: active) { await firstTime(livret) }
-            .onChange(of: page) { ahead($0, of: stamps.count) }
+            .onChange(of: page) { ahead($0, of: stamps.pages.count) }
             .onChange(of: livret) { page = $0.keep(page) }
             #if DEBUG
             .onChange(of: router.anchor) { a in if active, let a, let there = pilot(a, livret) { page = there; router.anchor = nil } }
             #endif
     }
 
-    private func book(_ livret: Livret, _ stamps: [[Passport.Visit]]) -> some View {
+    private func book(_ livret: Livret, _ stamps: Stamps) -> some View {
         VStack(spacing: 0) {
             Intercalaires(livret: livret, city: passport.active, page: $page)
-            BookView(pages: livret.feuilles, selection: $page, ratio: wide / high, name: { title($0) }) {
+            BookView(pages: livret.feuilles, selection: $page, ratio: wide / high, name: { title($0, stamps) }) {
                 LivretCover(stickers: Array(model.stickers.prefix(3)), side: min(108, (room + 24) / 3))
-            } page: { leaf($0, stamps, room: room) }
+            } page: { leaf($0, stamps, livret, room: room) }
             .environment(\.leafTotal, journal.heard.value?.next == nil)
         }
     }
     /// Toutes les pages au même format.
     private var high: CGFloat { Self.high(wide, tall) }
     /// 470 de haut : le livret, son journal et sa planche tiennent au-dessus de la barre. Plus haut sur un grand écran ou en grand texte.
-    static func high(_ wide: CGFloat, _ tall: CGFloat) -> CGFloat { max(min(tall, 640), wide / 0.8) }
+    /// Petit écran (375 × 667) : 40 de moins, pour que le pied de la page et 12 points nets sous lui restent au-dessus du tampon de la barre.
+    static func high(_ wide: CGFloat, _ tall: CGFloat) -> CGFloat { ShellView.short ? max(400, min(tall, 640) - 40) : max(min(tall, 640), wide / 0.8) }
     /// Ce que le plat et les marges d'une page laissent à son contenu.
     private var room: CGFloat { max(200, wide - 69) }
 
     /// Le dépliant : les pages l'une sous l'autre, droites, sur toute la largeur. Des tampons, les derniers seulement ; le journal a les autres.
-    private func unfolded(_ livret: Livret, _ stamps: [[Passport.Visit]]) -> some View {
+    private func unfolded(_ livret: Livret, _ stamps: Stamps) -> some View {
         VStack(spacing: T.s4) {
             ForEach(livret.feuilles.filter { $0.onglet != .tampons || $0 == .tampons(0) }) { f in
-                leaf(f, stamps, room: max(200, wide - 40)).id(Self.anchor(f))
+                leaf(f, stamps, livret, room: max(200, wide - 40)).id(Self.anchor(f))
             }
         }
     }
@@ -80,23 +83,41 @@ struct LivretView: View {
         }
     }
 
-    @ViewBuilder private func leaf(_ f: Feuille, _ stamps: [[Passport.Visit]], room: CGFloat) -> some View {
+    @ViewBuilder private func leaf(_ f: Feuille, _ stamps: Stamps, _ livret: Livret, room: CGFloat) -> some View {
         switch f {
-        case .ville: VillePage(passport: passport, open: open)
-        case .quartiers(let slug, let i): QuartiersPage(city: passport.active?.name ?? "", slots: passport.districts(of: slug), at: i, room: room, open: open)
-        case .tampons(let i): TamponsPage(visits: stamps.indices.contains(i) ? stamps[i] : [], first: i == 0, room: room, high: high - 12)
+        case .ville: VillePage(passport: passport, turn: { turn(to: $0, in: livret) }, open: open)
+        case .quartiers(let slug, let i): QuartiersPage(city: passport.active?.name ?? "", slots: passport.districts(of: slug), at: i, room: room, high: high - 12, open: open)
+        case .tampons(let i): TamponsPage(visits: stamps.pages.indices.contains(i) ? stamps.pages[i] : [], first: i == 0, room: room, high: high - 12, foot: repere(stamps, i))
         case .semaine: SemainePage(streak: passport.streak, quest: passport.quest)
-        case .villes(let i): VillesPage(cities: Livret.slice(passport.cities, i, Livret.villesParPage), count: passport.cities.count, room: room)
+        case .villes(let i): VillesPage(cities: Livret.slice(passport.cities, i, Livret.villesParPage), count: passport.cities.count, room: room, high: high - 12, foot: villes(i))
         }
     }
-    private func title(_ f: Feuille) -> String {
+    /// « Décembre · 1/3 » : le mois de la page, et sa place parmi les pages de ce mois.
+    private func repere(_ stamps: Stamps, _ i: Int) -> String {
+        Livret.repere(stamps.pages, i, year: Cafe.calendar.component(.year, from: Clock.now()), complete: stamps.complete).label(empty: "Mes tampons")
+    }
+    private func villes(_ i: Int) -> String {
+        let pages = Livret.pages(passport.cities.count, Livret.villesParPage)
+        return pages > 1 ? "Mes villes · \(i + 1)/\(pages)" : "Mes villes"
+    }
+    /// Ce que VoiceOver dit de la page, après son numéro.
+    private func title(_ f: Feuille, _ stamps: Stamps) -> String {
         switch f {
-        case .ville: passport.active?.name ?? "Ton passeport est vierge"
-        case .quartiers: "Quartiers de \(passport.active?.name ?? "")"
-        case .tampons: "Mes tampons"
-        case .semaine: "Cette semaine"
-        case .villes: "Mes villes"
+        case .ville: return passport.active?.name ?? "Ton passeport est vierge"
+        case .quartiers: return "Quartiers de \(passport.active?.name ?? "")"
+        case .tampons(let i):
+            guard stamps.pages.indices.contains(i), !stamps.pages[i].isEmpty else { return "Mes tampons" }
+            return "Mes tampons, " + repere(stamps, i).replacingOccurrences(of: " · ", with: ", page ").replacingOccurrences(of: "/", with: " sur ")
+        case .semaine: return "Cette semaine"
+        case .villes: return "Mes villes"
         }
+    }
+    /// Une ligne de la page de la ville mène à une autre page : le livret tourne jusqu'à elle. Déplié, en très grand texte, l'écran défile jusqu'à elle.
+    private func turn(to f: Feuille, in livret: Livret) {
+        guard let there = livret.feuilles.contains(f) ? f : livret.first(of: f.onglet) else { return }
+        guard size.isAccessibilitySize else { page = there; return }
+        router.anchor = Self.anchor(there)
+        DispatchQueue.main.async { router.anchor = nil } // la même ligne, touchée deux fois, défile deux fois
     }
 
     /// La première fois après la connexion : le passeport arrive fermé, puis sa couverture se tourne. Un doigt plus rapide l'emporte.
@@ -269,7 +290,7 @@ struct LivretShape: View {
             EmptyLine(width: 130, height: 18, tone: .cobalt)
             EmptyLine(width: 400, height: 40, tone: .cobalt)
         }
-        .padding(.leading, T.s5).padding(.trailing, T.s4).frame(maxWidth: .infinity, alignment: .leading).frame(height: 232)
+        .padding(.leading, T.s5).padding(.trailing, T.s4).frame(maxWidth: .infinity, alignment: .leading).frame(height: VillePage.head)
         .background { ZStack { T.cobalt; Trame(.grain, tone: .cobalt) } }
     }
     private var foot: some View {
