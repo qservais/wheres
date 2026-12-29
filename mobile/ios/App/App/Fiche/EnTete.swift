@@ -207,7 +207,7 @@ private struct TapedPrint: View {
     let open: () -> Void
     var body: some View {
         Button(action: open) {
-            PrintedPhoto(urls: photo.small, key: key, ratio: nil).taped(5).frame(width: 86, height: 108)
+            PrintedPhoto(urls: photo.small, key: key, focus: photo.focal ?? .center, ratio: nil).taped(5).frame(width: 86, height: 108)
                 .overlay(alignment: .bottomTrailing) { MielTag(text: "+\(more)", font: .fiche(17), tilt: -2).fixedSize().offset(x: 10, y: 12) }
                 .contentShape(Rectangle())
         }

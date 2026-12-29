@@ -8,6 +8,11 @@ import UIKit
 
 // Le format du cadre et la coupe se calculent dans Design/PhotoShapes.swift, sans interface.
 
+extension Cafe.Photo {
+    /// Le point focal du guide, pour un cadre qui coupe. nil : le guide n'en a pas posé ; l'appelant garde alors son repli (le centre, ou `HeroHeight.focus`).
+    var point: UnitPoint? { focal.map { UnitPoint(x: $0.x, y: $0.y) } }
+}
+
 /// Une image déjà décodée, coupée autour de son point. À découper par celui qui la pose : elle déborde.
 private struct FocalImage: View {
     let image: UIImage
@@ -206,9 +211,10 @@ struct PrintedPhoto: View {
         _dry = State(initialValue: known != nil)
     }
     /// La photo d'un café de la liste. `width` : 320, 480, 640 ou 1080, les largeurs que le site fabrique.
-    init(_ photo: Cafe.Photo?, key: String, width: Int = 640, focus: UnitPoint = .center, ratio: CGFloat? = PhotoFrame.own, framing: PhotoFrame = .edge) {
+    /// `focus` nil : le point focal que le guide a posé sur cette photo, le même dans tous les cadres ; sans lui, le centre.
+    init(_ photo: Cafe.Photo?, key: String, width: Int = 640, focus: UnitPoint? = nil, ratio: CGFloat? = PhotoFrame.own, framing: PhotoFrame = .edge) {
         let sizes = photo?.sizes(width)
-        self.init(urls: [sizes?.url].compactMap { $0 } + (sizes?.others ?? []), key: key, focus: focus, ratio: ratio, framing: framing)
+        self.init(urls: [sizes?.url].compactMap { $0 } + (sizes?.others ?? []), key: key, focus: focus ?? photo?.point ?? .center, ratio: ratio, framing: framing)
     }
 
     /// Un tirage : bord de papier, ombre à plat, un bout de scotch. Un seul par vue. L'aspect donné est celui de la photo, le bord s'ajoute autour.
@@ -629,7 +635,7 @@ struct AmePhotoDemo: View {
                     }
                     if let cafe = cafes.first(where: { $0.slug == "grain-liege" }) ?? cafes.first {
                         part("Le même sujet, au centre puis à 85 %") {
-                            PrintedPhoto(cafe.photo, key: cafe.slug, ratio: PhotoFrame.landscape)
+                            PrintedPhoto(cafe.photo, key: cafe.slug, focus: .center, ratio: PhotoFrame.landscape)
                             PrintedPhoto(cafe.photo, key: cafe.slug, focus: UnitPoint(x: 0.5, y: 0.85), ratio: PhotoFrame.landscape)
                         }
                         part("4:5, 1:1, 1,34") {

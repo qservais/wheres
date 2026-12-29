@@ -102,15 +102,34 @@ enum FeedShape {
         return Array(shown.prefix(n - n % 2))
     }
 
-    /// La une de l'Accueil : dans la sélection, la première adresse à découvrir où l'on peut entrer maintenant passe devant. Les autres gardent leur ordre.
-    /// Elle a une photo et n'est pas déjà au journal du membre. Tout est fermé, ou la première est ouverte : rien ne bouge.
-    /// `open` : ce que dit l'horaire à l'instant du rangement ; l'appelant garde ensuite l'ordre, une heure qui passe ne change pas la une sous les yeux.
-    static func front(_ picks: [Cafe], open: (Cafe) -> Bool) -> [Cafe] {
-        guard let n = picks.firstIndex(where: { $0.photo != nil && $0.unvisited != false && open($0) }), n > 0 else { return picks }
+    /// La une de l'Accueil : dans la sélection, la première adresse à découvrir où l'on peut entrer maintenant, et encore en arrivant, passe devant.
+    /// Les autres gardent leur ordre. Elle a une photo et n'est pas déjà au journal du membre.
+    /// Un café qui ferme avant qu'on y soit (`reachable`) ne prend pas la une tant qu'un autre candidat reste ouvert assez longtemps : il reste dans
+    /// la sélection, à son rang. Si aucun ne tient, le premier encore ouvert passe quand même devant, son état dit « Ferme dans 6 min ». Tout est fermé,
+    /// ou la première tient : rien ne bouge.
+    /// `left` : les minutes avant la fermeture (`Cafe.closesIn`), nil s'il n'est pas ouvert ; `meters` : la distance, nil si on ne la connaît pas.
+    /// Lus à l'instant du rangement ; l'appelant garde ensuite l'ordre, une heure qui passe ne change pas la une sous les yeux.
+    static func front(_ picks: [Cafe], left: (Cafe) -> Int?, meters: (Cafe) -> Double? = { _ in nil }) -> [Cafe] {
+        let open = picks.indices.filter { picks[$0].photo != nil && picks[$0].unvisited != false && left(picks[$0]) != nil }
+        let lasting = open.first { n in left(picks[n]).map { reachable(left: $0, meters: meters(picks[n])) } ?? false }
+        guard let n = lasting ?? open.first, n > 0 else { return picks }
         var out = picks
         out.insert(out.remove(at: n), at: 0)
         return out
     }
+    /// À pied : 80 m par minute. On ne compte jamais plus de 45 min de marche : au-delà, on y va autrement.
+    static let pace = 80.0, longestWalk = 45
+    /// Le temps d'entrer, de commander et de boire son café avant la fermeture.
+    static let stay = 20
+    /// Sans distance connue (position refusée, ou hors des villes du guide) : il doit rester ouvert autant.
+    static let unknownTrip = 45
+    /// Les minutes qu'un café doit encore rester ouvert pour qu'on le conseille en premier.
+    static func needed(meters: Double?) -> Int {
+        guard let meters, meters.isFinite, meters >= 0 else { return unknownTrip }
+        return min(longestWalk, Int((meters / pace).rounded(.up))) + stay
+    }
+    /// Ouvert pour `left` minutes encore : a-t-on le temps d'y aller et d'y boire un café ?
+    static func reachable(left: Int, meters: Double?) -> Bool { left >= needed(meters: meters) }
 
     /// Une seule mention par café à la une, sous le titre de la rubrique : sa distinction (« Nouveau ! ») s'il en a une, sinon « pas encore visité ».
     /// « À découvrir » dit déjà qu'il reste à voir ; qu'il vient d'entrer au guide apprend quelque chose de plus. `marked` : sa photo porte une étiquette.

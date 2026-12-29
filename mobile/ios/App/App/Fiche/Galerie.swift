@@ -11,6 +11,8 @@ struct FichePhoto {
     var thumb: URL?
     /// « @grain.liege (Instagram) » ; nil : personne à citer.
     var by: String?
+    /// Le point focal du guide (`Cafe.Photo.focal`). nil : pas posé.
+    var focal: UnitPoint?
 
     /// Pour un tirage ou la pellicule : la petite d'abord.
     var small: [URL] { [thumb].compactMap { $0 } + [url] + others }
@@ -30,7 +32,8 @@ struct Galerie: View {
     let route: CafeRoute
     /// Fermé pour de bon : la photo passe en deux encres.
     let duo: Bool
-    /// Où tombe la première photo dans la fenêtre, de haut en bas (HeroHeight.focus). Les suivantes restent centrées.
+    /// Où tombe la première photo dans la fenêtre, de haut en bas (HeroHeight.focus, qui rend le point focal quand il y en a un). De gauche à droite,
+    /// et pour les suivantes : leur point focal, sinon le centre.
     var lead: CGFloat = 0.5
     @Binding var page: Int
     let space: Namespace.ID
@@ -55,8 +58,8 @@ struct Galerie: View {
     }
     @ViewBuilder private func face(_ i: Int, _ photo: FichePhoto) -> some View {
         if duo { DuoPhoto(photo: photo, key: key) } else if i == 0 {
-            PrintedPhoto(urls: [photo.url] + photo.others, key: key, focus: UnitPoint(x: 0.5, y: lead), ratio: nil).landing(for: route, ready: page == 0)
-        } else { PrintedPhoto(urls: [photo.url] + photo.others, key: key, ratio: nil) }
+            PrintedPhoto(urls: [photo.url] + photo.others, key: key, focus: UnitPoint(x: photo.focal?.x ?? 0.5, y: lead), ratio: nil).landing(for: route, ready: page == 0)
+        } else { PrintedPhoto(urls: [photo.url] + photo.others, key: key, focus: photo.focal ?? .center, ratio: nil) }
     }
 
     /// La photo passe sous le bouton retour, son élément VoiceOver non : il le recouvrait, et le doigt posé dessus lisait « Photos ».
@@ -81,7 +84,7 @@ private struct DuoPhoto: View {
     @State private var missing = false
     init(photo: FichePhoto, key: String) { self.photo = photo; self.key = key; _image = State(initialValue: Duotone.cache.object(forKey: photo.url as NSURL)) }
     var body: some View {
-        Group { if missing { PhotoFallback(key: key) } else { PrintedPhoto(image: image, ratio: nil) } }
+        Group { if missing { PhotoFallback(key: key) } else { PrintedPhoto(image: image, focus: photo.focal ?? .center, ratio: nil) } }
             .task(id: photo.url) {
                 guard image == nil else { return }
                 for url in [photo.url] + photo.others {
@@ -227,7 +230,7 @@ private struct FilmStrip: View {
     private func frame(_ i: Int, _ photo: FichePhoto) -> some View {
         let on = i == page
         return Button { withAnimation(still ? nil : Motion.page) { page = i } } label: {
-            PrintedPhoto(urls: photo.small, key: key, ratio: nil).frame(width: Self.width(photo), height: Self.height).clipped()
+            PrintedPhoto(urls: photo.small, key: key, focus: photo.focal ?? .center, ratio: nil).frame(width: Self.width(photo), height: Self.height).clipped()
                 .overlay { if on { Rectangle().strokeBorder(T.miel, lineWidth: 4) } }
                 .offset(y: on ? -Self.lift : 0).animation(still ? nil : Motion.change, value: on).contentShape(Rectangle())
         }

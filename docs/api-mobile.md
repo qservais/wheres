@@ -23,7 +23,7 @@ Tout statut autre que 200, ou une réponse qui n'est pas du JSON (le site sert u
 |---|---|
 | `tags` | Les codes seuls (`terrasse`), sans libellé. |
 | `badges` | Les distinctions du guide, par priorité : `new`, `institution`, `popular`. Une carte ne montre que la première. Liste vide le plus souvent. Dans le détail : `distinctions`, avec leur libellé. |
-| `photo` | La première photo, ou `null` : `url`, `thumb` (320 px de large), `author`, `platform`. Ni `alt`, ni dimensions : l'app retient le format d'une photo quand elle l'a décodée. |
+| `photo` | La première photo, ou `null` : `url`, `thumb` (320 px de large), `author`, `platform`, `focal`. Ni `alt`, ni dimensions : l'app retient le format d'une photo quand elle l'a décodée. `focal` : comme dans le détail. |
 | `exceptions` | `unconfirmed` vrai : jour férié sans annonce du café, à dire « à confirmer ». |
 | `distance_m` | Seulement avec `near`. |
 
@@ -54,7 +54,7 @@ Tout statut autre que 200, ou une réponse qui n'est pas du JSON (le site sert u
     "specialties": ["café de spécialité", "cookies"],
     "description": "Un comptoir étroit, un filtre du jour et des cookies maison.",
     "priceNote": "Espresso à 2,80 €",
-    "photos": [{ "url": "/media/cafes/01EXEMPLE/1.webp?v=tpcao0", "thumb": "/media/cafes/01EXEMPLE/1.w320.webp?v=tpcao0", "large": "/media/cafes/01EXEMPLE/1.w1080.webp?v=tpcao0", "author": "Kawa Liège", "platform": "instagram", "alt": "Le comptoir de Kawa" }],
+    "photos": [{ "url": "/media/cafes/01EXEMPLE/1.webp?v=tpcao0", "thumb": "/media/cafes/01EXEMPLE/1.w320.webp?v=tpcao0", "large": "/media/cafes/01EXEMPLE/1.w1080.webp?v=tpcao0", "author": "Kawa Liège", "platform": "instagram", "alt": "Le comptoir de Kawa", "focal": { "x": 0.5, "y": 0.2 } }],
     "sticker": null,
     "distinctions": [{ "kind": "new", "label": "Nouveau !" }],
     "addresses": [],
@@ -89,7 +89,7 @@ Tout statut autre que 200, ou une réponse qui n'est pas du JSON (le site sert u
 | `tags` | Attributs, avec le libellé de la pastille de la fiche (« Chiens admis »). |
 | `specialties` | Ce qui se boit ou se mange, comme « On y trouve ». |
 | `description` | Le mot de la rédaction, ou `null`. |
-| `photos` | Chemins relatifs à l'origine du site. `thumb` fait 320 px de large, `large` 1080 px. `alt` : la description pour VoiceOver. Liste vide sans photo. |
+| `photos` | Chemins relatifs à l'origine du site. `thumb` fait 320 px de large, `large` 1080 px. `alt` : la description pour VoiceOver. `focal` : le point important de la photo, `{ "x", "y" }` de 0 à 1 depuis son coin haut gauche, posé à la main par le guide (`photo cadrer`), ou `null` s'il n'y en a pas (le cas de presque toutes). Un cadre qui coupe la photo garde ce point dedans, comme `object-position: x% y%` sur le site ; sans lui, l'app choisit seule. Liste vide sans photo. |
 | `sticker` | Sticker d'un café partenaire, en PNG, sinon `null`. |
 | `distinctions` | Distinctions du guide, dans l'ordre de la fiche : `new`, `institution`, `popular`. Souvent vide. |
 | `addresses` | Toutes les adresses de la même maison, celle-ci comprise (`current`), ou vide si elle est seule. `label` et `detail` : les deux lignes de la carte d'adresse. Chaque adresse reste un café distinct, avec ses propres visites. |
@@ -425,7 +425,7 @@ Une page : `slug`, `url`, `label`, `title`, `intro`, `faq`, `sticker` (PNG du qu
 
 ## Carte
 
-`/api/cafes.json` suffit pour les points, les filtres, l'état d'ouverture, la photo et la distance (calculée sur l'appareil). Il n'y manque que ce qui dépend du membre : « déjà visité » vient de `cafes` dans `GET /api/me/journal/`. Le point important d'une photo recadrée (`focal`) n'est pas exposé : l'app centre l'image.
+`/api/cafes.json` suffit pour les points, les filtres, l'état d'ouverture, la photo et la distance (calculée sur l'appareil). Il n'y manque que ce qui dépend du membre : « déjà visité » vient de `cafes` dans `GET /api/me/journal/`. Le point important d'une photo recadrée (`focal`) y est aussi, pour la première photo ; `null` : l'app choisit seule, sans rien deviner du sujet.
 
 ## Écritures existantes
 

@@ -38,6 +38,26 @@ import Foundation
         // Après minuit : le créneau de la veille court encore.
         let bar = cafe(hours: #"[{"weekday":0,"opens":"18:00","closes":"02:00"}]"#)
         eq(bar.status(at: at("2026-12-22T00:10:00Z")), "Ouvert", "jusqu’à 2\u{202F}h", "bar après minuit")
+        // Le temps qu'il reste avant la fermeture : la même lecture que l'état. Rien quand il n'est pas ouvert, ou qu'on ne sait pas.
+        precondition(c.closesIn(at: at("2026-12-21T16:45:00Z")) == 15 && c.closesIn(at: at("2026-12-21T09:00:00Z")) == 480 && copie.closesIn(at: at("2026-12-21T16:54:00Z")) == 6)
+        precondition(c.closesIn(at: at("2026-12-21T06:00:00Z")) == nil && c.closesIn(at: at("2026-12-21T17:00:00Z")) == nil && cafe(hours: "[]").closesIn(at: at("2026-12-21T09:00:00Z")) == nil)
+        precondition(bar.closesIn(at: at("2026-12-22T00:10:00Z")) == 50 && bar.closesIn(at: at("2026-12-21T17:30:00Z")) == 450, "après minuit, et la veille au soir")
+        precondition(cafe(status: "temp_closed").closesIn(at: at("2026-12-21T09:00:00Z")) == nil && cafe(status: "closed").closesIn(at: at("2026-12-21T09:00:00Z")) == nil)
+        precondition(cafe(exceptions: #"[{"date":"2026-12-21","closed":true,"opens":null,"closes":null,"unconfirmed":true}]"#).closesIn(at: at("2026-12-21T09:00:00Z")) == nil, "férié non confirmé")
+        precondition(cafe(hours: #"[{"weekday":0,"opens":"08:00","closes":"12:00"},{"weekday":0,"opens":"12:00","closes":"18:00"}]"#).closesIn(at: at("2026-12-21T10:50:00Z")) == 370, "deux créneaux qui se touchent")
+        for minute in stride(from: 0, to: 3 * 1440, by: 7) { // ouvert, et un temps avant la fermeture : toujours ensemble
+            let t = at("2026-12-20T00:00:00Z").addingTimeInterval(Double(minute) * 60)
+            for one in [c, bar, copie] { precondition(one.status(at: t).isOpen == (one.closesIn(at: t) != nil) && (one.closesIn(at: t) ?? 1) > 0) }
+        }
+        // Le point focal d'une photo (`focal`, docs/api-mobile.md) : lu de 0 à 1. Absent, null ou illisible : la photo et le café restent, sans point.
+        func shot(_ focal: String) -> Cafe? {
+            try? JSONDecoder().decode(Cafe.self, from: Data(#"{"id":"p","status":"published","slug":"p","name":"P","address":"Rue P","lat":50.6,"lon":5.5,"citySlug":"liege","countrySlug":"belgique","photo":{"url":"/media/cafes/p/1.webp","thumb":"/media/cafes/p/1.w320.webp"\#(focal)}}"#.utf8))
+        }
+        precondition(shot(#","focal":{"x":0.25,"y":0}"#)?.photo?.focal == Cafe.Focal(x: 0.25, y: 0) && shot(#","focal":{"x":1,"y":1}"#)?.photo?.focal?.y == 1)
+        for odd in ["", #","focal":null"#, #","focal":{"x":0.5}"#, #","focal":"haut""#, #","focal":{"x":1.2,"y":0.5}"#, #","focal":{"x":0.5,"y":-0.1}"#, #","focal":[0.5,0.5]"#] {
+            precondition(shot(odd)?.photo?.thumb == "/media/cafes/p/1.w320.webp" && shot(odd)?.photo?.focal == nil, "point focal « \(odd) » : la photo reste, centrée")
+        }
+        precondition(Cafe.Focal(x: .nan, y: 0.5) == nil && Cafe.Focal(x: 0.5, y: .infinity) == nil)
         eq(bar.status(at: at("2026-12-22T02:00:00Z")), "Fermé", "Rouvre lundi", "bar fermé")
         precondition(cafe(hours: #"[{"weekday":0,"opens":"18:00","closes":"00:00"}]"#).status(at: at("2026-12-21T20:00:00Z")).rest == "jusqu’à minuit")
         precondition(cafe(status: "temp_closed").status(at: Date()).lead == "Temporairement fermé")

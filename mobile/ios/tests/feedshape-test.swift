@@ -91,7 +91,7 @@ import Foundation
         precondition(ids((0..<4).map { fresh($0, new: $0 == 3, photo: $0 != 3) }) == ["c0", "c1", "c2", "c3"])
 
         // La une : la première adresse à découvrir qui est ouverte passe devant, les autres gardent leur ordre ; personne de perdu.
-        func front(_ cafes: [Cafe], open: Set<String>) -> [String] { FeedShape.front(cafes, open: { open.contains($0.id) }).map(\.id) }
+        func front(_ cafes: [Cafe], open: Set<String>) -> [String] { FeedShape.front(cafes, left: { open.contains($0.id) ? 300 : nil }).map(\.id) }
         let eight = (0..<8).map { fresh($0, unvisited: true) }
         precondition(front(eight, open: []) == eight.map(\.id), "tout est fermé : l'ordre de la sélection")
         precondition(front(eight, open: ["c0", "c5"]) == eight.map(\.id), "la première est ouverte : rien ne bouge")
@@ -105,6 +105,28 @@ import Foundation
         for count in 0...9 {
             let cafes = (0..<count).map { fresh($0, unvisited: $0 % 2 == 0) }
             precondition(Set(front(cafes, open: ["c4", "c6"])) == Set(cafes.map(\.id)) && front(cafes, open: ["c4", "c6"]).count == count)
+        }
+        // Un café qui ferme avant qu'on y soit ne prend pas la une si un autre reste ouvert assez longtemps. Il garde son rang dans la sélection.
+        func lead(_ cafes: [Cafe], left: [String: Int], meters: [String: Double] = [:]) -> [String] {
+            FeedShape.front(cafes, left: { left[$0.id] }, meters: { meters[$0.id] }).map(\.id)
+        }
+        precondition(lead(eight, left: ["c0": 6, "c3": 240]) == ["c3", "c0", "c1", "c2", "c4", "c5", "c6", "c7"], "« ferme dans 6 min » cède la une, et reste deuxième")
+        precondition(lead(eight, left: ["c0": 6, "c3": 10, "c5": 240]) == ["c5", "c0", "c1", "c2", "c3", "c4", "c6", "c7"])
+        precondition(lead(eight, left: ["c0": 240, "c3": 6]) == eight.map(\.id), "la première tient : rien ne bouge")
+        precondition(lead(eight, left: ["c0": 6]) == eight.map(\.id) && lead(eight, left: ["c2": 6, "c5": 4]).first == "c2", "personne ne tient : le premier encore ouvert, comme avant")
+        precondition(lead(mixed, left: ["c0": 6, "c2": 240, "c4": 240]) == mixed.map(\.id), "déjà au journal, ou sans photo : ne prend pas la une pour autant")
+        // « Assez longtemps » : le trajet à pied (80 m par minute, 45 min au plus) et vingt minutes sur place ; sans distance, 45 min.
+        precondition(FeedShape.needed(meters: nil) == 45 && FeedShape.needed(meters: 0) == 20 && FeedShape.needed(meters: 800) == 30 && FeedShape.needed(meters: 810) == 31)
+        precondition(FeedShape.needed(meters: 9000) == 65 && FeedShape.needed(meters: .nan) == 45 && FeedShape.needed(meters: -5) == 45)
+        precondition(FeedShape.reachable(left: 30, meters: 800) && !FeedShape.reachable(left: 29, meters: 800) && !FeedShape.reachable(left: 44, meters: nil) && FeedShape.reachable(left: 45, meters: nil))
+        // À deux pas, 25 min suffisent ; à 2 km, non : un voisin ouvert plus longtemps passe devant. Sans position, le seuil fixe.
+        precondition(lead(eight, left: ["c0": 25, "c3": 240], meters: ["c0": 150, "c3": 400]) == eight.map(\.id))
+        precondition(lead(eight, left: ["c0": 25, "c3": 240], meters: ["c0": 2000, "c3": 400]).first == "c3")
+        precondition(lead(eight, left: ["c0": 25, "c3": 240]).first == "c3" && lead(eight, left: ["c0": 45, "c3": 240]).first == "c0")
+        precondition(lead(eight, left: ["c0": 240, "c3": 240], meters: ["c0": 3000, "c3": 100]) == eight.map(\.id), "la distance ne trie pas : elle écarte seulement ce qu'on n'atteint pas")
+        for count in 0...9 { // personne de perdu, personne de doublé, et les autres dans leur ordre
+            let cafes = (0..<count).map { fresh($0, unvisited: $0 % 2 == 0) }, out = lead(cafes, left: ["c0": 3, "c2": 9, "c4": 200, "c6": 200], meters: ["c4": 100])
+            precondition(out.sorted() == cafes.map(\.id).sorted() && Array(out.dropFirst()) == cafes.map(\.id).filter { $0 != out.first })
         }
         // Une seule mention à la une : l'étiquette de la photo d'abord, « pas encore visité » sinon, et rien sans journal lu.
         precondition(!FeedShape.unvisitedNote(fresh(0, new: true, unvisited: true), marked: true), "« Nouveau ! » suffit")

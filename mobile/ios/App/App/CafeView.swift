@@ -292,10 +292,10 @@ struct CafeView: View {
         let all: [FichePhoto] = (d?.cafe.photos ?? []).enumerated().compactMap { i, p in
             guard let url = Site.media(p.large ?? p.url) else { return nil }
             let thumb = Site.media(p.thumb), alt = p.alt.flatMap { $0.isEmpty ? nil : $0 }
-            return FichePhoto(url: url, others: i == 0 ? known : [thumb].compactMap { $0 }, full: Site.media(p.url), alt: alt, thumb: thumb, by: FichePhoto.credit(p.author, p.platform))
+            return FichePhoto(url: url, others: i == 0 ? known : [thumb].compactMap { $0 }, full: Site.media(p.url), alt: alt, thumb: thumb, by: FichePhoto.credit(p.author, p.platform), focal: p.point ?? (i == 0 ? cafe.photo?.point : nil))
         }
         guard all.isEmpty else { return all }
-        return [first?.url].compactMap { $0 }.map { FichePhoto(url: $0, others: first?.others ?? [], full: Site.media(cafe.photo?.url), alt: cafe.photo?.alt) }
+        return [first?.url].compactMap { $0 }.map { FichePhoto(url: $0, others: first?.others ?? [], full: Site.media(cafe.photo?.url), alt: cafe.photo?.alt, focal: cafe.photo?.point) }
     }
 
     @ViewBuilder private func view(_ tab: FicheTab, _ cafe: Cafe, _ d: CafeDetail?, _ photos: [FichePhoto], _ proxy: ScrollViewProxy) -> some View {
@@ -409,10 +409,12 @@ private enum SansPrix {
         return (room, below)
     }
     func shape(photos: [FichePhoto], closed: Bool, bon: Bool) -> HeroHeight {
-        if let kept { return kept }
+        // Le point focal ne change pas la hauteur : il se relit à chaque fois, et la fiche ouverte par un lien le reçoit avec le détail.
+        let focal = photos.first?.focal.map { $0.y }
+        if var kept { kept.focal = focal; return kept }
         let urls = photos.first.map { [$0.url] + $0.others } ?? []
         let seen = RemoteImage.known(urls).map { $0.size.width / max(1, $0.size.height) }
-        let made = HeroHeight(ratio: seen ?? urls.lazy.compactMap { PhotoShapes.ratio(for: $0) }.first, bare: photos.isEmpty, closed: closed, bon: bon)
+        let made = HeroHeight(ratio: seen ?? urls.lazy.compactMap { PhotoShapes.ratio(for: $0) }.first, bare: photos.isEmpty, closed: closed, bon: bon, focal: focal)
         kept = made
         return made
     }

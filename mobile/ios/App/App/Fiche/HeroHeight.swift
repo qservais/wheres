@@ -12,8 +12,8 @@ struct HeroHeight: Equatable {
     var closed = false
     /// Un bon à présenter prend sa part de l'écran. Il arrive souvent après la photo : vrai dès qu'il peut y en avoir un.
     var bon = false
-    /// Le point focal de la première photo, de 0 (son haut) à 1 (son bas) : la donnée du guide (`focal`, src/domain/cafes.ts). nil : le guide n'en a
-    /// pas posé, ou le contrat ne le donne pas (docs/api-mobile.md ne l'expose pas encore) ; on ne le devine jamais.
+    /// Le point focal de la première photo, de 0 (son haut) à 1 (son bas) : la donnée du guide (`focal.y` du contrat, docs/api-mobile.md). nil : le
+    /// guide n'en a pas posé ; on ne le devine jamais, et `focus` garde alors son repli léger.
     var focal: CGFloat?
 
     /// Ce que les commandes du haut réservent sous l'heure (`screenTop`) : la photo passe dessous, elles flottent sur elle.

@@ -2,8 +2,8 @@ import SwiftUI
 
 /// La barre basse, un autocollant découpé : une capsule de papier et le tampon Miel qui en dépasse, d'un seul contour, sans bande ni trait derrière.
 /// Quatre onglets, leurs quatre mots en Cobalt sur le papier, et au milieu une action. Une petite pastille Cobalt entoure le seul picto de l'onglet
-/// ouvert. Quand on descend, les mots sortent par le bas, la capsule se referme et la pastille roule jusqu'au centre en grandissant : c'est le grain,
-/// l'emblème de la maison. Sur un écran de décision, ses actions montent à la place des onglets, dans la même capsule.
+/// ouvert. Quand on descend, les mots sortent par le bas, la capsule se referme vers son bout droit et la pastille y roule en grandissant : c'est le grain,
+/// l'emblème de la maison, rangé là où finissent les lignes, hors du milieu de la colonne qu'on lit (DockMetrics.shut). Sur un écran de décision, ses actions montent à la place des onglets, dans la même capsule.
 ///
 /// Quatre nombres mènent le dessin : `p` (0 la barre, 1 le grain), `s` (la place de la pastille), `a` (les actions), `press` (le tampon sous le doigt).
 /// Interrompu, chacun repart d'où il est, à la vitesse où il est. Les cotes et les fenêtres sont dans Shared/CafeGuide.swift (DockMetrics, Fold).
@@ -191,9 +191,9 @@ private struct DockDrawing: View, Animatable {
         let frame = DockFrame(m: look.m, fold: fold, slot: s, press: press, a: a, tall: tall)
         return ZStack {
             cut(frame)
-            frame.shape.fill(T.crema).frame(width: frame.bar.width, height: frame.bar.height).offset(y: frame.mid).accessibilityHidden(true)
+            frame.shape.fill(T.crema).frame(width: frame.bar.width, height: frame.bar.height).offset(x: frame.x, y: frame.mid).accessibilityHidden(true)
             tabs(frame).allowsHitTesting(false).accessibilityHidden(true)
-            frame.shape.strokeBorder(T.cobalt, lineWidth: T.stroke).frame(width: frame.bar.width, height: frame.bar.height).offset(y: frame.mid).allowsHitTesting(false).accessibilityHidden(true)
+            frame.shape.strokeBorder(T.cobalt, lineWidth: T.stroke).frame(width: frame.bar.width, height: frame.bar.height).offset(x: frame.x, y: frame.mid).allowsHitTesting(false).accessibilityHidden(true)
             pill(frame).allowsHitTesting(false).accessibilityHidden(true).zIndex(fold.open ? 0 : 2) // elle passe au-dessus du tampon avant qu'ils ne se touchent
             disc(frame).accessibilityHidden(true).zIndex(1)
             row(frame).zIndex(3)
@@ -213,8 +213,8 @@ private struct DockDrawing: View, Animatable {
     private func silhouette(_ f: DockFrame) -> some View {
         let radius = f.bump
         return ZStack {
-            RoundedRectangle(cornerRadius: f.radius + T.cut, style: .circular).frame(width: f.bar.width + T.cut * 2, height: f.bar.height + T.cut * 2).offset(y: f.mid)
-            if f.disc { Circle().frame(width: radius * 2, height: radius * 2).offset(y: f.bumpY) }
+            RoundedRectangle(cornerRadius: f.radius + T.cut, style: .circular).frame(width: f.bar.width + T.cut * 2, height: f.bar.height + T.cut * 2).offset(x: f.x, y: f.mid)
+            if f.disc { Circle().frame(width: radius * 2, height: radius * 2).offset(x: f.x, y: f.bumpY) }
         }
     }
 
@@ -228,7 +228,7 @@ private struct DockDrawing: View, Animatable {
             }
         }
         .foregroundStyle(T.cobalt)
-        .offset(y: DockFrame.under * f.off)
+        .offset(x: -f.x, y: DockFrame.under * f.off) // les onglets ne suivent pas la capsule : son bord gauche passe dessus et les coupe
         .modifier(DockWindow(frame: f))
     }
 
@@ -256,7 +256,7 @@ private struct DockDrawing: View, Animatable {
             .mask { Capsule().frame(width: pose.pill.width, height: pose.pill.height).offset(x: pose.pillX, y: pose.pillY) }
         }
         .frame(width: m.width, height: DockMetrics.height)
-        .offset(y: DockFrame.under * f.off)
+        .offset(x: -f.x, y: DockFrame.under * f.off) // ses abscisses partent du milieu de la barre, pas de celui de la capsule
         .modifier(DockWindow(frame: f))
     }
 
@@ -276,12 +276,12 @@ private struct DockDrawing: View, Animatable {
             .foregroundStyle(T.cobalt).scaleEffect(f.pose.stamp)
         }
         .opacity(look.pale ? 0.8 : 1)
-        .offset(y: f.pose.stampY + DockFrame.away * f.off)
+        .offset(x: f.x, y: f.pose.stampY + DockFrame.away * f.off) // il suit le milieu de la capsule jusqu'au grain
         .frame(width: look.m.width, height: DockMetrics.height)
         .mask { // au-dessus de la capsule et dedans : il descend derrière son bord, jamais dessous
             ZStack {
                 Rectangle().frame(height: 200).offset(y: f.mid - 100)
-                f.shape.frame(width: f.bar.width, height: f.bar.height).offset(y: f.mid)
+                f.shape.frame(width: f.bar.width, height: f.bar.height).offset(x: f.x, y: f.mid)
             }
         }
         .opacity(f.disc ? 1 : 0)
@@ -316,6 +316,8 @@ private struct DockFrame: Equatable {
     let bar: CGSize
     /// Le milieu de la capsule : il descend avec le grain, il monte avec des actions empilées. Son pied, lui, ne bouge pas.
     let mid: CGFloat
+    /// Ce dont il est à droite du milieu de la barre : la capsule se referme vers son bout droit, où se range le grain.
+    var x: CGFloat { pose.shift }
 
     init(m: DockMetrics, fold: Fold, slot: Double, press: Double, a: Double, tall: CGFloat) {
         self.m = m; self.fold = fold; self.slot = slot; self.a = a
@@ -339,7 +341,7 @@ private struct DockFrame: Equatable {
 private struct DockWindow: ViewModifier {
     let frame: DockFrame
     func body(content: Content) -> some View {
-        content.frame(width: frame.bar.width, height: frame.bar.height).clipShape(frame.shape).offset(y: frame.mid)
+        content.frame(width: frame.bar.width, height: frame.bar.height).clipShape(frame.shape).offset(x: frame.x, y: frame.mid)
     }
 }
 
@@ -436,6 +438,10 @@ private struct DockHands: View {
         ZStack {
             tabs.allowsHitTesting(!closed && !acting).accessibilityHidden(closed || acting)
             stamp.allowsHitTesting(!acting).accessibilityHidden(closed || acting).accessibilitySortPriority(-1) // dernier lu, donc au-dessus pour le doigt de VoiceOver
+            // La place du grain, sur l'onglet du bout droit : elle arrête le doigt tant que la barre n'est pas rouverte (le trajet vrai, comme pour le tampon).
+            Color.clear.frame(width: DockMetrics.grain, height: DockMetrics.grain).contentShape(Circle()).onTapGesture {}
+                .modifier(GrainGate(p: closed ? 1 : 0)).animation(pace, value: closed)
+                .offset(x: m.shut, y: (DockMetrics.height - DockMetrics.grain) / 2).accessibilityHidden(true)
             grain.allowsHitTesting(closed).accessibilityHidden(!closed)
         }
         .frame(width: m.width, height: DockMetrics.height)
@@ -480,8 +486,8 @@ private struct DockHands: View {
             .buttonStyle(PressProbe(on: $press))
             // Le trajet vrai, pas son but : le second coup d'un doigt trop vif sur le grain ne tamponne pas.
             .modifier(StampGate(p: closed ? 1 : 0)).animation(pace, value: closed)
-            .accessibilityLabel(cafe.map { "Tamponner \($0)" } ?? "Tamponner").accessibilityHint(cafe == nil ? "Choisis d’abord le café" : "")
-            .accessibilityValue(router.waiting == nil ? "" : "Un instant")
+            .accessibilityLabel(cafe.map { "Tamponner \($0)" } ?? "Tamponner").accessibilityHint(dock.online ? (cafe == nil ? "Choisis d’abord le café" : "") : StampTrouble.cut)
+            .accessibilityValue(router.waiting != nil ? "Un instant" : dock.online ? "" : Trouble.offline.title) // sans réseau : les mots de la fiche, avant même de toucher
             .accessibilityShowsLargeContentViewer { Label { Text("Tamponner") } icon: { Image("NavStamp") } }
             .offset(y: -DockMetrics.rise)
     }
@@ -490,7 +496,7 @@ private struct DockHands: View {
         Button { Haptic.choice(); dock.open() } label: { Color.clear.frame(width: DockMetrics.grain, height: DockMetrics.grain).contentShape(Circle()) }
             .buttonStyle(TouchProbe(what: .grain, held: $held))
             .accessibilityLabel("\(tab.title). Afficher la navigation")
-            .offset(y: (DockMetrics.height - DockMetrics.grain) / 2)
+            .offset(x: m.shut, y: (DockMetrics.height - DockMetrics.grain) / 2)
     }
 }
 
@@ -502,6 +508,13 @@ private struct StampGate: ViewModifier, Animatable {
         content.allowsHitTesting(Fold(p: p).open)
             .background { Color.clear.contentShape(Circle()).onTapGesture {}.allowsHitTesting(p < 1).accessibilityHidden(true) }
     }
+}
+/// Le grain vient d'être touché : sa place ne laisse passer le doigt vers l'onglet du dessous qu'une fois la barre presque rouverte. Sinon le second
+/// coup d'un doigt trop vif ouvrirait la Boutique.
+private struct GrainGate: ViewModifier, Animatable {
+    var p: Double
+    var animatableData: Double { get { p } set { p = newValue } }
+    func body(content: Content) -> some View { content.allowsHitTesting(!Fold(p: p).open) }
 }
 /// Dit au dessin que le tampon est sous le doigt : c'est lui qui s'enfonce sur sa semelle.
 private struct PressProbe: ButtonStyle {

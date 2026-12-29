@@ -99,16 +99,30 @@ extension Cafe {
             return kept
         }
     }
+    /// La minute où il ferme, comptée depuis minuit aujourd'hui (au-delà de 1440 : demain). nil : pas ouvert à cet instant, ou on ne sait pas.
+    private func closing(at now: Date, min: Int, today: [(Int, Int)]?) -> Int? {
+        let shifted = { (n: Int) -> [(Int, Int)] in
+            (self.slots(on: Cafe.calendar.date(byAdding: .day, value: n, to: now)!) ?? []).map { ($0.0 + n * 1440, $0.1 + n * 1440) }
+        }
+        let near: [(Int, Int)] = shifted(-1) + (today ?? []) + shifted(1)
+        guard var end = near.first(where: { $0.0 <= min && min < $0.1 })?.1 else { return nil }
+        for (a, b) in near where a <= end && b > end { end = b } // deux créneaux qui se touchent
+        return end
+    }
+    /// Les minutes qu'il reste avant la fermeture, d'après la même lecture que `status(at:)`. nil : il n'est pas ouvert (fermé, en pause, horaires
+    /// inconnus) ; on ne dit alors rien du temps qu'il reste.
+    func closesIn(at now: Date) -> Int? {
+        guard status != "temp_closed", status != "closed" else { return nil }
+        let c = Cafe.calendar.dateComponents([.hour, .minute], from: now), min = c.hour! * 60 + c.minute!
+        return closing(at: now, min: min, today: slots(on: now)).map { $0 - min }
+    }
     private func liveStatus(at now: Date) -> OpenStatus {
         if status == "temp_closed" { return .tempClosed }
         if status == "closed" { return .closedForGood }
         let cal = Cafe.calendar, c = cal.dateComponents([.hour, .minute], from: now), min = c.hour! * 60 + c.minute!
         let day = { (n: Int) in cal.date(byAdding: .day, value: n, to: now)! }
         let today = slots(on: now)
-        let shifted = { (n: Int) -> [(Int, Int)] in (self.slots(on: day(n)) ?? []).map { ($0.0 + n * 1440, $0.1 + n * 1440) } }
-        let near: [(Int, Int)] = shifted(-1) + (today ?? []) + shifted(1)
-        if var end = near.first(where: { $0.0 <= min && min < $0.1 })?.1 {
-            for (a, b) in near where a <= end && b > end { end = b } // deux créneaux qui se touchent
+        if let end = closing(at: now, min: min, today: today) {
             return end - min <= 30 && stale != true ? OpenStatus(state: .soon, lead: "Ouvert", rest: "Ferme dans \(end - min) min")
                 : OpenStatus(state: .open, lead: "Ouvert", rest: "jusqu’à \(Heure.label(end))")
         }
@@ -726,7 +740,8 @@ struct Grain: Equatable {
     mutating func open() { started = false; collapsed = false }
 }
 
-/// Où en est la barre, de ses onglets (0) au grain (1), et ce que chaque pièce en fait. Tout se lit dans `p`, à l'aller comme au retour : interrompue,
+/// Où en est la barre, de ses onglets (0) au grain (1), et ce que chaque pièce en fait. Le grain se range au bout droit de la capsule
+/// (`DockMetrics.shut`), plus au milieu : la fenêtre de `close` est aussi celle de ce trajet. Tout se lit dans `p`, à l'aller comme au retour : interrompue,
 /// la transformation repart de l'image affichée. Fenêtres de specs/barre-chrome.md, les mêmes que la maquette.
 struct Fold: Equatable {
     let p: Double
@@ -736,18 +751,22 @@ struct Fold: Equatable {
     /// Dans la pastille : l'onglet sort par le haut, le grain entre par le bas.
     var out: Double { span(0, 0.2) }
     var into: Double { span(0.05, 0.26) }
-    /// La capsule se referme, la pastille va au centre et le grain roule.
+    /// La capsule se referme vers son bout droit, qui ne bouge pas ; la pastille et le tampon la suivent, et le grain roule.
     var close: Double { span(0.08, 1) }
     /// Le tampon rentre dans la barre.
     var dive: Double { span(0, 0.6) }
-    /// Le grain a quitté le milieu : le tampon, découvert, se touche. Avant, le second coup d'un doigt trop vif sur le grain l'aurait pris.
-    /// C'est aussi l'échange des calques : la pastille passe au-dessus du tampon quand il est faux, avant qu'ils ne se touchent.
+    /// La barre est presque rouverte : le tampon et l'onglet du bout droit, découverts, se touchent. Avant, le second coup d'un doigt trop vif sur
+    /// le grain les aurait pris. C'est aussi l'échange des calques : la pastille passe au-dessus du tampon quand il est faux, avant qu'ils ne se touchent.
     var open: Bool { p < 0.15 }
 
 }
 
 /// Les cotes de la barre selon l'écran, en points, sans interface. Les abscisses partent du milieu de la barre ; les ordonnées, du milieu de la
-/// capsule ouverte, vers le bas. Le pied de la capsule ne bouge jamais.
+/// capsule ouverte, vers le bas. Le pied de la capsule ne bouge jamais, son bout droit non plus.
+///
+/// Le grain replié (décision du 29/12/2026, revue artistique) : au bout droit de la capsule, sur son pied, à 12 du bord comme elle. Au milieu de
+/// l'écran, il cachait une légende ou un titre au milieu de la colonne ; à droite, il est là où finissent les lignes alignées à gauche, et où le
+/// pouce le trouve. Rien d'autre ne change : même sol, même taille, même trajet lu dans `p`.
 ///
 /// Le dessin (décision du 29/12/2026) : quatre mots en Cobalt sur le papier, une petite pastille Cobalt autour du seul picto de l'onglet ouvert, le
 /// tampon Miel au milieu. Autour du tampon, les cases gardent la marge qu'elles ont au bout de la capsule : d'un picto au bord, d'un picto au tampon,
@@ -769,6 +788,8 @@ struct DockMetrics: Equatable {
         cell = max(0, (width - Self.inset * 2 - stamp - Self.gap * 2) / 4)
         foot = home ? 22 : 12
     }
+    /// Le milieu du grain replié, depuis le milieu de la barre : son bord droit est celui de la capsule ouverte.
+    var shut: CGFloat { max(0, (width - Self.grain) / 2) }
     /// La réserve en fin de page, au-dessus de la zone sûre. Constante : le repli n'y change rien.
     func room(safeBottom: CGFloat) -> CGFloat { max(0, foot + Self.height + 20 - safeBottom) }
     /// Du bord bas de l'écran au sommet de la barre ouverte : le haut du tampon, marge de vinyle comprise. Ce qui tient au-dessus se lit en entier.
@@ -795,22 +816,24 @@ struct DockMetrics: Equatable {
 
     /// Une image du trajet.
     struct Pose: Equatable {
-        /// La capsule, et ce dont son milieu est sous celui de la capsule ouverte : le grain garde le même sol.
-        var bar: CGSize, sink: CGFloat
-        /// La pastille : son milieu, sa taille, et l'angle du grain, en radians. Il roule sans glisser.
+        /// La capsule, et ce dont son milieu est sous celui de la capsule ouverte : le grain garde le même sol. `shift` : ce dont son milieu est à
+        /// droite de celui de la barre ; son bout droit ne bouge pas. Le tampon, qui rentre dedans, a le même milieu.
+        var bar: CGSize, sink: CGFloat, shift: CGFloat = 0
+        /// La pastille : son milieu (depuis celui de la barre, pas de la capsule), sa taille, et l'angle du grain, en radians. Il roule sans
+        /// glisser, et arrive debout.
         var pillX: CGFloat, pillY: CGFloat = 0, pill: CGSize, roll: Double
         /// Le tampon : son échelle, son milieu, et la semelle qui dépasse dessous.
         var stamp: CGFloat, stampY: CGFloat, sole: CGFloat
     }
     /// `press` : de 0 à 1, le tampon sous le doigt.
     func pose(_ fold: Fold, slot: Double, press: Double = 0) -> Pose {
-        let k = CGFloat(fold.close), dive = CGFloat(fold.dive), press = CGFloat(press), pull = Self.pull(slot), mid = x(slot: slot) * (1 - k)
+        let k = CGFloat(fold.close), dive = CGFloat(fold.dive), press = CGFloat(press), pull = Self.pull(slot)
         let to = { (a: CGFloat, b: CGFloat) in a + (b - a) * k }
-        let high = to(Self.height, Self.grain), sink = (Self.height - high) / 2
-        return Pose(bar: CGSize(width: to(width, Self.grain), height: high), sink: sink,
+        let high = to(Self.height, Self.grain), sink = (Self.height - high) / 2, shift = shut * k, mid = x(slot: slot) * (1 - k) + shift
+        return Pose(bar: CGSize(width: to(width, Self.grain), height: high), sink: sink, shift: shift,
                     // Elle descend au milieu avec les pictos qui se recentrent, sans changer de taille, puis grandit jusqu'au grain.
                     pillX: mid, pillY: -Self.lift * CGFloat(1 - fold.drop),
-                    pill: CGSize(width: to(rest.width * (1 + pull), Self.grain), height: to(rest.height, Self.grain) * (1 - pull / 3)), roll: Double(mid / (Self.grain / 2)),
+                    pill: CGSize(width: to(rest.width * (1 + pull), Self.grain), height: to(rest.height, Self.grain) * (1 - pull / 3)), roll: Double((mid - shut) / (Self.grain / 2)),
                     stamp: 1 - (1 - (Self.grain - 4) / stamp) * dive, stampY: sink - Self.rise * (1 - dive) + 2 * press, sole: Self.sole * (1 - dive) * (1 - press * 0.67))
     }
 }

@@ -30,27 +30,33 @@ import Foundation
         near(m.room(safeBottom: 34), 68, "au-dessus de l'indicateur"); near(DockMetrics(screen: 375, home: false).room(safeBottom: 0), 92, "iPhone à bouton")
         precondition(m.nearest(to: 5) == 2, "lâché sur le tampon : aucun onglet")
         precondition(abs(m.under(m.x(slot: 0.4)) - 0.08) < 1e-9 && abs(m.under(m.x(slot: 0.6)) - 0.92) < 1e-9, "aimantée : un cinquième vers le doigt")
-        for (screen, degrees) in [(375, 324.0), (393, 340), (402, 348), (440, 382)] { // depuis un onglet du bord
-            let roll = DockMetrics(screen: CGFloat(screen), home: true).pose(Fold(p: 0), slot: 4).roll * 180 / .pi
-            precondition(abs(roll - degrees) < 1, "\(screen) : le grain roule de \(roll)°")
+        // Le grain se range au bout droit : il roule vers la droite, sans glisser, du chemin qu'il fait, et arrive debout.
+        for (screen, long, short) in [(375, -685.5, -37.9), (393, -723.0, -43.3), (402, -741.8, -45.9), (440, -821.2, -57.3)] { // depuis l'Accueil, depuis la Boutique
+            let o = DockMetrics(screen: CGFloat(screen), home: true)
+            let a = o.pose(Fold(p: 0), slot: 0).roll * 180 / .pi, b = o.pose(Fold(p: 0), slot: 4).roll * 180 / .pi
+            precondition(abs(a - long) < 1 && abs(b - short) < 1, "\(screen) : le grain roule de \(a)° et de \(b)°")
+            for slot in [0.0, 1, 3, 4] {
+                let from = o.pose(Fold(p: 0), slot: slot), to = o.pose(Fold(p: 1), slot: slot)
+                near(CGFloat(from.roll) * DockMetrics.grain / 2, Double(from.pillX - to.pillX), "\(screen), place \(slot) : il glisse"); precondition(to.roll == 0, "il arrive penché")
+            }
         }
 
-        // Image par image : écran, p, place, appui ; puis capsule (l, h), descente, pastille (x, y, l, h), tampon (échelle, y), semelle.
+        // Image par image : écran, p, place, appui ; puis capsule (l, h), descente, pastille (x, y, l, h), tampon (échelle, y), semelle, milieu de la capsule.
         let frames: [(CGFloat, Double, Double, Double, [Double])] = [
-            (393, 0, 0, 0, [369, 60, 0, -142.375, -9, 46, 30, 1, -10, 3]),
-            (393, 0.1, 0.5, 0, [362.022, 59.739, 0.13, -103.94, -5.4, 56.843, 27.96, 0.964, -8.203, 2.5]),
-            (393, 0.25, 0, 0, [309.685, 57.783, 1.109, -116.067, 0, 46.37, 33.326, 0.911, -4.725, 1.75]),
-            (393, 0.5, 0, 0, [222.457, 54.522, 2.739, -77.378, 0, 46.913, 38.217, 0.821, 1.072, 0.5]),
-            (393, 0.75, 0, 1, [135.228, 51.261, 4.37, -38.689, 0, 47.457, 43.109, 0.786, 6.37, 0]),
-            (375, 0.4, 3.3, 0.5, [245.609, 55.826, 2.087, 57.522, 0, 51.408, 34.362, 0.857, -0.246, 0.665]),
-            (440, 0.6, 4, 0, [208, 53.217, 3.391, 69.565, 0, 47.13, 40.174, 0.786, 3.391, 0]),
-            (320, 0.15, 1, 1, [277.13, 59.087, 0.457, -53.587, -3.15, 46.152, 31.37, 0.979, -5.043, 0.742]),
-            (402, 0.12, 3, 0, [363.652, 59.478, 0.261, 68.152, -4.5, 46.087, 30.783, 0.957, -7.739, 2.4]),
-            (393, 1, 4, 0, [48, 48, 6, 0, 0, 48, 48, 0.786, 6, 0]),
+            (393, 0, 0, 0, [369, 60, 0, -142.375, -9, 46, 30, 1, -10, 3, 0]),
+            (393, 0.1, 0.5, 0, [362.022, 59.739, 0.13, -100.451, -5.4, 56.843, 27.96, 0.964, -8.203, 2.5, 3.489]),
+            (393, 0.25, 0, 0, [309.685, 57.783, 1.109, -86.409, 0, 46.37, 33.326, 0.911, -4.725, 1.75, 29.658]),
+            (393, 0.5, 0, 0, [222.457, 54.522, 2.739, -4.106, 0, 46.913, 38.217, 0.821, 1.072, 0.5, 73.272]),
+            (393, 0.75, 0, 1, [135.228, 51.261, 4.37, 78.197, 0, 47.457, 43.109, 0.786, 6.37, 0, 116.886]),
+            (375, 0.4, 3.3, 0.5, [245.609, 55.826, 2.087, 110.217, 0, 51.408, 34.362, 0.857, -0.246, 0.665, 52.696]),
+            (440, 0.6, 4, 0, [208, 53.217, 3.391, 173.565, 0, 47.13, 40.174, 0.786, 3.391, 0, 104]),
+            (320, 0.15, 1, 1, [277.13, 59.087, 0.457, -44.152, -3.15, 46.152, 31.37, 0.979, -5.043, 0.742, 9.435]),
+            (402, 0.12, 3, 0, [363.652, 59.478, 0.261, 75.326, -4.5, 46.087, 30.783, 0.957, -7.739, 2.4, 7.174]),
+            (393, 1, 4, 0, [48, 48, 6, 160.5, 0, 48, 48, 0.786, 6, 0, 160.5]),
         ]
         for (screen, p, slot, press, want) in frames {
             let o = DockMetrics(screen: screen, home: true).pose(Fold(p: p), slot: slot, press: press)
-            for (a, b) in zip([o.bar.width, o.bar.height, o.sink, o.pillX, o.pillY, o.pill.width, o.pill.height, o.stamp, o.stampY, o.sole], want) { near(a, b, "écran \(screen), p \(p), place \(slot)") }
+            for (a, b) in zip([o.bar.width, o.bar.height, o.sink, o.pillX, o.pillY, o.pill.width, o.pill.height, o.stamp, o.stampY, o.sole, o.shift], want) { near(a, b, "écran \(screen), p \(p), place \(slot)") }
         }
         precondition((0...4).allSatisfy { DockMetrics.pull(Double($0)) < 1e-9 } && DockMetrics.pull(1.5) > 0.239, "posée, la pastille n'est pas étirée")
 
@@ -62,7 +68,11 @@ import Foundation
                 let o = DockMetrics(screen: screen, home: home), at = "écran \(screen)", open = o.pose(Fold(p: 0), slot: 3), shut = o.pose(Fold(p: 1), slot: 3)
                 // Le pied ne bouge pas, et replié, c'est le grain : la pastille est devenue la capsule.
                 near(open.sink + open.bar.height / 2, 30, "\(at) : le pied de la capsule"); near(shut.sink + shut.bar.height / 2, 30, "\(at) : le pied du grain")
-                precondition(open.bar == CGSize(width: o.width, height: 60) && shut.bar == CGSize(width: 48, height: 48) && shut.pill == shut.bar && shut.pillX == 0 && shut.pillY == 0, "\(at) : replié, c'est le grain")
+                precondition(open.bar == CGSize(width: o.width, height: 60) && shut.bar == CGSize(width: 48, height: 48) && shut.pill == shut.bar && shut.pillX == shut.shift && shut.pillY == 0, "\(at) : replié, c'est le grain")
+                // Le grain est au bout droit de la capsule, hors du milieu de la colonne : son bord droit est le sien, à 12 du bord de l'écran, et
+                // tout le grain, marge de vinyle comprise, est à droite du milieu de l'écran d'au moins sa largeur.
+                precondition(open.shift == 0 && shut.shift == o.shut, "\(at) : où se range le grain"); near(shut.shift + 24, Double(o.width / 2), "\(at) : le bout droit")
+                precondition(shut.shift - 24 - DockMetrics.cut >= DockMetrics.grain, "\(at) : le grain mord sur le milieu de la colonne")
                 // Des cibles de 44 au moins, et une pastille qui n'entoure que le picto de 24, dans sa case, à 6 du haut de la capsule.
                 precondition(o.cell >= 44 && DockMetrics.height >= 44 && o.stamp >= 44 && DockMetrics.grain >= 44, "\(at) : cible trop petite")
                 precondition(open.pill == o.rest && o.rest.height == 30 && o.rest.width >= 24 + 16 && o.rest.width <= o.cell, "\(at) : la pastille")
@@ -74,14 +84,16 @@ import Foundation
                 for slot in [0.0, 1, 3, 4] {
                     // La pastille passe au-dessus du tampon à p = 0,15 : ils ne se touchent encore sur aucun écran, d'aucun onglet.
                     let swap = o.pose(Fold(p: 0.15), slot: slot)
-                    precondition(abs(swap.pillX) - swap.pill.width / 2 > o.stamp * swap.stamp / 2, "\(at), place \(slot) : l'échange des calques se verrait")
+                    precondition(abs(swap.pillX - swap.shift) - swap.pill.width / 2 > o.stamp * swap.stamp / 2, "\(at), place \(slot) : l'échange des calques se verrait")
                     var last = o.pose(Fold(p: 0), slot: slot)
                     for i in 1...1000 {
                         let now = o.pose(Fold(p: Double(i) / 1000), slot: slot), why = "\(at), place \(slot) : saut à \(i)"
                         precondition(abs(now.bar.width - last.bar.width) < 0.5 && abs(now.pillX - last.pillX) < 0.5 && abs(now.stampY - last.stampY) < 0.1 && now.bar.width <= last.bar.width, why)
                         precondition(abs(now.pill.height - last.pill.height) < 0.1 && abs(now.pill.width - last.pill.width) < 0.1 && abs(now.pillY - last.pillY) < 0.1 && abs(now.sink - last.sink) < 0.1, why)
                         precondition(now.pill.height >= last.pill.height && now.pill.width >= last.pill.width && abs(now.pillY) <= abs(last.pillY), "\(at), place \(slot) : la pastille s'écrase à \(i)")
-                        precondition(abs(now.pillX) + now.pill.width / 2 <= now.bar.width / 2 + 0.001 && abs(now.pillY) + now.pill.height / 2 <= now.bar.height / 2 + 0.001, "\(at), place \(slot) : la pastille sort de la capsule à \(i)")
+                        precondition(abs(now.pillX - now.shift) + now.pill.width / 2 <= now.bar.width / 2 + 0.001 && abs(now.pillY) + now.pill.height / 2 <= now.bar.height / 2 + 0.001, "\(at), place \(slot) : la pastille sort de la capsule à \(i)")
+                        // Le bout droit de la capsule ne bouge pas, son milieu ne fait qu'aller à droite : rien ne repasse par le milieu de l'écran.
+                        precondition(abs(now.shift + now.bar.width / 2 - o.width / 2) < 0.001 && now.shift >= last.shift && abs(now.shift - last.shift) < 0.25, why)
                         last = now
                     }
                 }

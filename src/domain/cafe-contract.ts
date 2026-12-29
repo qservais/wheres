@@ -46,7 +46,7 @@ export function cafeContract(cafe: CafeDetail, { now, site, around }: { now: Dat
       tags: cafe.tags.map((tag) => ({ tag, label: attrLabel(tag) })), // le libellé d'AttrChip : « Chiens admis »
       specialties: served(cafe.specialties).map(frTypo),
       description: cafe.editorialFr ? frTypo(cafe.editorialFr) : null, priceNote: cafe.priceNote,
-      photos: cafe.photos.map((p) => ({ url: photoUrl(p), thumb: photoUrl(p, 320), large: photoUrl(p, 1080), author: p.author, platform: p.platform, alt: p.alt })),
+      photos: cafe.photos.map((p) => ({ url: photoUrl(p), thumb: photoUrl(p, 320), large: photoUrl(p, 1080), author: p.author, platform: p.platform, alt: p.alt, focal: p.focal ?? null })),
       // PNG : ni SwiftUI ni Compose ne dessinent un SVG sans bibliothèque. Le dessin est celui de la fiche.
       sticker: sticker ? { url: stickerPng(stickerSrc(sticker)) } : null,
       distinctions: (cafe.badges ?? []).map((kind) => ({ kind, label: BADGE_LABEL[kind] })),

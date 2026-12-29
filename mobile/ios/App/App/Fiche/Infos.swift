@@ -129,7 +129,7 @@ struct FicheInfos: View {
             HStack(alignment: .center, spacing: T.s4) {
                 TapedTitle("Le mot de la\nrédaction", tone: .praline, tilt: -2).frame(maxWidth: .infinity, alignment: .leading)
                 if photos.count > 2, !size.isAccessibilitySize {
-                    Button { look(2) } label: { PrintedPhoto(urls: photos[2].small, key: cafe.slug, ratio: nil).taped(4).frame(width: 112, height: 104).contentShape(Rectangle()) }
+                    Button { look(2) } label: { PrintedPhoto(urls: photos[2].small, key: cafe.slug, focus: photos[2].focal ?? .center, ratio: nil).taped(4).frame(width: 112, height: 104).contentShape(Rectangle()) }
                         .buttonStyle(PressStyle()).accessibilityHidden(true) // la galerie la dit déjà
                 }
             }

@@ -74,20 +74,24 @@ private struct VilleEnCours: View {
                 // La case du palier n'est cernée que si la page dit ce palier, dessous. Après le premier tampon elle parle du tampon : pas de cerne muet.
                 VilleHead(city: city, goal: Livret.premier(passport, in: city.slug) == nil ? Livret.palier(passport.next?.goal, in: city.slug) : nil, villes: villes)
                 if city.cafes == 0 { VilleDepart() }
-                else if let first = Livret.premier(passport, in: city.slug) { below { EmptyView() } read: { PremierTampon(visit: first, city: city.name) { turn(.tampons(0)) }; gap } action: { explore() } }
-                else if let near = Livret.proche(passport, in: city.slug) { below { quartiers } read: { gap; Sortie(goal: near, open: open).padding(.bottom, Sortie.spare(near) ? T.s2 : 0); gap } action: { missing(near) } }
-                else { below { quartiers } read: { gap; goal; gap } action: { explore() } }
+                else if let first = Livret.premier(passport, in: city.slug) { below { EmptyView() } aim: { EmptyView() } read: { PremierTampon(visit: first, city: city.name) { turn(.tampons(0)) }; gap } action: { explore() } }
+                else if let near = Livret.proche(passport, in: city.slug) {
+                    below { quartiers } aim: { Cible(goal: near) } read: { gap; Sortie(goal: near, open: open).padding(.bottom, Sortie.spare(near) ? T.s2 : 0); gap } action: { missing(near) }
+                }
+                else { below { quartiers } aim: { EmptyView() } read: { gap; goal; gap } action: { explore() } }
             }
         }
     }
     /// Ce qui se lit, puis ce qui se fait. La place en trop se partage entre les lignes (`gap`) : sur un grand écran, aucun vide ne s'ouvre d'un
     /// seul tenant au-dessus du bouton ; sur un petit, il n'y en a pas. Très grand texte : le niveau des quartiers (`lead`) garde sa place avant
-    /// l'action, comme en taille normale ; l'action passe avant le reste, et son corps s'arrête à deux lignes : elle ne domine pas la page.
-    private func below<Lead: View, Read: View, Act: View>(@ViewBuilder _ lead: () -> Lead, @ViewBuilder read: () -> Read, @ViewBuilder action: () -> Act) -> some View {
+    /// l'action, comme en taille normale ; puis ce que l'action vise (`aim` : le quartier et son compte), collé à elle, sinon « Voir les cafés
+    /// manquants » ne disait pas de quel quartier ; l'action passe avant le reste, et son corps s'arrête à deux lignes : elle ne domine pas la page.
+    private func below<Lead: View, Aim: View, Read: View, Act: View>(@ViewBuilder _ lead: () -> Lead, @ViewBuilder aim: () -> Aim, @ViewBuilder read: () -> Read, @ViewBuilder action: () -> Act) -> some View {
         let big = size.isAccessibilitySize
         return VStack(alignment: .leading, spacing: 0) {
             if big {
                 lead().padding(.top, T.s2)
+                aim().padding(.top, T.s3).padding(.bottom, T.s2 - T.s3) // huit points du bouton : ils se lisent ensemble
                 action().dynamicTypeSize(...DynamicTypeSize.accessibility2).padding(.top, T.s3)
                 VStack(alignment: .leading, spacing: T.s2) { read() }.padding(.top, T.s3)
             } else { lead(); read(); action(); Spacer(minLength: 0).frame(maxHeight: T.s2) }
@@ -115,6 +119,9 @@ private struct VilleEnCours: View {
         if let path = Livret.manquants(near, path: city.path) {
             Button { router.go(path) } label: { Label("Voir les cafés manquants", kit: .explore) }.buttonStyle(ActStyle(main: true))
                 .accessibilityLabel("Voir les cafés manquants du quartier \(near.name)").accessibilityInputLabels(["Voir les cafés manquants", "Cafés manquants"])
+                // Très grand texte : le compte du quartier est écrit juste au-dessus (`Cible`), VoiceOver le dit avec le bouton. En taille normale,
+                // la ligne du quartier vient de le dire.
+                .accessibilityValue(size.isAccessibilitySize ? Cible.count(near) : "")
         } else { explore() }
     }
 }
@@ -225,7 +232,26 @@ private struct QuartiersLine: View {
     }
 }
 
+/// Très grand texte : le quartier que vise « Voir les cafés manquants », son nom en Bowlby et son compte, juste avant le bouton. En taille normale,
+/// la ligne `Sortie` le dit déjà au-dessus de lui. VoiceOver l'entend dans le bouton (son libellé nomme le quartier, sa valeur le compte).
+private struct Cible: View {
+    let goal: Passport.Goal
+    static func count(_ goal: Passport.Goal) -> String { "\(plural(goal.current, "café visité", "cafés visités")) sur \(goal.target)" }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            // Trois lignes au plus, et un mot long rétrécit plutôt que de se couper.
+            Text(goal.name.poster).font(.custom("BowlbyOne-Regular", size: 17, relativeTo: .headline)).lineLimit(3).minimumScaleFactor(0.7)
+            Text(Self.count(goal)).font(.subheadline.bold())
+        }
+        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        .foregroundStyle(T.cobalt).frame(maxWidth: .infinity, alignment: .leading)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3) // comme le compte de la ville : au-delà, il chasserait le bouton de l'écran
+        .accessibilityHidden(true)
+    }
+}
+
 /// La prochaine sortie : un quartier, son sticker imprimé d'avance en une encre, et ses cafés comptés. Le toucher ouvre le sticker.
+/// Très grand texte : le nom et le compte sont montés au-dessus du bouton (`Cible`) ; il reste ici le sticker à gagner, sous lui.
 private struct Sortie: View {
     let goal: Passport.Goal
     let open: (Passport.Slot) -> Void
@@ -242,9 +268,11 @@ private struct Sortie: View {
                 VStack(alignment: .leading, spacing: 1) {
                     // Le feutre fête le dernier café ; le compte, dessous, reste écrit en clair.
                     if left == 1, !big, !Self.spare(goal) { Text("plus qu’un café\u{00A0}!").font(Annotation.font(16)).foregroundStyle(T.tomateText).rotationEffect(.degrees(-2.5), anchor: .leading).lineLimit(1).minimumScaleFactor(0.85) } // 13 pt au moins
-                    else if big || !Self.spare(goal) { Text(left == 1 ? "Plus qu’un café" : "Le plus près d’être fini").font(.footnote.weight(.semibold)) }
-                    Text(goal.name.poster).font(.custom("BowlbyOne-Regular", size: 17, relativeTo: .headline)).lineLimit(big ? nil : 1).minimumScaleFactor(big ? 1 : 0.6)
-                    Text("\(plural(goal.current, "café visité", "cafés visités")) sur \(goal.target)").font(.subheadline.bold()).fixedSize(horizontal: false, vertical: true)
+                    else if big || !Self.spare(goal) { Text(left == 1 ? "Plus qu’un café" : "Le plus près d’être fini").font(.footnote.weight(.semibold)).fixedSize(horizontal: false, vertical: true) }
+                    if !big {
+                        Text(goal.name.poster).font(.custom("BowlbyOne-Regular", size: 17, relativeTo: .headline)).lineLimit(1).minimumScaleFactor(0.6)
+                        Text(Cible.count(goal)).font(.subheadline.bold()).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .multilineTextAlignment(.leading)
             }
@@ -252,7 +280,7 @@ private struct Sortie: View {
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
-        .accessibilityLabel("Quartier le plus près d’être fini\u{00A0}: \(goal.name), \(plural(goal.current, "café visité", "cafés visités")) sur \(goal.target)").accessibilityHint("Montre son sticker")
+        .accessibilityLabel("Quartier le plus près d’être fini\u{00A0}: \(goal.name), \(Cible.count(goal))").accessibilityHint("Montre son sticker")
     }
 }
 

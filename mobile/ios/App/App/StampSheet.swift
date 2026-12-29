@@ -30,6 +30,14 @@ struct StampSheet: View {
     @State private var picking = false
     /// L'aplat d'un sticker qui se révèle couvre toute la page, heure comprise.
     @State private var revealed = false
+    /// Le réseau du téléphone (Dock.online). Lu à part : le repli de la barre ne redessine pas la feuille.
+    @State private var online = AppRouter.shared.dock.online
+    /// Un essai n'a pas pu partir. Avec `online`, les deux états de la fiche (FicheTrouble) : sans réseau, « Réessayer » prend la place de
+    /// l'action ; du réseau mais pas de réponse, l'essai reste permis et l'avertissement est à côté.
+    @State private var unsent = false
+    /// « Réessayer » a eu une réponse alors que le téléphone se dit sans réseau : on le croit, jusqu'à ce que le réseau change.
+    @State private var proved = false
+    @State private var trying = false
 
     private var confirmOnly: Bool { noted || before.confirmed == false }
 
@@ -46,6 +54,10 @@ struct StampSheet: View {
     }
     /// Ce qui s'est passé, et quoi faire. L'attente, elle, est déjà sur le billet.
     private var told: String? { flow.busy && !again ? nil : message }
+    /// Tamponner est impossible : rien ne part sans réseau. Jamais pendant un envoi, ni quand tout est dit.
+    private var cut: Bool { unsent && !online && !flow.busy && flow.phase != .done && ticket == nil }
+    /// Le service seul répond mal : on peut réessayer.
+    private var silent: Bool { unsent && online && !flow.busy && flow.phase != .done && ticket == nil }
 
     var body: some View {
         StampMoment(ticket: ticket, cafe: cafe, place: place, passport: router.passport, news: told) { head } under: { below } foot: { foot }
@@ -66,12 +78,13 @@ struct StampSheet: View {
         .onChange(of: flow.busy) { router.stampBusy = $0 }
         .onChange(of: flow.busy || ticket != nil) { router.covers.keeps(Covers.sheet, $0) } // une demande venue d'ailleurs attend la fin de l'envoi, puis que le ticket soit fermé
         .onDisappear { router.stampBusy = false }
+        .onReceive(router.dock.$online.removeDuplicates()) { up in if up != online { online = up; proved = false } } // le réseau revient ou s'en va : un papier remplace l'autre
         .sheet(isPresented: $picking) { DayPage(day: $day) }
         .tint(T.cobalt)
         #if DEBUG
-        .onChange(of: router.anchor) { step in // pilote de debug : « scroll:feuille:confirmer », « scroll:feuille:noter », « scroll:feuille:fermer »
+        .onChange(of: router.anchor) { step in // pilote de debug : « scroll:feuille:confirmer », « scroll:feuille:noter », « scroll:feuille:fermer », « scroll:feuille:muet » (un essai qui n'a pas pu partir)
             guard let step, step.hasPrefix("feuille:") else { return }
-            if step == "feuille:fermer" { dismiss() } else if step == "feuille:verifier" { verify() } else if !Debug.mayWrite(step) {} else if step == "feuille:confirmer" { confirm(); confirm() } else if step == "feuille:noter" { note() } else if step == "feuille:hier" { day = Date().addingTimeInterval(-86400) } // deux touchers : un seul envoi
+            if step == "feuille:fermer" { dismiss() } else if step == "feuille:verifier" { verify() } else if step == "feuille:muet" { held() } else if !Debug.mayWrite(step) {} else if step == "feuille:confirmer" { confirm(); confirm() } else if step == "feuille:noter" { note() } else if step == "feuille:hier" { day = Date().addingTimeInterval(-86400) } // deux touchers : un seul envoi
             router.anchor = nil
         }
         #endif
@@ -102,13 +115,16 @@ struct StampSheet: View {
     private var foot: some View {
         VStack(alignment: .leading, spacing: T.s3) {
             if !big { words }
-            if flow.phase == .done { known } else if again { retry } else if flow.phase == .lost { lost } else { choose }
+            if flow.phase == .done { known } else if cut { reach.transition(.unveil(.bottom)) } else if again { retry } else if flow.phase == .lost { lost } else { choose }
         }
         .foregroundStyle(T.crema).frame(maxWidth: .infinity, alignment: .leading)
         .animation(Motion.change, value: told).animation(Motion.change, value: past).animation(Motion.change, value: refused)
+        .animation(Motion.change, value: cut).animation(Motion.change, value: silent)
     }
     @ViewBuilder private var words: some View {
         if flow.phase == .done { say(it: Self.knownText) } else if again { back }
+        // Les deux papiers de la fiche, aux mêmes mots, juste au-dessus de l'action.
+        if cut { StampTrouble(cause: .offline).transition(.unveil(.top)) } else if silent { StampTrouble(cause: .silent).transition(.unveil(.top)) }
         if let told {
             SideBySide(alignment: .center, gap: T.s3) {
                 HStack(spacing: 10) {
@@ -122,6 +138,39 @@ struct StampSheet: View {
         }
     }
     private func say(it text: String) -> some View { Text(text).font(.body).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
+
+    // MARK: Sans réseau
+
+    /// « Réessayer », à la place de l'action et sans le Miel, comme sur la fiche (FicheActions). Il relit le passage du jour : une réponse, et
+    /// l'action revient. Vu une demi-seconde au moins : sans réseau l'échec est immédiat, le bouton ne ferait que clignoter.
+    private var reach: some View {
+        Button {
+            Haptic.action()
+            trying = true
+            Task {
+                let began = ProcessInfo.processInfo.systemUptime
+                let day = await router.reachDay(cafeId: cafe.id, within: 4)
+                let left = 0.5 - (ProcessInfo.processInfo.systemUptime - began)
+                if left > 0 { try? await Task.sleep(nanoseconds: UInt64(left * 1_000_000_000)) }
+                trying = false
+                if day != nil { proved = true; unsent = false; UIAccessibility.post(notification: .announcement, argument: "Le réseau est revenu.") }
+                else { UIAccessibility.post(notification: .announcement, argument: StampTrouble.spoken(online ? .silent : .offline)) }
+            }
+        } label: { Label("Réessayer", kit: .refresh) }
+        .buttonStyle(ActStyle(busy: trying, on: .cobalt)).disabled(trying).accessibilityHint("Relit ton passage du jour. \(StampTrouble.cut)")
+    }
+    /// Le téléphone se dit sans réseau : rien ne part, ni lecture de position pour rien. Les deux papiers disent pourquoi.
+    private func reachable() -> Bool {
+        if online || proved { unsent = false; return true }
+        held()
+        return false
+    }
+    /// Rien n'est parti.
+    private func held() {
+        message = nil
+        unsent = true
+        UIAccessibility.post(notification: .announcement, argument: StampTrouble.spoken(online ? .silent : .offline))
+    }
 
     // MARK: Choisir
 
@@ -182,7 +231,7 @@ struct StampSheet: View {
 
     /// « Confirmer sur place » : une lecture de position, une seule. Pas encore permise : le téléphone pose sa question (V2 : la page du café la pose).
     private func confirm() {
-        guard flow.begin(locating: true) else { return }
+        guard !flow.busy, reachable(), flow.begin(locating: true) else { return }
         let who = router.who // celui du geste : la position peut prendre dix secondes
         Perf.mark("stamp-confirm")
         guard AppRouter.isV3 || Stamp.confirm(locationAllowed: Self.locationAllowed) == .read else {
@@ -205,7 +254,7 @@ struct StampSheet: View {
     }
 
     private func note() {
-        guard flow.begin(locating: false) else { return }
+        guard !flow.busy, reachable(), flow.begin(locating: false) else { return }
         let who = router.who
         Task { await send(.declared, by: who, nil) }
     }
@@ -237,6 +286,7 @@ struct StampSheet: View {
         if case .notSent = sent { left = false }
         switch Stamp.Failure.from(sent: left, status: status) {
         case .signIn: flow.failed(); dismiss(); router.signIn(for: cafe, stamp: true)
+        case .retry where !left: flow.failed(); proved = false; held() // rien n'est parti : sans réseau ou service muet, comme sur la fiche
         case .retry(let text): flow.failed(); say(text)
         case .lost where before.confirmed == true: flow.failed(); say(Stamp.Back.lost) // la visite du jour y est déjà : le site fusionne un nouvel essai
         case .lost: await recover(otherDate: !on.isEmpty)
@@ -251,6 +301,7 @@ struct StampSheet: View {
     }
     /// « Vérifier » : la même relecture, jamais un envoi.
     private func verify() {
+        guard online || proved else { return held() } // une relecture demande aussi du réseau
         guard flow.recheck() else { return }
         say("On vérifie…")
         Task { _ = await router.siteBack(tries: 40); await reread(otherDate: false) } // la page repart peut-être : muet, « Vérifier » semblait ne rien faire
@@ -316,6 +367,40 @@ struct StampSheet: View {
     @ViewBuilder private var known: some View {
         if AppRouter.isV3 { Button("Voir mon journal") { dismiss(); router.journal(of: cafe) }.buttonStyle(ActStyle(main: true, on: .cobalt)) }
         else { Button("Voir sur la fiche du site") { dismiss(); router.stampOnSite(cafe, fresh: true) }.buttonStyle(ActStyle(main: true, on: .cobalt)) }
+    }
+}
+
+/// Tamponner sans réseau, ou quand le service répond mal : les mots et les deux papiers de la fiche (FicheTrouble, Fiche/Decider.swift), pour la
+/// feuille du tampon et pour le tampon de la barre. Sans réseau : le panneau Miel, et « Réessayer » a pris la place de l'action. Du réseau mais
+/// pas de réponse : un papier clair barré de Tomate, l'essai reste permis.
+struct StampTrouble: View {
+    /// `.offline` ou `.silent`.
+    let cause: Trouble
+    static let cut = "Tamponner demande du réseau."
+    static let unsent = "Rien n’est parti. Tu peux réessayer."
+    static let unread = "Rien n’est enregistré, réessaie dans un instant."
+    /// Sous la cause, dans la feuille.
+    static func rest(_ cause: Trouble) -> String { cause == .offline ? cut : unsent }
+    /// La phrase entière : VoiceOver dans la feuille.
+    static func spoken(_ cause: Trouble) -> String { "\(cause.title). \(rest(cause))" }
+    /// Le message bref du tampon de la barre et du bouton de la fiche, quand le passage du jour n'a pas pu être lu.
+    @MainActor static var notice: String { Trouble.now == .offline ? "\(Trouble.offline.title). \(cut)" : "\(Trouble.silent.title). \(unread)" }
+
+    var body: some View {
+        let off = cause == .offline, ink = off ? T.cobalt : T.tomateText
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            KitIcon(off ? .offline : .alert, size: 18, relativeTo: .footnote).foregroundStyle(ink)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(cause.title).font(.footnote.bold()).foregroundStyle(ink)
+                Text(Self.rest(cause)).font(.footnote).foregroundStyle(T.cobalt)
+            }
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel(Self.spoken(cause))
+        .padding(.vertical, off ? T.s3 : T.s2).padding(.leading, off ? T.s3 : T.s3 + 4).padding(.trailing, T.s3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(off ? T.miel : T.paperHi)
+        .overlay(alignment: .leading) { if !off { Rectangle().fill(T.tomate).frame(width: 4).accessibilityHidden(true) } }
     }
 }
 
@@ -470,6 +555,8 @@ extension AppRouter {
     /// ne part nulle part). Un seul : sa feuille ; plusieurs : on choisit. Aucun à portée, sans permission, ou position trop vague : la
     /// recherche (V2 : la feuille « Où es-tu ? » du site). La lecture se voit, et rien ne s'ouvre si l'écran a changé entre-temps.
     func stampNearby() {
+        // Sans réseau, on ne fait pas choisir un café pour le dire ensuite : les mots de la fiche, tout de suite. Sur une fiche, `stamp` essaie d'abord.
+        guard dock.online else { return say(StampTrouble.notice) }
         guard Self.nativeStamp || Self.isV3, Self.locationAllowed else { return stampPicker() }
         let mine = ask(Self.locatingText), at = place
         Task {
@@ -492,18 +579,29 @@ extension AppRouter {
         opening = cafe.id
         Task {
             let closed = cafe.status == "closed"
-            if Self.isV3, !closed { _ = await siteBack(tries: 20) } // un lien reçu au lancement arrive avant la page du site
-            let day = (Self.nativeStamp || Self.isV3) && !closed ? await visitDay(cafeId: cafe.id) : nil
+            // Le téléphone se dit sans réseau : un seul essai, court, au lieu d'attendre la page du site. S'il répond quand même, on le croit.
+            let cut = !dock.online
+            if Self.isV3, !closed, !cut { _ = await siteBack(tries: 20) } // un lien reçu au lancement arrive avant la page du site
+            var day: Stamp.Day?
+            if (Self.nativeStamp || Self.isV3) && !closed { day = cut ? await reachDay(cafeId: cafe.id, within: 2.5) : await visitDay(cafeId: cafe.id) }
             guard answered(mine), at == place else { return }
             switch Self.isV3 ? Stamp.shell(closed: closed, day: day) : Stamp.path(native: Self.nativeStamp, closed: closed, day: day) {
             case .back: if let day { show(.stamp(cafe, day, mine)) }
             case .closed: sheet = nil; say("Ce café est fermé pour de bon\u{00A0}: il ne se tamponne plus.")
-            case .unknown: sheet = nil; say("Le site ne répond pas. Rien n’est enregistré, réessaie dans un instant.")
+            case .unknown: sheet = nil; say(StampTrouble.notice) // les mots de la fiche : pas de réseau, ou le service ne répond pas
             case .sheet: if let day { show(.stamp(cafe, day, mine)) }
             case .signIn: sheet = nil; signIn(for: cafe, stamp: true)
             case .web: sheet = nil; stampOnSite(cafe)
             }
         }
+    }
+
+    /// Le passage du jour quand le téléphone se dit sans réseau : un essai court, qui ne laisse pas attendre. Une réponse, et on la croit.
+    func reachDay(cafeId: String, within seconds: Double) async -> Stamp.Day? {
+        #if DEBUG
+        if Debug.stampBase != nil { return nil } // le faux site répond toujours : « horsligne » et « reseau:0 » coupent pour de bon
+        #endif
+        return await firstAnswer(within: seconds) { await self.visitDay(cafeId: cafeId) }
     }
 
     /// Mes passages dans ce café.
@@ -556,7 +654,7 @@ extension AppRouter {
                 if day == nil { try? await Task.sleep(nanoseconds: 400_000_000) }
             }
             guard mine == stampAsk, sheet == nil, login.opened == nil, at == place else { return }
-            guard let day else { return say("Le site ne répond pas encore. Touche «\u{00A0}Tamponner\u{00A0}» pour reprendre.") } // l'intention n'est pas perdue en silence
+            guard let day else { return say(dock.online ? "\(Trouble.silent.title) encore. Touche «\u{00A0}Tamponner\u{00A0}» pour reprendre." : StampTrouble.notice) } // l'intention n'est pas perdue en silence
             switch Self.isV3 ? Stamp.shell(closed: cafe.status == "closed", day: day) : Stamp.path(native: Self.nativeStamp, closed: cafe.status == "closed", day: day) {
             case .sheet, .back: show(.stamp(cafe, day, mine))
             default: break

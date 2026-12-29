@@ -51,7 +51,9 @@ struct HomePicks: View {
     /// La sélection range les nouveautés devant : « Nouveau ! » sur chaque photo ne disait plus rien. Une seule étiquette, sur la première.
     private var fresh: String? { shown.first { PhotoMark.first(of: $0.badges) == .new }?.id }
     /// La sélection, la une devant. Ce qui est gardé vaut tant que ce sont les mêmes cafés.
-    private var wanted: [Cafe] { FeedShape.front(edition.picks, open: { $0.status(at: now).isOpen }) }
+    /// Un café qui ferme avant qu'on y arrive ne passe pas devant un autre qui reste ouvert (FeedShape.reachable). Rangé une fois : `held` garde
+    /// ensuite l'ordre, ni l'heure qui passe ni la position qui arrive ne changent la une sous les yeux.
+    private var wanted: [Cafe] { FeedShape.front(edition.picks, left: { $0.closesIn(at: now) }, meters: { store.meters(to: $0) }) }
     private var shown: [Cafe] {
         let known = Dictionary(store.cafes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }), kept = held.compactMap { known[$0] }
         return kept.count == held.count && !kept.isEmpty ? kept : wanted
