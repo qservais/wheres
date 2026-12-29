@@ -80,6 +80,7 @@ struct PlancheView: View {
                 if planche.stage == .waiting { EmptySlots().transition(.identity) } // les dessins prennent la place d'un coup, sans fondu
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
+            .ignoresSafeArea(edges: .bottom) // la planche file sous l'arrondi du volet : sinon un sticker y est coupé net
         }
     }
 }

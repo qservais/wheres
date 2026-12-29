@@ -12,7 +12,6 @@ import XCTest
     /// La galerie d'ajout : chaque page de notre app, avec son exemple.
     func testGalerie() {
         preparer(["-WCPlanche", reglage("PLANCHE", "pleine")])
-        fond(reglage("FOND", "clair") == "sombre")
         ouvrirGalerie()
         pause(8) // les aperçus se dessinent après l'ouverture : blancs avant
         for objet in Objet.allCases {
@@ -78,10 +77,9 @@ import XCTest
     /// WC_TOUR : marche, presque, fini, perime, double (voir SurfacesReglages). Compacte, étendue, puis écran verrouillé.
     func testTour() {
         let etat = reglage("TOUR", "marche")
-        fond(reglage("FOND", "clair") == "sombre")
         preparer(["-WCTour", etat], arreter: false)
         XCUIDevice.shared.press(.home); pause(2.5); autoriser()
-        if etat == "perime" { pause(6) }
+        if etat == "perime" { pause(75) } // iOS déclare le contenu périmé à son rythme, pas à la seconde
         XCTAssert(tourVisible(), "le tour lancé n'est pas dans la Dynamic Island")
         capture(etat == "double" ? "minimale" : "compacte")
         // L'îlot est au milieu du haut, à la même hauteur sur tous les modèles qui l'ont. Sans îlot, le geste ne touche rien.
@@ -106,7 +104,6 @@ import XCTest
     /// WC_PLANCHE : pleine, une, vide, perdue.
     func testMessages() {
         preparer(["-WCPlanche", reglage("PLANCHE", "pleine")])
-        fond(reglage("FOND", "clair") == "sombre")
         let messages = XCUIApplication(bundleIdentifier: "com.apple.MobileSMS")
         messages.terminate(); messages.launch()
         defer { arbre(messages, "messages") }
@@ -129,7 +126,7 @@ import XCTest
         presser(nous.firstMatch)
         pause(5); capture("compacte")
         // La poignée du volet : tirée vers le haut, l'extension prend tout l'écran.
-        messages.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).press(forDuration: 0.05, thenDragTo: messages.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)))
+        messages.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.632)).press(forDuration: 0.05, thenDragTo: messages.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)))
         pause(1.5); capture("grande")
         fond(false)
     }

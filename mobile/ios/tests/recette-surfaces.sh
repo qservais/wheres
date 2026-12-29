@@ -161,13 +161,14 @@ montrer_app() { # nom, vue, arguments : une image par page ; SurfacesGalerie éc
 
 images() { find "$SORTIE" -maxdepth 1 -name '*.png' | wc -l | tr -d ' '; }
 piloter() { # nom, méthode, réglages
-  local nom=$1 methode=$2 mot position=$LIEGE journal="$SORTIE/$1.log" avant
+  local nom=$1 methode=$2 mot fond=light position=$LIEGE journal="$SORTIE/$1.log" avant
   shift 2
   local envoi; envoi=("TEST_RUNNER_WC_NOM=$nom" "TEST_RUNNER_WC_SORTIE=$SORTIE")
-  for mot in "$@"; do case $mot in POSITION=*) position=${mot#*=} ;; *) envoi+=("TEST_RUNNER_WC_$mot") ;; esac; done
+  for mot in "$@"; do case $mot in POSITION=*) position=${mot#*=} ;; FOND=sombre) fond=dark ;; *) envoi+=("TEST_RUNNER_WC_$mot") ;; esac; done
   xcrun simctl terminate "$UDID" $APP >/dev/null 2>&1
   if [ "$position" = non ]; then xcrun simctl privacy "$UDID" revoke location $APP; else
     xcrun simctl privacy "$UDID" grant location $APP; xcrun simctl location "$UDID" set "$position"; fi >/dev/null 2>&1
+  xcrun simctl ui "$UDID" appearance $fond >/dev/null 2>&1 # XCUIDevice.appearance reste sans effet sur certains simulateurs
   avant=$(images)
   rm -rf "${SORTIE:?}/${nom:?}.xcresult" # xcodebuild refuse d'écrire sur l'ancien
   if env "${envoi[@]}" xcodebuild test-without-building -project "$PROJET" -scheme Surfaces -destination "id=$UDID" -derivedDataPath "$ESSAI" \

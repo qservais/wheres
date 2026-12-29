@@ -111,6 +111,7 @@ import XCTest
         XCTAssert(dit.identifier == "surface-prete", dit.label)
         if arreter { XCUIDevice.shared.press(.home); pause(1); app.terminate() }
     }
+    /// Seulement dans les scènes qui changent de fond en route ; le fond d'une scène entière (FOND=sombre) est posé par recette-surfaces.sh.
     func fond(_ sombre: Bool) { XCUIDevice.shared.appearance = sombre ? .dark : .light; pause(1.5) }
 
     // MARK: L'écran
