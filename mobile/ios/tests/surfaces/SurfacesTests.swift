@@ -182,7 +182,11 @@ import XCTest
             let plus = messages.buttons.allElementsBoundByIndex.first { $0.exists && $0.frame.midY > cadre.height * 0.85 && $0.frame.midX < cadre.width * 0.25 }
             if let plus { presser(plus) } else { messages.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.945)).tap() }
         }
-        pause(1.2); capture("menu")
+        pause(1.2)
+        // Le toucher a pu tomber sur un bouton homonyme sans ouvrir le menu : on vise alors le « + » lui-même.
+        let ouvert = ["Photos", "Camera", "Appareil photo", "Stickers", "Autocollants"].contains { messages.descendants(matching: .any)[$0].exists }
+        if !ouvert { messages.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.945)).tap(); pause(1.5) }
+        capture("menu")
         var nous = messages.descendants(matching: .any).matching(NSPredicate(format: Self.nous))
         for _ in 0..<4 where !visible(nous.firstMatch) {
             if !toucher(["More", "Plus"], dans: [messages], type: .button, 0.6, facultatif: true) { messages.swipeUp() }
