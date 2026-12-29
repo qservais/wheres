@@ -41,7 +41,7 @@ struct BoardScreen: View {
     private func page(_ album: PlancheAlbum?, wide: CGFloat) -> some View {
         let leaf = min(430, max(0, wide - 2 * T.s2 - 2 * T.s3)) // ce que la feuille laisse aux stickers
         return VStack(spacing: 0) {
-            BoardHead(wide: wide, count: model.heard.passport?.stickerCount ?? 0, newest: album?.newest, blank: album?.blank == true, late: model.heard.late || !online && album != nil).zIndex(1)
+            BoardHead(wide: wide, count: model.stickers.count, newest: album?.newest, blank: album?.blank == true, late: model.heard.late || !online && album != nil).zIndex(1)
             if let album { BoardSheet(album: album, view: album.blank ? .all : view, leaf: leaf) { open = $0 } } else { waiting(leaf) }
         }
         .padding(.bottom, T.s6)
@@ -69,10 +69,6 @@ struct BoardScreen: View {
         router.anchor = nil
     }
     #endif
-}
-
-private extension Heard where Value == Passport {
-    var passport: Passport? { if case .ready(let p) = shown { p } else { nil } }
 }
 
 // MARK: Choisir
@@ -337,9 +333,10 @@ private struct BoardEnd: View {
     private var idle: Bool { view != .held && !open }
     var body: some View {
         VStack(spacing: 0) {
-            if cut, idle || view == .all { Perforation(ground: ground) } // rien dessous : la feuille s'arrête à sa dernière famille
+            if cut { Perforation(ground: ground) } // « Obtenus » n'a rien dessous : la feuille s'arrête à sa dernière famille
             VStack(spacing: T.s4) {
                 if idle { Text("Aucun objectif en cours.").font(.body.weight(.semibold)) }
+                else if view != .held { Text("Chaque café compte une fois.").font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true) } // revenir deux fois au même n'avance pas un objectif
                 if view == .all { Image("Mystere").resizable().scaledToFit().frame(width: 92, height: 92).padding(.top, T.s2).accessibilityElement().accessibilityLabel("Mystère").accessibilityAddTraits(.isImage) }
             }
             .foregroundStyle(T.cobalt).multilineTextAlignment(.center).padding(.horizontal, T.s4)

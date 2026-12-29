@@ -89,7 +89,7 @@ private struct FillingMark: View {
     }
 }
 
-/// Un mot sur un papier Miel coupé droit : une distance, un point commun, « Visite vérifiée », le nombre de photos.
+/// Un mot sur un papier Miel coupé droit : une distance, un point commun, « Visite confirmée », le nombre de photos.
 struct MielTag: View {
     let text: String
     var font: Font = .subheadline.bold()

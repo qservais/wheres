@@ -104,7 +104,9 @@ private struct ShopHead: View {
     let active: Bool
     let passport: PassportModel
     @EnvironmentObject private var router: AppRouter
-    private var side: CGFloat { min(158, UIScreen.main.bounds.width * 0.38) }
+    @Environment(\.dynamicTypeSize) private var size
+    /// Sans compte, la phrase passe au-dessus du grain : il se fait plus petit.
+    private var side: CGFloat { guest ? min(132, UIScreen.main.bounds.width * 0.34) : min(158, UIScreen.main.bounds.width * 0.38) }
     var body: some View {
         Affiche(tone: .miel, title: "Boutique", lines: 1...1, pose: .celebrate, side: side) {
             if guest { welcome } else if let woffees { Solde(woffees: woffees, active: active, passport: passport) } else { waiting }
@@ -113,7 +115,9 @@ private struct ShopHead: View {
     private var welcome: some View {
         VStack(alignment: .leading, spacing: T.s3) {
             Text("Tes visites rapportent des woffees, les points de la maison. Connecte\u{2011}toi pour les échanger.").font(.body.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+                .padding(.trailing, size.isAccessibilitySize ? 0 : -(side + T.s2 * 2)) // toute la largeur : la place du grain et ses deux écarts (Affiche)
             Button("Me connecter") { Haptic.action(); router.signIn() }.buttonStyle(ActStyle(main: true, on: .miel))
+                .frame(minHeight: size.isAccessibilitySize ? nil : side * 0.84 - T.s4) // aussi haut que le grain à côté : il ne touche pas la phrase
         }
     }
     /// Pas de zéro en attendant : la place du nombre.

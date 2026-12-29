@@ -47,7 +47,7 @@ struct VisitCard: View {
         VStack(alignment: .leading, spacing: 0) {
             top
             VStack(alignment: .leading, spacing: 0) {
-                PosterFit(cafe.shortName, cap: 36, lines: 1...2, slams: false)
+                PosterFit(cafe.shortName, cap: fit.name, lines: 1...2, slams: false)
                 Text(line).font(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                     .id(line).transition(.nextStep).padding(.top, T.s2) // l'ancienne est déjà partie : jamais deux textes l'un sur l'autre
                 slot.padding(.top, T.s4).padding(.bottom, laid ? T.s5 : 18)
@@ -173,8 +173,8 @@ struct VisitCard: View {
     @ViewBuilder private var reward: some View {
         if laid, let first = glued.first {
             VStack(alignment: big ? .leading : .trailing, spacing: T.s1) {
-                // En mots : « +1 » se lisait comme un woffee, à deux doigts du total.
-                if glued.count > 1 { Text("et " + plural(glued.count - 1, "autre", "autres")).font(.subheadline.bold()).padding(.trailing, big ? 0 : 20) }
+                // Le total, en mots : « +1 » se lisait comme un woffee, « et 1 autre » ne disait pas de quoi.
+                if glued.count > 1 { Text(plural(glued.count, "sticker", "stickers")).font(.subheadline.bold()).padding(.trailing, big ? 0 : 20) }
                 StickerView(art: first.art, id: first.id, side: min(126, fit.width * 0.34))
             }
             .transition(.modifier(active: StickerLands(p: 0, still: still), identity: StickerLands(p: 1, still: still)))
@@ -186,13 +186,12 @@ struct VisitCard: View {
     // MARK: Le talon
 
     private func stub(_ t: Stamp.Ticket) -> some View {
-        let lines = details(t)
+        let lines = details(t), count = WoffeeCount(woffees: t.woffees, share: counted)
         return VStack(alignment: .leading, spacing: T.s1) {
-            SideBySide(alignment: .center, gap: T.s3, stacked: 0) {
-                WoffeeCount(woffees: t.woffees, share: counted, named: false).frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: big ? .leading : .trailing, spacing: 0) {
-                    Text(t.woffees < 2 ? "woffee" : "woffees").font(.body.bold()).accessibilityHidden(true) // déjà dit par le nombre
-                    if !lines.isEmpty { VisitUnfold(open: open) }
+            if lines.isEmpty { count } else {
+                ViewThatFits(in: .horizontal) { // le nombre garde son mot ; un gros gain sur un petit écran envoie « Le détail » dessous
+                    if !big { HStack(spacing: 0) { count; Spacer(minLength: T.s2); VisitUnfold(open: open) } }
+                    VStack(alignment: .leading, spacing: 0) { count; VisitUnfold(open: open) }
                 }
             }
             if open.wrappedValue { VisitLines(lines: lines).transition(.unveil(.top)) }
@@ -213,7 +212,8 @@ struct Tall: ViewModifier {
 
 /// Les mesures du billet, d'après la feuille. Sur un petit iPhone, la photo et la place se resserrent ; le bouton garde sa place.
 struct VisitFit: Equatable {
-    let width, photo, stamp, small, full, kept: CGFloat
+    /// `name` : la taille du nom du café, le mot le plus grand du billet avant l'envoi.
+    let width, name, photo, stamp, small, full, kept: CGFloat
     let place: CGSize
     /// `around` : tout ce qui n'est pas la photo, une fois mesuré. Un message de plus en bas la réduit, au lieu de couper le billet. Elle vise le cadre le
     /// plus large permis à une photo debout (PhotoShapes), et ne le dépasse que si l'écran manque de hauteur.
@@ -221,6 +221,7 @@ struct VisitFit: Equatable {
         let low = sheet.height < 700
         let wide = max(220, min(420, sheet.width - T.s4 * 2))
         width = wide
+        name = low ? 36 : 40
         photo = around.map { min(wide / 1.34, max(96, sheet.height - $0)) } ?? min(196, max(104, sheet.height - 560))
         place = CGSize(width: min(276, width - 40), height: low ? 128 : 140)
         stamp = min(352, width - 9, (place.height + (low ? 44 : 68)) / CachetView.ratio) // l'empreinte déborde de sa place

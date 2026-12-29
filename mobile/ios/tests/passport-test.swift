@@ -32,8 +32,8 @@ import Foundation
     static func prochain() {
         func said(_ id: String, _ name: String, _ now: Int, _ target: Int, _ text: String) -> String { Passport.Goal(id: id, name: name, text: "", family: "ville", art: nil, current: now, target: target, href: nil).phrase(text) }
         let site = "Encore 7 pour Liège · Carnet complet."
-        precondition(said("carnet-complet:liege", "Carnet complet", 1, 8, site) == "Encore 7\u{00A0}quartiers à finir pour le sticker Carnet complet.", "des quartiers, pas des cafés")
-        precondition(said("carnet-complet:liege", "Carnet complet", 7, 8, "Plus qu’un pas pour Liège · Carnet complet.") == "Plus qu’un quartier à finir pour le sticker Carnet complet.")
+        precondition(said("carnet-complet:liege", "Liège · Carnet complet", 1, 8, site) == "Encore 7\u{00A0}quartiers à finir pour le sticker Carnet\u{00A0}complet.", "des quartiers, pas des cafés ; la ville est déjà au-dessus")
+        precondition(said("carnet-complet:liege", "Carnet complet", 7, 8, "Plus qu’un pas pour Liège · Carnet complet.") == "Plus qu’un quartier à finir pour le sticker Carnet\u{00A0}complet.")
         precondition(said("legend:liege", "Local Legend", 12, 19, "Encore 7 pour Liège · Local Legend.") == "Encore 7 pour Local Legend, à\u{00A0}Liège.", "le point médian ne reste pas seul")
         let or = "Plus que 7 cafés à Liège pour décrocher le sticker Or\u{00A0}!"
         precondition(said("or:liege", "Or", 12, 19, or) == or && said("x", "X", 1, 2, "Encore 1 pour · .") == "Encore 1 pour · .", "une phrase déjà claire ne change pas")

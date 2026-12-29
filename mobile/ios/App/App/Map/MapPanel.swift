@@ -156,5 +156,6 @@ private struct PanelTitle: View {
 
 /// La poignée : elle dit que la feuille se tire.
 struct PanelHandle: View {
-    var body: some View { Capsule().fill(T.cobalt).frame(width: 48, height: 5) }
+    var ink = T.cobalt
+    var body: some View { Capsule().fill(ink).frame(width: 48, height: 5) }
 }

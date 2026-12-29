@@ -46,7 +46,7 @@ struct FriendsView: View {
             ForEach(list) { r in
                 let first = r.id == list.first?.id
                 VStack(alignment: .leading, spacing: T.s3) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 6) {
                         asker(r)
                         Text("veut t’ajouter à ses amis").font(.body)
                     }
@@ -63,6 +63,7 @@ struct FriendsView: View {
                 .background(T.miel).overlay(alignment: .bottom) { if r.id != list.last?.id { PaperEdge() } }
             }
         }
+        .background(alignment: .top) { if !model.failed.contains(.friends) { T.miel.frame(height: 20).offset(y: -10) } } // jusque sous la déchirure de la tête ; après une panne, sa phrase est entre les deux
     }
     @ViewBuilder private func asker(_ r: Friends.Request) -> some View {
         let name = PosterFit(r.name, tone: .miel, cap: size.isAccessibilitySize ? 48 : 30, slams: false)

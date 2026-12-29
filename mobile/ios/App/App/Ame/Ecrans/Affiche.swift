@@ -244,22 +244,6 @@ extension Affiche where Below == EmptyView {
     }
 }
 
-// MARK: Le sticker sur la couture
-
-/// Un sticker à cheval sur le bord d'un aplat ou d'une photo : `aplat.overlay(alignment: .bottomTrailing) { CoverMark(art: …, id: …, side: 96).padding(.trailing, 16) }`.
-/// Un alignement en haut ou en bas le centre sur la ligne ; `past` dit quelle part passe dessous. Ce qui suit l'aplat dans la page le couvre, sauf `.zIndex(1)` sur l'aplat.
-/// Un décor : son nom se lit à côté. Jamais un sticker secret que le membre n'a pas.
-struct CoverMark: View {
-    private let art: String?, id: String, side: CGFloat, past: CGFloat
-    init(art: String?, id: String, side: CGFloat, past: CGFloat = 0.5) { self.art = art; self.id = id; self.side = side; self.past = past }
-    var body: some View {
-        StickerView(art: art, id: id, side: side)
-            .alignmentGuide(.top) { $0.height * (1 - past) }
-            .alignmentGuide(.bottom) { $0.height * (1 - past) }
-            .allowsHitTesting(false)
-    }
-}
-
 #if DEBUG
 /// Les noms les plus durs du guide, calés, puis les étiquettes et les affiches.
 struct AmeAfficheDemo: View {

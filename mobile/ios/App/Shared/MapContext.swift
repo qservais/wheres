@@ -277,14 +277,22 @@ struct MeMark: Equatable {
     let name: CGPoint?
     /// Ce qu'un nombre de deux chiffres occupe, le petit point compris.
     static let number = CGSize(width: 17, height: 13)
+    /// L'épingle du café choisi, au-dessus de sa pointe.
+    static let pin = CGSize(width: 62, height: 75)
 
-    init(groups: [CGPoint]) {
+    /// `chosen` : la pointe de l'épingle du café choisi, depuis ta position. L'étiquette ne la couvre jamais.
+    init(groups: [CGPoint], chosen: CGPoint? = nil) {
         let under = groups.filter { hypot($0.x, $0.y) < Self.radius }.min { hypot($0.x, $0.y) < hypot($1.x, $1.y) }
         let base = under ?? .zero, gap: CGFloat = under == nil ? 32 : Self.radius + Self.label.height / 2
         let wide = Self.radius + Self.label.width / 2, high = Self.radius + Self.label.height / 2
-        func free(_ at: CGPoint) -> Bool { groups.allSatisfy { abs($0.x - at.x) >= wide || abs($0.y - at.y) >= high } }
+        func clear(_ at: CGPoint) -> Bool {
+            guard let chosen else { return true }
+            let half = Self.label.height / 2
+            return abs(chosen.x - at.x) >= (Self.pin.width + Self.label.width) / 2 || at.y + half <= chosen.y - Self.pin.height || at.y - half >= chosen.y
+        }
+        func free(_ at: CGPoint) -> Bool { clear(at) && groups.allSatisfy { abs($0.x - at.x) >= wide || abs($0.y - at.y) >= high } }
         let over = CGPoint(x: base.x, y: base.y - gap), below = CGPoint(x: base.x, y: base.y + gap)
         ring = under; dot = under.map { abs($0.x) >= Self.number.width || abs($0.y) >= Self.number.height } ?? true
-        name = free(over) ? over : free(below) ? below : under == nil ? nil : over // le petit point seul ne se verrait pas : l'étiquette reste
+        name = free(over) ? over : free(below) ? below : under == nil ? nil : !clear(over) && clear(below) ? below : over // le petit point seul ne se verrait pas : l'étiquette reste
     }
 }

@@ -15,30 +15,32 @@ struct ExchangeSheet: View {
     @State private var before: Int?
     /// Retirée de la vente pendant qu'on la regardait, une offre quitte le catalogue : la feuille garde ce qu'elle montrait, et le dit.
     @State private var last: Shop.Item?
-    @State private var tall: CGFloat = 0
     @AccessibilityFocusState private var spoken: Bool
 
     var body: some View {
-        ScrollView {
+        GeometryReader { g in ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if let shop = model.shop, let item = shop.item(id) ?? last {
                     if let got { VStack(alignment: .leading, spacing: 0) { done(item, got) }.transition(still ? .identity : .asymmetric(insertion: .unveil(.leading), removal: .identity)) }
                     else { VStack(alignment: .leading, spacing: 0) { offer(item, why: why) }.transition(.identity) }
                 } else if model.shop != nil {
                     StateMessage(title: "Plus en vente", text: "Elle vient de quitter la Boutique.", pose: .empty) { EmptyView() }.padding(.top, 44)
+                    Spacer(minLength: 0)
                 } else if model.failed {
                     Unavailable(kept: "Rien n’est parti.") { model.retry() }.padding(.top, 44)
-                } else { Waiting(label: "Chargement").frame(height: 160).padding(.top, 44) }
+                    Spacer(minLength: 0)
+                } else { Waiting(label: "Chargement").frame(height: 160).padding(.top, 44); Spacer(minLength: 0) }
                 Button(got == nil && why == nil ? "Annuler" : "Fermer") { dismiss() }.buttonStyle(ActStyle()).disabled(model.busy == id)
                     .padding(.horizontal, T.s4).padding(.top, T.s3).padding(.bottom, T.s4)
             }
-            .background { GeometryReader { g in Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { tall = $0 } } }
-        }
+            .frame(minHeight: size.isAccessibilitySize ? nil : g.size.height, alignment: .top) // l'action se tient en bas de la feuille, sous le pouce
+        } }
         .modifier(HeldActions(on: size.isAccessibilitySize) { held })
         .overlay(alignment: .top) { Capsule().fill(handle).frame(width: 48, height: 5).padding(.top, 10).allowsHitTesting(false).accessibilityHidden(true) }
         .background(T.crema.ignoresSafeArea())
         .onReceive(model.$shop) { if let item = $0?.item(id) { last = item } }
-        .presentationDetents(tall > 0 ? [.height(tall)] : [.medium]).presentationDragIndicator(.hidden).modifier(SquareTop())
+        .presentationDetents([.large]) // plus basse, iOS 26 la détache des bords et la Boutique se lit tout autour
+        .presentationDragIndicator(.hidden).modifier(SquareTop())
         .interactiveDismissDisabled(model.busy == id)
         .tint(T.cobalt)
         #if DEBUG
@@ -71,9 +73,10 @@ struct ExchangeSheet: View {
             if item.state != .owned { Ledger(lines: lines(item.price, balance, possible: why == nil)) }
             if case .offer(let o) = item { terms(o, now: now) }
             if let said = problem ?? why { Text(said).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityFocused($spoken) }
-            if !size.isAccessibilitySize { VStack(spacing: T.s3) { actions(item, blocked: why != nil) } }
         }
         .padding(.horizontal, T.s4).padding(.top, T.s4)
+        Spacer(minLength: T.s4)
+        if !size.isAccessibilitySize { VStack(spacing: T.s3) { actions(item, blocked: why != nil) }.padding(.horizontal, T.s4) }
     }
     /// Très grand texte : l'action, son prix compris, reste en bas ; ce qu'elle engage défile au-dessus, et la question du système le redit.
     @ViewBuilder private var held: some View {
@@ -105,16 +108,17 @@ struct ExchangeSheet: View {
                 } else { PosterFit(CouponTitle.cut(o.title), tone: .miel, cap: 58, slams: false) }
             }
             .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .ignore).accessibilityLabel(o.title).accessibilityAddTraits(.isHeader)
-            Text(o.cafe.name).font(.title3.bold()).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(o.cafe.name).font(.title3.bold())
+                if o.stock > 0 { Text(o.stock == 1 ? "1 bon disponible" : "\(o.stock) bons disponibles").font(.subheadline.weight(.semibold)) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
     private func terms(_ o: Shop.Offer, now: Date) -> some View {
         VStack(alignment: .leading, spacing: T.s3) {
-            VStack(alignment: .leading, spacing: T.s2) {
-                ForEach(o.conditions(now: now), id: \.self) { Text($0) }
-                if o.stock > 0 { Text(o.stock == 1 ? "1 bon disponible." : "\(o.stock) bons disponibles.") }
-            }
-            .fixedSize(horizontal: false, vertical: true)
+            if let about = o.description { Text(about).font(.body.bold()).fixedSize(horizontal: false, vertical: true); Hairline() }
+            VStack(alignment: .leading, spacing: T.s2) { ForEach(o.conditions(now: now), id: \.self) { Text($0) } }.fixedSize(horizontal: false, vertical: true)
             if let gift = o.sticker {
                 HStack(spacing: T.s3) {
                     StickerView(art: gift.art, id: "partenaire-\(o.id)", side: 64)
@@ -174,10 +178,14 @@ struct ExchangeSheet: View {
                 }
             }
             if let left = router.woffees { Ledger(lines: [.init(label: "Solde restant", woffees: left, strong: true)]) }
+        }
+        .padding(.horizontal, T.s4).padding(.top, T.s4)
+        Spacer(minLength: T.s4)
+        Group {
             if let bon = got.bon { Button("Voir mon bon") { dismiss(); router.nav.push(.shop(.bon(bon))) }.buttonStyle(ActStyle(main: true)) }
             else { Button("Voir ma planche") { dismiss(); router.visit("/fr/passport/planche/") }.buttonStyle(ActStyle(main: true)) }
         }
-        .padding(.horizontal, T.s4).padding(.top, T.s4)
+        .padding(.horizontal, T.s4)
     }
     /// Au même endroit que tout à l'heure, il se colle pour de bon.
     private func stuck(_ s: Shop.Sticker, _ got: ShopModel.Got) -> some View {

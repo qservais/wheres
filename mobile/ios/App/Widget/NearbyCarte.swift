@@ -40,7 +40,7 @@ struct NearbyCarte: View {
             switch format {
             case .ligne: Text(entry.spot.map { "\($0.name), \($0.distance)" } ?? entry.message.text).privacySensitive()
             case .rond: MedaillonVerrou(silhouette: "Silhouette-guet", texte: entry.spot?.distance)
-            case .bandeau: BandeauVerrou(silhouette: "Silhouette-guet", titre: entry.spot?.name ?? entry.message.text, ligne: entry.spot.map { "à \($0.distance)" })
+            case .bandeau: BandeauVerrou(silhouette: "Silhouette-guet", titre: entry.spot?.name ?? entry.message.text, ligne: entry.mention ?? entry.spot.map { "à \($0.distance)" }) // la distance reste au rond et sur la ligne
             case .moyen: GeometryReader { moyen($0.size) }
             default: GeometryReader { petit($0.size) }
             }
@@ -54,10 +54,12 @@ struct NearbyCarte: View {
 
     private func petit(_ s: CGSize) -> some View {
         let m = Charte.marge, papier = s.height - Self.papier(entry, format), grain = s.width * (entry.spot == nil ? 0.56 : 0.48), place = s.width - grain - m - (entry.spot == nil ? 8 : 12) // ni le nombre ni le mot ne touchent le dessin
+        let haut: CGFloat = entry.mention == nil ? 0 : 19 // la mention prend sa ligne au nom, pas à la distance
         return ZStack(alignment: .topLeading) {
             Personnage(pose: entry.message.pose, rendu: rendu).cadre(s.width - grain - 5, s.height - grain - 4, grain, grain, .bottom)
             TitreCale(text: entry.spot?.name ?? entry.message.text, plafond: 40).foregroundStyle(nom).widgetAccentable()
-                .cadre(m, m + 1, s.width - 2 * m, s.height - grain - m - (entry.spot == nil ? 5 : 12))
+                .cadre(m, m + 1 + haut, s.width - 2 * m, s.height - grain - m - haut - (entry.spot == nil ? 5 : 12))
+            if let mention = entry.mention { note(mention, 14).cadre(m, m - 4, s.width - 2 * m, 19, .leading) }
             if let spot = entry.spot { distance(spot.distance, x: m, y: papier + 11, place: place, dessous: true) }
             else { Text(entry.court).font(.caption.weight(.semibold)).foregroundStyle(rendu.texte).lineLimit(2).minimumScaleFactor(0.7).cadre(m, papier + 9, place, 32, .leading) }
         }
@@ -68,8 +70,7 @@ struct NearbyCarte: View {
         return ZStack(alignment: .topLeading) {
             Personnage(pose: entry.message.pose, rendu: rendu).cadre(s.width - grain - 12, s.height - grain - 5, grain, grain, .bottom)
             if let spot = entry.spot {
-                Text(entry.message.text).font(Charte.feutre(15)).foregroundStyle(rendu.monochrome ? .primary : Charte.miel).lineLimit(1).minimumScaleFactor(0.7)
-                    .rotationEffect(.degrees(-2), anchor: .bottomLeading).cadre(m, 12, place, 20, .leading)
+                note(entry.message.text, 15).cadre(m, 12, place, 20, .leading)
                 TitreCale(text: spot.name, plafond: 46, lignes: 2).foregroundStyle(nom).widgetAccentable().cadre(m, 39, place, papier - 47)
                 distance(spot.distance, x: m, y: papier + 12, place: place, dessous: false)
                 Text(entry.detail).font(.footnote).foregroundStyle(rendu.texte).lineLimit(1).minimumScaleFactor(0.75).cadre(m, papier + 37, place, 19, .leading)
@@ -78,6 +79,11 @@ struct NearbyCarte: View {
                 Text(entry.detail).font(.footnote.weight(.semibold)).foregroundStyle(rendu.texte).lineLimit(2).minimumScaleFactor(0.75).cadre(m, papier + 9, place, 40, .leading)
             }
         }
+    }
+
+    /// Le message du moment, à la main, au-dessus du nom.
+    private func note(_ texte: String, _ taille: CGFloat) -> some View {
+        Text(texte).font(Charte.feutre(taille)).foregroundStyle(rendu.monochrome ? .primary : Charte.miel).lineLimit(1).minimumScaleFactor(0.7).rotationEffect(.degrees(-2), anchor: .bottomLeading)
     }
 
     /// « 120 » en grand, « m d'ici » à la main : dessous, ou à la suite.

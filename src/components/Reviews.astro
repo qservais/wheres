@@ -1,5 +1,5 @@
 ---
-// Avis des membres sur la fiche : tags les plus cités, avis « Visite vérifiée », réponse du gérant, signalement, blocage de l'auteur, formulaire.
+// Avis des membres sur la fiche : tags les plus cités, avis « Visite confirmée », réponse du gérant, signalement, blocage de l'auteur, formulaire.
 // Fonctionne sans JS (formulaires + redirections) ; le script affiche le gain de woffees et le refus sans visite confirmée.
 import { env } from 'cloudflare:workers';
 import { getDb } from '../db/client';
@@ -44,7 +44,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
         <li>
           <p class="who">
             {r.handle ? <a href={`/fr/membres/${r.handle}/`}>{r.author}</a> : <span>{r.author}</span>}
-            <span class="verified">Visite vérifiée</span>
+            <span class="verified">Visite confirmée</span>
             <time datetime={r.createdAt.toISOString()}>{month(r.createdAt)}</time>
           </p>
           <p class="body">{r.body}</p>

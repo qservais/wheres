@@ -59,7 +59,7 @@ enum TapedSize: Equatable {
 /// Il se pose quand il entre à l'écran ; déjà là à l'ouverture, il se balance seulement. Sous le doigt, il se balance encore : dans un bouton,
 /// ajouter `.allowsHitTesting(false)`. `when: false` le fait attendre son tour dans une scène.
 struct TapedTitle: View {
-    private let text: String, tone: Tone, tilt: Double, size: TapedSize, when: Bool
+    private let text: String, tilt: Double, size: TapedSize, when: Bool
     private enum Stage { case fresh, waiting, posed }
     @State private var stage = Stage.fresh
     @State private var scene = Hang.Scene.swing
@@ -70,8 +70,9 @@ struct TapedTitle: View {
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.dynamicTypeSize) private var type
 
-    init(_ text: String, tone: Tone = .crema, tilt: Double = -2, size: TapedSize = .section, when: Bool = true) {
-        self.text = text; self.tone = tone; self.tilt = tilt; self.size = size; self.when = when
+    /// `tone` : l'aplat dessous. Le scotch, opaque, n'en dépend plus.
+    init(_ text: String, tone _: Tone = .crema, tilt: Double = -2, size: TapedSize = .section, when: Bool = true) {
+        self.text = text; self.tilt = tilt; self.size = size; self.when = when
     }
 
     var body: some View {
@@ -86,7 +87,7 @@ struct TapedTitle: View {
         .onChange(of: when) { settle(seen: seen, when: $0) }
     }
     private func label(_ limit: DynamicTypeSize, tight: Bool = false) -> some View {
-        TapedLabel(text: text, tone: tone, tilt: type.isAccessibilitySize ? 0 : tilt, size: size, tight: tight, scene: scene, turn: turn, sway: type.isAccessibilitySize ? 0.5 : 1)
+        TapedLabel(text: text, tilt: type.isAccessibilitySize ? 0 : tilt, size: size, tight: tight, scene: scene, turn: turn, sway: type.isAccessibilitySize ? 0.5 : 1)
             .opacity((stage == .waiting || stage == .fresh && !when) && !still ? 0 : 1).dynamicTypeSize(...limit)
     }
     private func settle(seen: Bool, when: Bool) {
@@ -107,13 +108,12 @@ struct TapedTitle: View {
 
 /// L'étiquette elle-même. Les mesures du site sont en cadratins de sa police, réduite à 84 % (`size-adjust`) : ici, en tailles de Bowlby One.
 private struct TapedLabel: View {
-    let text: String, tone: Tone, tilt: Double, size: TapedSize, tight: Bool, scene: Hang.Scene, turn, sway: Double
+    let text: String, tilt: Double, size: TapedSize, tight: Bool, scene: Hang.Scene, turn, sway: Double
     @ScaledMetric private var s: CGFloat
     @Environment(\.multilineTextAlignment) private var align
-    @Environment(\.accessibilityReduceTransparency) private var opaque
 
-    init(text: String, tone: Tone, tilt: Double, size: TapedSize, tight: Bool, scene: Hang.Scene, turn: Double, sway: Double) {
-        self.text = text; self.tone = tone; self.tilt = tilt; self.size = size; self.tight = tight; self.scene = scene; self.turn = turn; self.sway = sway
+    init(text: String, tilt: Double, size: TapedSize, tight: Bool, scene: Hang.Scene, turn: Double, sway: Double) {
+        self.text = text; self.tilt = tilt; self.size = size; self.tight = tight; self.scene = scene; self.turn = turn; self.sway = sway
         _s = ScaledMetric(wrappedValue: size.points, relativeTo: size.style)
     }
     var body: some View {
@@ -125,8 +125,9 @@ private struct TapedLabel: View {
             .modifier(Hang(turn: turn, scene: scene, part: .paper, sway: sway))
             .overlay {
                 GeometryReader { g in
-                    // À cheval sur le haut : il ne mord que sur la marge, jamais sur l'accent d'un É. Un peu plus dense sur le Cobalt, qui l'assombrit.
-                    Color(hex: 0xFADE9A).opacity(opaque ? 1 : tone == .cobalt ? 0.9 : 0.78) // color-mix(miel 55 %, papier clair)
+                    // À cheval sur le haut : il ne mord que sur la marge, jamais sur l'accent d'un É. Opaque : translucide,
+                    // il virait au gris sur le Cobalt et sur un plan.
+                    Color(hex: 0xF9E1A8) // celui du site, tel qu'il se voit sur le Crema
                         .overlay(TapeEnds().stroke(T.cobalt.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
                         .frame(width: min(4.05 * s, g.size.width * 0.6), height: 0.667 * s)
                         .modifier(Hang(turn: turn, scene: scene, part: .tape, sway: sway))

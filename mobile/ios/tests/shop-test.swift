@@ -26,7 +26,7 @@ import Foundation
         precondition(why("O-held") == "Tu as déjà un bon à utiliser pour cette offre." && why("O-once_done") == "Tu as déjà pris cette offre." && why("O-sold_out") == "Stock épuisé")
         precondition(why("S") == "Obtiens d’abord Doppio." && shop.item("N")!.state == .unknown && why("N") != nil, "un état inconnu n'ouvre jamais un échange")
         guard case .offer(let short)? = shop.item("O-later"), case .offer(let once)? = shop.item("O-missing") else { preconditionFailure() }
-        precondition(short.conditions(now: now) == ["Un bon sert une seule fois, chez Café Exemple, rue de l’Exemple 1.", "Il sert 1 jour après l’échange. Passé ce délai, les woffees ne sont pas rendus.", "Un seul bon à la fois. 1 jour après l’échange, tu pourras en reprendre un."], "\(short.conditions(now: now))")
+        precondition(short.conditions(now: now) == ["Un bon sert une seule fois, chez Café Exemple, rue de l’Exemple 1.", "Tu as 1 jour après l’échange pour l’utiliser. Passé ce délai, les woffees ne sont pas rendus.", "Un seul bon à la fois. 1 jour après l’échange, tu pourras en reprendre un."], "\(short.conditions(now: now))")
         precondition(once.conditions(now: now).suffix(2) == ["Valable jusqu’au 1er\u{00A0}février 2027.", "Une seule fois par membre."])
     }
 
@@ -41,6 +41,7 @@ import Foundation
         func shop(_ bons: String) -> Shop { read(#"{"signedIn":true,"woffees":370,"rules":[],"rulesNote":"n","bons":[\#(bons)],"sections":[],"offers":[]}"#) }
         let some = shop([bon("SANS", "active"), bon("TARD", "active", lastDay: "\"2027-02-01\""), bon("TOT", "active", lastDay: "\"2027-01-05\""), bon("PASSE", "active", lastDay: "\"2026-12-27\"")].joined(separator: ","))
         precondition(some.next(on: "2026-12-28")?.id == "TOT" && some.next(on: "2027-01-06")?.id == "TARD" && some.next(on: "2027-03-01")?.id == "SANS", "sans date limite : il attend")
+        precondition(some.usable(on: "2026-12-28").map(\.id) == ["TOT", "TARD", "SANS"], "« Mes bons » suit le même ordre")
         precondition(shop(bon("P", "used")).next(on: "2026-12-28") == nil)
         func sticker(_ id: String, _ state: String, _ missing: Int = 0) -> Shop.Sticker { read(#"{"id":"\#(id)","name":"\#(id)","art":"/a.webp","price":120,"state":"\#(state)","missing":\#(missing),"line":null,"requires":\#(state == "locked" ? "\"Doppio\"" : "null")}"#) }
         let serie = [sticker("eu", "owned"), sticker("verrou", "locked"), sticker("cher", "missing", 200), sticker("la", "available"), sticker("presque", "missing", 20)]

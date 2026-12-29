@@ -95,7 +95,7 @@ struct ReviewSheet: View {
             }
         }
         VStack(alignment: .leading, spacing: T.s2) {
-            Label { Text("Tout le monde verra ton avis, le mois de ta publication et «\u{00A0}Visite vérifiée\u{00A0}». Ton pseudo aussi, si ton profil est public\u{00A0}; sinon, «\u{00A0}Membre\u{00A0}».") } icon: { KitIcon(.eye, size: 20) }
+            Label { Text("Tout le monde verra ton avis, le mois de ta publication et «\u{00A0}Visite confirmée\u{00A0}». Ton pseudo aussi, si ton profil est public\u{00A0}; sinon, «\u{00A0}Membre\u{00A0}».") } icon: { KitIcon(.eye, size: 20) }
             Label { Text("Ta note et ta photo de passage restent pour toi.") } icon: { KitIcon(.lock, size: 20) }
         }
         .font(.subheadline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)

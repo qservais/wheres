@@ -94,8 +94,12 @@ private struct MonthSheet: View {
 
     private var big: Bool { size.isAccessibilitySize }
     private var pose: GrainPose { recap.passages == 0 ? .empty : recap.lines.contains { $0.id == "boisson" } ? .latte : .cups }
-    /// « 4 cafés différents, 2 nouveaux cafés. »
-    private var others: String { recap.figures.dropFirst().map { "\($0.value)\u{00A0}\($0.unit)" }.joined(separator: ", ") }
+    /// Ce que le site compte après les passages : « Dans 4 cafés différents, dont 2 nouveaux cafés. »
+    private var others: String {
+        let all = recap.figures.dropFirst().map { "\($0.value)\u{00A0}\($0.unit)" }
+        guard let cafes = all.first else { return "" }
+        return "Dans \(cafes)" + (all.count > 1 ? ", dont " + all.dropFirst().joined(separator: ", ") : "") + "."
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.s4) {
@@ -132,7 +136,7 @@ private struct MonthSheet: View {
                     .padding(.top, -T.s5).padding(.bottom, -40).padding(.leading, Digits.start(f.value, 118)).frame(maxWidth: 186, alignment: .leading)
             }
             Text(f.unit).font(.title3.weight(.heavy))
-            if !others.isEmpty { Text("Et \(others).").font(.subheadline) }
+            if !others.isEmpty { Text(others).font(.subheadline) }
         }
         .fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
     }
@@ -329,7 +333,7 @@ private struct YearPage: View {
                 if let value = page.value { YearCount(value: value, ink: tone.figure, size: points(value), when: near) }
                 else if let name = page.name { PosterFit(name, tone: tone, cap: 84, lines: 1...3, ink: tone.figure).padding(.top, T.s2) }
             }
-            mascot.padding(.bottom, -T.s6).layoutPriority(-1)
+            mascot.layoutPriority(-1) // debout au-dessus du papier : ses pieds sont à quelques points du bas du dessin
             paper
             Button(action: next) {
                 HStack(spacing: T.s2) { Text("Suite").font(.body.bold()); KitIcon(Self.onward, size: 18) }.frame(minWidth: 88, minHeight: T.tap).contentShape(Rectangle())

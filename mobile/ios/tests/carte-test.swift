@@ -180,6 +180,10 @@ import Foundation
         let sur = MeMark(groups: [P(6, -5)]); precondition(sur.ring == P(6, -5) && !sur.dot && sur.name?.x == 6, "posé sur un nombre : l'anneau, relié au mot, et rien sur les chiffres")
         let bord = MeMark(groups: [P(20, 0)]); precondition(bord.ring == P(20, 0) && bord.dot, "à côté du nombre : l'anneau, et ton point à sa vraie place")
         let serre = MeMark(groups: [P(0, 0), P(0, -50), P(0, 50)]); precondition(serre.ring != nil && serre.name != nil, "« Toi » ne disparaît jamais en entier")
+        precondition(MeMark(groups: [], chosen: P(2, 3)).name == P(0, 32), "le café choisi est là où tu es : l'étiquette passe sous son épingle")
+        let couvert = MeMark(groups: [], chosen: P(0, 40)); precondition(couvert.name == nil && couvert.dot, "l'épingle te couvre : le rond seul")
+        precondition(MeMark(groups: [], chosen: P(60, 0)).name == P(0, -32), "à côté : rien ne change")
+        precondition(MeMark(groups: [P(6, -5)], chosen: P(0, 0)).name == P(6, 35), "sur un nombre aussi, l'épingle reste entière")
     }
 
     @MainActor static func reseau() {

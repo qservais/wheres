@@ -216,7 +216,7 @@ struct CarteView: View {
             } else { RowsWaiting() }
         } else if found.isEmpty, VisitsNeeded.stops(filter, store) { VisitsNeeded(visits: store.visits, filter: $filter)
         } else if found.isEmpty {
-            StateMessage(title: "Aucun café avec ces filtres", text: "Essaie un autre mot ou retire un filtre.", pose: .orient) { Button("Tout effacer") { set { filter = ExploreFilter() } }.buttonStyle(ActStyle()) }
+            StateMessage(title: filter.active == 0 ? "Aucun café ne correspond" : "Aucun café avec ces filtres", text: filter.advice, pose: .orient) { Button(filter.clearing) { set { filter = ExploreFilter() } }.buttonStyle(ActStyle()) }
         } else {
             if let c = list.chosen, list.chosenHere { if card { ChosenCard(cafe: c, status: c.status(at: now), place: place(c), leave: leave) } else { row(c, now, far: true, chosen: true) } }
             ForEach(list.here, id: \.id) { row($0, now, far: list.fromMe) }
@@ -274,7 +274,7 @@ private struct ChosenPage: View {
     private var name: String { cafe.shortName }
     private var tight: Bool { open < Self.snug }
     /// Ce qui reste au nom une fois comptés la poignée, le lieu, l'horaire et le bouton : « Voir le café » ne passe jamais sous la barre.
-    private var budget: CGFloat { CGFloat(max(56, min(100, open - (tight ? 158 : 186)))) }
+    private var budget: CGFloat { CGFloat(max(56, min(100, open - (tight ? 162 : 190)))) }
 
     var body: some View {
         VStack(spacing: tight ? T.s2 : T.s3) {
@@ -300,7 +300,7 @@ private struct ChosenPage: View {
 
     private var words: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PanelHandle().frame(maxWidth: .infinity).padding(.top, T.s2).padding(.bottom, T.s2).contentShape(Rectangle()).onTapGesture(perform: panel.up).accessibilityHidden(true)
+            PanelHandle().frame(maxWidth: .infinity).padding(.top, T.s2).padding(.bottom, T.s3).contentShape(Rectangle()).onTapGesture(perform: panel.up).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: T.s2) {
                 PosterFit(name, cap: cap, budget: budget, slams: false).padding(.trailing, T.tap - T.s2)
                 facts

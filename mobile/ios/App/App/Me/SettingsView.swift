@@ -31,7 +31,7 @@ struct SettingsView: View {
     private var broken: Bool { router.signedIn != false && model.reglages == nil && model.failed.contains(.settings) }
 
     @ViewBuilder private var phone: some View {
-        MeGroup(title: "Rappels de l’app") { MeLink(title: "Rappels et alertes", kit: .clock, detail: "Week-end, pause café, bons, café tout près", to: .screen(.reminders)) }
+        MeGroup(title: "Rappels de l’app") { MeLink(title: "Choisir mes rappels", kit: .clock, detail: "Week-end, pause café, bons, café tout près", to: .screen(.reminders)) }
         MeGroup(title: "Autorisations d’iOS", note: "Elles se changent dans les réglages de l’iPhone.") {
             system("Position", place, kit: .locate, UIApplication.openSettingsURLString)
             system("Notifications", notices, kit: .bell, UIApplication.openNotificationSettingsURLString)
@@ -153,7 +153,7 @@ struct HelpView: View {
     private static let version = ["CFBundleShortVersionString", "CFBundleVersion"].compactMap { Bundle.main.object(forInfoDictionaryKey: $0) as? String }
 
     var body: some View {
-        MePage(screen: .help, title: "Aide et infos", pose: .orient) {
+        MePage(screen: .help, title: "Aide et infos", cut: "Aide\net infos", pose: .orient) {
             MeGroup(title: "Le guide") {
                 MeLink(title: "Notre méthode", kit: .verified, detail: "Comment on choisit et vérifie les cafés", to: .site("/fr/methode/"))
                 MeLink(title: "Proposer un café ou une correction", kit: .edit, to: .site("/fr/contribuer/"))

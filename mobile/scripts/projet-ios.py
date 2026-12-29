@@ -42,9 +42,9 @@ for f in sorted((app / 'App').rglob('*.swift')) + [f for d in ('Shared', 'Widget
         continue
     g = grp(folder)
     if not g:
-        gid = uid('groupe', folder)
+        gid, chemin = uid('groupe', folder), f.parent.relative_to(app / 'App') # hors de la f-string : avant Python 3.12, ses guillemets la fermeraient
         s = s.replace('/* Begin PBXGroup section */\n', '/* Begin PBXGroup section */\n'
-            f'\t\t{gid} /* {folder} */ = {{\n\t\t\tisa = PBXGroup;\n\t\t\tchildren = (\n\t\t\t);\n\t\t\tpath = "{f.parent.relative_to(app / 'App')}";\n\t\t\tsourceTree = "<group>";\n\t\t}};\n')
+            f'\t\t{gid} /* {folder} */ = {{\n\t\t\tisa = PBXGroup;\n\t\t\tchildren = (\n\t\t\t);\n\t\t\tpath = "{chemin}";\n\t\t\tsourceTree = "<group>";\n\t\t}};\n')
         into(re.search(r'([0-9A-F]{24}) /\* Design \*/,', s) and next(m[1] for m in re.finditer(r'\t\t([0-9A-F]{24}) /\* [^\n]* \*/ = \{\n\t\t\tisa = PBXGroup;\n\t\t\tchildren = \(\n(?:[^;]*?)/\* Design \*/,', s)), f'\t\t\t\t{gid} /* {folder} */,\n')
     else: gid = g[1]
     r = uid('fichier', f'{folder}/{n}')

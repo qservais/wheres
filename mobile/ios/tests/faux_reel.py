@@ -8,7 +8,7 @@ session) ; passages, stickers gagnés, offres, bons, amis et avis restent invent
 lui, est vrai. Les vrais avis et habitués sont retirés avant d'écrire sur le disque.
 
 Variantes : invite, neuf (rien), actif (défaut, 12 cafés), unseul (un sticker, aucun passage), villefinie (toute la sélection), pleine (tout ce qui se gagne et se
-vend), horsligne (aucune réponse). Les autres scénarios (panne, muet, attente…) jouent sur le membre actif.
+vend), villes (actif, avec deux villes inventées en plus de Liège), horsligne (aucune réponse). Les autres scénarios (panne, muet, attente…) jouent sur le membre actif.
 Options : `--cache <dossier>` (défaut ~/.cache/wheres-recette, jamais dans le dépôt), `--rafraichir` (relire maintenant, sinon toutes les 6 h),
 `--chemins-du-site` (photos relatives, comme le contrat ; sinon elles passent par ce serveur et son cache. Les dessins de /brand/ restent toujours relatifs :
 l'app reconnaît un sticker à son chemin, pour sa taille et sa découpe, et le lit donc sur le site, sans session), `--focaux` (ajoute `focal` aux photos : l'API ne le
@@ -21,6 +21,8 @@ SITE = "https://wheres.coffee"
 REPO = pathlib.Path(__file__).resolve().parents[3]
 KINDS = {"neuf": "neuf", "unseul": "unseul", "villefinie": "villefinie", "pleine": "pleine"}
 PURSE = {"neuf": 0, "unseul": 0, "actif": 370, "villefinie": 1240, "pleine": 2600}
+# Variante `villes` : (slug, nom, cafés visités, premier jour, timbre). Inventé : ni le journal ni le guide ne les connaissent, seule la page « Mes villes » les montre.
+AILLEURS = [("bruxelles", "Bruxelles", 5, "2026-11-07", "brussels"), ("namur", "Namur", 2, "2026-12-05", "namur")]
 
 # Les six cafés inventés des autres modules, et le vrai qui prend leur place : chaque réponse est traduite en sortant, chaque demande en entrant.
 ROLES = [("01ESSAI00", "cafe-exemple", ["Café Exemple (Modèle)", "Café Exemple"], ["Rue de l’Exemple 1"], "grain-liege"),  # le seul point focal posé au 28/12/2026
@@ -101,6 +103,7 @@ class Reel:
         return cls(folder, int(argv[1]) if len(argv) > 1 else 8765, asked)
 
     def __init__(self, folder=None, port=8765, asked={}):
+        self.texts = {}  # les pages de texte déjà lues
         self.folder = pathlib.Path(folder or os.environ.get("WC_RECETTE_CACHE") or "~/.cache/wheres-recette").expanduser().resolve()
         if REPO == self.folder or REPO in self.folder.parents:
             sys.exit(f"Le cache des photos ne va pas dans le dépôt : {self.folder}")
@@ -304,7 +307,7 @@ class Reel:
             lines = [] if earlier else [{"label": "Visite notée", "amount": 5}]
         lines += [{"label": "Sticker " + s["name"], "amount": 50} for s in new if s["family"] != "eclaireurs"]
         fp.state["woffees"] += sum(l["amount"] for l in lines)
-        return lines, [s["id"] for s in new], [] if earlier else [f"Ton {count}{'er' if count == 1 else 'e'} café à Liège" + (", nouvelle ville au passeport." if count == 1 else ".")]
+        return lines, [s["id"] for s in new], [] if earlier else ["Liège entre dans ton passeport." if count == 1 else f"Ton {count}e café à Liège."]
 
     def passport(self):
         visits, held = fp.visits(), self.held()
@@ -316,9 +319,11 @@ class Reel:
                          else f"{'Plus qu’un pas' if left == 1 else f'Encore {left}'} pour {near[0][1]}.")
         hint = "Tous les cafés de la sélection sont dans ton passeport." if cafes == all else "Plus qu’un café à découvrir." if all - cafes == 1 else f"Encore {all - cafes} cafés à découvrir."
         undated = any(not v["day"] for v in visits)
-        return {"signedIn": True, "woffees": fp.state["woffees"], "counts": {"cafes": cafes, "cities": int(cafes > 0), "stickers": len(held)}, "pending": self.pending(), "activeCity": "liege",
+        more = AILLEURS if self.scene == "villes" else []
+        return {"signedIn": True, "woffees": fp.state["woffees"], "counts": {"cafes": cafes + sum(m[2] for m in more), "cities": int(cafes > 0) + len(more), "stickers": len(held)}, "pending": self.pending(), "activeCity": "liege",
                 "cities": [{"slug": "liege", "name": "Liège", "countrySlug": "belgique", "cafes": cafes, "discovered": cafes > 0, "complete": cafes == all, "progress": {"current": cafes, "target": all, "hint": hint},
-                            "firstDay": min((v["day"] for v in visits if v["day"]), default=None) if not undated else None, "stamp": "/brand/city-stamps/png/liege.png"}],
+                            "firstDay": min((v["day"] for v in visits if v["day"]), default=None) if not undated else None, "stamp": "/brand/city-stamps/png/liege.png"},
+                           *({"slug": m[0], "name": m[1], "countrySlug": "belgique", "cafes": m[2], "discovered": True, "complete": False, "progress": None, "firstDay": m[3], "stamp": f"/brand/city-stamps/png/{m[4]}.png"} for m in more)],
                 "recent": [{k: v[k] for k in ("id", "day", "status", "drink", "cafe")} for v in visits if v["day"]][:5], "stickers": held,
                 "goals": [{"id": r[0], "name": r[1], "description": r[2], "family": r[3], "art": r[4], "current": r[5], "target": r[6], "href": r[7]} for r in goals],
                 "next": {"id": near[0][0], "text": says} if near else None, "streak": {"weeks": 3 if cafes else 0, "best": 5 if cafes else 0, "joker": False, "thisWeek": cafes > 0},
@@ -334,12 +339,12 @@ class Reel:
         i = order.index(asked) if asked in order else 2
         rows = [v for v in fp.visits() if (v["day"] or "").startswith(order[i] + "-")]
         cafes, (drink, drinks) = len({v["cafe"]["id"] for v in rows}), self.tops(rows)
-        here = sum(v["status"] == "confirmed" for v in rows)
+        new = len({v["cafe"]["id"] for v in rows} - {v["cafe"]["id"] for v in fp.visits() if v["day"] and v["day"] < order[i]})  # les mêmes chiffres que src/domain/manies.ts
         count = lambda n, one, many: {"value": n, "unit": many if n > 1 else one}
         return {"signedIn": True, "off": False, "month": order[i], "label": names[order[i]], "current": i == 2, "previous": order[i - 1] if i else None, "next": order[i + 1] if i < 2 else None, "passages": len(rows),
-                "figures": [count(len(rows), "passage", "passages"), count(cafes, "café", "cafés"), {"value": here, "unit": "sur place"}] if rows else [],
+                "figures": [count(len(rows), "passage", "passages"), count(cafes, "café différent", "cafés différents")] + ([count(new, "nouveau café", "nouveaux cafés")] if new else []) if rows else [],
                 "lines": [{"id": "boisson", "title": "Ta boisson du mois", "name": drink, "note": f"{drinks.count(drink)} de tes {len(drinks)} boissons notées"}] if len(drinks) > 1 else [],
-                "shareText": f"Mon mois de {names[order[i]]} en cafés : {cafes} cafés différents." if rows else None}
+                "shareText": f"Mon mois de {names[order[i]]} en cafés : {len(rows)} passages dans {cafes} cafés{f', dont {new} nouveaux' if new else ''}." if rows else None}
 
     def year(self):
         rows = [v for v in fp.visits() if (v["day"] or "").startswith("2026")]
@@ -376,6 +381,10 @@ class Reel:
             return self.detail(*m.groups())
         if path == "/api/cities/liege.json" and self.data["city"]:
             return 200, self.data["city"], {}
+        if path.startswith("/api/pages/") and s not in ("panne", "indispo"):  # le texte est public : le vrai, lu une fois ; sinon celui de faux_club.py
+            if path not in self.texts and (raw := fetch(path)):
+                self.texts[path] = json.loads(raw)
+            return (200, self.texts[path], {}) if path in self.texts else None
         if path == "/recette/reperes.json":
             return 200, self.marks(), {}
         if path.startswith(("/media/", "/brand/")):
@@ -465,6 +474,11 @@ if __name__ == "__main__":
         assert b["counts"] == {"neuf": {"cafes": 0, "cities": 0, "stickers": 0}, "unseul": {"cafes": 0, "cities": 0, "stickers": 1}, "villefinie": {"cafes": n, "cities": 1, "stickers": len(ids)}}.get(scene, b["counts"])
         assert b["cities"][0]["complete"] == (scene in ("villefinie", "pleine")) and (b["goals"] == []) == (scene == "pleine") and b["pending"] == (scene == "attente")
         print(f"{scene:11}{b['counts']} à gagner {len(b['goals'])} ; {b['next'] and b['next']['text']}")
+    r.play("villes")
+    b = r.passport()
+    same(known["/api/me/passport/"], shape(b), "villes")
+    assert b["counts"]["cities"] == len(b["cities"]) == 3 and all((REPO / "public" / c["stamp"][1:]).is_file() for c in b["cities"])
+    r.play("attente")
     out = json.dumps(r.leave([r.passport(), r.get("/api/cafes.json", "", "actif")[1]]), ensure_ascii=False)
     assert '"/brand/stickers/png/' in out and "/brand/stickers" not in out.replace('"/brand/stickers', ""), "un dessin garde son chemin public"
     assert "ESSAI" not in out and '"key"' not in out, "aucun café inventé ne sort"

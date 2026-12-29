@@ -60,7 +60,7 @@ final class PassportModel: ObservableObject {
     func forget() {
         life += 1; round += 1
         reading?.cancel(); again?.cancel(); reading = nil; again = nil
-        heard = Heard(); reveal = Reveal(); revealing = false; claim = Claim(); stale = true; asking = false; lost = nil; pocket = nil; telling = false; traces = [:]
+        heard = Heard(); reveal = Reveal(); revealing = false; claim = Claim(); stale = true; asking = false; wanted = false; turn += 1; lost = nil; pocket = nil; telling = false; traces = [:]
         images.removeAllObjects()
         Task { shown() } // l'écran affiché se relit : invité, ou le nouveau membre
     }
@@ -68,9 +68,10 @@ final class PassportModel: ObservableObject {
     /// Avant sa première ouverture : la page est prête quand on y vient. Elle se relit alors, stickers compris, et cette lecture-ci s'arrête.
     func ahead() { guard heard.shown == .waiting, reading == nil else { return }; let mine = life; reading = Task { _ = await load(mine, ahead: true) } }
 
-    /// L'Accueil montre le compte : une relecture seule, sans demander ni révéler de sticker, et qui n'arrête jamais une lecture demandée.
+    /// L'Accueil montre le compte : une relecture seule, sans demander ni révéler de sticker. Elle n'arrête une lecture demandée que si celle-ci date déjà
+    /// (`stale`) : le Passeport en refera alors une à son retour.
     func glance() {
-        guard !onScreen, !asking, !refreshing else { return }
+        guard !onScreen, !asking, !refreshing, !wanted || stale else { return }
         let mine = life
         reading?.cancel(); reading = Task { _ = await load(mine, ahead: true) }
     }
@@ -81,8 +82,10 @@ final class PassportModel: ObservableObject {
         if asking { stale = true; return } // une demande de stickers est en route : elle finit, puis on relit
         stale = false
         reading?.cancel()
-        let mine = life
+        wanted = true; turn += 1
+        let mine = life, now = turn
         reading = Task {
+            defer { if now == turn { wanted = false } } // remplacée entre-temps : c'est l'autre qui court
             guard await load(mine) else { return }
             asking = true
             await ask(mine)
@@ -92,6 +95,8 @@ final class PassportModel: ObservableObject {
         }
     }
     private var asking = false
+    /// Une lecture demandée par le Passeport est en route ; `turn` dit laquelle.
+    private var wanted = false, turn = 0
     /// La collection d'avant une demande dont on n'a pas su le résultat : ce qui s'y ajoute vient d'elle. Gardée jusqu'à ce que le Passeport le dise.
     private var lost: Set<String>?
     /// Ce que les widgets et iMessage ont reçu pour la dernière fois.

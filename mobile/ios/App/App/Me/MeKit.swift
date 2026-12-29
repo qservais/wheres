@@ -28,6 +28,8 @@ struct MeDestination: View {
 struct MePage<Content: View>: View {
     let screen: MeScreen
     let title: String
+    /// Le titre de la tête, sa coupe écrite. nil : `title`, coupé seul.
+    var cut: String?
     /// Ce qu'il faut lire pour cet écran.
     var parts: [MeScreen] = []
     var pose: GrainPose?
@@ -36,7 +38,7 @@ struct MePage<Content: View>: View {
 
     var body: some View {
         MePaper(title: title, active: router.path.last == .me(screen), low: true, read: { await router.mine.follow(parts) }) {
-            PaperHead(title: title, pose: pose).topTitle()
+            PaperHead(title: cut ?? title, pose: pose).topTitle()
         } content: { MeColumn { content } }
     }
 }

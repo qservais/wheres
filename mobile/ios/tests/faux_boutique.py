@@ -18,8 +18,8 @@ P = "/brand/stickers/png/"
 SERIE = [("premium-solo", "Solo", 75, "Un seul. Pour commencer.", None), ("premium-doppio", "Doppio", 150, "J’avais dit un seul café. Pas un seul shot.", "premium-solo"),
          ("premium-turbo", "Turbo", 300, "J’entends les couleurs.", "premium-doppio"), ("premium-terrasse", "En terrasse", 120, "Même quand il fait 8 degrés.", None),
          ("premium-oat-couture", "Oat Couture", 180, "Le supplément avoine, c’est du luxe.", None), ("premium-chevaliere", "La chevalière 999", 999, "Pour qui compte ses cafés.", None)]
-RAYON = [("lait-avoine", "Lait d’avoine", 60, "20-lait-avoine"), ("pas-de-deca", "Pas de déca", 60, "41-pas-de-deca"), ("cafe-velo", "Café vélo", 60, "33-cafe-velo"),
-         ("moka", "Moka", 90, "16-moka"), ("flat-white", "Flat white", 90, "38-flat-white")]
+RAYON = [("lait-avoine", "Lait d’avoine", 60, "20-lait-avoine"), ("pas-de-deca", "Pas de déca", 60, "41-pas-de-deca"), ("cafe-velo", "Café à vélo", 60, "33-cafe-velo"),
+         ("moka", "Moka", 90, "16-moka"), ("flat-white", "Flat White", 90, "38-flat-white")]
 PRICES = {s[0]: s[2] for s in SERIE + RAYON}
 NAMES = {s[0]: s[1] for s in SERIE + RAYON}
 REQUIRES = {s[0]: s[4] for s in SERIE if s[4]}

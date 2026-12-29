@@ -63,17 +63,32 @@ struct StatusPaper: View {
     }
 }
 
-/// L'heure en clair sur le Cobalt : en noir, elle n'y ferait que 2,6:1. Seulement pour l'onglet affiché, et pas sous un sticker qui se révèle.
+/// Un plein écran posé par une page (`stickerPage`) la couvre, mais elle reste dans la fenêtre : tant qu'il est là, l'heure est à lui.
+@MainActor final class ClockCover: ObservableObject {
+    static let shared = ClockCover()
+    @Published var up = false
+}
+
+/// L'heure en clair sur le Cobalt : en noir, elle n'y ferait que 2,6:1. Seulement pour l'onglet affiché, et pas sous un sticker qui se révèle, ni sous
+/// un plein écran : le tampon, le bon au comptoir et le sticker sorti de la planche ont leur propre haut.
 private struct ClockInk: View {
     let light: Bool
     @Environment(\.shellTab) private var tab
     @ObservedObject private var router = AppRouter.shared
     @ObservedObject private var passport = AppRouter.shared.passport
+    @ObservedObject private var shop = AppRouter.shared.shop
+    @ObservedObject private var cover = ClockCover.shared
     /// Combien d'écrans dans la pile quand celui-ci est au-dessus. Dès qu'un autre le recouvre, il rend l'heure, sans attendre la fin de la poussée :
     /// en clair sur le papier Crema de l'écran qui arrive, elle ne se lisait plus.
     @State private var place: Int?
     private var depth: Int { tab.map { router.nav[$0].count } ?? 0 }
-    private var shown: Bool { (tab == nil || tab == router.nav.tab) && depth <= (place ?? depth) && !passport.revealing }
+    /// Hors des onglets (`tab` nil), c'est le plein écran lui-même qui demande.
+    private var covered: Bool {
+        guard tab != nil else { return false }
+        if case .stamp? = router.sheet { return true }
+        return cover.up || shop.counter != nil
+    }
+    private var shown: Bool { (tab == nil || tab == router.nav.tab) && depth <= (place ?? depth) && !passport.revealing && !covered }
     var body: some View {
         ClockAsk(light: light && shown).frame(width: 0, height: 0)
             .onAppear { place = min(place ?? depth, depth) }

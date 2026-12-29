@@ -24,7 +24,7 @@ struct WidgetsGalerie: View {
         VStack(spacing: 14) {
             switch groupe {
             case .proximite:
-                HStack(spacing: 14) { carte(Self.caferiere, .petit); carte(Self.grain, .petit) }
+                HStack(spacing: 14) { carte(Self.caferiere, .petit); carte(Self.darius, .petit) }
                 carte(Self.caferiere, .moyen); carte(Self.darius, .moyen); carte(Self.grain, .moyen)
             case .proximiteEtats:
                 HStack(spacing: 14) { carte(NearbyEntry(message: .demain), .petit); carte(NearbyEntry(message: .bonjour), .petit) }
@@ -41,7 +41,7 @@ struct WidgetsGalerie: View {
                 colles(StickersEntry(), .moyen); colles(Self.absents, .moyen)
                 colles(StickersEntry(), .grand)
             case .verrou:
-                ForEach([Self.caferiere, NearbyEntry(message: .bonjour)], id: \.message.text) { e in
+                ForEach([Self.caferiere, Self.darius, NearbyEntry(message: .bonjour)], id: \.message.text) { e in
                     HStack(spacing: 14) { verrou(NearbyCarte(entry: e, format: .rond, rendu: .verrou), 72); verrou(NearbyCarte(entry: e, format: .bandeau, rendu: .verrou), 160) }
                 }
                 ForEach([Self.planche, StickersEntry()], id: \.total) { e in

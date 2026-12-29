@@ -59,7 +59,7 @@ private struct GuidePage<Head: View, Content: View>: View {
         .task(id: [active, router.signedIn, router.rereads] as [AnyHashable]) { if active { await read() } }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in if active { router.reread() } }
         .background(T.crema.ignoresSafeArea())
-        .screenTop(title: title, tone: tone)
+        .screenTop(title: title, tone: tone) { RootActions() }
     }
 }
 
@@ -142,8 +142,8 @@ private struct CityPlan: View {
     @State private var plan: UIImage?
     @State private var shown = 0.0
     @Environment(\.accessibilityReduceMotion) private var still
-    /// Ce qu'on retire à gauche (son cadre) et à droite : aucun nom de quartier n'est coupé, à aucune largeur.
-    private static let map = CGSize(width: 497, height: 402.6), west: CGFloat = 3, east: CGFloat = 35
+    /// Ce qu'on retire à gauche (son cadre) et à droite : aucun nom de quartier ni repère n'est coupé, à aucune largeur.
+    private static let map = CGSize(width: 497, height: 402.6), west: CGFloat = 3, east: CGFloat = 43
     private let k = UIScreen.main.bounds.width / (Self.map.width - Self.west - Self.east)
 
     var body: some View {

@@ -41,7 +41,8 @@ struct NearCollage: View {
             }
         }
     }
-    private static func cut(_ i: Int) -> (w: CGFloat, h: CGFloat, down: CGFloat) { i == 0 ? (212, 228, 0) : i % 2 == 1 ? (170, 176, 34) : (148, 176, 10) }
+    /// `words` : la largeur du nom et de l'état. La deuxième photo sort de l'écran à droite ; ses mots s'arrêtent à la marge.
+    private static func cut(_ i: Int) -> (w: CGFloat, h: CGFloat, down: CGFloat, words: CGFloat) { i == 0 ? (212, 228, 0, 212) : i % 2 == 1 ? (170, 176, 34, 130) : (148, 176, 10, 148) }
 
     private func piece(_ i: Int, _ next: Voisin) -> some View {
         let cut = Self.cut(i), status = next.cafe.status(at: Clock.now())
@@ -49,9 +50,9 @@ struct NearCollage: View {
             VStack(alignment: .leading, spacing: 0) {
                 PrintedPhoto(next.cafe.photo, key: next.cafe.slug, width: 640, ratio: nil).source(of: next.cafe.route)
                     .frame(width: cut.w, height: cut.h)
-                    .overlay(alignment: i % 2 == 1 ? .topLeading : .topTrailing) { if !next.place.isEmpty { MielTag(text: next.place, tilt: i == 0 ? 3 : 0).offset(x: i % 2 == 1 ? -6 : 6, y: 12) } } // la deuxième photo sort de l’écran à droite : sa distance se tient du côté qu’on voit
-                    .overlay(alignment: .bottomLeading) { NameTag(next.cafe.shortName, size: i == 0 ? 21 : 17).frame(maxWidth: cut.w - 6, alignment: .leading).offset(y: 10) }
-                OpenLine(status: status, font: .footnote, stacked: true).padding(.top, 18).frame(width: cut.w, alignment: .leading)
+                    .overlay(alignment: i % 2 == 1 ? .topLeading : .topTrailing) { if !next.place.isEmpty { MielTag(text: next.place).offset(x: i % 2 == 1 ? -6 : 6, y: 12) } } // la deuxième photo sort de l’écran à droite : sa distance se tient du côté qu’on voit
+                    .overlay(alignment: .bottomLeading) { NameTag(next.cafe.shortName, size: i == 0 ? 21 : 17).frame(maxWidth: cut.words - 6, alignment: .leading).offset(y: 10) }
+                OpenLine(status: status, font: .footnote, stacked: true).padding(.top, 18).frame(width: cut.words, alignment: .leading)
             }
         }
         .padding(.top, cut.down)
@@ -88,7 +89,7 @@ struct SpiritPair: View {
         return VoisinLink(next: next, status: status) {
             SideBySide(alignment: .center, gap: T.s4) {
                 if !mirrored || huge { photo(next) }
-                words(next, status, tilt: mirrored ? 0 : -1.5).frame(maxWidth: .infinity, alignment: .leading)
+                words(next, status).frame(maxWidth: .infinity, alignment: .leading)
                 if mirrored, !huge { photo(next) }
             }
         }
@@ -96,10 +97,10 @@ struct SpiritPair: View {
     private func photo(_ next: Voisin) -> some View {
         PrintedPhoto(next.cafe.photo, key: next.cafe.slug, width: 480, ratio: nil).source(of: next.cafe.route).frame(width: 148, height: 184)
     }
-    private func words(_ next: Voisin, _ status: OpenStatus, tilt: Double) -> some View {
+    private func words(_ next: Voisin, _ status: OpenStatus) -> some View {
         VStack(alignment: .leading, spacing: T.s2) {
             PosterFit(next.cafe.shortName, cap: size.isAccessibilitySize ? 48 : 30, slams: false) // des lignes serrées, comme sur la Carte : l’interligne de la police les éparpillait
-            if !next.place.isEmpty { MielTag(text: next.place, tilt: tilt) }
+            if !next.place.isEmpty { MielTag(text: next.place) }
             OpenLine(status: status, font: .footnote, stacked: true)
         }
         .fixedSize(horizontal: false, vertical: true)

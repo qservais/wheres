@@ -265,11 +265,19 @@ struct CatalogueView: View {
     }
     private func nothing(_ now: Date) -> some View {
         var wide = filter; wide.openNow = false
-        let said = filter.openNow ? Feed.noneOpen(wide.apply(to: store.cafes, now: now), now: now) : ("Aucun café ne correspond", "Essaie un autre mot ou retire un filtre.")
-        return SceneState(tone: .praline, title: said.0, text: said.1, pose: .lookout, top: T.s5) {
-            Button("Tout effacer") { set { filter = ExploreFilter() } }.buttonStyle(ActStyle(main: true))
+        let rest = filter.openNow ? wide.apply(to: store.cafes, now: now) : [] // vide : l'heure n'y est pour rien
+        let said: (title: String, text: String) = rest.isEmpty ? ("Aucun café ne correspond", filter.advice) : Feed.noneOpen(rest, now: now)
+        return SceneState(tone: .praline, title: said.title, text: said.text, pose: .lookout, top: T.s5) {
+            Button(filter.clearing) { set { filter = ExploreFilter() } }.buttonStyle(ActStyle(main: true))
         }
     }
+}
+
+/// Rien ne correspond : le conseil et le bouton suivent ce qui agit, la recherche, les filtres ou les deux.
+extension ExploreFilter {
+    private var searches: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
+    var advice: String { !searches ? "Retire un filtre pour voir plus de cafés." : active == 0 ? "Essaie un autre nom, une rue ou un quartier." : "Essaie un autre mot ou retire un filtre." }
+    var clearing: String { searches && active == 0 ? "Effacer la recherche" : "Tout effacer" }
 }
 
 private struct RailGone: PreferenceKey {

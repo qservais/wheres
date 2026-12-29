@@ -14,7 +14,7 @@ struct HomeView: View {
     /// Le dernier état connu du téléphone, pour ouvrir sur la bonne couverture avant que le site réponde. Un oui ou un non, rien du membre.
     @AppStorage("wc.accueil.membre") private var member = Self.seen
     /// Jamais noté (première ouverture après une mise à jour) : une planche gardée pour les widgets dit qu'un membre est là.
-    private static let seen = StickerBook.load() != nil
+    static let seen = StickerBook.load() != nil
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var still
 
@@ -132,10 +132,14 @@ struct ListScreen: View {
             let says = open > 0 ? "\(open) \(open == 1 ? "ouvert" : "ouverts") maintenant" : saved ? nil : Feed.closedNote(shown, now: now)
             VStack(alignment: .leading, spacing: T.s2) {
                 if !list.title.isEmpty { PosterFit(HomeEdition.cafes(shown.count), tone: tone, cap: size.isAccessibilitySize ? 44 : 34, lines: 1...1, ink: tone == .miel ? T.espresso : T.miel, slams: false) }
-                if let says { Text(says).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
+                if let says { Text(Self.cut(says)).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
             }
             .accessibilityElement(children: .ignore).accessibilityLabel([HomeEdition.cafes(shown.count), says].compactMap { $0 }.joined(separator: ". "))
         }
+    }
+    /// À côté du sticker, la place est étroite : « Tout est fermé. », puis qui ouvre, l'heure tenue à son verbe.
+    private static func cut(_ says: String) -> String {
+        says.replacingOccurrences(of: "Tout est fermé. ", with: "Tout est fermé.\n").replacingOccurrences(of: " ouvre en premier, ", with: " ouvre\u{00A0}")
     }
     /// Un quartier est en Miel, une envie en Cobalt, comme sa plaque et son tableau à l'Accueil.
     private var tone: Tone { list.quartier == nil ? .cobalt : .miel }

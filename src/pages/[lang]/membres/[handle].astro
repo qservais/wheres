@@ -93,7 +93,7 @@ const month = (d: Date) => d.toLocaleDateString('fr-BE', { month: 'long', year: 
         <ol class="reviews">
           {reviews.map((r) => (
             <li>
-              <p class="on"><a href={`/${lang}/${pays(r.citySlug)}/${r.citySlug}/${r.cafeSlug}/#avis`}>{r.cafeName}</a> <span class="verified">Visite vérifiée</span> <time datetime={r.createdAt.toISOString()}>{month(r.createdAt)}</time></p>
+              <p class="on"><a href={`/${lang}/${pays(r.citySlug)}/${r.citySlug}/${r.cafeSlug}/#avis`}>{r.cafeName}</a> <span class="verified">Visite confirmée</span> <time datetime={r.createdAt.toISOString()}>{month(r.createdAt)}</time></p>
               <p>{r.body}</p>
             </li>
           ))}

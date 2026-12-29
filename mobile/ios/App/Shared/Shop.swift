@@ -75,9 +75,12 @@ struct Shop: Decodable, Equatable {
         let part = Heure.day(date, now: now).split(maxSplits: 1, whereSeparator: \.isWhitespace)
         return (part[0] == "1" ? "1er" : part[0]) + "\u{00A0}" + part[1]
     }
-    func usable(on today: String) -> [Bon] { bons.filter { $0.usable(on: today) } }
-    /// Celui que la Boutique montre d'abord : le premier qui expire. À égalité, l'ordre du site.
-    func next(on today: String) -> Bon? { usable(on: today).enumerated().min { ($0.element.lastDay ?? "9", $0.offset) < ($1.element.lastDay ?? "9", $1.offset) }?.element }
+    /// Le premier qui expire d'abord, ceux sans date à la fin. À égalité, l'ordre du site.
+    func usable(on today: String) -> [Bon] {
+        bons.filter { $0.usable(on: today) }.enumerated().sorted { ($0.element.lastDay ?? "9", $0.offset) < ($1.element.lastDay ?? "9", $1.offset) }.map(\.element)
+    }
+    /// Celui que la Boutique montre.
+    func next(on today: String) -> Bon? { usable(on: today).first }
     /// L'ordre de la vitrine : ce qu'on peut s'offrir, ce qui s'approche (le moins cher à atteindre devant), ce qui attend une étape, ce qu'on a. Dans chaque part, celui du site.
     static func window(_ items: [Sticker]) -> [String] {
         func rank(_ s: State) -> Int { switch s { case .available, .guest: 0; case .missing: 1; case .owned: 3; default: 2 } }
@@ -136,11 +139,11 @@ extension Shop.Place {
 }
 
 extension Shop.Offer {
-    /// Les conditions, dans les mots du site (OfferCard.astro).
+    /// Les conditions, sans la description, qui se lit à part.
     func conditions(now: Date) -> [String] {
         func days(_ n: Int) -> String { n == 1 ? "1 jour" : "\(n) jours" }
-        return [description, "Un bon sert une seule fois, chez \(cafe.name), \(cafe.inline).",
-                validityDays.map { "Il sert \(days($0)) après l’échange. Passé ce délai, les woffees ne sont pas rendus." },
+        return ["Un bon sert une seule fois, chez \(cafe.name), \(cafe.inline).",
+                validityDays.map { "Tu as \(days($0)) après l’échange pour l’utiliser. Passé ce délai, les woffees ne sont pas rendus." },
                 validityDays == nil ? lastDay.map { "Valable jusqu’au \(Shop.day($0, now: now))." } : lastDay.map { "En vente jusqu’au \(Shop.day($0, now: now))." },
                 once ? "Une seule fois par membre." : cooldownDays.map { "Un seul bon à la fois. \(days($0)) après l’échange, tu pourras en reprendre un." }].compactMap { $0 }
     }

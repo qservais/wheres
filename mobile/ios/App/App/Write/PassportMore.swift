@@ -109,11 +109,13 @@ private struct DocumentCover: View {
 private struct DocumentPage: View {
     let document: PassportDocument
     @Environment(\.dynamicTypeSize) private var size
+    /// Le corps d'une valeur, le même que `CarnetName(size: 17)`.
+    @ScaledMetric(relativeTo: .title3) private var capital: CGFloat = 17
 
     private var big: Bool { size.isAccessibilitySize }
     private struct Field: Identifiable { let label: String, value: String?; var id: String { label } }
     private var first: [Field] { [Field(label: "Nom", value: document.surname), Field(label: "Prénom", value: document.given), Field(label: "Ville", value: document.city), Field(label: "Membre depuis", value: document.month)] }
-    private var rest: [Field] { [Field(label: "Pseudo", value: document.handle.map { "@\($0)" }), Field(label: "Collection", value: plural(document.stickers, "sticker", "stickers")), Field(label: "N° de membre", value: document.memberNo)] }
+    private var rest: [Field] { [Field(label: "Pseudo", value: document.handle), Field(label: "Collection", value: plural(document.stickers, "sticker", "stickers")), Field(label: "N° de membre", value: document.memberNo)] }
 
     var body: some View {
         PageFace(inset: false) {
@@ -146,13 +148,13 @@ private struct DocumentPage: View {
         .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading).background { ZStack { T.cobalt; Trame(.grain, tone: .cobalt) } }
     }
     private func column(_ fields: [Field]) -> some View {
-        VStack(alignment: .leading, spacing: T.s3) { ForEach(fields) { row($0) } }.frame(maxWidth: .infinity, alignment: .topLeading)
+        VStack(alignment: .leading, spacing: big ? T.s3 : T.s2) { ForEach(fields) { row($0) } }.frame(maxWidth: .infinity, alignment: .topLeading)
     }
     @ViewBuilder private func row(_ f: Field) -> some View {
         if let value = f.value {
             VStack(alignment: .leading, spacing: 0) {
                 Text(f.label).font(.footnote).foregroundStyle(T.muted)
-                CarnetName(value, size: 17)
+                CarnetName(value, size: 17).padding(.top, big || PosterCut.hasAccent(value) ? 0 : PosterCut.lift * capital) // la place d'un accent, qu'il y en ait un ou non : le même écart partout
             }
             .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
         }

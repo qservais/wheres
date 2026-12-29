@@ -78,7 +78,7 @@ struct StampSheet: View {
     }
 
     private var head: some View {
-        PosterText(text: title, font: .custom("BowlbyOne-Regular", size: 30, relativeTo: .title)).foregroundStyle(T.crema)
+        PosterText(text: title, font: .section).foregroundStyle(T.crema) // discret : c'est le nom du café, sur le billet, qui domine
             .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             .frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading)
             .padding(.trailing, T.tap + T.s3).padding(.top, 18).padding(.bottom, T.s4)
@@ -165,7 +165,7 @@ struct StampSheet: View {
                 if !big { Spacer(minLength: 0) }
                 when
             }
-            fine("Sans position\u{00A0}: elle remplit ton passeport, pas le classement.")
+            fine("Une visite notée remplit ton passeport, pas le classement.")
         }
         .frame(maxWidth: .infinity, alignment: .leading).disabled(flow.busy).opacity(flow.busy ? 0.5 : 1)
     }

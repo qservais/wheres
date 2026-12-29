@@ -66,9 +66,8 @@ final class Dock: ObservableObject {
         return UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.safeAreaInsets.bottom ?? 0
     }
 
-    /// Les écrans affichés qui portent leur action en bas (ActionFooter), par onglet : la coupe est la leur, la tranche n'en trace pas une seconde.
+    /// Les écrans affichés qui portent leur action en bas (ActionFooter), par onglet.
     @Published private var feet = Feet()
-    func footed(_ tab: AppTab) -> Bool { feet.on(tab) }
     /// Ce qu'il prend au-dessus de la barre ou du clavier : un message bref se pose plus haut.
     func footing(_ tab: AppTab) -> CGFloat { feet.height(tab) }
     func foot(_ tab: AppTab?, _ id: UUID, _ height: CGFloat) { if let tab, feet.height(id, tab) != height { feet.set(id, tab, height) } }

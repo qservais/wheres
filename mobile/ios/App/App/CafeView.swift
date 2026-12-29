@@ -22,6 +22,8 @@ struct CafeView: View {
     @State private var page = 0
     /// La vue choisie (« Infos », « Les prix ») : gardée tant que la fiche est dans la pile, donc au retour d'une liste, du site ou de l'arrière-plan.
     @State private var tab = FicheTab.infos
+    /// Le dernier état connu du téléphone, noté par l'Accueil (HomeView) : un oui ou un non, rien du membre.
+    @AppStorage("wc.accueil.membre") private var wasMember = HomeView.seen
     @State private var positions = FicheScroll()
     @State private var scroll = ScrollHandle()
     /// La recherche dans la carte : gardée d'une vue à l'autre.
@@ -131,7 +133,7 @@ struct CafeView: View {
         case .stamp: router.stamp(cafe)
         case .tab(let wanted): // le journal attend de savoir qui regarde ; jusque-là, les infos
             tab = wanted
-            if wanted != .infos, router.signedIn != false || wanted != .journal { Task { try? await Task.sleep(nanoseconds: 300_000_000); uncover(from: scroll.y) } }
+            if wanted != .infos, hasJournal || wanted != .journal { Task { try? await Task.sleep(nanoseconds: 300_000_000); uncover(from: scroll.y) } }
         case .reviews: tab = .infos; Task { try? await Task.sleep(nanoseconds: 300_000_000); bring("avis", proxy) } // la fiche se pose d'abord
         }
     }
@@ -154,6 +156,8 @@ struct CafeView: View {
     private func look(_ n: Int) { Haptic.choice(); page = n; looking = true }
 
     private var onScreen: Bool { router.shows(route) }
+    /// Tant que le site n'a pas dit qui regarde, le dernier état connu vaut : l'intercalaire d'un membre garde sa place, un invité n'en voit pas.
+    private var hasJournal: Bool { router.signedIn ?? wasMember }
 
     /// Un seul calcul pour les deux écrans : celui d'Accueil, sur la même liste (le serveur y a mis les jours fériés incertains), au même instant.
     /// Hors de la liste : ce que dit le serveur, et rien tant qu'il n'a pas répondu.
@@ -183,8 +187,7 @@ struct CafeView: View {
 
     private func fiche(_ cafe: Cafe, _ d: CafeDetail?) -> some View {
         let photos = Self.photos(cafe, d), closed = cafe.status == "closed"
-        // Tant qu'on ne sait pas qui regarde, « Journal » garde sa place : les intercalaires ne bougent plus quand la réponse arrive.
-        let tabs = FicheTab.available(closed: closed, signedIn: router.signedIn != false)
+        let tabs = FicheTab.available(closed: closed, signedIn: hasJournal)
         let on = tabs.contains(tab) ? tab : .infos // déconnecté sur le journal : retour aux infos
         return GeometryReader { screen in
             ScrollViewReader { proxy in

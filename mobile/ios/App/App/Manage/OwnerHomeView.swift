@@ -137,18 +137,29 @@ struct VoucherCheck: View {
     private func fail(_ text: String) { problem = text; announce(text) }
 }
 
-/// Vide, elle montre des traits à remplir : un code d'exemple, puis des points, se prenaient pour un code tapé. En très grand : il se relit d'un coup d'œil entre deux personnes, par-dessus un comptoir.
+/// Vide, elle montre huit traits à remplir : un code d'exemple, puis des points, se prenaient pour un code tapé. En très grand : il se relit d'un coup d'œil entre deux personnes, par-dessus un comptoir.
 private struct CodeLine: View {
     @Binding var code: String
     var focused: FocusState<Bool>.Binding
     @ScaledMetric(relativeTo: .title) private var side: CGFloat = 38
+    private var points: CGFloat { min(side, 50) }
     var body: some View {
         PaperBox(label: "Code", focused: focused.wrappedValue, named: false) {
-            TextField("", text: $code, prompt: Text("____-____").font(.system(size: min(side, 50), weight: .regular, design: .monospaced)).foregroundColor(T.cobalt.opacity(0.45)))
-                .font(.system(size: min(side, 50), weight: .bold, design: .monospaced)).minimumScaleFactor(0.6)
+            TextField("", text: $code)
+                .font(.system(size: points, weight: .bold, design: .monospaced)).minimumScaleFactor(0.6)
                 .textInputAutocapitalization(.characters).autocorrectionDisabled().keyboardType(.asciiCapable).focused(focused).submitLabel(.done)
                 .frame(minHeight: DesignTokens.actionH)
+                .background(alignment: .leading) { if code.isEmpty { places } }
         }
         .contentShape(Rectangle()).onTapGesture { focused.wrappedValue = true }
+    }
+    /// Quatre et quatre, autour du tiret, au pas des lettres. Dessinés : tapés, les tirets bas se touchent.
+    private var places: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<9, id: \.self) { n in
+                Rectangle().fill(T.muted).frame(maxWidth: points * 0.6 - 4).frame(height: 3).padding(.horizontal, n == 4 ? 4 : 0).offset(y: n == 4 ? 0 : points * 0.42)
+            }
+        }
+        .allowsHitTesting(false).accessibilityHidden(true)
     }
 }

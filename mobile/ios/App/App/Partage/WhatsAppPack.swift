@@ -54,6 +54,8 @@ struct WhatsAppPackView: View {
     @State private var chosen: String?
     @State private var ready = true
     @State private var busy = false
+    /// Le sticker qui part en image.
+    @State private var sending: String?
     @State private var trouble: String?
     @State private var job: Task<Void, Never>?
 
@@ -96,7 +98,7 @@ struct WhatsAppPackView: View {
             if ready {
                 Button("Ajouter à WhatsApp") { add(lot) }.buttonStyle(ActStyle(main: true, busy: busy)).disabled(busy)
             } else {
-                Button("Partager l’image") { share() }.buttonStyle(ActStyle(busy: busy)).disabled(busy).accessibilityLabel("Partager l’image de \(first.name)")
+                Button("Partager l’image") { share(first) }.buttonStyle(ActStyle(busy: busy)).disabled(busy).accessibilityLabel("Partager l’image de \(first.name)")
             }
         }
     }
@@ -130,7 +132,10 @@ struct WhatsAppPackView: View {
                     Text("WhatsApp demande au moins trois stickers par lot. " + (one ? "Tu en as un. En attendant, partage-le en image." : "Tu en as deux. En attendant, partage-les en image."))
                         .font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
                     if let trouble { Label(trouble, kit: .alert).font(.subheadline.weight(.semibold)).foregroundStyle(T.tomateText).fixedSize(horizontal: false, vertical: true) }
-                    Button { share() } label: { Label("Partager \(first.name)", kit: .share) }.buttonStyle(ActStyle(main: true, busy: busy)).disabled(busy)
+                    // Un bouton par sticker, celui d'où l'on vient en tête et en Miel.
+                    ForEach([first] + mine.filter { $0.art != first.art }) { s in
+                        Button { share(s) } label: { Label("Partager \(s.name)", kit: .share) }.buttonStyle(ActStyle(main: s == first, busy: busy && sending == s.id)).disabled(busy)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, T.s4).padding(.top, 40).padding(.bottom, T.s6)
             }
@@ -156,11 +161,13 @@ struct WhatsAppPackView: View {
             }
         }
     }
-    private func share() {
+    private func share(_ one: StickerObtenu) {
+        guard !busy else { return }
+        sending = one.id
         run {
-            guard let png = await StickerImage.png(first, from: passport) else { return "Le dessin n’a pas pu être chargé. Vérifie ta connexion, puis réessaie." }
+            guard let png = await StickerImage.png(one, from: passport) else { return "Le dessin n’a pas pu être chargé. Vérifie ta connexion, puis réessaie." }
             guard !Task.isCancelled else { return nil }
-            return passport.obtained.contains(first) && StickerSending.open(first, png: png) ? nil : "Le partage ne s’est pas ouvert. Réessaie."
+            return passport.obtained.contains(one) && StickerSending.open(one, png: png) ? nil : "Le partage ne s’est pas ouvert. Réessaie."
         }
     }
     private func run(_ work: @escaping () async -> String?) {

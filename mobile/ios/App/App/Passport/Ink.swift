@@ -7,12 +7,14 @@ import SwiftUI
 /// Un dessin fixe par passage, posé en masque sur le cachet d'une visite notée : rien ne bouge au défilement. L'usure ordinaire est dans la matrice.
 struct InkMask: View {
     let ink: Encre
+    /// L'encre qui reste du côté le moins appuyé. Plus bas, le filet du cadre s'efface sur le papier : le cachet a l'air raté, pas à moitié sec.
+    private static let least = 0.7
     var body: some View {
         Canvas { ctx, size in
             let side = min(size.width, size.height), whole = CGRect(origin: .zero, size: size)
             let at = { (x: Double, y: Double) in CGPoint(x: size.width * x, y: size.height * y) }
             let dx = cos(ink.lean) / 2, dy = sin(ink.lean) / 2
-            ctx.fill(Path(whole), with: .linearGradient(Gradient(colors: [.white, .white.opacity(ink.light)]), startPoint: at(0.5 - dx, 0.5 - dy), endPoint: at(0.5 + dx, 0.5 + dy)))
+            ctx.fill(Path(whole), with: .linearGradient(Gradient(colors: [.white, .white.opacity(max(ink.light, Self.least))]), startPoint: at(0.5 - dx, 0.5 - dy), endPoint: at(0.5 + dx, 0.5 + dy)))
             ctx.blendMode = .destinationOut
             for w in ink.worn {
                 let c = at(w.x, w.y), r = side * w.r

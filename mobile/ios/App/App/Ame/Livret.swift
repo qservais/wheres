@@ -77,7 +77,7 @@ struct BookView<Page: Identifiable, Cover: View, Content: View>: View {
                     .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityHint("Ouvre le livret").accessibilityAction { step(1) }
                     .modifier(turn)
             } else if pages.indices.contains(i - 1) {
-                content(pages[i - 1]).environment(\.leafPlace, LeafPlace(at: i, of: last, back: i > first && single == nil, name: single))
+                content(pages[i - 1]).environment(\.leafPlace, LeafPlace(at: i, of: last, back: i > first && single == nil, name: single, title: name(pages[i - 1])))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .overlay { Cast(p: i == fold.b && !still ? fold.p : 1, sweep: fold.a == 0 ? Turning.cover : Turning.page).fill(T.espresso.opacity(0.16)).allowsHitTesting(false).accessibilityHidden(true) }
                     .accessibilityElement(children: .contain)
@@ -296,7 +296,7 @@ struct PageFace<Content: View>: View {
     private func foot(_ p: LeafPlace) -> some View {
         HStack(spacing: 0) {
             KitIcon(.chevronLeft, size: 18).foregroundStyle(ink).frame(width: T.tap, height: T.tap).opacity(p.back ? 1 : 0)
-            Text(p.name ?? LeafPlace.says(p.at, of: p.of, total: total)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity)
+            Text(p.foot(total: total)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity)
             KitIcon(.chevronRight, size: 18).foregroundStyle(corner == T.cobalt ? T.crema : T.cobalt).offset(x: 6, y: 6).frame(width: T.tap, height: T.tap)
                 .background(alignment: .bottomTrailing) { DogEar().fill(corner).frame(width: 54, height: 54) }.opacity(p.at < p.of ? 1 : 0)
         }
@@ -308,6 +308,14 @@ struct PageFace<Content: View>: View {
 /// La place d'une page dans son livret, dite par lui à `PageFace`.
 struct LeafPlace: Equatable {
     let at: Int, of: Int, back: Bool, name: String?
+    /// Le nom de la page.
+    let title: String?
+    /// Le pied. Tant que le total n'est pas connu, le numéro seul ne dit pas où l'on est : le nom de la page l'accompagne.
+    func foot(total known: Bool) -> String {
+        if let name { return name }
+        if !known, let title { return "\(title), page \(at)" }
+        return Self.says(at, of: of, total: known)
+    }
     static func says(_ at: Int, of last: Int, total: Bool) -> String { total && last > 1 ? "Page \(at) sur \(last)" : "Page \(at)" }
 }
 private struct LeafTotalKey: EnvironmentKey { static let defaultValue = true }

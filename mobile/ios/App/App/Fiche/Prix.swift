@@ -110,17 +110,27 @@ struct FichePrix: View {
     @ViewBuilder private func notes(_ menu: CafeDetail.Menu?) -> some View {
         let said = [menu?.priced == true ? nil : "On ne connaît pas encore les prix.", menu?.delivery == true ? "Prix en livraison." : nil, detail?.cafe.priceNote].compactMap { $0 }.filter { !$0.isEmpty }
         let words = Text(said.joined(separator: " ")).fixedSize(horizontal: false, vertical: true)
-        if menu?.priced != true, !size.isAccessibilitySize {
-            HStack(alignment: .center, spacing: T.s4) { words.font(.body).foregroundStyle(T.cobalt); Spacer(minLength: 0); GrainView(.waiting).frame(width: 148) }.padding(.top, T.s4)
+        if menu?.priced != true {
+            VStack(alignment: .leading, spacing: T.s4) {
+                HStack(alignment: .center, spacing: T.s4) {
+                    words.font(.body).foregroundStyle(T.cobalt).frame(maxWidth: .infinity, alignment: .leading)
+                    if !size.isAccessibilitySize { GrainView(.waiting).frame(width: 148) }
+                }
+                page
+            }
+            .padding(.top, T.s4)
         } else if !said.isEmpty { words.font(.footnote).foregroundStyle(T.muted) }
     }
 
     /// Pas de carte relevée : on le dit, et on montre où elle se trouve si le café a une page.
     private var none: some View {
-        let links = detail?.cafe.links, url = OutRow.web(links?.website) ?? OutRow.web(links?.instagram)
-        return SceneState(tone: .miel, title: "Carte pas encore relevée", text: ["On n’affiche que des prix vérifiés.", detail?.cafe.priceNote].compactMap { $0 }.joined(separator: " "), pose: .waiting, top: T.s5) {
-            if let url { Link(OutRow.web(links?.website) != nil ? "Voir le site du café" : "Voir son Instagram", destination: url).buttonStyle(ActStyle()) }
-        }
+        SceneState(tone: .miel, title: "Carte pas encore relevée", text: ["On n’affiche que des prix vérifiés.", detail?.cafe.priceNote].compactMap { $0 }.joined(separator: " "), pose: .waiting, top: T.s5) { page }
+    }
+    /// Où les prix se trouvent peut-être : le site du café, sinon son Instagram.
+    @ViewBuilder private var page: some View {
+        let links = detail?.cafe.links
+        if let url = OutRow.web(links?.website) { Link("Voir le site du café", destination: url).buttonStyle(ActStyle()) }
+        else if let url = OutRow.web(links?.instagram) { Link("Voir son Instagram", destination: url).buttonStyle(ActStyle()) }
     }
 }
 

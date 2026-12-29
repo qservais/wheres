@@ -14,6 +14,8 @@ struct StickerReveal: View {
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var stuck: Set<String> = []
+    /// Ceux dont le vrai dessin s'est collé, pas le jeton qui le remplace.
+    @State private var drawn: Set<String> = []
     @State private var rushed = false
 
     private var big: Bool { size.isAccessibilitySize }
@@ -60,16 +62,13 @@ struct StickerReveal: View {
                 hand("Collé\u{00A0}!").accessibilityHidden(true)
                 if secret { Text("Tu as découvert un sticker secret\u{00A0}!").font(.body.bold()).foregroundStyle(T.miel).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true) }
                 PosterFit(s.name, tone: .praline, cap: 45, lines: 1...3, ink: title, slams: false).accessibilityHidden(true)
+                if !s.text.isEmpty { Text(s.text).font(.body).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true) } // sous le nom qu'il explique
             }
             .modifier(Shown(on: landed))
             .overlay { Color.clear.accessibilityElement().accessibilityLabel(told(s)).accessibilityAddTraits(.isHeader) }
             Spacer(minLength: T.s3)
             HStack(alignment: .bottom, spacing: T.s2) {
-                VStack(alignment: .leading, spacing: T.s2) {
-                    if !s.text.isEmpty { Text(s.text).font(.body).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true) }
-                    board
-                }
-                .frame(maxWidth: .infinity, alignment: .leading).modifier(Shown(on: landed))
+                VStack { board }.frame(maxWidth: .infinity, alignment: .leading).modifier(Shown(on: landed))
                 mascot(140)
             }
         }
@@ -94,8 +93,8 @@ struct StickerReveal: View {
             if !big { Spacer(minLength: 0) }
             HStack(alignment: .bottom, spacing: T.s2) {
                 VStack(alignment: .leading, spacing: 0) {
-                    // Leurs noms : un dessin qui n'est pas venu reste nommé. En très grand texte, chacun a déjà le sien.
-                    if !big, stickers.count < 4 { Text(stickers.map(\.name).joined(separator: ", ")).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true) }
+                    // En très grand texte, chacun a déjà son nom.
+                    if !big, stickers.count < 4 { Text(reason ?? stickers.map(\.name).joined(separator: ", ")).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true).accessibilityHidden(reason == nil) }
                     board
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).modifier(Shown(on: landed))
@@ -104,6 +103,11 @@ struct StickerReveal: View {
             .padding(.top, T.s3)
         }
         .foregroundStyle(ink)
+    }
+    /// Pourquoi le premier, le plus grand, est gagné : les noms se lisent sur les dessins. nil : un dessin n'est pas venu, on les écrit.
+    private var reason: String? {
+        guard let text = stickers.first?.text, !text.isEmpty, stickers.allSatisfy({ drawn.contains($0.id) }) else { return nil }
+        return text
     }
     /// Deux ou trois : une composition, un grand et ses voisins. Les places sont celles de la maquette, en part du cadre.
     private func group(_ room: CGSize) -> some View {
@@ -142,6 +146,7 @@ struct StickerReveal: View {
     private func down(_ s: Passport.Sticker, _ side: CGFloat, delay: Double) -> some View {
         StickDown(id: s.id, art: s.art, side: side, delay: delay, done: rushed, label: "Sticker \(s.name)") {
             onStuck(s)
+            if s.art != nil, StickerPress.known(s.art, side: StickerGauge(s.art, side).side) != nil { drawn.insert(s.id) }
             withAnimation(still ? Motion.touch : Motion.unveil) { _ = stuck.insert(s.id) }
         }
     }

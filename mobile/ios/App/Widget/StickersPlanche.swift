@@ -77,14 +77,21 @@ struct MiniPlanche: View {
         Group {
             switch format {
             case .rond: MedaillonVerrou(silhouette: "Silhouette-collection", texte: entry.total == 0 ? nil : String(entry.total))
-            case .bandeau, .ligne: BandeauVerrou(silhouette: "Silhouette-collection", titre: entry.total == 0 ? "Ta planche t’attend" : String(entry.total), ligne: entry.total == 0 ? nil : entry.legende)
+            case .bandeau, .ligne: BandeauVerrou(silhouette: "Silhouette-collection", titre: entry.total == 0 ? "Ta planche t’attend" : String(entry.total), ligne: entry.total == 0 ? nil : entry.objectif ?? entry.legende, lignes: entry.objectif == nil ? 1 : 2)
             default: GeometryReader { g in if entry.colles.isEmpty { attente(g.size) } else { planche(g.size) } }
             }
         }
         .dynamicTypeSize(...Charte.texteMax)
         .accessibilityElement(children: .ignore)
-        // Verrouillé : le nombre, jamais les noms ; masqué par iOS, plus rien.
-        .accessibilityLabel(format.verrou && masques.contains(.privacy) ? "Mes stickers" : format.verrou && entry.total > 0 ? "\(entry.total) \(entry.legende)" : entry.lu)
+        .accessibilityLabel(lu)
+    }
+    /// Verrouillé : le nombre et l'objectif, qui est public, jamais les stickers obtenus ; masqué par iOS, plus rien.
+    private var lu: String {
+        guard format.verrou else { return entry.lu }
+        if masques.contains(.privacy) { return "Mes stickers" }
+        guard entry.total > 0 else { return entry.lu }
+        let compte = "\(entry.total) \(entry.legende)"
+        return entry.next.map { "\(compte). \($0.line)" } ?? compte
     }
 
     // MARK: La planche

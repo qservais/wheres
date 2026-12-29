@@ -44,7 +44,16 @@ struct NearbyProvider: TimelineProvider {
         guard await location.allowed(ask: false) else { return [NearbyEntry(manque: .position)] }
         // Une position de plus d'une heure ne dit plus ce qui est proche.
         guard let here = await location.current(), here.timestamp.timeIntervalSinceNow > -3600 else { return [NearbyEntry()] }
-        guard let cafes = try? await Cafes.load() else { return [NearbyEntry(manque: .reseau)] }
+        guard let cafes = try? await Cafes.load() else { return [NearbyEntry(manque: await coupe() ? .reseau : nil)] }
         return NearbyEntry.timeline(cafes, around: here, next: StickerBook.load()?.next, from: Date())
+    }
+
+    /// La liste n'est pas venue : le téléphone est-il vraiment coupé ? Un site en panne ou trop lent n'est pas « Hors ligne ». L'erreur de `Cafes.load`
+    /// ne le dit pas : c'est celle de sa seconde lecture, sur la copie gardée.
+    private static func coupe() async -> Bool {
+        var demande = URLRequest(url: URL(string: "https://wheres.coffee/api/cafes.json")!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
+        demande.httpMethod = "HEAD"
+        do { _ = try await URLSession.shared.data(for: demande); return false }
+        catch { return [.notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff].contains((error as? URLError)?.code) }
     }
 }

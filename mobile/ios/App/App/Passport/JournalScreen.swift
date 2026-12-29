@@ -28,7 +28,8 @@ struct JournalScreen: View {
         ScrollViewReader { roll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    TapedTitle("Mon journal", size: .points(29)).topTitle().padding(.leading, big ? T.s4 : 38).padding(.trailing, T.s4).padding(.bottom, -Self.bite).zIndex(1)
+                    TapedTitle("Mon journal", size: .points(29)).compositingGroup().shadow(color: T.espresso.opacity(0.2), radius: 0, x: 3, y: 4) // à plat, sans flou : le papier de l'étiquette a la teinte de la page
+                        .topTitle().padding(.leading, big ? T.s4 : 38).padding(.trailing, T.s4).padding(.bottom, -Self.bite).zIndex(1)
                     sheet
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).background(GrainProbe())
@@ -243,7 +244,6 @@ private struct AlbumEntry: View {
     let album: Log.Album
     let photo: Cafe.Photo?
     let open, passages: () -> Void
-    private var more: String { album.passages > 1 ? "Voir les \(album.passages) passages" : "Voir le passage" }
     private var name: String { album.place.shortName }
 
     var body: some View {
@@ -256,10 +256,10 @@ private struct AlbumEntry: View {
                 VStack(alignment: .leading, spacing: T.s1) {
                     Button(action: open) { words }.buttonStyle(PressStyle()).accessibilityElement(children: .combine).accessibilityHint("Ouvre le café")
                     Button(action: passages) {
-                        HStack(spacing: T.s1) { Text(more).multilineTextAlignment(.leading); KitIcon(.chevronRight, size: 16, relativeTo: .subheadline) }
+                        HStack(spacing: T.s1) { Text(plural(album.passages, "passage", "passages")).multilineTextAlignment(.leading); KitIcon(.chevronRight, size: 16, relativeTo: .subheadline) }
                             .font(.subheadline.bold()).frame(minHeight: T.tap).contentShape(Rectangle())
                     }
-                    .buttonStyle(PressStyle()).accessibilityLabel(more + " chez \(name)")
+                    .buttonStyle(PressStyle()).accessibilityLabel((album.passages > 1 ? "Voir les \(album.passages) passages" : "Voir le passage") + " chez \(name)")
                 }
             }
             .padding(.vertical, T.s4)
@@ -277,11 +277,8 @@ private struct AlbumEntry: View {
             CarnetName(name, size: 21)
             if let line = album.closed ? "Fermé définitivement" : album.quartier { Text(line).font(.subheadline.weight(.semibold)) }
             if let day = album.lastDay {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Dernier passage").font(.footnote).foregroundStyle(T.muted)
-                    Text(Self.short(day)).font(Annotation.font(18, relativeTo: .headline)).foregroundStyle(T.tomateText) // la main du journal
-                }
-                .padding(.top, T.s1)
+                Text(Self.short(day)).font(Annotation.font(18, relativeTo: .headline)).foregroundStyle(T.tomateText) // la main du journal
+                    .accessibilityLabel("Dernier passage\u{00A0}: \(Self.short(day))").padding(.top, T.s1)
             }
         }
         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())

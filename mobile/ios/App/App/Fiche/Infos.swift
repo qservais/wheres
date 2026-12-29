@@ -42,7 +42,12 @@ struct FicheInfos: View {
     @ViewBuilder private var services: some View {
         let items: [(tag: String?, label: String)] = d?.tags?.compactMap { t in (t.label ?? t.tag.flatMap(Envies.label)).map { (t.tag, $0) } }
             ?? (cafe.tags ?? []).compactMap { t in Envies.label(t).map { (t, $0) } }
-        let found = d?.found ?? []
+        let names = items.map { ExploreFilter.fold($0.label) }
+        // « pâtisserie maison » sous « Pâtisserie » : la même chose, un mot de plus. Une phrase plus longue (« brunch le dimanche ») apprend quelque chose : elle reste.
+        let found = (d?.found ?? []).filter { more in
+            let said = ExploreFilter.fold(more), length = said.split(separator: " ").count
+            return !names.contains { (said + " ").hasPrefix($0 + " ") && length <= $0.split(separator: " ").count + 1 }
+        }
         if !items.isEmpty || !found.isEmpty { FoundList(items: items, found: found, cited: cited(found)) }
     }
     /// Le premier de ces mots que la rédaction emploie aussi.
@@ -179,7 +184,7 @@ struct FicheInfos: View {
                     if shown.isEmpty { Text("Pas encore d’avis sur \(cafe.shortName).").font(.body).foregroundStyle(T.cobalt) }
                     ForEach(allReviews ? shown : Array(shown.prefix(3)), id: \.id, content: review)
                     if shown.count > 3, !allReviews { Button("Voir les \(shown.count) avis") { allReviews = true }.buttonStyle(ActStyle()) }
-                    if !shown.isEmpty { Text("Seuls ceux qui ont confirmé leur visite sur place ont la parole.").font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
+                    if !shown.isEmpty { Text("Un avis demande une visite confirmée sur place.").font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
                 }
                 .background(GeometryReader { g in Color.clear.onAppear { reviewsRoom = g.size.height }.onChange(of: g.size.height) { reviewsRoom = $0 } })
             }
@@ -199,7 +204,7 @@ struct FicheInfos: View {
                 VStack(alignment: .leading, spacing: 2) {
                     SideBySide(alignment: .center, gap: T.s2, stacked: T.s1) {
                         who(r.author, r.url)
-                        MielTag(text: "Visite vérifiée", font: .footnote.bold()).fixedSize(horizontal: !size.isAccessibilitySize, vertical: false) // le site ne publie que ceux-là ; répétée, elle reste droite
+                        MielTag(text: Passage.Status.confirmed.label, font: .footnote.bold()).fixedSize(horizontal: !size.isAccessibilitySize, vertical: false) // le site ne publie que ceux-là ; répétée, elle reste droite
                     }
                     .frame(minHeight: T.tap)
                     if let on = r.createdAt.flatMap({ Heure.date(String($0.prefix(10))) }) { Text("Le \(Heure.day(on, now: Clock.now()))").font(.footnote).foregroundStyle(T.muted) }
@@ -251,7 +256,7 @@ struct FicheInfos: View {
                     }
                     .frame(minHeight: T.tap).overlay(alignment: .bottom) { Hairline() }
                 }
-                Text("Un jour de visite confirmée sur place = une visite.").font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).padding(.top, T.s2)
+                Text("Une visite par jour compte, confirmée sur place.").font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).padding(.top, T.s2)
             }
             .padding(.horizontal, T.s4)
         }
@@ -382,7 +387,7 @@ private struct CrownName: View {
     let name: String, leads: Bool
     var body: some View {
         HStack(spacing: T.s2) {
-            HandlePoster(handle: name, tone: .miel, cap: 31, most: 7)
+            HandlePoster(handle: name, tone: .miel, cap: 31) // coupé après un tiret seulement au-delà de douze signes : avant, il se réduit
             if leads { KitIcon(.chevronRight, size: 18).accessibilityHidden(true) }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1) // déjà en affiche : au-delà, un long pseudo finirait en points de suspension

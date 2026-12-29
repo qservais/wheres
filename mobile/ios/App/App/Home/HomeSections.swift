@@ -95,6 +95,7 @@ private struct EnvieRow: View {
 // MARK: Quartier par quartier
 
 /// Des plaques de rue en émail : le quartier le plus fourni sur toute la largeur, son sticker collé dessus, puis les autres sur deux colonnes décalées.
+/// Un nom trop long pour une colonne ferme le bloc sur toute la largeur, en Praline : ses lettres restent à la taille des autres.
 struct HomeQuartiers: View {
     let quartiers: [HomeEdition.Quartier]
     let saved: Bool
@@ -107,7 +108,11 @@ struct HomeQuartiers: View {
             if type.isAccessibilitySize { column(0, of: 1, from: 0) } else {
                 VStack(spacing: T.s3) {
                     if let first = quartiers.first { StreetPlate(quartier: first, first: true, saved: saved, art: stickers.art[first.name], wide: true).accessibilitySortPriority(Double(quartiers.count)).zIndex(1) }
+                    let long = quartiers.enumerated().filter { $0.offset > 0 && StreetPlate.long($0.element.name) }
                     HStack(alignment: .top, spacing: T.s3) { column(0, of: 2, from: 1); column(1, of: 2, from: 1).padding(.top, 28) }
+                    ForEach(long, id: \.element.id) { n, quartier in
+                        StreetPlate(quartier: quartier, first: false, saved: saved, wide: true).accessibilitySortPriority(Double(quartiers.count - n))
+                    }
                 }
                 .accessibilityElement(children: .contain)
             }
@@ -118,7 +123,8 @@ struct HomeQuartiers: View {
     }
     /// VoiceOver garde l'ordre du compte : une colonne après l'autre le mêlerait.
     private func column(_ start: Int, of columns: Int, from skipped: Int) -> some View {
-        let mine = Array(quartiers.enumerated()).filter { $0.offset >= skipped && ($0.offset - skipped) % columns == start }
+        let kept = quartiers.enumerated().filter { $0.offset >= skipped && (columns == 1 || !StreetPlate.long($0.element.name)) }
+        let mine = kept.enumerated().filter { $0.offset % columns == start }.map { $0.element }
         return VStack(spacing: T.s3) {
             ForEach(mine, id: \.element.id) { n, quartier in
                 StreetPlate(quartier: quartier, first: n == 0, saved: saved).accessibilitySortPriority(Double(quartiers.count - n))
@@ -138,12 +144,14 @@ private struct StreetPlate: View {
     var wide = false
     @ScaledMetric(relativeTo: .title3) private var size: CGFloat = 20
     private static let sticker: CGFloat = 128
+    /// Un des deux noms ne tiendrait dans une colonne qu'en petites lettres.
+    static func long(_ name: String) -> Bool { name.components(separatedBy: " / ").contains { $0.count > 13 } }
 
     var body: some View {
-        let tone: Tone = first ? .miel : .cobalt, count = Opens.among(quartier.count, quartier.open, saved: saved)
+        let tone: Tone = first ? .miel : wide ? .praline : .cobalt, count = Opens.among(quartier.count, quartier.open, saved: saved)
         Button { HomeDoor.list(ListFilter(quartier: quartier.name)) } label: {
             VStack(alignment: .leading, spacing: 9) {
-                PosterFit(quartier.name.replacingOccurrences(of: " / ", with: wide ? "\n" : String(PosterCut.peer)), tone: tone, cap: wide ? size * 1.6 : size, lines: 1...2, slams: false)
+                PosterFit(quartier.name.replacingOccurrences(of: " / ", with: wide && first ? "\n" : String(PosterCut.peer)), tone: tone, cap: size * (!wide ? 1 : first ? 1.6 : 1.2), lines: 1...2, slams: false)
                 Text(count).font(.footnote.weight(.semibold)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(tone.ink)
@@ -248,7 +256,7 @@ struct HomeEnd: View {
     private var grain: some View {
         GrainPlayer(.wave, playing: seen).frame(width: 190)
             .overlay(alignment: .topLeading) {
-                Text("À bientôt\u{00A0}!".poster).font(.custom("BowlbyOne-Regular", fixedSize: 18)).foregroundStyle(T.cobalt).lineLimit(1).minimumScaleFactor(0.8)
+                Text("À bientôt\u{00A0}!".poster).font(.custom("BowlbyOne-Regular", fixedSize: 18)).foregroundStyle(T.espresso).lineLimit(1).minimumScaleFactor(0.8)
                     .frame(width: 148, height: 24).rotationEffect(.degrees(-1)).offset(x: 22, y: 118)
             }
     }

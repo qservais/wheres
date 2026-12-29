@@ -16,7 +16,7 @@ import Foundation
                        "Constantin Café Cathédrale", "Trouve ton prochain café préféré.", "Où es-tu ?", "L’Épicerie du Quai", "Français", "Anticonstitutionnellement"]
 
     static func main() {
-        tenue(); coupe(); budget(); accents(); retour(); passage()
+        tenue(); coupe(); budget(); accents(); libre(); retour(); passage()
         print("affiche : ok")
     }
 
@@ -59,17 +59,34 @@ import Foundation
         precondition(PosterCut.hasAccent("CAFÉ") && PosterCut.hasAccent("NOËL") && !PosterCut.hasAccent("FRANÇAIS") && !PosterCut.hasAccent("GRAIN"))
         for size: CGFloat in [20, 60, 104] {
             // L'encre d'un É monte à 1,102 fois la taille ; celle d'une cédille descend à 0,261.
-            let e = PosterCut.baselines([("GRAIN", size), ("ÉTÉ", size)])
+            let e = PosterCut.baselines([("GRAIN", size, false), ("ÉTÉ", size, false)])
             precondition(e[1] - e[0] >= 1.2 * size - 0.01 && e[1] - 1.102 * size > e[0] + 0.034 * size, "l'accent touche la ligne du dessus")
-            let c = PosterCut.baselines([("ÇA", size), ("ÉTÉ", size)])
+            let c = PosterCut.baselines([("ÇA", size, false), ("ÉTÉ", size, false)])
             precondition(c[1] - 1.102 * size > c[0] + 0.261 * size, "la cédille touche l'accent")
-            let v = PosterCut.baselines([("CHAQUE,", size), ("PAGE", size)])
+            let v = PosterCut.baselines([("CHAQUE,", size, false), ("PAGE", size, false)])
             precondition(v[1] - 0.767 * size > v[0] + 0.122 * size, "la virgule touche la ligne du dessous")
-            precondition(PosterCut.height([("ÉTÉ", size)]) > PosterCut.height([("ETE", size)]) && PosterCut.height([("ÉTÉ", size)], roof: false) == PosterCut.height([("ETE", size)]))
+            precondition(PosterCut.height([("ÉTÉ", size, false)]) > PosterCut.height([("ETE", size, false)]) && PosterCut.height([("ÉTÉ", size, false)], roof: false) == PosterCut.height([("ETE", size, false)]))
             // L'étiquette : un accent à la deuxième ligne tient sans l'écarter de plus de 1,2.
-            let n = PosterCut.baselines([("CONSTANTIN", size), ("CATHÉDRALE", size)], gap: 0.36 * size, roof: false)
+            let n = PosterCut.baselines([("CONSTANTIN", size, false), ("CATHÉDRALE", size, false)], gap: 0.36 * size, roof: false)
             precondition(abs(n[1] - n[0] - 1.2 * size) < 0.01, "l'étiquette s'ouvre trop")
         }
+    }
+
+    /// « The / Coffee Liège » : l'accent est loin à droite de « The », les deux lignes se rapprochent. « Le / Péristyle » : il est au-dessus, elles s'écartent.
+    static func libre() {
+        let the = PosterCut.lines("The Coffee Liège", width: 361, budget: 126, cap: 104, measure: measure), y = PosterCut.baselines(the)
+        precondition(the.map(\.clear) == [false, true] && abs(y[1] - y[0] - PosterCut.gap - PosterCut.cap * the[1].size) < 0.01, "un accent libre écarte encore les lignes")
+        precondition(PosterCut.height(the) < PosterCut.height(the.map { ($0.text, $0.size, false) }))
+        let le = PosterCut.lines("Le Péristyle", width: 361, budget: nil, cap: 104, lines: 2...2, measure: measure)
+        precondition(le.allSatisfy { !$0.clear }, "l'accent toucherait l'article")
+        // Jamais libre sous une ligne qui va jusqu'à lui.
+        for nom in noms { for width: CGFloat in [120, 288, 361] {
+            let lines = PosterCut.lines(nom, width: width, budget: 126, cap: 104, measure: measure)
+            for (above, line) in zip(lines, lines.dropFirst()) where line.clear {
+                let i = line.text.firstIndex { PosterCut.hasAccent(String($0)) }!
+                precondition(measure(String(line.text[..<i])) * line.size > measure(above.text) * above.size, "\(nom) : l'accent touche la ligne du dessus")
+            }
+        } }
     }
 
     static func retour() {

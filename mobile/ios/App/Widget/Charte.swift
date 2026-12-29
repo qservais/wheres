@@ -272,12 +272,14 @@ struct MedaillonVerrou: View {
 struct BandeauVerrou: View {
     let silhouette: String, titre: String
     var ligne: String?
+    /// Deux pour une phrase : le titre lui laisse la place.
+    var lignes = 1
     var body: some View {
         HStack(spacing: 6) {
             Charte.dessin(silhouette).resizable().scaledToFit().frame(width: 52)
             VStack(alignment: .leading, spacing: 3) {
                 TitreCale(text: titre, plafond: 34, lignes: ligne == nil ? 3 : 2, alignment: ligne == nil ? .leading : .bottomLeading).widgetAccentable()
-                if let ligne { Text(ligne).font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7) }
+                if let ligne { Text(ligne).font(.subheadline.weight(.bold)).lineLimit(lignes).minimumScaleFactor(0.7).layoutPriority(1) }
             }
             .privacySensitive()
             .padding(.vertical, 2)

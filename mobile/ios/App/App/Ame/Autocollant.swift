@@ -180,17 +180,21 @@ enum StickerBlade {
         else if let url = Site.media(art) { drawn = await RemoteImage.load(url, side: side) }
         let n = pixels(side), source = drawn?.cgImage ?? token(n)
         guard !Task.isCancelled, let source else { return nil }
-        await take(); defer { leave() }
+        await take(side); defer { leave() }
         guard !Task.isCancelled else { return nil }
         let made = await Task.detached(priority: .userInitiated) { StickerBlade.cut(source, pixels: n, finish: finish) }.value
         if let made, !isPrivate(art), drawn != nil || art == nil { kept.setObject(made, forKey: key(art, side, finish) as NSString, cost: (made.image.cgImage?.bytesPerRow ?? 0) * (made.image.cgImage?.height ?? 0)) }
         return made
     }
 
-    /// Trois découpes à la fois, dans l'ordre d'arrivée : une feuille entière lancée d'un coup ferait attendre les stickers qu'on regarde.
-    private static var busy = 0, line: [CheckedContinuation<Void, Never>] = []
-    private static func take() async { if busy < 3 { busy += 1 } else { await withCheckedContinuation { line.append($0) } } }
-    private static func leave() { if line.isEmpty { busy -= 1 } else { line.removeFirst().resume() } } // sa place passe au suivant
+    /// Trois découpes à la fois : une feuille entière lancée d'un coup ferait attendre les stickers qu'on regarde. Le plus grand passe devant, le
+    /// sticker qu'on vient d'ouvrir n'attend pas sa planche ; à taille égale, l'ordre d'arrivée.
+    private static var busy = 0, line: [(side: CGFloat, go: CheckedContinuation<Void, Never>)] = []
+    private static func take(_ side: CGFloat) async {
+        if busy < 3 { busy += 1; return }
+        await withCheckedContinuation { go in line.insert((side, go), at: line.firstIndex { $0.side < side } ?? line.endIndex) }
+    }
+    private static func leave() { if line.isEmpty { busy -= 1 } else { line.removeFirst().go.resume() } } // sa place passe au suivant
 
     private static func token(_ n: Int) -> CGImage? {
         let side = CGFloat(n), format = UIGraphicsImageRendererFormat()

@@ -145,6 +145,32 @@ typealias UIImage = NSImage
         precondition(m.heard.shown == .waiting, "le membre a changé : la lecture d'avance de l'autre ne s'affiche jamais")
         withExtendedLifetime(m) {}
 
+        // L'Accueil tiré pendant une lecture demandée par le Passeport : elle finit, et sa demande de stickers part.
+        (r, m) = make()
+        r.answers[me] = [passport(["un"], pending: true), passport(["un", "deux"])]
+        r.answers[claim] = [given(["deux"])]
+        r.holds = true
+        m.shown(); while r.count(me) == 0 { await Task.yield() }
+        _ = r.nav.tap(.home); m.glance(); await settle()
+        precondition(r.count(me) == 1, "la lecture demandée n'est ni arrêtée, ni doublée")
+        r.holds = false; await settle()
+        precondition(r.count(claim) == 1 && m.reveal.queue.map(\.id) == ["deux"], "le sticker mérité est demandé et attend sa révélation")
+        let calm = r.count(me)
+        m.glance(); await settle()
+        precondition(r.count(me) == calm + 1, "elle a fini : l'Accueil relit de nouveau")
+        withExtendedLifetime(m) {}
+        // Une visite entre-temps : la lecture en route date déjà, celle de l'Accueil la remplace, et le Passeport relira.
+        (r, m) = make()
+        r.answers[me] = [passport(["neuf"])]
+        r.holds = true
+        m.shown(); while r.count(me) == 0 { await Task.yield() }
+        _ = r.nav.tap(.home); m.outdated(); while r.count(me) == 1 { await Task.yield() }
+        r.holds = false; await settle()
+        precondition(r.count(me) == 2 && m.heard.value?.stickers.map(\.id) == ["neuf"])
+        _ = r.nav.tap(.passport); m.shown(); await settle()
+        precondition(r.count(me) == 3, "le Passeport fait sa propre lecture")
+        withExtendedLifetime(m) {}
+
         // « Vu » que le site n'a pas reçu : il repart à la lecture suivante, sans rejouer le sticker.
         (r, m) = make()
         r.answers[me] = [passport(["un"], unseen: ["un"])]

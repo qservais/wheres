@@ -22,10 +22,14 @@ struct Passport: Equatable {
         let id: String, name: String, text: String, family: String, art: String?, current: Int, target: Int, href: String?
         var share: Double { target > 0 ? min(1, max(0, Double(current) / Double(target))) : 0 }
         /// Ce qu'il reste à faire, la même phrase partout. Le carnet complet compte des quartiers : on le dit, sinon on lit des cafés.
+        /// Son nom, « Liège · Carnet complet », se dit sans la ville, écrite juste au-dessus, et ne se coupe pas.
         /// Le site écrit « Encore 7 pour Liège · Local Legend. » : le point médian restait seul en bout de ligne. On dit « pour Local Legend, à Liège. »
         func phrase(_ text: String) -> String {
             let left = target - current
-            if id.hasPrefix("carnet-complet:"), left > 0 { return (left == 1 ? "Plus qu’un quartier" : "Encore \(left)\u{00A0}quartiers") + " à finir pour le sticker \(name)." }
+            if id.hasPrefix("carnet-complet:"), left > 0 {
+                let short = (name.components(separatedBy: "·").last ?? name).trimmingCharacters(in: .whitespaces).replacingOccurrences(of: " ", with: "\u{00A0}")
+                return (left == 1 ? "Plus qu’un quartier" : "Encore \(left)\u{00A0}quartiers") + " à finir pour le sticker \(short)."
+            }
             guard let pour = text.range(of: " pour "), let dot = text.range(of: "·", range: pour.upperBound..<text.endIndex) else { return text }
             let city = text[pour.upperBound..<dot.lowerBound].trimmingCharacters(in: .whitespaces)
             var name = text[dot.upperBound...].trimmingCharacters(in: .whitespaces)

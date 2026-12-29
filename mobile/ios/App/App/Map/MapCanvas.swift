@@ -104,6 +104,7 @@ struct MapCanvas: UIViewRepresentable {
         func plant(_ map: MLNMapView) {
             defer { ready = true }
             guard view.chosen?.id != pinned else { return }
+            defer { name(map) } // l'étiquette « Toi » s'écarte de l'épingle, ou reprend sa place
             if let pin { map.removeAnnotation(pin) }
             pin = nil; pinned = view.chosen?.id
             guard let cafe = view.chosen else { return }
@@ -119,14 +120,15 @@ struct MapCanvas: UIViewRepresentable {
             me = new; map.addAnnotation(new)
         }
 
-        /// « Toi » ne couvre jamais le nombre d'un regroupement (MeMark).
+        /// « Toi » ne couvre jamais le nombre d'un regroupement, ni l'épingle du café choisi (MeMark).
         private func name(_ map: MLNMapView) {
             guard let me, let view = map.view(for: me) as? MeView else { return }
             let at = map.convert(me.coordinate, toPointTo: map)
             let groups = map.visibleFeatures(in: CGRect(origin: at, size: .zero).insetBy(dx: -70, dy: -80), styleLayerIdentifiers: ["clusters"]).map {
                 let p = map.convert($0.coordinate, toPointTo: map); return CGPoint(x: p.x - at.x, y: p.y - at.y)
             }
-            view.show(MeMark(groups: groups))
+            let tip = pin.map { map.convert($0.coordinate, toPointTo: map) }.map { CGPoint(x: $0.x - at.x, y: $0.y - at.y) }
+            view.show(MeMark(groups: groups, chosen: tip))
         }
 
         // MARK: Toucher
@@ -243,7 +245,7 @@ private final class MeView: MLNAnnotationView {
 private final class PinView: MLNAnnotationView {
     /// Du milieu du corps d'une petite épingle à sa pointe.
     static let heart: CGFloat = 23
-    private static let side: CGFloat = 114, pin = CGSize(width: 62, height: 75)
+    private static let side: CGFloat = 114, pin = MeMark.pin
     /// Du milieu des rayons, qui est celui du corps, à la pointe.
     private static let reach: CGFloat = 44
     private let rays = UIImageView(image: AmeArt.spark.uiImage), body = UIImageView(image: AmeArt.pinSelected.uiImage)
@@ -254,6 +256,7 @@ private final class PinView: MLNAnnotationView {
         super.init(reuseIdentifier: nil)
         frame = CGRect(x: 0, y: 0, width: Self.side, height: Self.side)
         centerOffset = CGVector(dx: 0, dy: -Self.reach); isUserInteractionEnabled = false; isEnabled = false
+        layer.zPosition = 1 // devant « Toi » : sa pointe reste entière sur le rond
         rays.frame = bounds
         body.frame = CGRect(x: (Self.side - Self.pin.width) / 2, y: Self.side / 2 + Self.reach - Self.pin.height, width: Self.pin.width, height: Self.pin.height)
         [rays, body].forEach(addSubview)

@@ -76,7 +76,8 @@ private struct CityPlan: View {
     let walks: Bool
     /// En très grand texte, le grain laisse la place aux mots.
     let walker: Bool
-    private static let window: CGFloat = 480
+    /// La coupe du haut passe sous les deux repères de Hors-Château : aucun n'est entamé.
+    private static let window: CGFloat = 452
 
     var body: some View {
         Button { HomeDoor.catalogue() } label: {
@@ -92,7 +93,7 @@ private struct CityPlan: View {
     }
 }
 
-/// Une image de 480 de haut ne se resserre pas sous le doigt : elle s'assombrit à peine.
+/// Une si grande image ne se resserre pas sous le doigt : elle s'assombrit à peine.
 private struct PlanPress: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.overlay { T.espresso.opacity(configuration.isPressed ? 0.12 : 0).allowsHitTesting(false) }.animation(Motion.touch, value: configuration.isPressed)
@@ -168,13 +169,15 @@ struct MemberHero: View {
     let now: Date
     /// Douze secondes d'attente : une lecture d'avance ratée se tait (PassportModel.load), ici on le dit.
     @State private var silent = false
+    @State private var online = AppRouter.shared.dock.online
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.dynamicTypeSize) private var type
 
     private var waiting: Bool { passport.heard.shown == .waiting }
-    /// Une note à la fois : celle de la liste, sinon celle du passeport qui manque ou qui date.
+    /// Une note à la fois : celle de la liste, sinon celle du passeport qui manque ou qui date. Sans réseau ni passeport lu, elle n'attend pas.
     private var said: String? {
-        note ?? (passport.heard.late || passport.heard.shown == .failed || waiting && silent ? "Ton passeport ne répond pas. Tes cafés sont toujours là." : nil)
+        if !online, passport.heard.value == nil { return (note ?? "Hors ligne.") + " Ton passeport reviendra avec le réseau." }
+        return note ?? (passport.heard.late || passport.heard.shown == .failed || waiting && silent ? "Ton passeport ne répond pas. Tes cafés sont toujours là." : nil)
     }
 
     var body: some View {
@@ -193,6 +196,7 @@ struct MemberHero: View {
             .padding(.horizontal, T.s4)
             .animation(still ? nil : Motion.change, value: said)
         }
+        .onReceive(AppRouter.shared.dock.$online) { if $0 != online { online = $0 } }
         .task(id: waiting) {
             guard waiting else { silent = false; return }
             do { try await Task.sleep(nanoseconds: 12_000_000_000) } catch { return }

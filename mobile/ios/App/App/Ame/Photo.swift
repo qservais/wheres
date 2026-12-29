@@ -251,7 +251,6 @@ private struct Taped: ViewModifier {
     /// 0 : pas encore là. 1 : posé.
     @State private var laid: Double
     @Environment(\.accessibilityReduceMotion) private var still
-    @Environment(\.accessibilityReduceTransparency) private var opaque
     @Environment(\.dynamicTypeSize) private var type
 
     init(tape: Tape) { self.tape = tape; _laid = State(initialValue: tape.when ? 1 : 0) }
@@ -270,7 +269,7 @@ private struct Taped: ViewModifier {
     }
     private func strip(_ lean: Double) -> some View {
         GeometryReader { g in
-            TapeStrip(opaque: opaque).frame(width: min(g.size.width * 0.51, 64), height: 16)
+            TapeStrip().frame(width: min(g.size.width * 0.51, 64), height: 16)
                 .modifier(Laying(p: laid, part: .tape))
                 .rotationEffect(.degrees(lean)).offset(y: -9).frame(width: g.size.width)
         }
@@ -279,9 +278,8 @@ private struct Taped: ViewModifier {
 
 /// Le ruban des titres scotchés (Papier.swift), à la taille d'un tirage.
 private struct TapeStrip: View {
-    let opaque: Bool
     var body: some View {
-        Color(hex: 0xFADE9A).opacity(opaque ? 1 : 0.86)
+        Color(hex: 0xFADE9A)
             .overlay { Ends().stroke(T.cobalt.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [3, 2])) }
     }
     private struct Ends: Shape {

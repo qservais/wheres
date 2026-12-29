@@ -14,7 +14,7 @@ struct PassportObjets: View {
         let line = big ? AnyLayout(VStackLayout(spacing: T.s3)) : AnyLayout(HStackLayout(alignment: .top, spacing: T.s3))
         line {
             CarnetDeRoute(last: passport.recent.first, store: store, wide: half).rotationEffect(.degrees(big ? 0 : -1.5))
-            PlancheObjet(count: passport.stickerCount, stickers: Array(stickers.prefix(2)), wide: half).rotationEffect(.degrees(big ? 0 : 1.2))
+            PlancheObjet(count: stickers.count, stickers: Array(stickers.prefix(2)), wide: half).rotationEffect(.degrees(big ? 0 : 1.2))
         }
         .fixedSize(horizontal: false, vertical: true) // la même hauteur pour les deux
     }

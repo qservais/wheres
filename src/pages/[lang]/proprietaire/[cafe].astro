@@ -63,7 +63,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
         <ul class="revs">
           {reviews.map((r) => (
             <li>
-              <p class="r-who"><strong>{r.author}</strong>, visite vérifiée</p>
+              <p class="r-who"><strong>{r.author}</strong>, visite confirmée</p>
               <p>{r.body}</p>
               {r.reply ? <p class="r-reply"><strong>Ta réponse :</strong> {r.reply.body}</p> : (
                 <form method="post" data-astro-reload action={`/api/reviews/${r.id}/reply/`}>

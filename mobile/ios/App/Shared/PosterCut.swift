@@ -4,7 +4,8 @@ import Foundation
 /// On ne coupe qu'aux espaces, ou à un retour à la ligne écrit dans le texte : il fixe alors toute la coupe.
 /// `measure` donne la largeur de l'encre d'un texte, pour une taille de 1.
 enum PosterCut {
-    typealias Line = (text: String, size: CGFloat)
+    /// `clear` : la ligne du dessus finit avant le premier accent de celle-ci. L'accent monte à côté d'elle, sans écarter les deux lignes.
+    typealias Line = (text: String, size: CGFloat, clear: Bool)
 
     /// Bowlby One, en parts de sa taille : ses capitales, la place d'un accent au-dessus, et celle d'une cédille ou d'une virgule dessous.
     static let cap: CGFloat = 0.742, lift: CGFloat = 0.3, cedilla: CGFloat = 0.25, comma: CGFloat = 0.13
@@ -23,7 +24,7 @@ enum PosterCut {
         if rows.count > 1 {
             let made = fit(rows.map { $0.joined(separator: " ") }, width, budget, cap, measure).lines
             guard text.contains(peer), let least = made.map(\.size).min() else { return made }
-            return made.map { ($0.text, least) }
+            return set(made.map(\.text), made.map { _ in least }, made.map { max(measure($0.text), 0.01) }, made.map { accent($0.text, measure) })
         }
         let most = min(all.count, max(1, count.upperBound)), least = min(most, max(1, count.lowerBound))
         var best: (lines: [Line], score: CGFloat) = ([], -1)
@@ -38,11 +39,11 @@ enum PosterCut {
     }
 
     private static func fit(_ texts: [String], _ width: CGFloat, _ budget: CGFloat?, _ cap: CGFloat, _ measure: (String) -> CGFloat) -> (lines: [Line], score: CGFloat) {
-        let wide = texts.map { max(measure($0), 0.01) }
+        let wide = texts.map { max(measure($0), 0.01) }, accents = texts.map { accent($0, measure) }
         var sizes = wide.map { min(cap, width / $0) }
         // Un article seul s'efface devant ce qu'il annonce.
         for i in texts.indices.dropLast() where articles.contains(texts[i]) { sizes[i] = min(sizes[i], sizes[i + 1] * 0.8) }
-        func under(_ top: CGFloat) -> [Line] { zip(texts, sizes).map { ($0, min($1, top)) } }
+        func under(_ top: CGFloat) -> [Line] { set(texts, sizes.map { min($0, top) }, wide, accents) }
         var lines = under(cap)
         if let budget, height(lines) > budget { // un plafond commun : les lignes longues restent calées
             var lo: CGFloat = 8, hi = cap
@@ -55,6 +56,19 @@ enum PosterCut {
             if !articles.contains(line.text) { full = min(full, line.size * k / width) }
         }
         return (lines, ink * full * full)
+    }
+    /// Où commence la première lettre accentuée d'une ligne, pour une taille de 1.
+    private static func accent(_ text: String, _ measure: (String) -> CGFloat) -> CGFloat? {
+        guard let i = text.firstIndex(where: { hasAccent(String($0)) }) else { return nil }
+        return measure(String(text[...i])) - measure(String(text[i]))
+    }
+    /// Les lignes à leur taille. Un accent est libre s'il commence après la fin de la ligne du dessus, titre calé à gauche ou centré, avec un peu de jour.
+    private static func set(_ texts: [String], _ sizes: [CGFloat], _ wide: [CGFloat], _ accents: [CGFloat?]) -> [Line] {
+        texts.indices.map { n in
+            guard n > 0, let accent = accents[n] else { return (texts[n], sizes[n], false) }
+            let above = sizes[n - 1] * wide[n - 1], own = sizes[n] * wide[n], start = sizes[n] * (accent - 0.1)
+            return (texts[n], sizes[n], start > max(above, (own + above) / 2))
+        }
     }
     private static let articles: Set<String> = ["LE", "LA", "LES", "THE", "L’", "UN", "UNE"]
 
@@ -83,7 +97,7 @@ enum PosterCut {
             for _ in 0..<10 { let mid = (lo + hi) / 2; if wrap(s, mid).count > texts.count { lo = mid } else { hi = mid } }
             texts = wrap(s, hi)
         }
-        return texts.map { ($0, s) }
+        return texts.map { ($0, s, false) }
     }
     private static func fill(_ words: [String], _ room: CGFloat, _ measure: (String) -> CGFloat) -> [String] {
         var rows: [String] = []
@@ -100,7 +114,7 @@ enum PosterCut {
     static func baselines(_ lines: [Line], gap: CGFloat = PosterCut.gap, roof: Bool = true) -> [CGFloat] {
         var y: CGFloat = 0, foot: CGFloat = 0
         return lines.enumerated().map { n, line in
-            let accent = hasAccent(line.text)
+            let accent = hasAccent(line.text) && !(n > 0 && line.clear)
             if n == 0 { y = (cap + (accent && roof ? lift : 0)) * line.size }
             else { y += foot + max(gap + (cap + (accent && roof ? lift : 0)) * line.size, accent ? step * line.size : 0) }
             foot = drop(line.text) * line.size

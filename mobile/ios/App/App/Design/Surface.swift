@@ -6,21 +6,3 @@ extension View {
     /// `tint` nil : papier Crema. Une couleur : la commande se teinte (le grain en Cobalt).
     func commandSurface<S: InsettableShape>(_ shape: S, tint: Color? = nil) -> some View { cutSurface(shape, fill: tint ?? T.crema) }
 }
-
-// MARK: En attendant que chaque écran ait son haut maison
-
-// Les écrans qui gardent la barre du système lisent encore ceci : à partir d'iOS 26, elle pose elle-même une matière sous ses boutons.
-// À supprimer avec le dernier appel ; un écran passé à `screenTop` n'en a plus besoin.
-enum Surface {
-    /// Le système ne dessine rien sous les boutons de sa barre : avant iOS 26. `-WCOldBars YES` (debug) force ce rendu sur un simulateur récent.
-    static let plain: Bool = {
-        if #available(iOS 26.0, *) {
-            #if DEBUG
-            return UserDefaults.standard.bool(forKey: "WCOldBars")
-            #else
-            return false
-            #endif
-        }
-        return true
-    }()
-}

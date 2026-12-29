@@ -111,9 +111,9 @@ def get(path, query, s):
         m, order = q.get("m", "2026-12"), ["2026-10", "2026-11", "2026-12"]
         i = order.index(m) if m in order else 2
         return 200, {"signedIn": True, "off": False, "month": order[i], "label": names[order[i]], "current": i == 2, "previous": order[i - 1] if i else None, "next": order[i + 1] if i < 2 else None, "passages": 0 if empty else 4,
-                     "figures": [] if empty else [{"value": 4, "unit": "passages"}, {"value": 4, "unit": "cafés"}, {"value": 3, "unit": "sur place"}],
+                     "figures": [] if empty else [{"value": 4, "unit": "passages"}, {"value": 4, "unit": "cafés différents"}, {"value": 2, "unit": "nouveaux cafés"}],
                      "lines": [] if empty else [{"id": "boisson", "title": "Ta boisson du mois", "name": "Flat white", "note": "2 de tes 3 boissons notées"}, {"id": "jour", "title": "Ton jour de café", "name": "Samedi", "note": None}],
-                     "shareText": None if empty else f"Mon mois de {names[order[i]]} en cafés : 4 cafés différents."}, {}
+                     "shareText": None if empty else f"Mon mois de {names[order[i]]} en cafés : 4 passages dans 4 cafés, dont 2 nouveaux."}, {}
     return 200, {"signedIn": True, "year": 2026, "passages": 0 if empty else 41, "shareText": None if empty else "Mon année 2026 en cafés : 12 cafés différents, 33 tampons sur place.", "quartiers": [] if empty else ["Centre", "Guillemins", "Hors-Château", "Outremeuse"], "stickers": [] if empty else STICKERS[:4],
                  "screens": [] if empty else [{"id": "cafes", "title": "Tes cafés", "value": 12, "name": None, "unit": "cafés différents", "note": "41 passages en tout.", "recap": "cafés différents"}, {"id": "boisson", "title": "Ta boisson la plus prise", "value": None, "name": "Flat white", "unit": "notée 9 fois cette année", "note": None, "recap": "boisson la plus prise"}]}, {}
 

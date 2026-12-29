@@ -303,7 +303,7 @@ private struct MemberReviews: View {
                     }
                     .buttonStyle(PressStyle()).accessibilityLabel(r.cafe.name).accessibilityHint("Ouvre la fiche")
                     Text(r.body).font(.body).lineSpacing(3).foregroundStyle(T.cobalt)
-                    Text("Visite vérifiée · \(Jour.month(r.month) ?? r.month)").font(.footnote).foregroundStyle(T.muted)
+                    Text("Visite confirmée · \(Jour.month(r.month) ?? r.month)").font(.footnote).foregroundStyle(T.muted)
                 }
                 .fixedSize(horizontal: false, vertical: true).padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Hairline() }
             }

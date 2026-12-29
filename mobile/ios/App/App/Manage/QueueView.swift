@@ -31,7 +31,8 @@ struct QueueView: View {
                     }
                     .padding(.horizontal, -T.s4)
                 } else {
-                    VStack(spacing: 0) { ForEach(late + calm) { QueueRow(item: $0) } } // en retard d'abord : chaque ligne le dit
+                    if !late.isEmpty { DeskGroup(title: "En retard") { ForEach(late) { QueueRow(item: $0) } } }
+                    if !calm.isEmpty { DeskGroup(title: "À traiter") { ForEach(calm) { QueueRow(item: $0) } } }
                 }
                 SiteRow(title: "Historique", kit: .history, path: "/fr/profil/gestion/historique/")
             }
@@ -107,18 +108,20 @@ private struct QueueFilters: View {
 
 private struct QueueRow: View {
     let item: GestionQueue.Item
+    @Environment(\.dynamicTypeSize) private var size
     @EnvironmentObject private var router: AppRouter
     private var marks: [String] {
         [item.conflict ? "Avis contraires" : nil, item.reports > 1 ? plural(item.reports, "signalement", "signalements") : nil, item.photo ? "Avec photo" : nil].compactMap { $0 }
     }
+    /// Un nouveau café redit son nom avant son adresse : il se lit déjà au-dessus.
+    private var says: String { item.says.hasPrefix("\(item.name), ") ? String(item.says.dropFirst(item.name.count + 2)) : item.says }
     var body: some View {
         Button { router.go("/fr/profil/gestion/contributions/\(item.id)/") } label: {
             HStack(spacing: T.s2) {
-                VStack(alignment: .leading, spacing: 2) {
-                    if item.late { Label("En retard", kit: .alert).font(.subheadline.bold()).foregroundStyle(T.tomateText) }
-                    Text([item.name, item.city].compactMap { $0 }.joined(separator: ", ")).font(.body.bold())
-                    Text("\(item.kindLabel) : \(item.says)").font(.subheadline)
-                    Text(([item.statusLabel, Moment.said(item.receivedAt, now: Date())] + marks).joined(separator: " · ")).font(.footnote).foregroundStyle(T.muted)
+                VStack(alignment: .leading, spacing: T.s1) {
+                    PosterFit(item.name, cap: size.isAccessibilitySize ? 48 : 24, slams: false).accessibilityRemoveTraits(.isHeader)
+                    Text("\(item.kindLabel)\u{00A0}: \(says)").font(.subheadline)
+                    Text(([item.city, item.statusLabel, Moment.said(item.receivedAt, now: Date())].compactMap { $0 } + marks).joined(separator: " · ")).font(.footnote).foregroundStyle(T.muted)
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 KitIcon(.chevronRight, size: 16)

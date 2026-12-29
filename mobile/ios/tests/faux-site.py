@@ -10,7 +10,7 @@ réponse, mais la visite est enregistrée : une réponse perdue), retour (les 2 
 indispo (connecté, mais bons, avis et journal répondent 503), neuf (connecté, aucun passage), favoris (les cœurs répondent, les favoris
 503 : on ne sait pas qui regarde), lent (chaque lecture attend 4 s), sourd (aucune lecture ne répond),
 ancien (le tampon répond sans `stickers`, comme le site d'avant), vieux (connexion de plus d'un jour), limite (connexion : 429 par IP),
-sansphoto (la photo du journal manque), avec --vraies-photos : actif, unseul, villefinie, pleine, horsligne (faux_reel.py), gerant (membre, gérant et administrateur). Ceux du Passeport : faux_passeport.py ; de l'écriture : faux_ecrire.py ; de la Boutique et de ses bons : faux_boutique.py ; des membres, du gérant et de la Gestion : faux_club.py.
+sansphoto (la photo du journal manque), avec --vraies-photos : actif, unseul, villefinie, pleine, villes, horsligne (faux_reel.py), gerant (membre, gérant et administrateur). Ceux du Passeport : faux_passeport.py ; de l'écriture : faux_ecrire.py ; de la Boutique et de ses bons : faux_boutique.py ; des membres, du gérant et de la Gestion : faux_club.py.
 Moi et ses écrans (/api/me/, friends, contributions, woffees, settings, favorites) et leurs gestes répondent aussi ; l'état vit le temps du script. Membres, bons, avis et passages sont inventés.
 Comme le serveur : une visite par café et par jour, un doublon fusionne et garde la confirmation et l'heure du premier tampon ; une
 position ne compte que pour le jour même (`past` sinon) ; `visitedOn` vide vaut aujourd'hui.
@@ -375,7 +375,7 @@ class Site(BaseHTTPRequestHandler):
             lines = [{"label": "Visite notée", "amount": 5}]
         elif here == "confirmed" and was["c"] != "confirmed":
             lines = [{"label": "Présence confirmée sur place", "amount": 25}]
-        context = [] if was or sticker else ["Ton 1er café à Liège, nouvelle ville au passeport." if s == "neuf" else "Ton 13e café à Liège."]
+        context = [] if was or sticker else ["Liège entre dans ton passeport." if s == "neuf" else "Ton 13e café à Liège."]
         if reel and not was and day == today:
             lines, badges, context = reel.stamped(cafe, had, v["c"])
         total = sum(l["amount"] for l in lines)

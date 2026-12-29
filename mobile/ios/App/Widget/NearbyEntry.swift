@@ -75,6 +75,11 @@ struct NearbyEntry: TimelineEntry {
         case nil: return "Ouvrir la carte"
         }
     }
+    /// Avec un café, les petites places n'ont que son nom et sa distance. Une seule nouvelle y passe quand même : il complète un sticker.
+    var mention: String? {
+        guard spot != nil, case .plusQuUn = message else { return nil }
+        return message.text
+    }
     /// Ce que lit VoiceOver, d'un trait.
     var lu: String { spot.map { "\($0.name), à \($0.distance). \(detail)" } ?? "\(message.text). \(detail)" }
 

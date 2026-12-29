@@ -44,7 +44,7 @@ struct ShellView: View {
         .modifier(CounterCover(model: router.shop, router: router))
         .onReceive(router.$sheet) { next in // avant que `router.sheet` change : seule une ouverture décide
             guard router.sheet == nil, let next else { return }
-            if case .stamp = next { whole = true } else { whole = false }
+            switch next { case .stamp, .login: whole = true; default: whole = false } // deux affiches : jusqu'en haut de l'écran
         }
         .fullScreenCover(item: shown(whole: true), onDismiss: { router.uncovered(Covers.sheet) }) { page($0, whole: true) }
         .sheet(item: shown(whole: false), onDismiss: { router.uncovered(Covers.sheet) }) { page($0, whole: false) }
@@ -100,7 +100,7 @@ extension ShellView {
                 case .choose: CafePicker(store: router.store)
                 case .filters: FilterSheet(store: router.store, filter: $router.filter)
                 case .exchange(let id): ExchangeSheet(id: id, model: router.shop)
-                case .login(let turn): LoginSheet(model: router.login, turn: turn)
+                case .login(let turn): LoginSheet(model: router.login, turn: turn, whole: whole)
                 case .write(let what): WriteSheet(what: what, model: router.write)
                 }
             }

@@ -580,27 +580,6 @@ struct MoreText: View {
     }
 }
 
-/// Un petit ticket : papier clair, contour fin, une encoche ronde de chaque côté.
-struct TicketShape: InsettableShape {
-    var inset: CGFloat = 0
-    /// La hauteur des encoches depuis le bas, au pointillé d'un talon ; nil : à mi-hauteur.
-    var stub: CGFloat?
-    func inset(by amount: CGFloat) -> TicketShape { TicketShape(inset: inset + amount, stub: stub) }
-    func path(in rect: CGRect) -> Path {
-        let r = rect.insetBy(dx: inset, dy: inset), c = T.s3, n = T.s2 - inset, y = stub.map { rect.maxY - $0 } ?? r.midY
-        return Path { p in
-            p.move(to: CGPoint(x: r.minX + c, y: r.minY))
-            p.addArc(tangent1End: CGPoint(x: r.maxX, y: r.minY), tangent2End: CGPoint(x: r.maxX, y: r.midY), radius: c)
-            p.addArc(center: CGPoint(x: r.maxX, y: y), radius: n, startAngle: .degrees(270), endAngle: .degrees(90), clockwise: true)
-            p.addArc(tangent1End: CGPoint(x: r.maxX, y: r.maxY), tangent2End: CGPoint(x: r.midX, y: r.maxY), radius: c)
-            p.addArc(tangent1End: CGPoint(x: r.minX, y: r.maxY), tangent2End: CGPoint(x: r.minX, y: r.midY), radius: c)
-            p.addArc(center: CGPoint(x: r.minX, y: y), radius: n, startAngle: .degrees(90), endAngle: .degrees(270), clockwise: true)
-            p.addArc(tangent1End: CGPoint(x: r.minX, y: r.minY), tangent2End: CGPoint(x: r.midX, y: r.minY), radius: c)
-            p.closeSubpath()
-        }
-    }
-}
-
 // Un écran poussé porte un seul titre. En grand dans la page pour une collection ou une lecture ; la barre le reprend quand il a défilé, comme sur
 // la fiche. Dans la barre tout de suite pour un utilitaire, un réglage, un détail ou un formulaire (`PageBar(compact: true)`) : le contenu commence
 // en haut, et un PageTitle posé dans la page s'efface de lui-même. Les quatre racines gardent leur titre à gauche dans la barre.

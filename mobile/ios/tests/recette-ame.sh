@@ -65,7 +65,7 @@ passeport-page|actif|wait:3000;tab:Passeport;wait:4500;scroll:page:avant;wait:20
 passeport-quartiers|actif|wait:3000;tab:Passeport;wait:4500;scroll:quartiers;wait:2000
 passeport-tampons|actif|wait:3000;tab:Passeport;wait:4500;scroll:tampons;wait:2000
 passeport-semaine|actif|wait:3000;tab:Passeport;wait:4500;scroll:semaine;wait:2000
-passeport-villes|actif|wait:3000;tab:Passeport;wait:4500;scroll:villes;wait:2000
+passeport-villes|villes|wait:3000;tab:Passeport;wait:4500;scroll:villes;wait:2000
 passeport-bas|actif|wait:3000;tab:Passeport;wait:4500;bas;wait:2000
 passeport-invite|invite|wait:3000;tab:Passeport;wait:4500
 passeport-neuf|neuf|wait:3000;tab:Passeport;wait:4500
@@ -237,12 +237,14 @@ while IFS='|' read -r nom variante etapes args <&3; do
     ouvrir_site "$variante"
     pas=$(remplir "$etapes") || { echo "  $nom : étapes impossibles"; RATES=$((RATES + 1)); continue; }
   fi
+  rm -f "$SORTIE/$nom.png" "$SORTIE/$nom-inachevee.png" # avec -o, l'image d'avant ne passe pas pour celle-ci
   # shellcheck disable=SC2086 # les arguments d'une ligne se séparent aux espaces
   jouer "$pas" $args; etat=$?
+  image=$nom; [ $etat -ne 2 ] || image=$nom-inachevee # pilote resté en route : ce qu'on voit n'est pas l'écran demandé, son nom le dit
   if [ $etat -eq 1 ]; then echo "  $nom : l'app s'est arrêtée"; RATES=$((RATES + 1)); continue; fi
-  if ! xcrun simctl io "$UDID" screenshot --type=png "$SORTIE/$nom.png" >/dev/null 2>&1; then echo "  $nom : capture refusée"; RATES=$((RATES + 1)); continue; fi
+  if ! xcrun simctl io "$UDID" screenshot --type=png "$SORTIE/$image.png" >/dev/null 2>&1; then echo "  $nom : capture refusée"; RATES=$((RATES + 1)); continue; fi
   FAITS=$((FAITS + 1))
-  if [ $etat -eq 2 ]; then echo "  $nom : le pilote n'a pas fini en 90 s, image à vérifier"; RATES=$((RATES + 1)); else echo "  $nom"; fi
+  if [ $etat -eq 2 ]; then echo "  $nom : le pilote n'a pas fini en 90 s, l'app est sans doute figée. Dernière étape : $(sed -n "s/.*perf script //p" "$JOURNAL" | tail -1). Image : $image.png"; RATES=$((RATES + 1)); else echo "  $nom"; fi
 done 3<<FIN
 $CHOIX
 FIN

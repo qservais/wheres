@@ -33,8 +33,9 @@ struct StickerDetail: View {
 
 extension View {
     /// Un sticker sorti de la planche, en plein écran.
-    func stickerPage(_ slot: Binding<Passport.Slot?>, _ router: AppRouter) -> some View {
-        fullScreenCover(item: slot) { StickerDetail(slot: $0, whole: true).environmentObject(router) }
+    @MainActor func stickerPage(_ slot: Binding<Passport.Slot?>, _ router: AppRouter) -> some View {
+        fullScreenCover(item: slot) { StickerDetail(slot: $0, whole: true).environmentObject(router).onDisappear { ClockCover.shared.up = false } }
+            .onChange(of: slot.wrappedValue != nil) { ClockCover.shared.up = $0 } // dès l'ouverture, et dès qu'il redescend
     }
 }
 

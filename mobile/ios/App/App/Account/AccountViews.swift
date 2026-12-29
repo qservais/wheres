@@ -146,6 +146,7 @@ private struct IdentityForm: View {
         Task {
             guard await model.change(Self.key, fields, done: { $0.handle ?? "" == wanted.handle && $0.publicName ?? "" == wanted.name }) else { return }
             Haptic.success()
+            router.passport.outdated() // la page d'identité porte ce nom, bande de lecture comprise : elle se relit
             handle = wanted.handle; name = wanted.name
             router.say("C’est enregistré.")
         }

@@ -49,8 +49,9 @@ struct FicheJournal: View {
         VStack(alignment: .leading, spacing: T.s1) {
             PosterFit(journal.total == 1 ? "1 passage" : "\(journal.total) passages", tone: .praline, budget: 70, lines: 1...1, slams: false)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, T.s2)
-            if let last = journal.last(now: now) { Text(last) }
-            if journal.total > 2, !journal.drinks.isEmpty { // un ou deux passages : les lignes dessous le disent déjà
+            // Un ou deux passages : les lignes dessous disent déjà la date et la boisson.
+            if journal.total > 2, let last = journal.last(now: now) { Text(last) }
+            if journal.total > 2, !journal.drinks.isEmpty {
                 Text(journal.drinks.map { $0.count == 1 ? $0.name : "\($0.name) × \($0.count)" }.joined(separator: ", "))
                     .accessibilityLabel("Boissons notées\u{00A0}: " + journal.drinks.map { "\($0.name), \($0.count) fois" }.joined(separator: ", "))
             }
@@ -86,7 +87,7 @@ struct FicheJournalEntry: View {
         }
         .padding(.horizontal, T.s4).padding(.top, first ? 0 : T.s4).padding(.bottom, T.s4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .bottom) { Hairline() }
+        .overlay(alignment: .bottom) { Hairline().padding(.horizontal, T.s4) }
     }
     private var words: some View {
         VStack(alignment: .leading, spacing: 2) {

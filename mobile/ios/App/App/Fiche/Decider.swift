@@ -93,10 +93,15 @@ private struct StatusSign: View {
 /// Ce qui vient bientôt contredire l'état, puis d'où il sort et de quand. Déjà dit par la ligne de l'état.
 struct StatusNotes: View {
     let notes: [String]
+    @Environment(\.dynamicTypeSize) private var size
+    /// Elles remontent sous l'état qu'elles précisent, et l'adresse se détache d'autant : la hauteur totale ne change pas.
+    private var lift: CGFloat { notes.isEmpty || size.isAccessibilitySize ? 0 : 6 }
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(notes, id: \.self) { Text($0).font(.footnote).foregroundStyle(T.muted).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
         }
+        .padding(.top, -lift).padding(.bottom, lift)
+        .allowsHitTesting(false) // elles mordent sur la ligne de l'état, qui reste touchable en entier
         .accessibilityHidden(true)
     }
 }

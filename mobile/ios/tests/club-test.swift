@@ -54,7 +54,7 @@ import Foundation
     }
 
     static func classement() {
-        precondition(Ranking.Next(handle: "max", cafes: 1, passes: true).said == "Plus que 1\u{00A0}café pour passer devant max." && Ranking.Next(handle: "max", cafes: 2, passes: false).said == "Plus que 2\u{00A0}cafés pour rejoindre max.")
+        precondition(Ranking.Next(handle: "max", cafes: 1, passes: true).said == "Plus que 1\u{00A0}café pour passer devant max" && Ranking.Next(handle: "max", cafes: 2, passes: false).said == "Plus que 2\u{00A0}cafés pour rejoindre max")
         precondition(RankingFilter().api == "/api/leaderboard/" && RankingFilter(city: "liege").api == "/api/leaderboard/?ville=liege", RankingFilter(city: "liege").api)
     }
 

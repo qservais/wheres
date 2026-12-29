@@ -74,6 +74,7 @@ struct MeHome: View {
                 KitIcon(.arrowRight, size: 24)
             }
             .foregroundStyle(T.cobalt).padding(.horizontal, T.s4).padding(.bottom, T.s3).frame(minHeight: T.rowH).background(T.miel)
+            .overlay(alignment: .top) { T.cobalt.frame(height: T.strokeBold) } // une autre porte que la bande du passeport, sur le même Miel
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .ignore).accessibilityLabel(n == 1 ? "Une demande d’ami t’attend" : "\(n) demandes d’amis t’attendent").accessibilityAddTraits(.isButton)
@@ -146,6 +147,8 @@ private struct MemberCover: View {
     @State private var round = 0
     @State private var life = 0
     @State private var photo: UIImage?
+    /// Les reprises d'une lecture ratée du document : elles la font repartir sans que le Passeport ait changé.
+    @State private var again = 0
     /// Rien n'est encore venu : la place est gardée, vide.
     @State private var waiting = true
     @Environment(\.dynamicTypeSize) private var size
@@ -157,8 +160,10 @@ private struct MemberCover: View {
             band
         }
         .task(id: [active, router.signedIn, router.rereads, round] as [AnyHashable]) { if active { await read() } }
-        .task(id: [active, router.signedIn, round, life] as [AnyHashable]) {
-            if active, router.signedIn == true { paper.sync(router, "/api/me/document/", round: router.passport.round, life: router.passport.life, PassportDocument.init) }
+        .task(id: [active, router.signedIn, router.rereads, round, life] as [AnyHashable]) {
+            guard active, router.signedIn == true else { return }
+            if paper.heard.shown == .failed || paper.heard.late { again += 1 }
+            paper.sync(router, "/api/me/document/", round: router.passport.round + again, life: router.passport.life, PassportDocument.init)
         }
         .task(id: paper.heard.value?.image) { await portrait(paper.heard.value?.image) }
         .onReceive(router.passport.$life.dropFirst()) { heard = Heard(); photo = nil; life = $0 }
@@ -198,7 +203,7 @@ private struct MemberCover: View {
     /// Toujours la même place, quoi qu'on sache : ce qui suit ne bouge pas sous le doigt.
     @ViewBuilder private var band: some View {
         if let p = known, p.cafes > 0 {
-            strip(Self.count(p), "Ouvre ton passeport", over: !p.latest.isEmpty, act: open) { stuck(p) }
+            strip(count(p), "Ouvre ton passeport", over: !p.latest.isEmpty, act: open) { stuck(p) }
         } else if known != nil {
             strip(["Ton premier tampon"], "Lance le tampon", over: false, act: router.stampHere) { CachetView(id: "premier-tampon", day: nil, side: 112, pale: true, core: .blank) }
         } else if waiting {
@@ -206,8 +211,10 @@ private struct MemberCover: View {
         } else { strip(["Ouvrir mon passeport"], "", over: false, act: open) { slots } } // une panne : ni chiffre, ni trou
     }
     private func open() { router.go("/fr/passport/") }
-    private static func count(_ p: Passport) -> [String] {
-        [plural(p.cafes, "café", "cafés"), p.stickerCount > 0 ? plural(p.stickerCount, "sticker", "stickers") : nil].compactMap { $0 }
+    /// Les stickers comme sur la planche : sans ceux qui attendent d'être collés.
+    private func count(_ p: Passport) -> [String] {
+        let glued = router.passport.reveal.shown(p.stickers).count
+        return [plural(p.cafes, "café", "cafés"), glued > 0 ? plural(glued, "sticker", "stickers") : nil].compactMap { $0 }
     }
 
     private static let side: CGFloat = 80
@@ -216,10 +223,10 @@ private struct MemberCover: View {
         let below = size > .xLarge, lifted = over && !size.isAccessibilitySize, art = art()
         return Button(action: act) {
             VStack(alignment: .leading, spacing: T.s2) {
-                HStack(alignment: .bottom, spacing: T.s3) {
+                HStack(alignment: .bottom, spacing: 0) {
                     art.frame(height: over ? Self.side : nil)
                     Spacer(minLength: 0)
-                    if !below { words(said, "\n", .trailing).padding(.bottom, over ? -T.s5 : T.s2).layoutPriority(1) }
+                    if !below { words(said, "\n", .trailing).padding(.leading, T.s2).padding(.bottom, over ? -T.s5 : T.s2).layoutPriority(1) }
                 }
                 .padding(.top, lifted ? -Self.side / 2 : T.s2)
                 if below { words(said, ", ", .leading) }
@@ -232,7 +239,19 @@ private struct MemberCover: View {
         .accessibilityAction { act() }
     }
     @ViewBuilder private func words(_ said: [String], _ between: String, _ side: TextAlignment) -> some View {
-        if !said.isEmpty { Text(said.joined(separator: between)).font(.subheadline.bold()).foregroundStyle(T.cobalt).multilineTextAlignment(side).fixedSize(horizontal: false, vertical: true) }
+        if !said.isEmpty { Self.counted(said, between).font(.subheadline.bold()).foregroundStyle(T.cobalt).multilineTextAlignment(side).fixedSize(horizontal: false, vertical: true) }
+    }
+
+    /// « 12 cafés » : le nombre en affiche, Espresso sur le Miel ; le mot en petit.
+    private static func counted(_ said: [String], _ between: String) -> Text {
+        var all = Text("")
+        for (i, one) in said.enumerated() {
+            let figure = String(one.prefix { $0.isNumber }), word = Text(String(one.dropFirst(figure.count)))
+            if i > 0 { all = all + Text(between) }
+            if !figure.isEmpty { all = all + Text(figure).font(.bowlby(20)).foregroundColor(T.espresso) }
+            all = all + word
+        }
+        return all
     }
 
     /// Les trois derniers stickers obtenus. Pas encore de sticker : le dernier tampon, entier sur le Miel, son encre se perdrait sur le Cobalt.

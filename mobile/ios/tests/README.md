@@ -235,7 +235,6 @@ Arguments de lancement, lus seulement par un build Debug :
 | (suite de `-WCScript`) | `push:matcha`, `push:q=Le Carré` (liste d'une envie ou d'un quartier), `pushcafe:<slug>`, `back` (un écran), `scroll:vue:prix`, `scroll:vue:infos`, `scroll:act:fav` (signet), `scroll:act:like` (cœur), `scroll:demo:actifs` (cœur et signet actifs à l'affichage, sans rien écrire sur le site), `scroll:demo:echec` (le message d'échec), `scroll:act:horaires` (ligne d'ouverture), `scroll:act:photo` (plein écran), `scroll:photo:2`, `scroll:act:bon`, `scroll:vue:journal`, `scroll:avis`, `scroll:habitues`, `scroll:carte-<rang>` (la partie, dans l’ordre du café, à partir de 0), `scroll:cherche:<mot>` (la carte), `scroll:y:600` (défiler), `stamp` (tampon central), `tamponner` (bouton de la fiche), `link:<url>` (lien reçu du système, app ouverte) |
 | (suite de `-WCScript`) | `bas` (fin de la liste affichée), `glisser:<nom>` (défile 4 s, note au journal `glisse <nom> images=… retards=… pire=…ms`) |
 | `-WCDumpViews YES` | Écrit dans les journaux le nombre de webviews présentes dans la hiérarchie de vues, au lancement et à chaque changement d'écran |
-| `-WCOldBars YES` | Force le rendu des boutons du haut d'avant iOS 26 (ronds Crema, voile sur la photo) |
 | `-WCPerf YES` | Date la fin de chaque toucher |
 
 Journaux : `xcrun simctl spawn <udid> log stream --predicate 'subsystem == "coffee.wheres.app"'`. Repères : `explore-ready`, `fiche-ready <slug>`, `web-url <chemin>`, `web-loaded <chemin>`, `hier <raison> webviews=<n>`.
@@ -254,11 +253,12 @@ Pages HTML du site bloquées : `WC_APP_URL=https://pages-bloquees.invalid/fr/ np
 | `actif` (défaut) | 12 cafés, 13 stickers, un quartier fini, d'autres à un café près |
 | `villefinie` | Tous les cafés de Liège, confirmés |
 | `pleine` | Tout ce qui se gagne et se vend ; plus aucun objectif |
+| `villes` | `actif`, avec Bruxelles et Namur en plus, inventées : la page « Mes villes » du livret |
 | `horsligne` | Aucune réponse : la connexion se ferme |
 
 Les autres scénarios (`attente`, `panne`, `muet`…) jouent sur le membre actif. Lancer l'app avec `-WCStampBase` et `-WCAPIBase` sur le même port. Le point focal d'une photo n'est pas dans l'API : `/recette/reperes.json` dit ceux du site, `--focaux` les ajoute aux photos pour un essai. Vérifier le mode : `python3 -B mobile/ios/tests/faux_reel.py`.
 
-Sur le Mac, `mobile/ios/tests/recette-ame.sh "<simulateur>"` compile, installe et photographie une liste d'écrans par `-WCScript` (`-h` : les options, `-L` : la liste). Les images montrent des offres, des avis et des habitués inventés sur de vrais cafés : elles servent à la recette, elles ne se publient pas.
+Sur le Mac, `mobile/ios/tests/recette-ame.sh "<simulateur>"` compile, installe et photographie une liste d'écrans par `-WCScript` (`-h` : les options, `-L` : la liste). Les images montrent des offres, des avis et des habitués inventés sur de vrais cafés : elles servent à la recette, elles ne se publient pas. Une image `<nom>-inachevee.png` n'est pas l'écran demandé : le pilote n'a pas fini en 90 s, l'app est sans doute figée, et la console dit sa dernière étape.
 
 ## Tampon natif
 

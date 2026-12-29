@@ -260,30 +260,6 @@ struct MemberGate<Value: Equatable, Content: View>: View {
     }
 }
 
-/// Le cadre des écrans du Passeport : fond Crema, titre dans la page, retour du système, grain au défilement, tirer pour relire.
-struct PassportPage<Content: View>: View {
-    let title: String
-    let active: Bool
-    /// Un formulaire : le titre est dans la barre (PageBar).
-    var compact = false
-    @ViewBuilder let content: Content
-    @EnvironmentObject private var router: AppRouter
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: T.s5) {
-                PageTitle(text: title)
-                content
-            }
-            .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s6).frame(maxWidth: .infinity, alignment: .leading)
-            .background(GrainProbe())
-        }
-        .modifier(GrainScroll(active: active))
-        .refreshable { await router.passport.refresh() }
-        .background(T.crema.ignoresSafeArea())
-        .modifier(PageBar(title: title, compact: compact))
-    }
-}
-
 /// Une ligne qui mène à un écran, natif ou du site.
 struct PassportRow: View {
     let title: String

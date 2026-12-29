@@ -57,7 +57,7 @@ struct CafePiece: View {
                 photo
                 NameTag(cafe.shortName, size: name).padding(.top, role == .column ? T.s2 : -bite).padding(.leading, nudge).padding(.trailing, right ? T.s2 : 0)
                 aside.padding(.top, 5)
-                words.padding(.top, 5).padding(.leading, role == .column ? 0 : right ? T.s1 : T.s4).padding(.trailing, T.s2)
+                words.padding(.top, 5).padding(.leading, role == .column ? 0 : right ? T.s1 : T.s4).padding(.trailing, role == .neighbour ? 0 : T.s2) // sa colonne est comptée au point près
             }
             .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         }
@@ -93,9 +93,19 @@ struct CafePiece: View {
         }
     }
 
+    /// L'état seul, en un mot ou deux.
+    private var brief: OpenStatus {
+        var s = status
+        s.lead = status.isOpen ? "Ouvert" : status.state == .unsure ? "À confirmer" : "Fermé"; s.rest = nil
+        return s
+    }
     @ViewBuilder private var words: some View {
-        if role == .neighbour, !status.saved { // la phrase entière ne tient pas : VoiceOver, lui, la dit
-            Text(status.isOpen ? "Ouvert" : status.state == .unsure ? "À confirmer" : "Fermé").font(.footnote.bold()).foregroundStyle(T.cobalt)
+        if role == .neighbour, !status.saved { // colonne étroite : le même signe, puis l'heure dessous, au bord ; VoiceOver dit la phrase entière
+            VStack(alignment: .leading, spacing: 2) {
+                OpenLine(status: brief, font: .footnote)
+                if let rest = status.rest { Text(rest.replacingOccurrences(of: "à ", with: "à\u{00A0}")).font(.footnote).foregroundStyle(T.cobalt).multilineTextAlignment(.leading) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
         } else {
             VStack(alignment: .leading, spacing: 2) {
                 OpenLine(status: status, font: role == .small || role == .neighbour ? .footnote : .subheadline, stacked: true)

@@ -34,9 +34,23 @@ struct FilterSheet: View {
         }
         .modifier(TornSheet())
         .presentationDetents([.large]) // à mi-hauteur, iOS 26 la détache des bords, et son bouton coupait les stickers des quartiers
-        .presentationDragIndicator(.visible)
+        .overlay(alignment: .top) { PanelHandle(ink: T.crema).padding(.top, 22).allowsHitTesting(false).accessibilityHidden(true) } // la poignée grise du système tombait sur la déchirure
+        .presentationDragIndicator(.hidden)
+        .accessibilityAction(.escape) { dismiss() }
         .tint(T.crema)
         .task { await QuartierArts.shared.load() }
+        .task(id: router.signedIn) { await readVisits() }
+    }
+
+    /// Pour que « Pas encore visités » dise aussi son compte. Une panne se tait : la ligne reste sans nombre. Cochée, la coquille lit déjà les visites (VisitsKeeper).
+    private func readVisits() async {
+        guard router.signedIn == true, !filter.tags.contains(Envies.unvisited) else { return }
+        let life = router.passport.life, round = router.passport.round
+        let answer = await router.relay("/api/me/journal/")
+        guard life == router.passport.life, round == router.passport.round, !Task.isCancelled else { return }
+        var visits = store.visits
+        visits.hearVisits(answer, signedIn: true)
+        if visits.value != nil { store.learn(visits) }
     }
 
     private var saved: Bool { store.staleSince != nil }

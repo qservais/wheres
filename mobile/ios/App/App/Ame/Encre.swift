@@ -180,7 +180,8 @@ struct PageDent: ViewModifier, Animatable {
     func body(content: Content) -> some View { let d = settled ? 0 : InkTime.depth(share); content.scaleEffect(1 - 0.022 * d).offset(y: 5 * d) }
 }
 
-// MARK: Le mot (M14)
+#if DEBUG
+// MARK: Le mot (M14). Dans la galerie seulement : l'app a pris `StampMoment`.
 
 /// « Tamponné ! », au choc : l'aplat Miel passe de gauche à droite en 0,24 s, le mot se découvre dessus, et tout est là avant le ticket.
 struct StampedWord: View {
@@ -226,6 +227,8 @@ struct StampedWord: View {
     }
 }
 
+#endif
+
 // MARK: Le ticket (M15)
 
 /// Une ligne du ticket : ce qui s'est passé, et ce que ça vaut s'il y a lieu.
@@ -239,6 +242,14 @@ struct TicketLine: Equatable {
         return ticket.lines.map { TicketLine(label: $0.label, amount: told ? nil : $0.amount) } + ticket.context.map { TicketLine(label: $0) }
     }
 }
+
+extension InkTime {
+    /// La sortie du papier.
+    static let leaving = 0.24
+}
+
+#if DEBUG
+// Le ticket entier, dans la galerie seulement : l'app a pris `VisitCard`, qui garde ses moitiés (`TicketHalf`) et son compte.
 
 /// En attente, posé, rangé : il part par le haut, plus vite qu'il n'est venu.
 enum TicketStage { case waiting, laid, away }
@@ -304,8 +315,8 @@ extension PaperTicket where Content == EmptyView {
 }
 
 extension InkTime {
-    /// Du papier qui se pose au dernier woffee compté, et la sortie.
-    static let laying = 1.2, leaving = 0.24
+    /// Du papier qui se pose au dernier woffee compté.
+    static let laying = 1.2
     /// Le papier se pose : de travers, un rien de l'autre côté, à plat.
     fileprivate static let sway = Keys([(0, -2.5, .pose), (0.6, 0.7, .pose), (1, 0, .pose)]), drop = Keys([(0, -16, .pose), (0.6, 0, .pose)])
 }
@@ -467,6 +478,8 @@ private struct TicketAway: ViewModifier, Animatable {
     var animatableData: Double { get { p } set { p = newValue } }
     func body(content: Content) -> some View { content.modifier(Unveil(p: 1 - p, from: .top)).offset(y: -10 * p) }
 }
+
+#endif
 
 /// Le contour d'un ticket : coins vifs, une encoche ronde à chaque bout de la couture. `stub` : la taille du talon, comptée depuis le bord `from` ;
 /// zéro met les encoches au bord, pour une moitié de ticket ; nil, un simple rectangle.

@@ -6,6 +6,8 @@ import SwiftUI
 struct LoginSheet: View {
     @ObservedObject var model: LoginModel
     let turn: Int
+    /// En plein écran, le Cobalt monte sous l'heure ; en feuille, le système laisse une bande au-dessus.
+    var whole = false
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var still
@@ -34,9 +36,13 @@ struct LoginSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .background { VStack(spacing: 0) { T.cobalt.frame(height: 260); T.crema }.ignoresSafeArea() } // tirée vers le bas, l'affiche continue
         .overlay(alignment: .topLeading) { CloseCut { dismiss() }.disabled(held).opacity(held ? 0.6 : 1).padding(.top, T.s4).padding(.leading, T.s4) }
-        .overlay(alignment: .top) { Capsule().fill(T.crema).frame(width: 48, height: 5).padding(.top, 6).allowsHitTesting(false).accessibilityHidden(true) } // la poignée des autres feuilles, dans l'encre de celle-ci
+        .overlay(alignment: .top) {
+            if whole { StatusPaper(tone: .cobalt) }
+            else { Capsule().fill(T.crema).frame(width: 48, height: 5).padding(.top, 6).allowsHitTesting(false).accessibilityHidden(true) } // la poignée des autres feuilles, dans l'encre de celle-ci
+        }
+        .pullsDown(locked: held)
+        .background { VStack(spacing: 0) { T.cobalt.frame(height: 260); T.crema }.ignoresSafeArea() } // tirée vers le bas, l'affiche continue
         .tint(T.cobalt)
         .environment(\.shellTab, nil)
         .presentationDetents([.large])

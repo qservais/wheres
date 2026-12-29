@@ -50,6 +50,9 @@ import Foundation
         // Le café et ce qui s'écrit dessous.
         precondition(line("15:00", nil, last)[0].detail == "Le dernier pour «\u{00A0}Outremeuse\u{00A0}»")
         precondition(line("12:00")[0].detail == "rue a 1")
+        precondition(line("15:00", nil, last)[0].mention == "Plus qu’un café !" && line("18:30", nil, last)[0].mention == nil)
+        precondition(line("15:00")[0].mention == nil && line("09:00", nil, last)[0].mention == nil, "seulement quand ce café complète un sticker")
+        precondition(NearbyEntry(manque: nil).court == "Ouvrir la carte" && !NearbyEntry(manque: nil).detail.contains("Hors ligne"), "cause inconnue : rien d'affirmé")
         precondition(NearbyEntry(manque: .reseau).detail.hasPrefix("Hors ligne"))
         precondition(NearbyEntry(manque: .position).spot == nil && NearbyEntry(manque: .position).court == "Position à activer")
 
