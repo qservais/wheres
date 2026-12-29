@@ -15,12 +15,12 @@ struct TourActivity: Widget {
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     Text("Coffee Tour").textCase(.uppercase).font(Charte.titre(13)).foregroundStyle(Charte.crema)
-                        .lineLimit(1).minimumScaleFactor(0.7).padding(.leading, 4).frame(height: 36)
+                        .lineLimit(1).minimumScaleFactor(0.7).padding(.leading, TourSize.islandInset).frame(height: 34)
                         .dynamicTypeSize(...TourSize.ticket)
                         .accessibilityHidden(true) // dit en toutes lettres dessous
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Count(state: context.state, size: 22).foregroundStyle(Charte.miel).padding(.trailing, 4).frame(height: 36)
+                    Count(state: context.state, size: 22).foregroundStyle(Charte.miel).padding(.trailing, TourSize.islandInset).frame(height: 34)
                         .dynamicTypeSize(...TourSize.ticket)
                         .accessibilityHidden(true)
                 }
@@ -50,7 +50,9 @@ private enum TourSize {
     /// iOS coupe une activité à 160 pt de haut : au-delà de cette taille de texte, le ticket laisse son dessin et ne garde que ses mots.
     static let ticket = DynamicTypeSize.xLarge
     static let words = DynamicTypeSize.accessibility2
-    static let stub: CGFloat = 104, islandStub: CGFloat = 86
+    static let stub: CGFloat = 104, islandStub: CGFloat = 82
+    /// iOS arrondit le bas de l’îlot : sans ce retrait, il mord les coins du ticket.
+    static let islandInset: CGFloat = 12
 }
 
 // MARK: Les encres du ticket
@@ -179,7 +181,7 @@ private struct TourIsland: View {
     var body: some View {
         let ink = TourInk.island(moment)
         VStack(alignment: .leading, spacing: 6) {
-            Track(state: state, next: moment.stop != nil, ink: ink, side: 19).padding(.leading, 4)
+            Track(state: state, next: moment.stop != nil, ink: ink, side: 19)
             TicketPaper(ink: ink, stub: TourSize.islandStub) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(moment == .finished ? label : moment.caption).font(.footnote.weight(.semibold)).foregroundStyle(ink.text).lineLimit(1)
@@ -189,8 +191,9 @@ private struct TourIsland: View {
             } stub: {
                 Image(decorative: moment.pose).resizable().scaledToFit().padding(.vertical, 3).frame(maxWidth: .infinity)
             }
-            .frame(height: 62)
+            .frame(height: 57)
         }
+        .padding(.horizontal, TourSize.islandInset).padding(.bottom, 7)
         .dynamicTypeSize(...TourSize.ticket)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Coffee Tour, \(label), \(state.count). \(moment.spoken)")
