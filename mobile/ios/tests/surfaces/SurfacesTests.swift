@@ -249,11 +249,11 @@ import XCTest
         capture("reglage")
         choisirVerrou(["grouped-widgets-reticle-view", "Add Widgets", "Ajouter des widgets", "Add Widget", "Ajouter un widget", "Ajouter le widget"], combien: 2)
         // La ligne : l'emplacement de la date. Facultatif, son étiquette est la date du jour.
-        if let date = attendre(["lockscreen-date-view"], 1.5) {
+        if let date = attendre(["inline-widget-reticle-view", "lockscreen-date-view"], 1.5) {
             presser(date); pause(1.5)
             if let ligne = notreLigne() { presser(ligne); pause(1); presserPremierRectangle(); fermerGalerie() } else { fermerGalerie() }
         }
-        toucher(["posterboard-face-editor-accept-button", "Done", "OK"], type: .button, quoi: "pour garder l'écran verrouillé"); pause(1.5)
+        toucher(["editing-done", "posterboard-face-editor-accept-button", "Done", "OK"], type: .button, quoi: "pour garder l'écran verrouillé"); pause(1.5)
         toucher(["Set as Wallpaper Pair", "Définir comme paire de fonds d’écran"], 2.5, facultatif: true); pause(2)
         point(0.5, 0.45).tap(); pause(1.5)
     }
@@ -279,10 +279,16 @@ import XCTest
         }
         return nil
     }
-    /// Dans la fiche de l'app, l'aperçu est au milieu du volet.
-    private func presserPremierRectangle() { point(0.5, 0.78).tap(); pause(1.2) }
+    /// Dans la fiche de l'app, les aperçus portent « Where's?, <nom du widget> » : le plus large d'abord (rectangle). À défaut, le milieu du volet.
+    private func presserPremierRectangle() {
+        for ou in [papier, accueil] where ou === accueil || ou.state == .runningForeground {
+            let apercus = ou.buttons.matching(NSPredicate(format: "label BEGINSWITH \"Where's?,\" AND value BEGINSWITH 'Widget'")).allElementsBoundByIndex.filter { visible($0) }
+            if let large = apercus.max(by: { $0.frame.width < $1.frame.width }) { presser(large); return pause(1.2) }
+        }
+        point(0.5, 0.74).tap(); pause(1.2)
+    }
     private func fermerGalerie() {
-        for _ in 0..<2 where toucher(["Close", "Fermer", "close"], type: .button, 1, facultatif: true) { pause(0.8) }
+        for _ in 0..<2 where toucher(["Close", "Fermer", "close", "fermer"], type: .button, 1, facultatif: true) { pause(0.8) }
     }
 
     private func ouvrirConversation(_ messages: XCUIApplication) {
