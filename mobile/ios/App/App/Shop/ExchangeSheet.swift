@@ -46,7 +46,7 @@ struct ExchangeSheet: View {
         #if DEBUG
         .onChange(of: router.anchor) { step in // pilote : « scroll:echange:demander », « scroll:echange:confirmer »
             guard let step, step.hasPrefix("echange:") else { return }
-            if step == "echange:demander" { asking = true } else if Debug.mayWrite(step), let item = model.shop?.item(id) { asking = false; confirm(item); confirm(item) } // deux touchers : un seul envoi
+            if step == "echange:demander" { asking = true } else if step == "echange:rappel" { router.reminders.set(.bons, true) } /* « scroll:echange:rappel » : le toucher de « Te prévenir… ? » */ else if Debug.mayWrite(step), let item = model.shop?.item(id) { asking = false; confirm(item); confirm(item) } // deux touchers : un seul envoi
             router.anchor = nil
         }
         #endif
@@ -181,9 +181,14 @@ struct ExchangeSheet: View {
         }
         .padding(.horizontal, T.s4).padding(.top, T.s4)
         Spacer(minLength: T.s4)
-        Group {
-            if let bon = got.bon { Button("Voir mon bon") { dismiss(); router.nav.push(.shop(.bon(bon))) }.buttonStyle(ActStyle(main: true)) }
-            else { Button("Voir ma planche") { dismiss(); router.visit("/fr/passport/planche/") }.buttonStyle(ActStyle(main: true)) }
+        VStack(alignment: .leading, spacing: T.s1) {
+            if let bon = got.bon {
+                Button("Voir mon bon") { dismiss(); router.nav.push(.shop(.bon(bon))) }.buttonStyle(ActStyle(main: true))
+                BonReminderOffer(reminders: router.reminders)
+            } else {
+                Button("Voir ma planche") { dismiss(); router.visit("/fr/passport/planche/") }.buttonStyle(ActStyle(main: true))
+                if let s = got.sticker { StickerShareLink(id: s.id, rereads: true).foregroundStyle(T.cobalt) } // rien tant que la planche ne le montre pas
+            }
         }
         .padding(.horizontal, T.s4)
     }
@@ -201,6 +206,41 @@ struct ExchangeSheet: View {
             PosterFit("Ton bon est prêt", tone: .miel, cap: 60, lines: 1...2, slams: false)
             TornTicket(title: o.title, cafe: o.cafe.name, until: bon?.said(now: Clock.now()))
         }
+    }
+}
+
+/// Un bon vient d'arriver : le rappel de sa fin, proposé sous « Voir mon bon ». Un lien, posé une seule fois sur cet iPhone, jamais si le rappel est
+/// déjà allumé (Reminders.offersBons). Le toucher fait ce que fait l'interrupteur « Fin de mes bons » des réglages, et rien d'autre ne s'allume.
+private struct BonReminderOffer: View {
+    @ObservedObject var reminders: Reminders
+    @State private var asked = false
+    /// Un refus d'avant, dans les réglages, ne se relit pas sous la question.
+    @State private var tried = false
+
+    private var on: Bool { reminders.on?.contains(.bons) == true }
+    private var busy: Bool { reminders.asked[.bons] != nil }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if asked, on {
+                Text("C’est noté. Ce rappel se coupe dans Moi, Réglages, «\u{00A0}Choisir mes rappels\u{00A0}».")
+                    .font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true).padding(.vertical, T.s2).transition(.unveil(.top))
+            } else if asked {
+                Button { tried = true; reminders.set(.bons, true) } label: {
+                    HStack(spacing: T.s2) {
+                        if busy { GrainTurn().accessibilityHidden(true) }
+                        Text(Rappel.bonsQuestion).font(.subheadline.bold()).underline().multilineTextAlignment(.leading)
+                    }
+                    .frame(minHeight: T.tap).contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle()).disabled(busy).accessibilityHint("Allume le rappel de fin de tes bons").transition(.unveil(.top))
+                if tried, let problem = reminders.problems[.bons] { Text(problem).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true).transition(.unveil(.top)) }
+            }
+        }
+        .foregroundStyle(T.cobalt)
+        .animation(Motion.change, value: asked).animation(Motion.change, value: on).animation(Motion.change, value: reminders.problems[.bons])
+        .task { if !asked, await reminders.offersBons() { asked = true } }
+        .onChange(of: on) { if $0, asked { UIAccessibility.post(notification: .announcement, argument: "Rappel allumé") } }
     }
 }
 

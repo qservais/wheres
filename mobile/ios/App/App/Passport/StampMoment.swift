@@ -72,8 +72,9 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
         .task(id: ticket?.visitId) { await read() }
         .task(id: ticket?.visitId) { if let ticket, !inks(ticket) { lay() } } // rien à encrer : le ticket vient tout de suite
         #if DEBUG
-        .onChange(of: router.anchor) { step in // pilote de debug : « scroll:feuille:passer », « scroll:feuille:detail »
+        .onChange(of: router.anchor) { step in // pilote de debug : « scroll:feuille:passer », « scroll:feuille:detail », « scroll:feuille:suite »
             if step == "feuille:passer" { pass(); router.anchor = nil } else if step == "feuille:detail" { open = true; router.anchor = nil }
+            else if step == "feuille:suite", settled, let then = ticket?.then { router.anchor = nil; go(then) }
         }
         #endif
     }
@@ -129,7 +130,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
     // MARK: Après le ticket
 
     /// Une seule proposition à la fois, et toujours facultative : le bon à déclarer, la question du site quand il en pose une, sinon la boisson.
-    /// Répondre n'ouvre pas la suivante. Les trois champs du passage restent à portée dans tous les cas.
+    /// Quand rien n'est demandé, une ligne dit d'abord la suite (Stamp.Ticket.Then). Répondre n'ouvre pas la suivante. Les trois champs du passage restent à portée dans tous les cas.
     @ViewBuilder private func after(_ t: Stamp.Ticket) -> some View {
         VStack(alignment: .leading, spacing: T.s4) {
             if !t.won.isEmpty, glued.isEmpty { waiting(t.won.count) }
@@ -141,6 +142,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
                     QuestionAsk(question: q, visit: t.visitId)
                     complete(t)
                 } else {
+                    next(t)
                     DrinkPick(visit: t.visitId, model: router.write) { write(t) }
                 }
             } else if let url = t.url(cafe: cafe.url) {
@@ -149,6 +151,22 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    /// La suite, juste sous le billet : la phrase du serveur et son lien. « Ranger le ticket » reste le bouton. Un café fermé pour de bon ne demande pas d'avis.
+    @ViewBuilder private func next(_ t: Stamp.Ticket) -> some View {
+        if let then = t.then, then.way != .review || cafe.status != "closed" {
+            VStack(alignment: .leading, spacing: 0) {
+                if let text = then.text { Text(text).font(.body).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true) }
+                CobaltLink(then.cta) { go(then) }
+            }
+        }
+    }
+    private func go(_ then: Stamp.Ticket.Then) {
+        dismiss()
+        switch then.way {
+        case .site(let path): router.visit(path)
+        case .review: router.write(.review(Spot(id: cafe.id, name: cafe.shortName)))
+        }
     }
     private func complete(_ t: Stamp.Ticket) -> some View {
         CobaltLink("Compléter mon passage") { write(t) }.accessibilityHint("Boisson, note et photo, facultatives")

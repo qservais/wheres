@@ -27,7 +27,9 @@ class UNLocationNotificationTrigger: UNNotificationTrigger, @unchecked Sendable 
 
 /// Le centre d'iOS, en mémoire.
 final class UNUserNotificationCenter: @unchecked Sendable {
-    struct Settings { let authorizationStatus = UNAuthorizationStatus.denied; let lockScreenSetting = UNNotificationSetting.disabled }
+    struct Settings { var authorizationStatus = UNAuthorizationStatus.denied; let lockScreenSetting = UNNotificationSetting.disabled }
+    /// Ce qu'iOS a répondu à la demande d'autorisation.
+    var status = UNAuthorizationStatus.denied
     struct Shown { let request: UNNotificationRequest }
     static let shared = UNUserNotificationCenter()
     static func current() -> UNUserNotificationCenter { shared }
@@ -36,7 +38,7 @@ final class UNUserNotificationCenter: @unchecked Sendable {
     func add(_ r: UNNotificationRequest) async throws { waiting.insert(r.identifier) }
     func add(_ r: UNNotificationRequest, done: @escaping (Error?) -> Void) { waiting.insert(r.identifier); done(nil) }
     func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool { true }
-    func notificationSettings() async -> Settings { Settings() }
+    func notificationSettings() async -> Settings { Settings(authorizationStatus: status) }
     func pendingNotificationRequests() async -> [UNNotificationRequest] { waiting.map(request) }
     func removePendingNotificationRequests(withIdentifiers ids: [String]) { waiting.subtract(ids) }
     func removeDeliveredNotifications(withIdentifiers ids: [String]) { shown.subtract(ids) }
@@ -47,6 +49,8 @@ final class UNUserNotificationCenter: @unchecked Sendable {
 
 @MainActor final class AppRouter: ObservableObject, Presenter {
     var covers = Covers()
+    /// Un iPhone neuf à chaque routeur : rien de ce qu'un autre a gardé (UserDefaults est commun).
+    init() { UserDefaults.standard.removeObject(forKey: Reminders.kept); UserDefaults.standard.removeObject(forKey: Reminders.offered) }
     func leaving(_ done: @escaping @MainActor () -> Void) -> Bool { false }
     struct AccountAnswer { let status: Int; var body: [String: Any] = [:]; var at = ""; var retryAfter: Double? }
     enum Sheet: RouterSheet { case login(Int); var id: String { "connexion" }; var own: Bool { false } }
@@ -103,7 +107,7 @@ final class UNUserNotificationCenter: @unchecked Sendable {
     func siteBack(tries: Int = 1) async -> Bool { storage != nil }
     func call(_ js: String, arguments: [String: Any]) async -> [String: Any]? {
         guard storage != nil else { return nil }
-        if let key = arguments["key"] as? String { storage![key] = arguments["value"] as? String; return ["ok": true] }
+        for (key, value) in arguments["put"] as? [String: Any] ?? [:] { storage![key] = value as? String } // NSNull : la clé s'en va
         return storage
     }
     func relay(_ path: String) async -> SiteAnswer? { beforeBons?(); return bons }
@@ -130,7 +134,7 @@ final class UNUserNotificationCenter: @unchecked Sendable {
 
     @MainActor static func main() async {
         flock(open(NSTemporaryDirectory() + "depart-test.lock", O_CREAT | O_RDWR, 0o600), LOCK_EX) // UserDefaults est commun aux exécutions : l'une après l'autre
-        UserDefaults.standard.removeObject(forKey: doubt); await lien(); await lienCroise(); await lienMuet(); await lienFerme(); await lienPerdu(); await lienTue(); await fond(); await perdue(); await attente(); await plafond(); await depart(); await enRoute(); await autreCompte(); await avantLAnnonce(); await deuxLiens(); await deuxComptes(); await parApple()
+        UserDefaults.standard.removeObject(forKey: doubt); await lien(); await lienCroise(); await lienMuet(); await lienFerme(); await lienPerdu(); await lienTue(); await fond(); await perdue(); await attente(); await plafond(); await depart(); await enRoute(); await gardes(); await autreCompte(); await avantLAnnonce(); await deuxLiens(); await deuxComptes(); await parApple()
         print("connexion et départ : ok")
     }
 
@@ -429,6 +433,56 @@ final class UNUserNotificationCenter: @unchecked Sendable {
         r.reminders.keep(); await settle()
         precondition(c.waiting == ["1001", "1100", "1200"], "\(c.waiting)")
         defaults.removeObject(forKey: "nearby.armed"); defaults.removeObject(forKey: "nearby.rang")
+    }
+
+    /// L'interrupteur est gardé par l'app : il se lit et se change sans la page du site, qui recopie à son retour. La question du bon : une seule fois.
+    @MainActor static func gardes() async {
+        let c = UNUserNotificationCenter.shared
+        c.waiting = []; c.status = .authorized
+        defer { c.status = .denied }
+        let r = AppRouter(); r.session = member("lea00000", 100) // la page n'a encore jamais répondu
+        r.learned(signedIn: true, who: "lea00000")
+        let never = await r.reminders.offersBons()
+        precondition(r.reminders.on == nil && !never, "jamais su : on ne demande rien")
+        r.storage = [:]
+        await r.reminders.read()
+        precondition(r.reminders.on == [], "la page a dit ce que l'app d'avant avait allumé : rien")
+
+        r.storage = nil // plus de page : hors ligne, ou la webview ailleurs
+        r.reminders.set(.weekend, true); await settle()
+        precondition(r.reminders.on == [.weekend] && c.waiting == ["1001"] && r.reminders.problems.isEmpty, "\(c.waiting) \(r.reminders.problems)")
+        precondition(Reminders(router: r).on == [.weekend], "au lancement suivant, sans la page")
+        r.storage = [:]
+        r.reminders.keep(); await settle()
+        precondition(r.storage?["wc:app:weekend-reminder"] == "1", "la page recopie à son retour")
+
+        // Un bon arrive : la question, une fois. Le toucher allume ce rappel-là, et lui seul.
+        let first = await r.reminders.offersBons(), second = await r.reminders.offersBons()
+        precondition(first && !second, "posée une seule fois")
+        let soon = ISO8601DateFormatter().string(from: Date().addingTimeInterval(20 * 86400))
+        r.bons = SiteAnswer(status: 200, body: ["redemptions": [["title": "Un filtre offert", "cafeName": "Café Exemple", "endsAt": soon] as [String: Any]]])
+        r.reminders.set(.bons, true); await settle()
+        precondition(r.reminders.on == [.weekend, .bons] && c.waiting == ["1001", "1200"], "\(c.waiting)")
+        precondition(r.storage?["wc:app:bons"]?.hasSuffix(" lea00000") == true && r.storage?["wc:app:daily"] == nil)
+
+        // Le site ne répond pas : rien ne s'allume, et l'interrupteur le dit.
+        let other = router(member("max00000", 100))
+        await other.reminders.read()
+        other.bons = nil; c.waiting = []
+        other.reminders.set(.bons, true); await settle()
+        precondition(other.reminders.on == [] && c.waiting.isEmpty && other.reminders.problems[.bons] != nil, "\(c.waiting)")
+
+        // Coupé sans la page, qu'une page du site avait reprogrammé entre-temps : à son retour, tout part.
+        let last = router(member("lea00000", 100))
+        last.storage = ["wc:app:bons": "0 lea00000"]
+        await last.reminders.read()
+        precondition(last.reminders.on == [.bons])
+        last.storage = nil
+        last.reminders.set(.bons, false); await settle()
+        precondition(last.reminders.on == [])
+        last.storage = ["wc:app:bons": "0 lea00000"]; c.waiting = ["1200"]
+        await last.reminders.read()
+        precondition(last.reminders.on == [] && last.storage?["wc:app:bons"] == nil && c.waiting.isEmpty, "\(c.waiting)")
     }
 
     /// Le membre part pendant que ses bons se lisent : ils ne se programment pas.

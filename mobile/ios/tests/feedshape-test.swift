@@ -69,6 +69,26 @@ import Foundation
             let bare = picks.firstIndex { $0.photo == nil } ?? picks.count
             precondition(picks[bare...].allSatisfy { $0.photo == nil }, "sans photo : à la fin")
         }
+
+        // Du neuf d'abord, puis ce qui reste à découvrir. `new` vient du serveur ; `unvisited`, du journal du membre.
+        func fresh(_ n: Int, new: Bool = false, unvisited: Bool? = nil, photo: Bool = true) -> Cafe {
+            let image = photo ? #","photo":{"url":"/media/cafes/\#(n)/1.webp"}"# : ""
+            let json = #"{"id":"c\#(n)","status":"published","slug":"cafe-\#(n)","name":"Café \#(n)","address":"Rue \#(n)","lat":50.6,"lon":5.5,"citySlug":"liege","countrySlug":"belgique","badges":[\#(new ? #""popular","new""# : #""institution""#)]\#(image)}"#
+            var c = try! JSONDecoder().decode(Cafe.self, from: Data(json.utf8)); c.unvisited = unvisited; return c
+        }
+        func ids(_ cafes: [Cafe]) -> [String] { FeedShape.picks(cafes).map(\.id) }
+        let plain = (0..<10).map { fresh($0) }
+        precondition(ids(plain) == (0..<8).map { "c\($0)" }, "rien de neuf, journal pas lu : l'ordre reçu")
+        precondition(ids((0..<10).map { fresh($0, unvisited: false) }) == (0..<8).map { "c\($0)" }, "tout visité : l'ordre reçu")
+        precondition(ids((0..<10).map { fresh($0, unvisited: true) }) == (0..<8).map { "c\($0)" }, "rien de visité : l'ordre reçu")
+        // Invité : seules les nouveautés remontent, dans leur ordre.
+        precondition(ids((0..<10).map { fresh($0, new: $0 == 9 || $0 == 4) }) == ["c4", "c9", "c0", "c1", "c2", "c3", "c5", "c6"])
+        // Membre : le neuf, puis le pas encore visité, puis le reste. Un café neuf déjà à son journal n'est plus à découvrir.
+        let member = (0..<10).map { fresh($0, new: $0 == 9 || $0 == 0, unvisited: $0 % 2 == 1 ? true : false) }
+        precondition(ids(member) == ["c9", "c1", "c3", "c5", "c7", "c0", "c2", "c4"])
+        // La photo garde le premier mot : un café neuf sans photo ne fait pas la couverture.
+        precondition(ids((0..<10).map { fresh($0, new: $0 == 5, photo: $0 != 5) }).first == "c0")
+        precondition(ids((0..<4).map { fresh($0, new: $0 == 3, photo: $0 != 3) }) == ["c0", "c1", "c2", "c3"])
         print("feedshape : ok")
     }
 }

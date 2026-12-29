@@ -17,6 +17,8 @@ final class CafeMember: ObservableObject {
     /// Le membre a déjà donné son avis ici.
     @Published private(set) var reviewed = false
     @Published private(set) var journal: Journal?
+    /// « lea et 2 amis ont un tampon ici. » : la phrase du site, toute faite, lue avec la première tranche du journal. nil : personne, ou pas encore su.
+    @Published private(set) var friendsHere: String?
     @Published private(set) var shots: [String: UIImage] = [:]
     /// Change quand le membre change : une réponse demandée pour le précédent n'est pas gardée.
     private var life = 0
@@ -39,7 +41,7 @@ final class CafeMember: ObservableObject {
     func forget() {
         doubt()
         likeEpoch.toggled(); favEpoch.toggled(); liked = nil; favorite = nil
-        bon = nil; reviewed = false; journal = nil; shots = [:]; shotsFailed = []
+        bon = nil; reviewed = false; journal = nil; friendsHere = nil; shots = [:]; shotsFailed = []
     }
 
     private static let failed = "Impossible pour le moment. Réessaie."
@@ -121,7 +123,13 @@ final class CafeMember: ObservableObject {
         }
         said.journalFailed = false
         journal = fresh
+        friendsHere = Self.friendsLine(body)
         return true
+    }
+    /// Une ligne, jamais composée ici : le site sait qui est ami et qui cache ses passages. Absente (site d'avant, suite du journal) ou vide : rien.
+    private static func friendsLine(_ body: [String: Any]) -> String? {
+        guard let line = (body["friendsHere"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !line.isEmpty, !line.contains("\n") else { return nil }
+        return line
     }
     func moved(visit id: String, to day: String?) { journal?.moved(visit: id, to: day) }
 
@@ -137,7 +145,7 @@ final class CafeMember: ObservableObject {
         if answer?.status == 400 {
             let first = await router.read(Self.journalPath(id, after: nil))
             guard mine == life else { return }
-            if first?.status == 200, let page = Journal(first?.body ?? [:]) { journal = page; return }
+            if first?.status == 200, let body = first?.body, let page = Journal(body) { journal = page; friendsHere = Self.friendsLine(body); return }
         }
         router.say(Self.failed)
     }

@@ -76,9 +76,17 @@ enum FeedShape {
         }
     }
 
-    /// La sélection « À découvrir », comme le site (homePicks) : ceux qui ont une photo d'abord, huit au plus, un nombre pair.
+    /// La sélection « À découvrir » : ceux qui ont une photo d'abord, huit au plus, un nombre pair, comme le site (homePicks).
+    /// L'app s'en écarte sur un point : parmi eux, les nouveautés du guide passent devant, puis les cafés où ce membre n'est pas encore passé.
+    /// « Nouveau » est la distinction `new` du serveur (une date de publication, 60 jours : src/domain/cafe-badges.ts), jamais une date lue ici.
+    /// Un invité, ou un journal pas encore lu (`unvisited` nil) : seules les nouveautés remontent. Rien de neuf et tout visité : l'ordre reçu.
     static func picks(_ cafes: [Cafe]) -> [Cafe] {
-        let shown = cafes.filter { $0.photo != nil } + cafes.filter { $0.photo == nil }, n = min(8, shown.count)
+        func rank(_ cafe: Cafe) -> Int {
+            if cafe.unvisited == false { return 2 } // déjà à son journal : plus rien à découvrir, même tout neuf
+            return cafe.badges?.contains("new") == true ? 0 : cafe.unvisited == true ? 1 : 2
+        }
+        let ranked = (0...2).flatMap { r in cafes.filter { rank($0) == r } } // l'ordre reçu reste celui de chaque rang
+        let shown = ranked.filter { $0.photo != nil } + ranked.filter { $0.photo == nil }, n = min(8, shown.count)
         return Array(shown.prefix(n - n % 2))
     }
 }

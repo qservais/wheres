@@ -68,7 +68,7 @@ struct StickerReveal: View {
             .overlay { Color.clear.accessibilityElement().accessibilityLabel(told(s)).accessibilityAddTraits(.isHeader) }
             Spacer(minLength: T.s3)
             HStack(alignment: .bottom, spacing: T.s2) {
-                VStack { board }.frame(maxWidth: .infinity, alignment: .leading).modifier(Shown(on: landed))
+                VStack(alignment: .leading, spacing: 0) { board; share(s, room) }.frame(maxWidth: .infinity, alignment: .leading).modifier(Shown(on: landed))
                 mascot(Self.short(room) ? 84 : 140)
             }
         }
@@ -161,6 +161,11 @@ struct StickerReveal: View {
             Button(action: onBoard) { Text("Voir ma planche").font(.body.bold()).underline().frame(minHeight: T.tap).contentShape(Rectangle()) }.buttonStyle(PressStyle())
         }
     }
+    /// Un lien de plus sous « Voir ma planche », quand il y a la place : sur un petit écran, le partage reste au détail du sticker. Un seul sticker,
+    /// et jamais un secret.
+    @ViewBuilder private func share(_ s: Passport.Sticker, _ room: CGSize) -> some View {
+        if !secret, big || !Self.short(room) { StickerShareLink(id: s.id) }
+    }
     /// Sa place est tenue dès l'ouverture : rien ne bouge quand elle fait la fête, après le vrai contact.
     @ViewBuilder private func mascot(_ side: CGFloat) -> some View {
         if !big { GrainPlayer(.celebrate, playing: landed, urgent: true, ink: secret ? T.crema : nil).frame(width: side, height: side).modifier(Shown(on: landed)).padding(.trailing, -T.s3).accessibilityHidden(true) }
@@ -173,6 +178,59 @@ struct StickerReveal: View {
         func body(content: Content) -> some View {
             content.modifier(Unveil(p: on ? 1 : 0, from: .bottom, bleed: T.s3)).animation(still ? nil : Motion.unveil, value: on)
                 .allowsHitTesting(on).accessibilityHidden(!on)
+        }
+    }
+}
+
+/// « Partager ce sticker », là où il vient d'arriver : la révélation, et la feuille d'un échange. Un lien, pas un bouton de plus ; il ouvre la feuille
+/// de partage du détail (StickerPartage). Il se vérifie lui-même : rien tant que la planche ne montre pas ce sticker, et jamais rien pour un secret,
+/// même obtenu. Son encre est celle de l'écran qui le pose.
+struct StickerShareLink: View {
+    let id: String
+    /// Après un échange, le Passeport date : il se relit, sans rien demander ni révéler, pour dire si le sticker est sur la planche.
+    var rereads = false
+    @EnvironmentObject private var router: AppRouter
+    var body: some View { StickerShareLinkRow(id: id, passport: router.passport, rereads: rereads).id(id) }
+}
+
+private struct StickerShareLinkRow: View {
+    let id: String
+    @ObservedObject var passport: PassportModel
+    let rereads: Bool
+    @State private var busy = false
+    @State private var trouble: String?
+    @State private var job: Task<Void, Never>?
+
+    private var mine: StickerObtenu? { passport.obtained.first { $0.id == id && !$0.isSecret } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let mine {
+                Button { share(mine) } label: {
+                    Text("Partager ce sticker").font(.body.bold()).underline().multilineTextAlignment(.leading).frame(minHeight: T.tap).contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle()).disabled(busy).accessibilityHint("Envoie l’image, fond transparent").transition(.unveil(.top))
+                if let trouble { Text(trouble).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true).transition(.unveil(.top)) }
+            }
+        }
+        .animation(Motion.change, value: mine?.id).animation(Motion.change, value: trouble)
+        .task { if rereads { passport.glance() } }
+        .onDisappear { job?.cancel() } // écran fermé : la feuille d'iOS ne s'ouvre pas après coup
+        .onReceive(passport.$life.dropFirst()) { _ in StickerSending.close() }
+    }
+
+    /// Le dessin d'abord, puis la feuille. Un autre membre entre-temps : plus rien ne part. Les mots d'une panne sont ceux du détail.
+    @MainActor private func share(_ mine: StickerObtenu) {
+        guard !busy else { return }
+        let life = passport.life
+        busy = true; trouble = nil
+        Haptic.action()
+        job = Task {
+            let png = await StickerImage.png(mine, from: passport)
+            guard life == passport.life, !Task.isCancelled else { busy = false; return }
+            trouble = if let png { StickerSending.open(mine, png: png) ? nil : "Le partage ne s’est pas ouvert. Réessaie." } else { "Le dessin n’a pas pu être chargé. Vérifie ta connexion, puis réessaie." }
+            busy = false
+            if let trouble { UIAccessibility.post(notification: .announcement, argument: trouble) }
         }
     }
 }

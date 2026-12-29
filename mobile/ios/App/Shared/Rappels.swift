@@ -8,6 +8,54 @@ enum Rappel: String, CaseIterable, Hashable {
 
     struct Notice: Equatable { let id: String; let title, body: String; let at: Date; let url: String }
 
+    /// La clé du site (src/scripts/native.ts) : absente, le rappel est coupé.
+    var flag: String {
+        switch self { case .weekend: "wc:app:weekend-reminder"; case .daily: "wc:app:daily"; case .bons: "wc:app:bons"; case .nearby: "wc:app:nearby" }
+    }
+
+    /// Les interrupteurs de cet iPhone, gardés par l'app : ils se lisent et se changent sans la page du site ni le réseau. Mêmes clés et mêmes valeurs
+    /// que le stockage local du site, qui les recopie dès qu'il répond : une page du site et l'app d'avant relisent la même chose.
+    struct Choix: Equatable {
+        /// La valeur de chaque clé ; absente : coupé.
+        private(set) var flags: [String: String] = [:]
+        /// Ce que l'app a décidé et que la page du site n'a pas encore écrit.
+        private(set) var owed: Set<String> = []
+        /// La page a été lue une fois. Avant, on ne sait rien : l'app d'avant y a peut-être allumé un rappel.
+        private(set) var met = false
+
+        init() {}
+        /// Ce que l'iPhone a gardé (`stored`). Une forme inconnue : on repart de la page.
+        init?(_ stored: [String: Any]) {
+            guard let flags = stored["flags"] as? [String: String], let owed = stored["owed"] as? [String], let met = stored["met"] as? Bool else { return nil }
+            self.flags = flags; self.owed = Set(owed); self.met = met
+        }
+        var stored: [String: Any] { ["flags": flags, "owed": owed.sorted(), "met": met] }
+
+        /// nil : pas encore su.
+        var on: Set<Rappel>? { met ? Set(Rappel.allCases.filter { flags[$0.flag] != nil }) : nil }
+
+        /// Une décision prise dans l'app. nil : coupé.
+        mutating func set(_ key: String, _ value: String?) { flags[key] = value; owed.insert(key) }
+        /// Ce que la page doit écrire à sa prochaine réponse ; nil : retirer la clé.
+        var toWrite: [String: String?] { Dictionary(uniqueKeysWithValues: owed.map { ($0, flags[$0]) }) }
+        /// La page a écrit `sent`, puis dit ce qu'elle tient. Une décision prise entre-temps reste due ; pour le reste, c'est elle qui sait
+        /// (un interrupteur touché sur une page du site, une série qu'elle vient de reprogrammer).
+        mutating func meet(page: [String: String], sent: [String: String?], keys: [String]) {
+            for key in keys {
+                if owed.contains(key) { if let was = sent[key], was == flags[key] { owed.remove(key) } } else { flags[key] = page[key] }
+            }
+            met = true
+        }
+    }
+
+    /// Combien de jours avant le dernier jour d'un bon : l'heure du rappel et la phrase qui le propose viennent d'ici.
+    static let bonsAhead = 3
+    /// Posée une fois, quand un bon vient d'arriver (ExchangeSheet). Le même rappel que « Fin de mes bons » dans les réglages, et lui seul.
+    static var bonsQuestion: String { "Te prévenir \(bonsAhead) jours avant la fin\u{00A0}?" }
+    /// Jamais deux fois, jamais si le rappel est déjà allumé, jamais sans le savoir (`on` nil), jamais quand iOS refuse les notifications à l'app :
+    /// la question ne mènerait qu'à un refus.
+    static func offersBons(on: Set<Rappel>?, asked: Bool, refused: Bool) -> Bool { on?.contains(.bons) == false && !asked && !refused }
+
     /// Les notifications que ce rappel occupe ; celles de « nearby » sont à NearbyPlugin.
     var ids: [String] {
         switch self {
@@ -57,11 +105,11 @@ enum Rappel: String, CaseIterable, Hashable {
         }
         private static func date(_ s: String) -> Date? { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f.date(from: s) ?? ISO8601DateFormatter().date(from: s) }
     }
-    /// Trois jours avant le dernier jour d'un bon à utiliser, à 11 h en Belgique ; une seule notification si plusieurs finissent le même jour.
+    /// `bonsAhead` jours avant le dernier jour d'un bon à utiliser, à 11 h en Belgique ; une seule notification si plusieurs finissent le même jour.
     static func bons(_ all: [Bon], now: Date) -> [Notice] {
         let days = Dictionary(grouping: all) { Cafe.calendar.startOfDay(for: $0.endsAt.addingTimeInterval(-1)) } // la fin est exclue
         let coming = days.compactMap { last, bons -> (at: Date, last: Date, bons: [Bon])? in
-            guard let day = Cafe.calendar.date(byAdding: .day, value: -3, to: last), let at = Cafe.calendar.date(bySettingHour: 11, minute: 0, second: 0, of: day), at > now else { return nil }
+            guard let day = Cafe.calendar.date(byAdding: .day, value: -bonsAhead, to: last), let at = Cafe.calendar.date(bySettingHour: 11, minute: 0, second: 0, of: day), at > now else { return nil }
             return (at, last, bons)
         }.sorted { $0.at < $1.at }
         return zip(Rappel.bons.ids, coming).map { id, due in

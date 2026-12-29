@@ -9,8 +9,8 @@ en cours de route en écrivant un mot dans le fichier `scenario` à côté de ce
 réponse, mais la visite est enregistrée : une réponse perdue), retour (les 2 h de « Rebonjour ! » sont tenues pour écoulées),
 indispo (connecté, mais bons, avis et journal répondent 503), neuf (connecté, aucun passage), favoris (les cœurs répondent, les favoris
 503 : on ne sait pas qui regarde), lent (chaque lecture attend 4 s), sourd (aucune lecture ne répond),
-ancien (le tampon répond sans `stickers`, comme le site d'avant), vieux (connexion de plus d'un jour), limite (connexion : 429 par IP),
-sansphoto (la photo du journal manque), avec --vraies-photos : actif, unseul, villefinie, pleine, villes, horsligne (faux_reel.py), gerant (membre, gérant et administrateur). Ceux du Passeport : faux_passeport.py ; de l'écriture : faux_ecrire.py ; de la Boutique et de ses bons : faux_boutique.py ; des membres, du gérant et de la Gestion : faux_club.py.
+ancien (le tampon répond sans `stickers`, comme le site d'avant), quete, avis, ailleurs (la suite du ticket : la quête seule, l'avis seul, un lien sans écran dans l'app), vieux (connexion de plus d'un jour), limite (connexion : 429 par IP),
+sansphoto (la photo du journal manque), copains (des amis ont un tampon dans ce café : une ligne au bas de l'aplat du journal de la fiche), copainsneuf (les mêmes amis, aucun passage à soi), avec --vraies-photos : actif, unseul, villefinie, pleine, villes, horsligne (faux_reel.py), gerant (membre, gérant et administrateur). Ceux du Passeport : faux_passeport.py ; de l'écriture : faux_ecrire.py ; de la Boutique et de ses bons : faux_boutique.py ; des membres, du gérant et de la Gestion : faux_club.py.
 Moi et ses écrans (/api/me/, friends, contributions, woffees, settings, favorites) et leurs gestes répondent aussi ; l'état vit le temps du script. Membres, bons, avis et passages sont inventés.
 Comme le serveur : une visite par café et par jour, un doublon fusionne et garde la confirmation et l'heure du premier tampon ; une
 position ne compte que pour le jour même (`past` sinon) ; `visitedOn` vide vaut aujourd'hui.
@@ -281,11 +281,12 @@ class Site(BaseHTTPRequestHandler):
             after = urllib.parse.parse_qs(url.query).get("apres", [""])[0]
             if after not in ("", "suite+1"):
                 return self.reply(400, {"error": "apres invalide"})
-            every = passages(cafe) if scenario() != "neuf" else []
+            every = passages(cafe) if scenario() not in ("neuf", "copainsneuf") else []
             today = before.get((cafe, time.strftime("%Y-%m-%d")))
             if today:  # le tampon du jour entre au journal
                 every.insert(0, {"id": "01DEMOVISITE", "day": time.strftime("%Y-%m-%d"), "status": today["c"], "drink": None, "cafe": {"id": cafe}, "note": None, "photo": None})
-            return self.reply(200, {"signedIn": True, "total": len(every), "passages": every[30:] if after else every[:30], "next": None if after or len(every) < 31 else "suite+1"})
+            here = {} if after else {"friendsHere": "lea et 2 amis ont un tampon ici." if scenario() in ("copains", "copainsneuf") else None}  # la première tranche seulement
+            return self.reply(200, {"signedIn": True, "total": len(every), "passages": every[30:] if after else every[:30], "next": None if after or len(every) < 31 else "suite+1", **here})
         if url.path.startswith("/api/visits/") and url.path.endswith("/photo/"):
             f = HERE / "photo.jpg"
             return self.reply(200, f.read_bytes()) if f.exists() and scenario() != "sansphoto" else self.reply(404, b"")
@@ -379,6 +380,12 @@ class Site(BaseHTTPRequestHandler):
         if reel and not was and day == today:
             lines, badges, context = reel.stamped(cafe, had, v["c"])
         total = sum(l["amount"] for l in lines)
+        # « Et maintenant ? » (src/domain/ticket.ts) : le sticker à portée, la quête encore ouverte, l'avis. `quete` : la quête seule ; `avis` : l'avis seul ;
+        # `ailleurs` : un lien que l'app ne sait pas suivre chez elle, donc la quête à sa place.
+        goal = {"text": "Plus qu’un café à Liège pour décrocher le sticker Bronze\u00a0!", "href": "/fr/belgique/liege/?nonvisites=1#toutes", "cta": "Voir les cafés qui comptent"}
+        if s == "ailleurs":
+            goal["href"] = "/fr/belgique/namur/?nonvisites=1#toutes"
+        quest = {"label": "Retourne dans un café de ton passeport.", "href": "/fr/passport/journal/?vue=cafes", "cta": "Voir mes cafés"}
         if s == "muet":
             time.sleep(25)  # enregistrée, mais la réponse n'arrive pas : au-delà du délai de l'app
             return
@@ -386,7 +393,7 @@ class Site(BaseHTTPRequestHandler):
             "visit": {"id": "01DEMOVISITE", "cafeId": cafe, "visitedOn": day, "confirmation": v["c"], "confirmedAt": v["at"]},
             "back": back, "newBadges": badges, **({} if s == "ancien" else {"stickers": gains(badges)}), "woffees": total, "confirmed": confirmed, "secrets": 0,
             "ticket": {"status": status, "from": now - 400, "to": now, "lines": lines, "total": total, "back": sticker,
-                       "context": context, "week": [], "quest": None, "next": None, "review": 20,
+                       "context": context, "week": [], "quest": None if s == "avis" else quest, "next": None if s in ("quete", "avis") else goal, "review": 20,
                        "visitsHere": sum(x["cafe"]["id"] == cafe for x in faux_passeport.visits()) if reel else sum(1 for c, _ in seen if c == cafe), "visit": {"id": "01DEMOVISITE", "drink": None}},
         })
 

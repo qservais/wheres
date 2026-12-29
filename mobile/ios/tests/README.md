@@ -57,9 +57,9 @@ swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Pa
 swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Ecrire,Compte,Rappels}.swift ios/App/App/Write/WriteModel.swift ios/tests/ecrire-modele-test.swift -o /tmp/envois && /tmp/envois
 ```
 
-`connexion et départ : ok` : les vrais `LoginModel`, `Reminders` et `NearbyPlugin` avec un faux routeur. Un lien reçu n'ouvre rien sans accord et n'exécute aucune intention ; un membre qui part emporte ses notifications, hors ligne aussi.
+`connexion et départ : ok` : les vrais `LoginModel`, `Reminders` et `NearbyPlugin` avec un faux routeur. Un lien reçu n'ouvre rien sans accord et n'exécute aucune intention ; un membre qui part emporte ses notifications, hors ligne aussi ; un interrupteur de rappel se lit et se change sans la page du site, qui recopie à son retour, et la question « Te prévenir… ? » ne se pose qu'une fois.
 
-Attendu : `compte : ok`. Panne jamais prise pour une déconnexion ni pour une suppression, collage du code, adresses de retour limitées au site, connexion récente, dates des rappels.
+Attendu : `compte : ok`. Panne jamais prise pour une déconnexion ni pour une suppression, collage du code, adresses de retour limitées au site, connexion récente, dates des rappels, interrupteurs gardés par l’app et question du rappel d’un bon.
 
 Le routeur :
 
@@ -275,7 +275,7 @@ xcrun simctl launch <udid> coffee.wheres.app -WCStampBase http://127.0.0.1:8765 
   -WCScript "wait:9000;tamponner;wait:3000;scroll:feuille:confirmer"
 ```
 
-Scénarios (`gerant` : gérant et administrateur ; `echo loin > mobile/ios/tests/scenario`, fichier ignoré par git) : `membre`, `invite`, `loin`, `panne` (503), `muet` (visite enregistrée, réponse jamais rendue), `retour` (les 2 h de « Rebonjour ! » tenues pour écoulées). Le faux site répond aussi à `GET /api/visits/?cafeId=`. Étapes du pilote propres au tampon : `tamponner` (bouton de la fiche), `stamp` (tampon central), `scroll:feuille:confirmer`, `scroll:feuille:noter`, `scroll:feuille:fermer`, `scroll:feuille:hier` (une date passée), `scroll:feuille:passer` (le toucher qui va à la fin), `scroll:feuille:detail`. À regarder image par image : le tampon tombe, l'encre n'apparaît qu'à son départ, les stickers un par un, les woffees en dernier ; revenir au Passeport : aucun sticker déjà collé n'y rejoue. `-WCStampBase` n'existe que dans un build Debug.
+Scénarios (`gerant` : gérant et administrateur ; `echo loin > mobile/ios/tests/scenario`, fichier ignoré par git) : `membre`, `invite`, `loin`, `panne` (503), `muet` (visite enregistrée, réponse jamais rendue), `retour` (les 2 h de « Rebonjour ! » tenues pour écoulées). Le faux site répond aussi à `GET /api/visits/?cafeId=`. Étapes du pilote propres au tampon : `tamponner` (bouton de la fiche), `stamp` (tampon central), `scroll:feuille:confirmer`, `scroll:feuille:noter`, `scroll:feuille:fermer`, `scroll:feuille:hier` (une date passée), `scroll:feuille:passer` (le toucher qui va à la fin), `scroll:feuille:detail`, `scroll:feuille:suite` (le lien de la suite, une fois le ticket posé ; scénarios `quete`, `avis`, `ailleurs` pour ses trois formes). À regarder image par image : le tampon tombe, l'encre n'apparaît qu'à son départ, les stickers un par un, les woffees en dernier ; revenir au Passeport : aucun sticker déjà collé n'y rejoue. `-WCStampBase` n'existe que dans un build Debug.
 
 Membres, classement, ville, textes, espace gérant, revendication et Gestion : `faux_club.py`, refus compris (codes du comptoir et cas en tête du fichier). Scénarios de plus : `attend` (gérant avec un seul avis, sans réponse : tous ses formulaires doivent s'ouvrir), `vieux` (gérant et admin, connexion de plus de 24 h), `concurrent` (la fiche change pendant la correction : 409).
 

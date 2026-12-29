@@ -11,11 +11,11 @@ import { t } from '../lib/i18n';
 import { bonState, civilDay, lastCivilDay, offerCafe, offerState, offerText } from '../lib/offers';
 import { hasPending, reachHref, stickerName, visibleGoals, withinReach } from '../lib/sticker-collection';
 import { badgeArtSrc, ownedSticker, partnerStickerOf, stickerPng, stickerSrc } from '../lib/stickers';
-import { evaluateBadges, type BadgeInfo } from './badges';
+import { evaluateBadges, FIRST_STAMP_WOFFEES, type BadgeInfo } from './badges';
 import { albumStatus, DRINKS, journalCafes, journalChoices, journalCount, journalPage, listFavorites, loadToVisit, type Drink, type JournalFilters } from './collection';
 import { contributionLine, decisionMessage, myContributions } from './contributions';
 import { passportDocument } from './document';
-import { FRIEND_SEES, friendBoard, listFriends, pendingRequests } from './friends';
+import { FRIEND_SEES, friendBoard, friendsAt, friendsHereLine, listFriends, pendingRequests } from './friends';
 import { waitingCount } from './gestion';
 import { loadJournal, monthStory, shareText } from './manies';
 import { cityHint, goalText, loadPassport } from './passport';
@@ -105,6 +105,8 @@ export async function shopView(db: Db, me: SessionUser | null, now = new Date())
   const ownedIds = new Set(owned.map((o) => o.stickerId)), bons = mine.map((r) => bonView(r, now));
   return {
     woffees: solde, rules: gainRules().map(([woffees, label]) => ({ woffees, label })), rulesNote: GAIN_NOTE,
+    // La phrase de « Comment ça marche » (HowItWorks.astro), avec les woffees expliqués : l'app n'écrit ni le montant ni la règle.
+    firstStamp: { woffees: FIRST_STAMP_WOFFEES, line: `Ton premier tampon confirmé sur place rapporte ${FIRST_STAMP_WOFFEES}\u00A0woffees, les points de la maison.` },
     bons: [...bons.filter((b) => b.state === 'active'), ...bons.filter((b) => b.state !== 'active')],
     sections: stickerSections().map((s) => ({ id: s.id, title: s.text, intro: s.intro, items: s.items.map((x) => ({
       id: x.id, name: x.name, line: x.line ?? null, price: x.price, art: png(stickerSrc(x)), requires: x.requires?.name ?? null, ...stickerState(x, ownedIds, solde),
@@ -150,10 +152,13 @@ const badgeView = (id: string, info: Record<string, BadgeInfo>): StickerView => 
  * de quoi filtrer et « Mes cafés » (`cafes`), comme la page.
  */
 export async function journalView(db: Db, me: SessionUser, f: JournalFilters, after = '') {
-  const [page, total, mine] = await Promise.all([journalPage(db, me.id, f, { after }), journalCount(db, me.id, f), f.cafe || after ? null : journalCafes(db, me.id)]);
+  const [page, total, mine, here] = await Promise.all([journalPage(db, me.id, f, { after }), journalCount(db, me.id, f), f.cafe || after ? null : journalCafes(db, me.id),
+    f.cafe && !after ? friendsAt(db, me.id, f.cafe) : null]);
   const { villes, annees } = journalChoices(mine ?? []);
   return {
     total, next: page.next,
+    // La phrase de la fiche du site (FriendsHere.astro), toute faite : l'app ne compte ni ne nomme personne. Première tranche d'un café seulement.
+    ...(here && { friendsHere: friendsHereLine(here) }),
     passages: page.visits.map((v) => ({ ...passage(v), cafe: place(v), note: v.notePrivate, photo: v.photoR2Key ? `/api/visits/${v.id}/photo/` : null })),
     ...(mine && {
       filters: { cities: villes.map(([id, name]) => ({ id, name })), years: annees, statuses: ['confirmed', 'declared', 'souvenir'] },

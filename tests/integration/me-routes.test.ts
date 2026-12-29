@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
-import { evaluateBadges } from '../../src/domain/badges';
+import { evaluateBadges, FIRST_STAMP_WOFFEES } from '../../src/domain/badges';
 import { acceptFriend, blockRequester, dropFriend, requestFriend } from '../../src/domain/friends';
 import { loadPassport } from '../../src/domain/passport';
 import { GET as detail } from '../../src/pages/api/cafes/[city]/[cafe].json';
@@ -105,7 +105,7 @@ describe('lectures de membre (/api/me/)', () => {
     const spy = vi.spyOn(env.DB, 'prepare'), n: Record<string, [number, number]> = {};
     for (const name of names) { spy.mockClear(); await call(name); const guest = spy.mock.calls.length; spy.mockClear(); await call(name, ada); n[name] = [guest, spy.mock.calls.length]; }
     spy.mockRestore();
-    expect(n).toEqual({ moi: [0, 16], passport: [0, 17], shop: [1, 4], bons: [0, 1], favorites: [0, 2], journal: [0, 2], toutJournal: [0, 3], annee: [0, 3], mois: [0, 1], releve: [0, 10], amis: [0, 5], contributions: [0, 1], reglages: [0, 2], document: [0, 12] });
+    expect(n).toEqual({ moi: [0, 16], passport: [0, 17], shop: [1, 4], bons: [0, 1], favorites: [0, 2], journal: [0, 3], toutJournal: [0, 3], annee: [0, 3], mois: [0, 1], releve: [0, 10], amis: [0, 5], contributions: [0, 1], reglages: [0, 2], document: [0, 12] });
   });
 });
 
@@ -207,12 +207,32 @@ describe('À visiter et journal d’un café', () => {
   it('journal : mes passages ici, note et photo comprises ; vide pour un café jamais visité ou inconnu', async () => {
     const { body } = await call('journal', ada);
     expect(body).toMatchObject({ total: 2, next: null, passages: [{ id: 'v1', status: 'confirmed', note: 'NOTE-ADA', photo: '/api/visits/v1/photo/' }, { id: 'v2', day: '2025-03', status: 'souvenir', note: null, photo: null }] });
-    for (const q of ['?cafeId=k9', '?cafeId=inconnu']) expect((await call('journal', ada, q)).body).toEqual({ signedIn: true, total: 0, passages: [], next: null });
+    for (const q of ['?cafeId=k9', '?cafeId=inconnu']) expect((await call('journal', ada, q)).body).toEqual({ signedIn: true, total: 0, passages: [], next: null, friendsHere: null });
+  });
+  it('journal d’un café : « zoe-h a un tampon ici. », la phrase du site ; jamais une visite notée, un ami qui cache ses passages, ni hors de la première tranche d’un café', async () => {
+    const here = async (u: User, q = '?cafeId=k1') => (await call('journal', u, q)).body.friendsHere;
+    await db.update(s.user).set({ handle: 'zoe-h' }).where(eq(s.user.id, 'zoe'));
+    await db.insert(s.friendships).values({ id: 'f1', fromId: 'ada', toId: 'zoe', toHandle: 'zoe-h', createdAt: now, acceptedAt: now } as never);
+    expect(await here(ada)).toBeNull(); // v4 est une visite notée
+    await db.update(s.visits).set({ confirmation: 'confirmed', confirmedAt: now }).where(eq(s.visits.id, 'v4'));
+    expect(await here(ada)).toBe('zoe-h a un tampon ici.');
+    expect([await here(ada, '?cafeId=k2'), await here(vide)]).toEqual([null, null]); // ailleurs, ou sans ami
+    expect(JSON.stringify((await call('journal', ada)).body)).not.toContain('NOTE-ZOE');
+    for (const q of ['', '?cafeId=k1&apres=']) expect((await call('journal', ada, q)).body.friendsHere, q).toBe(q ? 'zoe-h a un tampon ici.' : undefined);
+    expect((await call('journal')).body).toEqual({ signedIn: false });
+    for (const hider of ['zoe', 'ada']) {
+      await db.update(s.user).set({ friendsHideVisits: true }).where(eq(s.user.id, hider));
+      expect(await here(ada), hider).toBeNull();
+      await db.update(s.user).set({ friendsHideVisits: false }).where(eq(s.user.id, hider));
+    }
+    await db.update(s.friendships).set({ acceptedAt: null }).where(eq(s.friendships.id, 'f1'));
+    expect(await here(ada)).toBeNull(); // une demande en attente ne montre rien
   });
   it('plus de 30 passages : deux tranches sans trou ni doublon ; le curseur d’un autre membre ne montre jamais les siens', async () => {
     const many = (userId: string, n: number) => Array.from({ length: n }, (_, i) => ({ id: `${userId}-${i}`, userId, cafeId: 'k4', visitedOn: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10), confirmation: 'declared' as const, createdAt: now }));
     for (const v of [...many('ada', 35), ...many('zoe', 40)]) await db.insert(s.visits).values(v);
     const first = (await call('journal', ada, '?cafeId=k4')).body, second = (await call('journal', ada, `?cafeId=k4&apres=${first.next}`)).body;
+    expect(['friendsHere' in first, 'friendsHere' in second]).toEqual([true, false]); // la phrase ne voyage qu'avec la première tranche
     expect([first.total, first.passages.length, second.passages.length, second.next]).toEqual([35, 30, 5, null]);
     expect(new Set([...first.passages, ...second.passages].map((p: any) => p.id)).size).toBe(35);
     const zoes = (await call('journal', zoe, '?cafeId=k4')).body.next, got = (await call('journal', ada, `?cafeId=k4&apres=${zoes}`)).body;
@@ -327,6 +347,9 @@ describe('relevé, amis, contributions, réglages', () => {
     await db.insert(s.woffeeLedger).values({ id: 'l3', userId: 'ada', amount: -75, reason: 'sticker', ref: 'sticker:premium-solo', createdAt: new Date(+now + 1000) });
     expect((await call('releve', ada)).body).toMatchObject({ woffees: 125, entries: [{ label: 'Sticker Solo', amount: -75, balance: 125 }, { amount: 200, balance: 200 }] });
     expect((await call('shop')).body.rules[0]).toEqual({ woffees: 30, label: 'Première visite confirmée sur place d’un café' });
+    // Le gain du premier tampon, dit à l'invité comme au membre : le montant de la règle, dans la phrase du site.
+    const line = `Ton premier tampon confirmé sur place rapporte ${FIRST_STAMP_WOFFEES}\u00A0woffees, les points de la maison.`;
+    for (const who of [undefined, ada]) expect((await call('shop', who)).body.firstStamp).toEqual({ woffees: FIRST_STAMP_WOFFEES, line });
   });
   it('amis : un ami qui cache ses passages n’a ni nombre ni café ; un inconnu ne voit rien', async () => {
     await db.update(s.user).set({ handle: 'zoe-h', friendsHideVisits: true }).where(eq(s.user.id, 'zoe'));

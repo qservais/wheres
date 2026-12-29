@@ -1111,6 +1111,8 @@ enum Stamp {
         /// Le bon de ce café, à déclarer utilisé, et la question facultative du site.
         var bon: (id: String, title: String)?
         var question: Question?
+        /// La suite, sous le billet. nil : le serveur n'en dit pas, ou le ticket pose déjà une question (le bon, la question du site).
+        private(set) var then: Then?
         /// Stickers gagnés : le Passeport les collera, ou le ticket du site s'il est ouvert avant.
         var won: [String]
         var stickers: Int { won.count }
@@ -1145,6 +1147,39 @@ enum Stamp {
             wonBack = t["back"] as? Bool ?? false
             confirmedMs = visit["confirmedAt"] as? Double
             confirmedAt = confirmedMs.map { Date(timeIntervalSince1970: $0 / 1000) }
+            then = bon == nil && question == nil ? Then(t) : nil
+        }
+
+        /// « Et maintenant ? » (VisitTicket.astro), en une ligne et un lien : le sticker à portée, sinon la quête de la semaine encore ouverte, sinon l'avis.
+        /// Les phrases et les mots du lien sont ceux du serveur, qui ne nomme jamais un sticker secret. Un lien que l'app ne sait pas suivre chez elle,
+        /// ou dont elle n'appliquerait pas un filtre, ne s'affiche pas : la suite passe au suivant.
+        struct Then: Equatable {
+            /// `site` : une adresse du site qui a son écran ici. `review` : la feuille d'avis de ce café.
+            enum Way: Equatable { case site(String), review }
+            /// nil : le lien dit tout.
+            var text: String?
+            var cta: String
+            var way: Way
+
+            init?(_ t: [String: Any]) {
+                let told = { (k: String, text: String) -> (text: String, href: String, cta: String)? in
+                    guard let d = t[k] as? [String: Any], let text = d[text] as? String, !text.isEmpty, let href = d["href"] as? String, Self.native(href),
+                          let cta = d["cta"] as? String, !cta.isEmpty else { return nil }
+                    return (text, href, cta)
+                }
+                if let n = told("next", "text") { text = n.text; cta = n.cta; way = .site(n.href) }
+                else if let q = told("quest", "label") { text = "Quête de la semaine\u{00A0}: \(q.text)"; cta = q.cta; way = .site(q.href) }
+                else if let gain = t["review"] as? Int, gain > 0 { text = nil; cta = "Donner mon avis"; way = .review } // tant que le membre n'en a pas donné ici
+                else { return nil }
+            }
+            /// Explorer ou la Carte avec tous leurs filtres, ou un écran du Passeport. Jamais une autre origine.
+            static func native(_ href: String) -> Bool {
+                guard href.hasPrefix("/fr/"), let url = URL(string: href, relativeTo: Site.base)?.absoluteURL else { return false }
+                switch SiteLink(url) {
+                case .explore, .map: return SiteLink.unserved(url) == nil
+                case .cafe, .web: return PassportScreen(href) != nil
+                }
+            }
         }
 
         static func == (a: Ticket, b: Ticket) -> Bool { a.visitId == b.visitId && a.from == b.from && a.to == b.to && a.status == b.status }

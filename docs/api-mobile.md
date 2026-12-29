@@ -176,7 +176,7 @@ Deux écritures communes au site ont lieu avant la route, dans `src/middleware.t
 | `GET /api/me/bons/?cafeId=` | « Présenter mon bon » : un bon utilisable à cette adresse, ou `null` | 0, 1 |
 | `GET /api/me/bons/{id}/` | Un seul bon à présenter, avec son code | 0, 1 |
 | `GET /api/me/favorites/` | À visiter, puis déjà visités | 0, 2 |
-| `GET /api/me/journal/` | Mon journal, filtré ou pour un seul café, avec mes notes et mes photos | 0, 3 (2 avec `cafeId` ou `apres`) |
+| `GET /api/me/journal/` | Mon journal, filtré ou pour un seul café, avec mes notes et mes photos | 0, 3 (2 avec `apres`) |
 | `GET /api/me/year/` | Mon année en cafés | 0, 3 (jusqu'à 14 si un sticker date de l'année) |
 | `GET /api/me/month/?m=` | Mes petites manies d'un mois | 0, 1 |
 | `POST /api/me/stickers/` | Attribue les stickers mérités en attente | |
@@ -228,6 +228,7 @@ S'y ajoute la lecture de la session, commune à toutes les routes. Le détail pu
 - `bons` : à utiliser d'abord, puis utilisés et expirés. Jamais de code : il se lit sur le bon, à `url` ou par `GET /api/me/bons/{id}/`. `counter` : code comptoir, que le membre déclare utilisé lui-même. `lastDay` : dernier jour compris.
 - **Bon à présenter**, `GET /api/me/bons/{id}/` : `{ "signedIn": true, "bon": { …un bon comme ci-dessus, "description": null, "gotOn": "2026-12-26", "code": "BBBB-2222" } }`. `code` est `null` dès que le bon est utilisé ou expiré ; `bon` est `null` s'il n'existe pas ou appartient à un autre membre. L'app demande le code à l'ouverture du bon, ne l'enregistre pas sur l'appareil, ne l'écrit pas dans ses journaux et l'oublie quand l'écran se ferme ou que le membre se déconnecte.
 - `rules` et `rulesNote` : « Gagner des woffees », `[{ "woffees": 30, "label": "Première visite confirmée sur place d’un café" }]`, aussi pour un invité. L'app n'écrit aucun montant elle-même.
+- `firstStamp` : ce que rapporte un tout premier tampon confirmé sur place, `{ "woffees": 130, "line": "Ton premier tampon confirmé sur place rapporte 130 woffees, les points de la maison." }`, aussi pour un invité. `line` est la phrase de « Comment ça marche » du site, à montrer telle quelle : l'Accueil de l'app la lit à l'étape « Passe au comptoir ». Absent d'une ancienne réponse : l'app n'affiche rien.
 - État d'un sticker : `owned`, `locked` (obtenir `requires` d'abord), `guest`, `missing` (il manque `missing` woffees), `available`.
 - État d'une offre : `held` (un bon à utiliser d'abord), `once_done`, `later` (dès `againOn`), `sold_out`, `missing`, `guest`, `available`. Le serveur garde le dernier mot à l'échange.
 
@@ -240,13 +241,14 @@ S'y ajoute la lecture de la session, commune à toutes les routes. Le détail pu
 { "signedIn": true, "toVisit": [{ "id": "01EXEMPLE", "slug": "kawa", "name": "Kawa", "citySlug": "liege", "cityName": "Liège", "countrySlug": "belgique", "address": "Rue Hors-Château 5", "cafeStatus": "published", "status": "saved" }], "visited": [] }
 ```
 ```json
-{ "signedIn": true, "total": 2, "passages": [{ "id": "01VISITE", "day": "2026-12-26", "status": "confirmed", "drink": "Flat white", "cafe": { "id": "01EXEMPLE", "…": "comme au Passeport" }, "note": "En terrasse.", "photo": "/api/visits/01VISITE/photo/" }], "next": null }
+{ "signedIn": true, "total": 2, "passages": [{ "id": "01VISITE", "day": "2026-12-26", "status": "confirmed", "drink": "Flat white", "cafe": { "id": "01EXEMPLE", "…": "comme au Passeport" }, "note": "En terrasse.", "photo": "/api/visits/01VISITE/photo/" }], "next": null, "friendsHere": "lea et 2 amis ont un tampon ici." }
 ```
 
 - Plusieurs bons utilisables : `bon` est celui qui finit le plus tôt, `count` les compte tous.
 - À visiter : photo, horaires et position sont dans `/api/cafes.json`, par `id`. Un café fermé pour de bon n'y est plus, d'où le nom et l'adresse ici.
 - Le journal est la seule route où sort une note privée, pour son auteur. La photo demande la même session. Trente passages par tranche : `next` se repasse tel quel dans `apres`, avec les mêmes filtres. Vide ou absent : la première tranche. Illisible : 400 (`{ "error": "apres invalide" }`), jamais la première tranche à la place d'une suite ; l'app repart alors du début.
 - Filtres du journal : `cafeId`, `ville` (identifiant), `statut` (`confirmed`, `declared`, `souvenir`), `annee`. Sans `cafeId`, la première tranche porte aussi `filters` (`cities`, `years`, `statuses`) et `cafes`, la liste « Mes cafés » (`passages`, `lastDay`, `status`, `quartier`). `lastDay` : `AAAA-MM-JJ`, `AAAA-MM` pour un souvenir daté au mois, `null` sans date. `cafes` dit aussi à la carte ce qui est déjà visité.
+- `friendsHere` (ajouté le 29/12/2026) : avec `cafeId`, la première tranche porte la phrase de la fiche du site, toute faite et sans date (« lea a un tampon ici. », « lea et 2 amis ont un tampon ici. », « Un ami a un tampon ici. »), ou `null` si aucun ami n'y a de tampon. Seuls comptent les amis acceptés dont on voit les passages : si l'un des deux les cache, il n'y est pas. L'app l'affiche telle quelle, sans compter ni nommer personne elle-même. Absent d'une suite (`apres`), du journal sans `cafeId` et du contrat public.
 
 ### Année et mois
 

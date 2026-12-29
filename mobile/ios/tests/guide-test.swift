@@ -301,6 +301,35 @@ import Foundation
         precondition(Stamp.Ticket(answer(#"{"visit":{"id":"01JV3"},"woffees":10,"confirmed":false,"ticket":{"status":"declared","from":1,"to":2}}"#))?.title == "Visite notée")
         precondition(Stamp.Ticket(answer(#"{"visit":{"id":"x"},"ticket":{"status":"gagné","from":1,"to":2}}"#)) == nil && Stamp.Ticket(answer(#"{"ok":true}"#)) == nil, "réponse inattendue : pas de ticket deviné")
         precondition(Stamp.Ticket(answer(#"{"visit":{"id":"x&next=//mal"},"ticket":{"status":"confirmed","from":1,"to":2}}"#)) == nil, "un identifiant qui n'en est pas un ne finit pas dans une adresse")
+        // La suite, sous le billet : ce que le serveur dit, dans l'ordre du site, et seulement un lien que l'app sait suivre chez elle.
+        ClubScreen.countries = ["belgique"]; ClubScreen.cities = ["liege"]
+        let suite = { (rest: String) in Stamp.Ticket(answer(#"{"visit":{"id":"01JV4"},"woffees":30,"confirmed":true,"ticket":{"status":"confirmed","from":1,"to":2,"# + rest + "}}"))!.then }
+        let goal = #""next":{"text":"Plus qu’un café à Liège pour décrocher le sticker Bronze !","href":"/fr/belgique/liege/?nonvisites=1#toutes","cta":"Voir les cafés qui comptent"}"#
+        let quest = #""quest":{"label":"Retourne dans un café de ton passeport.","href":"/fr/passport/journal/?vue=cafes","cta":"Voir mes cafés"}"#
+        let first = suite(goal + "," + quest + #","review":20"#)
+        precondition(first?.text == "Plus qu’un café à Liège pour décrocher le sticker Bronze !" && first?.cta == "Voir les cafés qui comptent" && first?.way == .site("/fr/belgique/liege/?nonvisites=1#toutes"), "le sticker à portée d'abord, avec les mots du serveur")
+        let second = suite(#""next":null,"# + quest + #","review":20"#)
+        precondition(second?.text == "Quête de la semaine\u{00A0}: Retourne dans un café de ton passeport." && second?.cta == "Voir mes cafés" && second?.way == .site("/fr/passport/journal/?vue=cafes"), "puis la quête encore ouverte")
+        let third = suite(#""next":null,"quest":null,"review":20"#)
+        precondition(third?.text == nil && third?.cta == "Donner mon avis" && third?.way == .review, "puis l'avis")
+        precondition(suite(#""next":null,"quest":null,"review":null"#) == nil && suite(#""lines":[]"#) == nil && suite(#""review":0"#) == nil, "rien à dire : rien")
+        precondition(stamped.then?.way == .review && far.then == nil)
+        // Un lien sans écran dans l'app, d'une autre origine, ou dont un filtre ne s'appliquerait pas : il ne s'affiche pas, le suivant prend sa place.
+        for href in ["/fr/belgique/namur/?nonvisites=1#toutes", "https://ailleurs.example/fr/explore/", "//ailleurs.example/fr/explore/", "/fr/explore/?tag=inconnu&nonvisites=1", "/fr/classement/", "/fr/boutique/", ""] {
+            let other = suite(#""next":{"text":"Encore 2 pour Tour de Liège.","href":""# + href + #"","cta":"Explorer"},"# + quest)
+            precondition(other?.way == .site("/fr/passport/journal/?vue=cafes"), "pas d'écran natif : \(href)")
+            precondition(suite(#""next":{"text":"Encore 2 pour Tour de Liège.","href":""# + href + #"","cta":"Explorer"},"quest":null,"review":null"#) == nil, "et rien d'autre à dire : rien, \(href)")
+        }
+        for href in ["/fr/explore/", "/fr/explore/?tag=specialty&nonvisites=1", "/fr/explore/?q=Outremeuse&nonvisites=1", "/fr/belgique/liege/?tag=matcha&nonvisites=1#toutes", "/fr/passport/journal/?vue=cafes"] {
+            precondition(Stamp.Ticket.Then.native(href), "un écran de l'app : \(href)")
+        }
+        precondition(suite(#""next":{"text":"","href":"/fr/explore/","cta":"Explorer"},"review":20"#)?.way == .review && suite(#""quest":{"label":"Tamponne un café.","href":"/fr/explore/"},"review":20"#)?.way == .review, "une phrase ou un lien sans ses mots ne s'invente pas")
+        // Le ticket pose déjà une question : le bon à déclarer, la question du site. La suite attend.
+        let all = goal + "," + quest + #","review":20,"#
+        precondition(suite(all + #""bon":{"id":"b1","title":"Un filtre offert"}"#) == nil, "le bon d'abord")
+        precondition(suite(all + #""question":{"field":"terrace","cafeId":"a","weekday":1}"#) == nil, "la question d'abord")
+        precondition(suite(all + #""question":{"field":"inconnu","cafeId":"a","weekday":1}"#)?.way == first?.way, "une question que l'app ne pose pas ne retient rien")
+        ClubScreen.countries = []; ClubScreen.cities = []
         // Cafés proches du tampon central : même règle que /api/nearby.
         let dist = ["a": 40.0, "b": 120.0, "z": 600.0, "ferme": 10.0]
         let around = [c, cafe("b"), cafe("z"), cafe("ferme", status: "closed")]

@@ -6,6 +6,8 @@ import Foundation
 struct Shop: Decodable, Equatable {
     struct Place: Decodable, Equatable { let id, slug, name, address, citySlug: String; var route: CafeRoute { CafeRoute(city: citySlug, slug: slug) } }
     struct Rule: Decodable, Equatable { let woffees: Int; let label: String }
+    /// Ce que rapporte un tout premier tampon, dans la phrase du site. L'Accueil la montre telle quelle à l'invité.
+    struct FirstStamp: Decodable, Equatable { let woffees: Int; let line: String }
 
     /// Un bon, sans son code.
     struct Bon: Decodable, Equatable, Identifiable {
@@ -53,6 +55,8 @@ struct Shop: Decodable, Equatable {
     private(set) var woffees: Int?
     let rules: [Rule]
     let rulesNote: String
+    /// nil : un site d'avant ce champ. L'Accueil ne dit alors rien.
+    private(set) var firstStamp: FirstStamp? = nil
     private(set) var bons: [Bon]
     private(set) var sections: [Section]
     private(set) var offers: [Offer]

@@ -116,6 +116,7 @@ class Boutique:
     def shop(self, guest=False, new=False):
         bons = [] if guest or new else [self.line(b) for b in reversed(self.bons)]
         return {"signedIn": not guest, "woffees": None if guest else self.balance, "rules": [{"woffees": n, "label": t} for n, t in RULES],
+                "firstStamp": {"woffees": 130, "line": "Ton premier tampon confirmé sur place rapporte 130\u00a0woffees, les points de la maison."},
                 "rulesNote": "Un café rapporte au plus une fois par jour. Un « j’aime » ne rapporte rien. Supprimer une visite ou un avis annule ses woffees.",
                 "bons": [b for b in bons if b["state"] == "active"] + [b for b in bons if b["state"] != "active"],
                 "sections": [{"id": "serie", "title": "Série du mois", "intro": "Mauvaises habitudes, douze stickers. Solo, Doppio et Turbo s’obtiennent l’un après l’autre, et tu les gardes tous.", "items": [self.sticker_view(i, n, p, l, f"{P}premium/{i}.png", guest) for i, n, p, l, _ in SERIE]},

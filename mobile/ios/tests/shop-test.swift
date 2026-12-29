@@ -39,6 +39,10 @@ import Foundation
     /// Un seul bon en tête, le premier qui expire ; et l'ordre de la série : ce qu'on peut s'offrir d'abord.
     static func vitrine() {
         func shop(_ bons: String) -> Shop { read(#"{"signedIn":true,"woffees":370,"rules":[],"rulesNote":"n","bons":[\#(bons)],"sections":[],"offers":[]}"#) }
+        // Le gain du premier tampon : la phrase du site, ou rien devant un site d'avant ce champ.
+        precondition(shop("").firstStamp == nil)
+        let told: Shop = read(#"{"signedIn":false,"woffees":null,"rules":[],"rulesNote":"n","firstStamp":{"woffees":130,"line":"Ton premier tampon rapporte 130 woffees."},"bons":[],"sections":[],"offers":[]}"#)
+        precondition(told.firstStamp == Shop.FirstStamp(woffees: 130, line: "Ton premier tampon rapporte 130 woffees."))
         let some = shop([bon("SANS", "active"), bon("TARD", "active", lastDay: "\"2027-02-01\""), bon("TOT", "active", lastDay: "\"2027-01-05\""), bon("PASSE", "active", lastDay: "\"2026-12-27\"")].joined(separator: ","))
         precondition(some.next(on: "2026-12-28")?.id == "TOT" && some.next(on: "2027-01-06")?.id == "TARD" && some.next(on: "2027-03-01")?.id == "SANS", "sans date limite : il attend")
         precondition(some.usable(on: "2026-12-28").map(\.id) == ["TOT", "TARD", "SANS"], "« Mes bons » suit le même ordre")

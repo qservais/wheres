@@ -18,7 +18,9 @@ struct FicheJournal: View {
     }
 
     private var empty: some View {
-        SceneState(tone: .praline, title: "Pas encore de passage", text: cafe.status == "closed" ? "Tu n’as rien noté ici avant sa fermeture." : "Ton premier tampon ici ouvrira cette page.", pose: .empty, top: T.s5) {
+        // Un ami est passé : sa ligne ouvre la phrase, sans rien à toucher.
+        let text = [member.friendsHere, cafe.status == "closed" ? "Tu n’as rien noté ici avant sa fermeture." : "Ton premier tampon ici ouvrira cette page."].compactMap { $0 }.joined(separator: " ")
+        return SceneState(tone: .praline, title: "Pas encore de passage", text: text, pose: .empty, top: T.s5) {
             if cafe.status != "closed" { Button("Tamponner") { router.stamp(cafe) }.buttonStyle(ActStyle()) }
         }
     }
@@ -55,6 +57,8 @@ struct FicheJournal: View {
                 Text(journal.drinks.map { $0.count == 1 ? $0.name : "\($0.name) × \($0.count)" }.joined(separator: ", "))
                     .accessibilityLabel("Boissons notées\u{00A0}: " + journal.drinks.map { "\($0.name), \($0.count) fois" }.joined(separator: ", "))
             }
+            // « lea et 2 amis ont un tampon ici. » : la phrase du site, sans date ni lien. Rien si aucun ami n'y a de tampon.
+            if let friends = member.friendsHere { Text(friends) }
         }
         .font(.body.weight(.semibold)).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, T.s4).padding(.top, T.s5).padding(.bottom, T.s6)

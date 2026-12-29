@@ -168,14 +168,17 @@ private struct StreetPlate: View {
 
 // MARK: Comment ça marche
 
-/// Pour l'invité : trois vrais stickers, trois gestes.
+/// Pour l'invité : trois vrais stickers, trois gestes. Au comptoir, ce que rapporte le premier tampon : la phrase et le montant du site (Shop.firstStamp).
+/// Sans réponse, hors ligne ou devant un site d'avant ce champ, l'étape garde sa seule phrase.
 struct HomeSteps: View {
+    @ObservedObject private var shop = AppRouter.shared.shop
+
     var body: some View {
         VStack(alignment: .leading, spacing: T.s4) {
             TapedTitle("Comment ça marche", size: .points(24))
             VStack(spacing: -T.s4) {
                 Step(art: .stickerPepites, side: 142, tilt: -6, title: "Trouve\nun café", text: "Une envie, une rue, un quartier.")
-                Step(art: .stickerTamponne, side: 150, tilt: 5, title: "Passe au\ncomptoir", text: "Tamponne ta visite sur place.", flipped: true)
+                Step(art: .stickerTamponne, side: 150, tilt: 5, title: "Passe au\ncomptoir", text: "Tamponne ta visite sur place.", gain: shop.shop?.firstStamp?.line, flipped: true)
                 Step(art: .stickerFirstSip, side: 138, tilt: -4, title: "Gagne des\nstickers", text: "Visite après visite.")
             }
             .accessibilityElement(children: .contain)
@@ -191,12 +194,15 @@ struct HomeSteps: View {
         }
         .padding(.horizontal, T.s4).padding(.top, T.s6)
         .frame(maxWidth: 600, alignment: .leading).frame(maxWidth: .infinity)
+        .task { await shop.ahead() } // la Boutique se lit sans compte : une lecture, gardée pour son écran
     }
 
     private struct Step: View {
         let art: AmeArt
         let side: CGFloat, tilt: Double
         let title: String, text: String
+        /// Une seconde phrase, plus appuyée, quand le site l'a donnée.
+        var gain: String?
         var flipped = false
         @Environment(\.dynamicTypeSize) private var type
         @ScaledMetric(relativeTo: .title3) private var size: CGFloat = 21
@@ -210,7 +216,7 @@ struct HomeSteps: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(title.replacingOccurrences(of: "\n", with: " ")). \(text)")
+            .accessibilityLabel("\(title.replacingOccurrences(of: "\n", with: " ")). \(text)" + (gain.map { " \($0)" } ?? ""))
         }
         private func sticker(_ side: CGFloat, _ tilt: Double) -> some View {
             art.image.resizable().scaledToFit().frame(width: side, height: side).rotationEffect(.degrees(tilt))
@@ -219,6 +225,7 @@ struct HomeSteps: View {
             VStack(alignment: .leading, spacing: T.s2) {
                 PosterFit(title, cap: size, slams: false)
                 Text(text).font(.subheadline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+                if let gain { Text(gain).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
