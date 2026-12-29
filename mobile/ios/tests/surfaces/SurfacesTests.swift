@@ -229,12 +229,9 @@ import XCTest
     // MARK: Gestes de l'écran verrouillé
 
     private func widgetsVerrou() -> [XCUIElement] {
-        var tous: [XCUIElement] = []
-        for ou in [accueil, papier] where ou === accueil || ou.state == .runningForeground {
-            tous += ou.descendants(matching: .any).matching(NSPredicate(format: Self.nous)).allElementsBoundByIndex
-        }
-        let bas = accueil.frame.height * 0.7
-        return tous.filter { visible($0) && $0.frame.width > 60 && $0.frame.minY < bas }
+        [accueil, papier].filter { $0 === accueil || $0.state == .runningForeground }.flatMap {
+            $0.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'coffee.wheres.app.widget:'")).allElementsBoundByIndex
+        }.filter { visible($0) && $0.frame.height < 100 } // ceux de l'écran d'accueil, plus hauts, ne comptent pas
     }
 
     /// Appui long, Personnaliser, Écran verrouillé, Ajouter des widgets, nos deux rectangles, puis la ligne au-dessus de l'heure.

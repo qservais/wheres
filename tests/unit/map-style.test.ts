@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import embedded from '../../mobile/ios/App/App/Map/carte-style.json?raw';
-// @ts-expect-error script sans types
 import { iosStyle } from '../../scripts/map-style.mjs';
 import { appStyle, cafeLayers, CLUSTER, paperStyle } from '../../src/lib/map-style';
 
