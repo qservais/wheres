@@ -130,7 +130,7 @@ struct CoupeTitre: Equatable {
     private(set) var bases: [CGFloat] = [], hauteur: CGFloat = 0
 
     /// Bowlby One, en parts de sa taille : ses capitales, l'accent au-dessus, la cédille dessous, le jour entre deux lignes, et le haut de sa boîte.
-    static let capitales: CGFloat = 0.742, accent: CGFloat = 0.27, cedille: CGFloat = 0.25, jour: CGFloat = 0.16
+    static let capitales: CGFloat = 0.742, accent: CGFloat = 0.35, cedille: CGFloat = 0.25, jour: CGFloat = 0.16
     static let montant: CGFloat = CTFontGetAscent(police) / 100
     private static let police = CTFontCreateWithName(Charte.bowlby as CFString, 100, nil)
 
