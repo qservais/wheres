@@ -81,6 +81,55 @@ import XCTest
         fond(false); rentrer()
     }
 
+    // MARK: Notifications, raccourcis, partage
+
+    /// Trois vraies notifications sur l'écran verrouillé, puis l'une d'elles ouverte avec son dessin.
+    func testAvis() {
+        let app = XCUIApplication(bundleIdentifier: Self.app)
+        app.launchArguments = ["-wc.v3.resume", "0", "-WCAvis", "1"]
+        app.launch(); pause(7); autoriser(); pause(1)
+        verrouiller(); pause(15); capture("verrou")
+        let avis = accueil.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Ton bon se termine")).firstMatch
+        guard avis.waitForExistence(timeout: 4) else { arbre(accueil, "avis"); return XCTFail("aucune notification à l'écran") }
+        avis.press(forDuration: 1.2); pause(1.5); capture("ouverte")
+        rentrer()
+    }
+
+    /// L'appui long sur l'icône.
+    func testRaccourcis() {
+        rentrer()
+        let icone = accueil.icons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", "Where's", "Where’s")).firstMatch
+        guard icone.waitForExistence(timeout: 5) else { arbre(accueil, "icones"); return XCTFail("l'icône n'est pas sur l'écran d'accueil") }
+        presser(icone, 1.4); pause(1.2); capture()
+        XCUIDevice.shared.press(.home)
+    }
+
+    /// La vraie feuille d'iOS : un café, un sticker obtenu, WhatsApp, puis Photos. Membre du faux site (SITE=actif).
+    func testPartage() {
+        let app = XCUIApplication(bundleIdentifier: Self.app)
+        let base = "http://127.0.0.1:" + reglage("PORT", "8791")
+        func ouvrir(_ pas: String) {
+            app.terminate()
+            app.launchArguments = ["-wc.v3.resume", "0", "-WCAPIBase", base, "-WCStampBase", base, "-WCScript", pas]
+            app.launch(); pause(12)
+        }
+        func bouton(_ debut: String) {
+            let b = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", debut)).firstMatch
+            guard b.waitForExistence(timeout: 6) else { arbre(app, "partage"); return XCTFail("bouton introuvable : \(debut)") }
+            presser(b)
+        }
+        ouvrir("wait:3000;pushcafe:" + reglage("CAFE", "grain") + ";wait:4000")
+        bouton("Partager"); pause(3); capture("cafe")
+        let detail = "wait:3000;open:https://wheres.coffee/fr/passport/planche/;wait:3000;scroll:sticker:quartier:liege:guillemins;wait:2500"
+        ouvrir(detail)
+        bouton("Partager"); pause(3); capture("sticker")
+        ouvrir(detail)
+        bouton("WhatsApp"); pause(2); capture("whatsapp")
+        ouvrir(detail)
+        bouton("Enregistrer"); pause(2); capture("photos-demande"); autoriser(); pause(2); capture("photos")
+        app.terminate()
+    }
+
     // MARK: Coffee Tour
 
     /// WC_TOUR : marche, presque, fini, perime, double (voir SurfacesReglages). Compacte, étendue, puis écran verrouillé.

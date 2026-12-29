@@ -111,7 +111,7 @@ final class Reminders: ObservableObject {
         }
     }
     /// `cap_extra` : la forme lue par le plugin LocalNotifications, qui mène le toucher à cette adresse (comme NearbyPlugin).
-    private static func content(_ title: String, _ body: String, _ url: String?, _ art: Vignette) -> UNMutableNotificationContent {
+    static func content(_ title: String, _ body: String, _ url: String?, _ art: Vignette) -> UNMutableNotificationContent {
         let c = UNMutableNotificationContent()
         c.title = title.insecable; c.body = body.insecable; c.sound = .default
         #if canImport(Capacitor) // les dessins sont dans l’app, pas dans le test en ligne de commande

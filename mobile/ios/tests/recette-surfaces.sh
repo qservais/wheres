@@ -57,6 +57,9 @@ ilot-presque|test|testTour|TOUR=presque
 ilot-fini|test|testTour|TOUR=fini
 ilot-perime|test|testTour|TOUR=perime
 ilot-double|test|testTour|TOUR=double
+avis|test|testAvis|
+raccourcis|test|testRaccourcis|
+partage|test|testPartage|SITE=actif
 messages|test|testMessages|PLANCHE=pleine
 messages-sombre|test|testMessages|PLANCHE=pleine FOND=sombre
 messages-vide|test|testMessages|PLANCHE=vide
@@ -124,9 +127,10 @@ fi
 [ -d "$BATI" ] || mourir "pas d'app compilée dans $DD (relancer sans -n)"
 [ -z "$TESTS" ] || [ -d "$PROJET" ] || mourir "pas de test compilé dans $DD (relancer sans -n)"
 
-ALLUME=
+ALLUME=; SITE=
 ranger() {
   trap - EXIT INT TERM
+  [ -z "$SITE" ] || kill "$SITE" 2>/dev/null
   xcrun simctl terminate "$UDID" $APP >/dev/null 2>&1
   if [ -n "$ALLUME" ]; then xcrun simctl shutdown "$UDID"; else xcrun simctl ui "$UDID" appearance light >/dev/null 2>&1; fi # éteint avant, éteint après
 }
@@ -162,14 +166,19 @@ montrer_app() { # nom, vue, arguments : une image par page ; SurfacesGalerie éc
 
 images() { find "$SORTIE" -maxdepth 1 -name '*.png' | wc -l | tr -d ' '; }
 piloter() { # nom, méthode, réglages
-  local nom=$1 methode=$2 mot fond=light position=$LIEGE journal="$SORTIE/$1.log" avant
+  local nom=$1 methode=$2 mot fond=light position=$LIEGE journal="$SORTIE/$1.log" avant site=
   shift 2
   local envoi; envoi=("TEST_RUNNER_WC_NOM=$nom" "TEST_RUNNER_WC_SORTIE=$SORTIE")
-  for mot in "$@"; do case $mot in POSITION=*) position=${mot#*=} ;; FOND=sombre) fond=dark ;; *) envoi+=("TEST_RUNNER_WC_$mot") ;; esac; done
+  for mot in "$@"; do case $mot in POSITION=*) position=${mot#*=} ;; FOND=sombre) fond=dark ;; SITE=*) site=${mot#*=} ;; *) envoi+=("TEST_RUNNER_WC_$mot") ;; esac; done
   xcrun simctl terminate "$UDID" $APP >/dev/null 2>&1
   if [ "$position" = non ]; then xcrun simctl privacy "$UDID" revoke location $APP; else
     xcrun simctl privacy "$UDID" grant location $APP; xcrun simctl location "$UDID" set "$position"; fi >/dev/null 2>&1
   xcrun simctl ui "$UDID" appearance $fond >/dev/null 2>&1 # XCUIDevice.appearance reste sans effet sur certains simulateurs
+  if [ -n "$site" ]; then # le membre inventé de recette-ame.sh
+    python3 -B "$ICI/faux-site.py" 8791 "$site" --vraies-photos --sans-fichier >"$SORTIE/faux-site.log" 2>&1 & SITE=$!
+    for _ in $(seq 120); do curl -fsS -m 5 http://127.0.0.1:8791/recette/reperes.json >/dev/null 2>&1 && break; sleep 0.5; done
+    envoi+=("TEST_RUNNER_WC_CAFE=$(curl -fsS -m 5 http://127.0.0.1:8791/recette/reperes.json | python3 -c 'import json, sys; print(json.load(sys.stdin)["fiche"])')")
+  fi
   avant=$(images)
   rm -rf "${SORTIE:?}/${nom:?}.xcresult" # xcodebuild refuse d'écrire sur l'ancien
   if env "${envoi[@]}" xcodebuild test-without-building -project "$PROJET" -scheme Surfaces -destination "id=$UDID" -derivedDataPath "$ESSAI" \
@@ -178,6 +187,7 @@ piloter() { # nom, méthode, réglages
   else
     rate "$nom : $(sed -n 's/.*error: [^:]*: *//p' "$journal" | head -1) (voir $nom-echec.png, $nom-arbre-*.txt, $nom.log)"
   fi
+  [ -z "$SITE" ] || { kill "$SITE"; wait "$SITE"; } 2>/dev/null; SITE=
   FAITS=$((FAITS + $(images) - avant))
 }
 

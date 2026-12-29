@@ -5,6 +5,7 @@ import Messages
 #endif
 import SwiftUI
 import UIKit
+import UserNotifications
 import WidgetKit
 
 // Les surfaces hors de l'app, pour la recette et ses captures (mobile/ios/tests/recette-surfaces.sh). Un build Debug seulement.
@@ -13,6 +14,7 @@ import WidgetKit
 //   -WCSurfaceEtat /chemin/du/Mac.txt                              y écrit le nombre de pages, une fois la page à l'écran (0 : cette surface n'a pas de vue ici)
 //   -WCPlanche pleine|une|vide|perdue                              écrit une planche inventée pour les widgets et iMessage. Que des stickers publics.
 //   -WCTour marche|presque|fini|perime|double|arret                lance, ou arrête, une vraie activité en direct
+//   -WCAvis 1                                                      demande l'autorisation, puis programme trois vraies notifications, dix secondes plus tard
 // Le teinté exact vient d'iOS : ici il est simulé, la preuve est la capture de l'écran d'accueil (tests/surfaces).
 
 /// Posé sur la coque. Ne montre rien sans argument.
@@ -62,7 +64,29 @@ struct SurfacesReglages: View {
             await Ouverture.finie() // iOS refuse une activité demandée avant que l'app soit au premier plan
             do { return .fait(try await TourInvente.lancer(tour)) } catch { return .refus("Tour refusé : \(error.localizedDescription)") }
         }
+        if args.string(forKey: "WCAvis") != nil {
+            await Ouverture.finie()
+            do { try await AvisInventes.programmer(); return .fait("Trois notifications") } catch { return .refus("Notifications refusées : \(error.localizedDescription)") }
+        }
         return nil
+    }
+}
+
+/// Les mots et les dessins des vraies notifications, sur un bon inventé et le premier café de la liste.
+private enum AvisInventes {
+    @MainActor static func programmer() async throws {
+        let centre = UNUserNotificationCenter.current()
+        guard try await centre.requestAuthorization(options: [.alert, .sound]) else { throw CocoaError(.featureUnsupported) }
+        let fin = ISO8601DateFormatter().string(from: Date().addingTimeInterval(6 * 86400))
+        let bon = Rappel.bons([Rappel.Bon(["title": "Un latte offert", "cafeName": "un café d’essai", "endsAt": fin])].compactMap { $0 }, now: Date()).first
+        let jour = Rappel.daily(from: Date(), skipSaturday: false).first
+        var avis: [(String, UNNotificationContent)] = []
+        if let jour { avis.append(("jour", Reminders.content(jour.title, jour.body, nil, .pause))) }
+        if let bon { avis.append(("bon", Reminders.content(bon.title, bon.body, nil, .bon))) }
+        if let cafe = AppRouter.shared.store.cafes.first { let mots = cafe.notice(nil); avis.append(("proche", Reminders.content(mots.title, mots.body, nil, .proche))) }
+        for (rang, (nom, contenu)) in avis.enumerated() {
+            try await centre.add(UNNotificationRequest(identifier: "essai-\(nom)", content: contenu, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 10 + Double(rang) * 2, repeats: false)))
+        }
     }
 }
 
