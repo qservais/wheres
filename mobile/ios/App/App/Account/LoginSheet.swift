@@ -35,6 +35,7 @@ struct LoginSheet: View {
         }
         .background { VStack(spacing: 0) { T.cobalt.frame(height: 260); T.crema }.ignoresSafeArea() } // tirée vers le bas, l'affiche continue
         .overlay(alignment: .topLeading) { CloseCut { dismiss() }.disabled(held).opacity(held ? 0.6 : 1).padding(.top, T.s4).padding(.leading, T.s4) }
+        .overlay(alignment: .top) { Capsule().fill(T.crema).frame(width: 48, height: 5).padding(.top, 6).allowsHitTesting(false).accessibilityHidden(true) } // la poignée des autres feuilles, dans l'encre de celle-ci
         .tint(T.cobalt)
         .environment(\.shellTab, nil)
         .presentationDetents([.large])
@@ -207,7 +208,7 @@ private struct LoginPoster: View {
 
     /// Tout suit la largeur : 43 pour le titre sur 393 pt, moins sur un petit iPhone.
     private var k: CGFloat { min(1, max(0.7, width / 393)) }
-    private var disc: CGFloat { (wide ? 180 : 148) * k }
+    private var disc: CGFloat { (wide ? 156 : 148) * k }
     /// Le papier reste le même d'une étape à l'autre : seuls le titre et le grain changent.
     private static let edge = TornEdge(.bottom, depth: 10, seed: 7)
 

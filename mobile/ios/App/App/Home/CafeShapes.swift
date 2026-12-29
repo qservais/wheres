@@ -196,7 +196,7 @@ struct QuartierCover: View {
 
     private var count: String { Opens.among(opening.count, opening.open, saved: saved) }
     private var head: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 10) {
             PosterFit(opening.name.replacingOccurrences(of: " / ", with: "\n"), tone: opening.tone, cap: stuck == nil ? large : usual, slams: false)
             HStack(spacing: T.s1) {
                 Text(count).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)

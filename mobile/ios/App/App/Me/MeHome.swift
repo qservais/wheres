@@ -69,7 +69,7 @@ struct MeHome: View {
                 PosterFit(n == 1 ? "Une demande d’ami" : "\(n) demandes d’amis", tone: .miel, cap: 28, slams: false).frame(maxWidth: .infinity, alignment: .leading)
                 KitIcon(.arrowRight, size: 24)
             }
-            .foregroundStyle(T.cobalt).padding(.horizontal, T.s4).padding(.top, T.s1).padding(.bottom, T.s5).frame(minHeight: T.rowH).background(T.miel)
+            .foregroundStyle(T.cobalt).padding(.horizontal, T.s4).padding(.bottom, T.s3).frame(minHeight: T.rowH).background(T.miel)
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .ignore).accessibilityLabel(n == 1 ? "Une demande d’ami t’attend" : "\(n) demandes d’amis t’attendent").accessibilityAddTraits(.isButton)
@@ -214,7 +214,7 @@ private struct MemberCover: View {
                 .padding(.top, lifted ? -Self.side / 2 : T.s2)
                 if below { words(said, ", ", .leading) }
             }
-            .padding(.horizontal, T.s4).padding(.bottom, T.s2).frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
+            .padding(.horizontal, T.s4).padding(.bottom, T.s2).frame(maxWidth: .infinity, minHeight: 76, alignment: .topLeading)
             .background(T.miel).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
@@ -303,7 +303,7 @@ private struct WalletHead: View {
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         HStack(alignment: .bottom, spacing: T.s2) {
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: T.s2) {
                 if let woffees {
                     PosterFit(Releve.figure(woffees), tone: .miel, cap: 116, lines: 1...1, ink: T.espresso)
                     Text(abs(woffees) <= 1 ? "woffee" : "woffees").font(.title3.bold()).foregroundStyle(T.espresso)

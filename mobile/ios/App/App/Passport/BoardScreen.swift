@@ -103,29 +103,36 @@ private struct BoardHead: View {
     @Environment(\.dynamicTypeSize) private var size
     private var big: Bool { size.isAccessibilitySize }
     /// Plus grand que tous ceux de la feuille : c'est lui qu'on voit en premier.
-    private var hero: CGFloat { min(188, wide * 0.48) }
+    private var hero: CGFloat { min(204, wide * 0.52) }
+    /// Un dessin tout en long ou tout en large se réduit : il ne touche ni le titre, ni le compte.
+    private func side(_ art: String?) -> CGFloat {
+        let box = StickerGauge(art, hero).size
+        return hero * min(1, wide * 0.56 / max(1, box.width), hero * 0.96 / max(1, box.height))
+    }
+    /// « Planche » va d'une marge à l'autre ; « Ma » garde la même taille.
+    private var cap: CGFloat { min(82, max(48, (wide - 2 * T.s4) * 0.198)) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.s4) {
-            PosterFit("Ma\nplanche", tone: blank ? .miel : .cobalt, cap: 66, lines: 2...2).topTitle()
+            PosterFit("Ma\nplanche", tone: blank ? .miel : .cobalt, cap: cap, lines: 2...2).topTitle()
             if late { OfflineBanner(text: "Le site ne répond pas\u{00A0}: voici ton passeport à la dernière lecture.") }
             if blank { start } else if let newest { total(newest) }
         }
         .padding(.horizontal, T.s4).padding(.top, 64 + T.s2).padding(.bottom, blank ? T.s5 : T.s6).frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .bottomTrailing) { if blank, !big { GrainView(.collection).frame(maxWidth: 200).padding(.leading, 190).offset(y: 9) } }
+        .overlay(alignment: .bottomTrailing) { if blank, !big { GrainView(.collection).frame(maxWidth: 200).padding(.leading, 190).offset(y: 24) } }
     }
 
     private func total(_ newest: Passport.Sticker) -> some View {
         let words = plural(count, "sticker collé", "stickers collés")
-        return VStack(alignment: .leading, spacing: 0) {
-            Text("\(count)").font(.custom("BowlbyOne-Regular", size: 76, relativeTo: .largeTitle)).foregroundStyle(T.miel).lineLimit(1).minimumScaleFactor(0.4)
+        return VStack(alignment: .leading, spacing: T.s2) {
+            BoardCount(count: count, wide: wide)
             Text(count == 1 ? "sticker collé" : "stickers collés").font(.headline.bold()).foregroundStyle(T.crema)
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .padding(.trailing, big ? 0 : hero + T.s1).frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore).accessibilityLabel(words)
         // Il est déjà dans la feuille : ici, c'est un décor.
-        .overlay(alignment: .bottomTrailing) { if !big { LiftedSticker(art: newest.art, id: newest.id, side: hero).id(newest.id).offset(x: 2, y: T.s6 + 62).allowsHitTesting(false) } }
+        .overlay(alignment: .bottomTrailing) { if !big { LiftedSticker(art: newest.art, id: newest.id, side: side(newest.art)).id(newest.id).offset(x: 2, y: T.s6 + 46).allowsHitTesting(false) } }
     }
 
     private var start: some View {
@@ -137,6 +144,32 @@ private struct BoardHead: View {
     }
 }
 
+/// Le compte, calé sur la marge et serré. Dans Bowlby, le 1 a la chasse des autres chiffres : « 13 » s'écrirait « 1 3 ». L'interligne de la police part aussi.
+private struct BoardCount: View {
+    let count: Int, wide: CGFloat
+    @ScaledMetric(relativeTo: .largeTitle) private var scaled: CGFloat = 90
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        let word = String(count)
+        let em: CGFloat = min(scaled, size.isAccessibilitySize ? 126 : min(96, wide * 0.235)) * (word.count > 2 ? 0.7 : 1)
+        let lead: CGFloat = word.hasPrefix("1") ? -0.1 : -0.03 // l'encre touche la marge, comme le titre
+        set(word.map(String.init), em).font(.custom("BowlbyOne-Regular", fixedSize: em)).foregroundStyle(T.miel).lineLimit(1).fixedSize()
+            .padding(.leading, lead * em).padding(.top, -0.32 * em).padding(.bottom, -0.42 * em)
+    }
+    private func set(_ digits: [String], _ em: CGFloat) -> Text {
+        var line = Text(verbatim: "")
+        for (n, d) in digits.enumerated() {
+            let next = n + 1 < digits.count ? digits[n + 1] : nil
+            var gap: CGFloat = 0
+            if next != nil, d == "1" { gap -= 0.17 }
+            if next == "1" { gap -= 0.06 }
+            line = line + Text(verbatim: d).kerning(gap * em)
+        }
+        return line
+    }
+}
+
 // MARK: La feuille
 
 private struct BoardSheet: View {
@@ -144,7 +177,7 @@ private struct BoardSheet: View {
     @Environment(\.dynamicTypeSize) private var size
     private var ground: Color { album.blank ? T.miel : T.cobalt }
     /// Le sticker de tête descend sous la couture : la première famille lui laisse la place.
-    private var top: CGFloat { album.blank || size.isAccessibilitySize ? T.s6 : 72 }
+    private var top: CGFloat { album.blank || size.isAccessibilitySize ? T.s6 : 44 }
 
     var body: some View {
         let families = album.shown(view)

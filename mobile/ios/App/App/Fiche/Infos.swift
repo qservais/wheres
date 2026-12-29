@@ -195,12 +195,12 @@ struct FicheInfos: View {
                 VStack(alignment: .leading, spacing: 2) {
                     SideBySide(alignment: .center, gap: T.s2, stacked: T.s1) {
                         who(r.author, r.url)
-                        MielTag(text: "Visite vérifiée", font: .footnote.bold(), tilt: -2) // le site ne publie que ceux-là
+                        MielTag(text: "Visite vérifiée", font: .footnote.bold()).fixedSize(horizontal: !size.isAccessibilitySize, vertical: false) // le site ne publie que ceux-là ; répétée, elle reste droite
                     }
                     .frame(minHeight: T.tap)
                     if let on = r.createdAt.flatMap({ Heure.date(String($0.prefix(10))) }) { Text("Le \(Heure.day(on, now: Clock.now()))").font(.footnote).foregroundStyle(T.muted) }
                 }
-                Spacer(minLength: T.s2)
+                .frame(maxWidth: .infinity, alignment: .leading) // toute la ligne : sinon le nom se décale et l'étiquette passe sur deux lignes
                 Button { router.write(.about(spot, review: r.id, author: r.author)) } label: { Image(systemName: "ellipsis").font(.body.bold()).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }
                     .buttonStyle(PressStyle()).padding(.trailing, -T.s3).accessibilityLabel("Répondre à l’avis de \(r.author), le signaler ou bloquer") // les points s'alignent sur la marge
             }

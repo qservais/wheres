@@ -46,10 +46,11 @@ struct TextPageView: View {
     private func read() async { await shelf.load("api/pages/\(page.rawValue).json") }
 
     private func blocks(_ text: TextPage, _ scroll: ScrollViewProxy) -> some View {
-        VStack(alignment: .leading, spacing: T.s4) {
+        let heads = text.blocks.indices.filter { text.blocks[$0].body?.isHeading == true }
+        return VStack(alignment: .leading, spacing: T.s4) {
             ForEach(Array(text.blocks.enumerated()), id: \.offset) { i, block in // un texte ne se réordonne pas : la place suffit
                 if let body = block.body {
-                    TextBlock(content: body, told: told, lead: told && i == 0).padding(.top, i > 0 && body.isHeading ? T.s4 : 0).id(block.id ?? "bloc-\(i)")
+                    TextBlock(content: body, told: told, taped: (heads.firstIndex(of: i) ?? 0) % 3 == 0, lead: told && i == 0).padding(.top, i > 0 && body.isHeading ? T.s4 : 0).id(block.id ?? "bloc-\(i)")
                 }
             }
         }
@@ -83,19 +84,20 @@ private struct TextHead: View {
     let title: String, updated: String?
     let told: Bool
     @Environment(\.dynamicTypeSize) private var size
-    /// À côté du premier mot. Sur un écran étroit il se tasse, sinon il mordrait sur la lettre.
-    private var grain: CGFloat { UIScreen.main.bounds.width < 360 ? 96 : 138 }
     var body: some View {
         VStack(alignment: .leading, spacing: T.s3) {
             PosterFit(title, cap: told ? 58 : 48).topTitle()
-            if told { Scribble(.underline, width: 196, tone: .crema, delay: 0.6).padding(.leading, 2) }
-            if let updated { Text(updated).font(.footnote).foregroundStyle(T.muted) }
+            HStack(alignment: .top, spacing: T.s3) { // le grain a sa place sous le titre : il ne touche aucune lettre, quelle que soit la coupe
+                VStack(alignment: .leading, spacing: T.s3) {
+                    if told { Scribble(.underline, width: 196, tone: .crema, delay: 0.6).padding(.leading, 2) }
+                    if let updated { Text(updated).font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if told, !size.isAccessibilitySize { GrainView(.discover).frame(width: 116).accessibilityHidden(true) }
+            }
         }
         .padding(.top, told && !size.isAccessibilitySize ? T.s2 : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .topTrailing) {
-            if told, !size.isAccessibilitySize { GrainView(.discover).frame(width: grain).offset(x: 10, y: 42 - grain * 0.852).accessibilityHidden(true) } // ses pieds, à 0,852 de sa hauteur, s'arrêtent avant l'accent de la deuxième ligne
-        }
     }
 }
 
@@ -136,10 +138,13 @@ private extension TextPage.Body { var isHeading: Bool { if case .heading = self 
 private struct TextBlock: View {
     let content: TextPage.Body
     let told: Bool
+    /// Un titre sur trois est scotché, les autres sont des onglets : jamais trois papiers de travers à la fois.
+    let taped: Bool
     /// Le chapeau : la première phrase, plus grande.
     let lead: Bool
     var body: some View {
         switch content {
+        case .heading(let spans) where told && !taped: InkTab(spans.map(\.text).joined())
         case .heading(let spans) where told: TapedTitle(spans.map(\.text).joined(), size: .points(23))
         case .heading(let spans): Text(spans.map(\.text).joined()).font(.section).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
         case .text(let spans): Paragraph(spans: spans, lead: lead)

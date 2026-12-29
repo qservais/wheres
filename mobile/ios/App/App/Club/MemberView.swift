@@ -58,8 +58,8 @@ private struct MemberHead: View {
     let member: ClubMember?
     @Environment(\.dynamicTypeSize) private var size
     private var big: Bool { size.isAccessibilitySize }
-    /// Un pseudo sans tiret prend toute la largeur ; ses stickers restent plus bas, sur la planche.
-    private var pair: [ClubMember.Sticker] { big || HandlePoster.longest(handle, 7) > 9 ? [] : Array((member?.stickers ?? []).filter { $0.art != nil }.prefix(2)) }
+    /// Un pseudo sans tiret prend toute la largeur, comme celui qui n'a qu'un ou deux stickers : ils sont déjà en grand plus bas.
+    private var pair: [ClubMember.Sticker] { big || HandlePoster.longest(handle, 7) > 9 ? [] : (member?.stickers.count ?? 0) > 2 ? Array((member?.stickers ?? []).filter { $0.art != nil }.prefix(2)) : [] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.s4) {
@@ -70,7 +70,7 @@ private struct MemberHead: View {
             if let member { tally(member) } else { EmptyLine(width: 220, height: 30, tone: .cobalt).padding(.vertical, T.s2) }
         }
         .foregroundStyle(T.crema)
-        .padding(.top, 64).padding(.horizontal, T.s4).padding(.bottom, T.s5 + 10).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 76).padding(.horizontal, T.s4).padding(.bottom, T.s5 + 10).frame(maxWidth: .infinity, alignment: .leading)
         .background { T.cobalt.clipShape(TornEdge(.bottom, depth: 10, seed: TornEdge.seed(handle))).ignoresSafeArea(edges: .top) }
     }
     /// Un décor : ils se lisent et s'ouvrent dans « Stickers collés ».
@@ -84,7 +84,7 @@ private struct MemberHead: View {
     }
 
     private func tally(_ member: ClubMember) -> some View {
-        Flow(spacing: T.s4) {
+        Flow(spacing: T.s5) {
             count("\(member.cafes)", member.cafes == 1 ? "café" : "cafés")
             if let rank = member.rank { count("\(rank)", "au classement", nth: rank == 1 ? "er" : "e") }
             count("\(member.stickerCount)", member.stickerCount == 1 ? "sticker" : "stickers")
@@ -96,8 +96,8 @@ private struct MemberHead: View {
     /// `nth` : la fin du rang, en plus petit et dans la même encre.
     private func count(_ n: String, _ what: String, nth: String = "") -> some View {
         let number = Text(n).font(.custom("BowlbyOne-Regular", fixedSize: 44)), end = Text(nth).font(.custom("BowlbyOne-Regular", fixedSize: 24))
-        return HStack(alignment: .firstTextBaseline, spacing: 6) {
-            (number + end).foregroundColor(T.miel).fixedSize().padding(.vertical, -T.s3)
+        return VStack(alignment: .leading, spacing: 0) { // le mot sous son nombre : les trois tiennent sur une ligne
+            (number + end).foregroundColor(T.miel).fixedSize().padding(.vertical, -T.s2)
             Text(what).font(.body.weight(.semibold))
         }
     }
@@ -120,15 +120,29 @@ private struct MemberStamps: View {
         VStack(alignment: .leading, spacing: T.s3) {
             TapedTitle(mine ? "Mes tampons" : "Ses tampons", size: .points(28))
             Text(mine ? "Tes cafés confirmés sur place." : "Ses cafés confirmés sur place.").font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: T.s3, alignment: .top), count: columns), spacing: T.s4) {
-                ForEach(shown, id: \.url) { stamp in
-                    Button { router.go(stamp.url) } label: { cell(stamp) }.buttonStyle(PressStyle()).accessibilityLabel(stamp.name).accessibilityHint("Ouvre la fiche")
-                }
-            }
-            .background { GeometryReader { g in Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { width = $0 } } }
+            if let only = stamps.first, stamps.count == 1, !size.isAccessibilitySize { alone(only) } else { grid }
             if !all, stamps.count > 7 { Button("Voir les \(stamps.count) cafés") { all = true }.buttonStyle(SmallAct()) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    private var grid: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: T.s3, alignment: .top), count: columns), spacing: T.s4) {
+            ForEach(shown, id: \.url) { stamp in
+                Button { router.go(stamp.url) } label: { cell(stamp) }.buttonStyle(PressStyle()).accessibilityLabel(stamp.name).accessibilityHint("Ouvre la fiche")
+            }
+        }
+        .background { GeometryReader { g in Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { width = $0 } } }
+    }
+    /// Un seul cachet : en grand, le nom du café à côté.
+    private func alone(_ stamp: ClubMember.Stamp) -> some View {
+        Button { router.go(stamp.url) } label: {
+            HStack(spacing: T.s4) {
+                CachetView(id: stamp.url, day: nil, side: 176, core: .bean)
+                PosterFit(stamp.name, cap: 26, slams: false).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle()).accessibilityElement(children: .ignore).accessibilityLabel(stamp.name).accessibilityHint("Ouvre la fiche").accessibilityAddTraits(.isButton)
     }
     private func cell(_ stamp: ClubMember.Stamp) -> some View {
         VStack(spacing: T.s2) {
@@ -227,13 +241,35 @@ private struct MemberStickers: View {
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         MeGroup(title: "Stickers collés") {
-            StickerSheetLayout(rowGap: T.s4, gap: T.s2, calm: size.isAccessibilitySize) {
-                ForEach(stickers, id: \.id) { s in
-                    Button { Haptic.choice(); open(slot(s)) } label: { piece(s) }.buttonStyle(PeelStyle()).accessibilityLabel(s.name).sheetSeed(s.id)
+            if stickers.count < 3, !size.isAccessibilitySize { few } else {
+                StickerSheetLayout(rowGap: T.s4, gap: T.s2, calm: size.isAccessibilitySize) {
+                    ForEach(stickers, id: \.id) { s in
+                        Button { Haptic.choice(); open(slot(s)) } label: { piece(s) }.buttonStyle(PeelStyle()).accessibilityLabel(s.name).sheetSeed(s.id)
+                    }
                 }
+                .padding(.top, T.s2)
             }
-            .padding(.top, T.s2)
         }
+    }
+    /// Un ou deux : une planche flotterait. Chacun a sa ligne, en grand, avec ce qu'il récompense.
+    private var few: some View {
+        VStack(alignment: .leading, spacing: T.s3) {
+            ForEach(stickers, id: \.id) { s in
+                Button { Haptic.choice(); open(slot(s)) } label: {
+                    HStack(spacing: T.s4) {
+                        StickerView(art: s.art, id: s.id, side: 132)
+                        VStack(alignment: .leading, spacing: T.s1) {
+                            PosterText(text: s.name, font: .bowlby(20))
+                            Text(s.description).font(.subheadline)
+                        }
+                        .foregroundStyle(T.cobalt).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PeelStyle()).accessibilityElement(children: .ignore).accessibilityLabel(s.name).accessibilityAddTraits(.isButton)
+            }
+        }
+        .padding(.top, T.s2)
     }
     private func piece(_ s: ClubMember.Sticker) -> some View {
         VStack(spacing: T.s1) {

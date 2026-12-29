@@ -7,16 +7,16 @@ struct PassportObjets: View {
     let passport: Passport
     let stickers: [Passport.Sticker]
     let store: ExploreStore
-    @State private var wide: CGFloat = 0
+    let wide: CGFloat
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        let big = size.isAccessibilitySize, half = wide > 0 ? (wide - T.s3) / 2 : 170
+        let big = size.isAccessibilitySize, half = (wide - T.s3) / 2
         let line = big ? AnyLayout(VStackLayout(spacing: T.s3)) : AnyLayout(HStackLayout(alignment: .top, spacing: T.s3))
         line {
             CarnetDeRoute(last: passport.recent.first, store: store, wide: half).rotationEffect(.degrees(big ? 0 : -1.5))
             PlancheObjet(count: passport.stickerCount, stickers: Array(stickers.prefix(2)), wide: half).rotationEffect(.degrees(big ? 0 : 1.2))
         }
-        .background { GeometryReader { g in Color.clear.onAppear { wide = g.size.width }.onChange(of: g.size.width) { wide = $0 } } }
+        .fixedSize(horizontal: false, vertical: true) // la même hauteur pour les deux
     }
 }
 
@@ -44,12 +44,12 @@ private struct CarnetDeRoute: View {
     var body: some View {
         let framed = !size.isAccessibilitySize && wide >= 160 && photo != nil
         Button { router.go("/fr/passport/journal/") } label: {
-            VStack(alignment: .leading, spacing: T.s2) {
+            VStack(alignment: .leading, spacing: T.s1) {
                 Text("Journal".poster).font(.custom("BowlbyOne-Regular", size: 19, relativeTo: .title3)).foregroundStyle(T.cobalt).lineLimit(1).minimumScaleFactor(0.6)
                 words(beside: framed)
             }
-            .padding(.leading, 36).padding(.trailing, T.s2).padding(.vertical, T.s3)
-            .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
+            .padding(.leading, 36).padding(.trailing, T.s2).padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 112, maxHeight: .infinity, alignment: .topLeading)
             .background { ZStack(alignment: .leading) { T.paperHi; Perfore() } }
             .overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: 1) }
             .overlay(alignment: .bottomTrailing) { if framed, let last, let photo { print(photo, of: last) } }
@@ -59,8 +59,8 @@ private struct CarnetDeRoute: View {
     }
     /// Le tirage de ce café, glissé sous le bord du bloc : il en dépasse un peu.
     private func print(_ photo: Cafe.Photo, of last: Passport.Visit) -> some View {
-        PrintedPhoto(photo, key: last.place.slug, width: 320, ratio: PhotoFrame.square).frame(width: 56).padding(4).background(T.paperHi)
-            .overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: 1) }.rotationEffect(.degrees(5)).offset(x: 5, y: 10)
+        PrintedPhoto(photo, key: last.place.slug, width: 320, ratio: PhotoFrame.portrait).frame(width: 60).padding(4).background(T.paperHi)
+            .overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: 1) }.rotationEffect(.degrees(5)).offset(x: 5, y: 8)
     }
     /// Le jour a toute la ligne : « Aujourd’hui » ne se coupe pas. Le café s'écrit à côté du tirage.
     @ViewBuilder private func words(beside framed: Bool) -> some View {
@@ -68,7 +68,7 @@ private struct CarnetDeRoute: View {
         if let last {
             VStack(alignment: .leading, spacing: 0) {
                 Text("\(day(last)),").lineLimit(1).minimumScaleFactor(0.7)
-                Text(last.place.shortName).lineLimit(lines).minimumScaleFactor(0.87).padding(.trailing, framed ? 60 : 0)
+                Text(last.place.shortName).lineLimit(lines).minimumScaleFactor(0.87).padding(.trailing, framed ? 64 : 0)
             }
             .font(Annotation.font(16)).foregroundStyle(T.tomateText).multilineTextAlignment(.leading)
         } else {
@@ -109,20 +109,20 @@ private struct PlancheObjet: View {
                     if count > 0 { Text("\(count)").font(.custom("BowlbyOne-Regular", size: 15, relativeTo: .subheadline)) }
                 }
                 if stickers.isEmpty { if big { Text(Self.blank).font(.body).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) } else { holes } }
-                else { // plus grands que leur feuille : ils en débordent, en bas et sur les côtés
-                    HStack(spacing: big ? T.s2 : -T.s1) { ForEach(stickers) { s in StickerView(art: s.art, id: s.id, side: big ? 110 : side) } }
-                        .frame(maxWidth: .infinity).padding(.horizontal, big ? 0 : -T.s3).padding(.bottom, big ? 0 : -T.s5)
-                }
+                else if big { HStack(spacing: T.s2) { glued } }
             }
-            .foregroundStyle(T.espresso).padding(T.s3)
-            .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
+            .foregroundStyle(T.espresso).padding(.horizontal, T.s3).padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 112, maxHeight: .infinity, alignment: .topLeading)
             .background(Color(hex: DesignTokens.praline)).overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: 1) }
+            // Plus grands que leur feuille : ils en débordent en bas et à droite, sans l'allonger.
+            .overlay(alignment: .bottom) { if !big { HStack(spacing: -T.s2) { glued }.offset(x: stickers.count > 1 ? T.s1 : 0, y: 9) } }
         }
         .buttonStyle(ObjetPress())
         .accessibilityElement(children: .ignore).accessibilityLabel("Voir ma planche").accessibilityValue(count == 0 ? Self.blank : plural(count, "sticker obtenu", "stickers obtenus"))
         .accessibilityAddTraits(.isButton).accessibilityInputLabels(["Planche", "Voir ma planche"])
     }
-    private var side: CGFloat { min(92, wide / 2 - 2) }
+    private var side: CGFloat { size.isAccessibilitySize ? 110 : min(88, wide / 2) }
+    private var glued: some View { ForEach(stickers) { s in StickerView(art: s.art, id: s.id, side: side) } }
     private var holes: some View {
         HStack(spacing: T.s1) { ForEach(0..<3, id: \.self) { _ in EmptySlot(.round, tone: .miel).frame(maxWidth: 46, maxHeight: 46).aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity) } }.padding(.top, T.s1)
     }
@@ -140,7 +140,7 @@ struct Pochette: View {
             VStack(alignment: .leading, spacing: T.s3) {
                 TapedTitle("Dans la pochette", tone: .praline)
                 VStack(spacing: 0) {
-                    PochetteRow(title: "Mon année en cafés", path: "/fr/passport/annee/") { Text(year).font(.custom("BowlbyOne-Regular", size: 21, relativeTo: .title3)).foregroundStyle(T.cobalt) }
+                    PochetteRow(title: "Mon année en cafés", detail: "\(Cafe.calendar.component(.year, from: Clock.now())) racontée avec tes vrais chiffres", path: "/fr/passport/annee/") { Text(year).font(.custom("BowlbyOne-Regular", size: 21, relativeTo: .title3)).foregroundStyle(T.cobalt) }
                     PochetteRow(title: "Mon mois", detail: "Tes petites manies", path: "/fr/passport/mois/") { GrainView(.latte).frame(width: 50, height: 50) }
                     PochetteRow(title: "Mon document", detail: "Couverture et feuillet d’identité", path: "/fr/passport/document/") { Image(decorative: "Identity-member").resizable().scaledToFit().foregroundStyle(T.cobalt).frame(width: 46, height: 46) }
                     PochetteRow(title: "Mon portefeuille", detail: "Woffees, bons et relevé", path: "/fr/passport/portefeuille/", last: !few) { KitIcon(.bean, size: 32) }

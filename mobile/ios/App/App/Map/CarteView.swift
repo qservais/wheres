@@ -51,10 +51,10 @@ struct CarteView: View {
                         if !lost { floating(found, zone) }
                     } rows: { rows(list, found: found, now: now, zone: zone, card: !leads && !lost) } away: { if !found.isEmpty { away(list, now) } } lead: { page(list, now: now, open: open, low: safe.bottom, panel: $0, zone: zone) }
                 }
-                .onAppear { map.frame(MapModel.Setting(found: found.map(\.route), zone: zone(.half), refit: map.refit), cafes: store.cafes) }
+                .onAppear { if Self.laid(zone(.half)) { map.frame(MapModel.Setting(found: found.map(\.route), zone: zone(.half), refit: map.refit), cafes: store.cafes) } }
                 .onChange(of: MapModel.Setting(found: found.map(\.route), zone: zone(.half), refit: map.refit)) { now in // la valeur reçue, jamais celles capturées : avant iOS 17, elles datent d'avant le changement
                     if let c = map.context.chosen, !store.cafes.isEmpty, !now.found.contains(c) { map.context.chosen = nil } // filtré : il n'est plus choisi
-                    map.frame(now, cafes: store.cafes)
+                    if Self.laid(now.zone) { map.frame(now, cafes: store.cafes) }
                 }
                 .onChange(of: filtering) { on in if active, !on { reveal(zone) } }
             }
@@ -75,6 +75,9 @@ struct CarteView: View {
             Button("Pas maintenant", role: .cancel) {}
         } message: { Text("Autorise-la dans les réglages de l’iPhone pour voir les cafés autour de toi. Ta position reste sur l’appareil.") }
     }
+
+    /// La première mise en page peut n'avoir encore aucune hauteur : y cadrer poserait le café demandé (« Voir sur la carte ») sous le panneau.
+    private static func laid(_ zone: MapZone) -> Bool { zone.width > 0 && zone.height > zone.top + 100 }
 
     private func set(_ change: () -> Void) { still ? change() : withAnimation(Motion.morph, change) }
 
@@ -172,9 +175,9 @@ struct CarteView: View {
     // MARK: Juste au-dessus du panneau
 
     private func floating(_ found: [Cafe], _ zone: @escaping (PanelStep) -> MapZone) -> some View {
-        HStack(alignment: .bottom, spacing: T.s2) {
+        HStack(alignment: .bottom, spacing: 0) {
             MapCredits()
-            Spacer(minLength: 0)
+            Spacer(minLength: T.s1)
             if map.context.step != .full {
                 Button { around(found, zone) } label: {
                     Group { if locating { GrainTurn(side: 22) } else { KitIcon(.locate, size: 22) } }
@@ -230,7 +233,7 @@ struct CarteView: View {
     /// `far` : la distance depuis toi. Le café choisi, hors de l'ordre, dit toujours la sienne.
     private func row(_ cafe: Cafe, _ now: Date, far: Bool, chosen: Bool = false) -> some View {
         NavigationLink(value: Screen.cafe(cafe.route)) {
-            CafeRow(cafe: cafe, status: cafe.status(at: now), distance: [far ? store.distance(to: cafe) : nil, map.visited.contains(cafe.id) ? "déjà visité" : nil].compactMap { $0 }.joined(separator: "\u{00A0}· "), zoom: true, street: map.backdrop.lost)
+            CafeRow(cafe: cafe, status: cafe.status(at: now), distance: [far ? store.distance(to: cafe) : nil, map.visited.contains(cafe.id) ? "déjà visité" : nil].compactMap { $0 }.joined(separator: "\u{00A0}· "), zoom: true, chevron: false, street: map.backdrop.lost)
                 .background(chosen ? T.paperHi : T.crema)
                 .overlay(alignment: .leading) { if chosen { Rectangle().fill(T.cobalt).frame(width: 5) } }
                 .overlay(alignment: .bottom) { Hairline().padding(.horizontal, T.s4) }
@@ -416,9 +419,13 @@ private struct MapCredits: View {
             Link("OpenFreeMap", destination: URL(string: "https://openfreemap.org/")!)
             Button("MapLibre Native, licences") { licences = true }
         } label: {
-            Text("© OpenStreetMap · OpenMapTiles · OpenFreeMap").font(.footnote).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).foregroundStyle(T.cobalt)
-                .padding(.horizontal, T.s2).padding(.vertical, T.s1).background(T.crema)
-                .frame(minHeight: T.tap).contentShape(Rectangle())
+            ViewThatFits(in: .horizontal) {
+                Text("© OpenStreetMap · OpenMapTiles · OpenFreeMap").lineLimit(1)
+                Text("© OpenStreetMap\nOpenMapTiles · OpenFreeMap").lineLimit(2) // petit écran
+            }
+            .font(.footnote).multilineTextAlignment(.leading).foregroundStyle(T.cobalt)
+            .padding(.horizontal, T.s1).background(T.crema).padding(.bottom, T.s1) // au ras de la déchirure, sans cacher d'épingle
+            .frame(minHeight: T.tap, alignment: .bottomLeading).contentShape(Rectangle())
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge) // deux lignes au plus (MapRoom.credits) ; l'appui ouvre la liste en grand
         .accessibilityLabel("Crédits de la carte\u{00A0}: OpenStreetMap, OpenMapTiles, OpenFreeMap")

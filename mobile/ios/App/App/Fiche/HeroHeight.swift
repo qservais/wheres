@@ -21,8 +21,8 @@ struct HeroHeight: Equatable {
     static let foot: CGFloat = 16
     /// La hauteur la plus grande d'un nom d'une ligne.
     static let line: CGFloat = 92
-    /// Ce qui suit la photo sans compter le nom : le bandeau (62), puis l'état, l'adresse et sa note, les deux actions, le ticket (240).
-    static let under: CGFloat = 46 + foot + 240
+    /// Ce qui suit la photo sans compter le nom : le bandeau (62), puis l'état, l'adresse et ses deux notes, les deux actions, le ticket (258).
+    static let under: CGFloat = 46 + foot + 258
     /// La barre basse et ce qui la porte.
     static let dock: CGFloat = 85
     /// L'écran de référence des maquettes.

@@ -22,7 +22,6 @@ struct BookView<Page: Identifiable, Cover: View, Content: View>: View {
     @State private var fold: Fold
     @State private var pulse = Pulse()
     @State private var landed = 0
-    @State private var wide: CGFloat = 1
     @Environment(\.leafTotal) private var total
     @Environment(\.accessibilityReduceMotion) private var still
 
@@ -58,7 +57,6 @@ struct BookView<Page: Identifiable, Cover: View, Content: View>: View {
         .background { board }
         .overlay(alignment: .bottom) { if pages.indices.contains(now - 1) { mark.padding(Board.page) } }
         .background { SidePan(can: can, act: hold) }
-        .background { GeometryReader { g in Color.clear.onAppear { wide = max(1, g.size.width) }.onChange(of: g.size.width) { wide = max(1, $0) } } }
         .onChange(of: selection) { _ in go(to: now) }
         .onChange(of: landed) { _ in settle() }
         .onChange(of: pages.map(\.id)) { _ in if !pulse.held, id(at: aim) != selection || aim > last { lay(now) } } // des pages ajoutées à la fin ne coupent pas celle qui tourne
@@ -222,16 +220,16 @@ struct BookView<Page: Identifiable, Cover: View, Content: View>: View {
             pulse.goal = nil; pulse.p = fold.p; pulse.from = fold.p; pulse.armed = true; pulse.held = true
         case .move(let x):
             guard pulse.held else { return }
-            quiet { fold.p = min(1, max(0, pulse.from - Double(x / wide))) }
+            quiet { fold.p = min(1, max(0, pulse.from - Double(x))) }
         case .drop(let x, let speed):
             if still { // sans animation, le geste reste : la page change au lâcher
                 let throwTo = x + speed * 0.2
-                if abs(throwTo) > wide * 0.25 { step(throwTo < 0 ? 1 : -1, said: false) }
+                if abs(throwTo) > 0.25 { step(throwTo < 0 ? 1 : -1, said: false) }
                 return
             }
             guard pulse.held else { return }
             pulse.held = false
-            let pace = -Double(speed / wide), reach = fold.p + pace * 0.2
+            let pace = -Double(speed), reach = fold.p + pace * 0.2
             let goal: Double = reach > 0.5 && fold.b <= last ? 1 : 0, rest = goal - fold.p
             run(to: goal, push: rest == 0 ? 0 : min(12, max(0, pace / rest)))
             let to = goal == 1 ? fold.b : fold.a
@@ -308,7 +306,7 @@ struct PageFace<Content: View>: View {
 /// La place d'une page dans son livret, dite par lui à `PageFace`.
 struct LeafPlace: Equatable {
     let at: Int, of: Int, back: Bool
-    static func says(_ at: Int, of last: Int, total: Bool) -> String { total ? "Page \(at) sur \(last)" : "Page \(at)" }
+    static func says(_ at: Int, of last: Int, total: Bool) -> String { total && last > 1 ? "Page \(at) sur \(last)" : "Page \(at)" }
 }
 private struct LeafTotalKey: EnvironmentKey { static let defaultValue = true }
 extension EnvironmentValues {
@@ -430,6 +428,7 @@ private struct BookStack: Layout {
 /// de haut en bas il renonce aussitôt et l'écran défile, de côté le défilement attend. Il vit sur le défilement qui porte le livret, et ne prend que
 /// les doigts posés sur lui ; un toucher va toujours aux boutons de la page.
 private struct SidePan: UIViewRepresentable {
+    /// `move` et `drop` comptent en largeurs de livret : lues sur la zone au moment du geste, jamais gardées.
     enum Hold { case take(CGFloat), move(CGFloat), drop(CGFloat, CGFloat) }
     let can: @MainActor (CGFloat) -> Bool
     let act: @MainActor (Hold) -> Void
@@ -465,7 +464,7 @@ private struct SidePan: UIViewRepresentable {
         weak var zone: Zone?
         init(_ side: SidePan) { self.side = side }
         @objc func moved(_ g: UIPanGestureRecognizer) {
-            let x = g.translation(in: zone).x, v = g.velocity(in: zone).x
+            let w = max(1, zone?.bounds.width ?? 1), x = g.translation(in: zone).x / w, v = g.velocity(in: zone).x / w
             switch g.state {
             case .began: side.act(.take(v)); g.setTranslation(.zero, in: zone) // elle part sous le doigt, sans saut
             case .changed: side.act(.move(x))

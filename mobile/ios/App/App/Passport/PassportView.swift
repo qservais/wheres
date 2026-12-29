@@ -7,13 +7,30 @@ struct PassportView: View {
     let toTop: Int
     @EnvironmentObject private var router: AppRouter
     @State private var open: Passport.Slot?
+    @State private var online = true
 
     var body: some View {
+        // La largeur vient d'ici, à chaque passe : gardée dans un état, elle pouvait rester à celle d'une mise en page de passage.
+        GeometryReader { g in pages(max(280, g.size.width - T.s3 * 2)) }
+            .background(floor.ignoresSafeArea())
+            .sheet(item: $open) { StickerSheet(slot: $0).environmentObject(router) }
+            .onAppear { model.shown() }
+            .onReceive(router.dock.$online) { online = $0 }
+            .onChange(of: model.life) { _ in LivretMemory.opened = false } // le prochain membre ouvrira le sien
+    }
+    /// L'aplat d'une panne descend jusqu'en bas.
+    private var floor: Color { if case .failed = model.heard.shown { (online ? Trouble.silent : .offline).tone.floor } else { T.crema } }
+
+    private func pages(_ wide: CGFloat) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if case .waiting = model.heard.shown { LivretShape() }
-                    else { MemberGate(heard: model.heard, waiting: "Chargement de ton passeport", retry: model.retry, content: page) }
+                    switch model.heard.shown {
+                    case .waiting: LivretShape(wide: wide)
+                    // Rien à lire : la scène entière, bord à bord. Son aplat commence sous le nom de l'écran.
+                    case .failed: Unavailable(full: true, retry: model.retry).padding(.horizontal, -T.s3).padding(.top, -T.s2 - 40)
+                    default: MemberGate(heard: model.heard, waiting: "Chargement de ton passeport", retry: model.retry) { page($0, wide) }
+                    }
                 }
                 .padding(.horizontal, T.s3).padding(.top, T.s2).frame(maxWidth: .infinity, alignment: .leading)
                 .background(GrainProbe()).id("haut")
@@ -23,21 +40,21 @@ struct PassportView: View {
             .onChange(of: toTop) { _ in if active { withAnimation(Motion.change) { proxy.scrollTo("haut", anchor: .top) } } }
             .onChange(of: router.anchor) { a in if active, let a { proxy.scrollTo(a, anchor: .top) } } // pilote de debug ; le livret prend les noms de ses pages
         }
-        .background(T.crema.ignoresSafeArea())
-        .sheet(item: $open) { StickerSheet(slot: $0).environmentObject(router) }
-        .onAppear { model.shown() }
-        .onChange(of: model.life) { _ in LivretMemory.opened = false } // le prochain membre ouvrira le sien
     }
 
-    private func page(_ p: Passport) -> some View {
-        VStack(alignment: .leading, spacing: T.s5) {
-            LivretView(passport: p, model: model, active: active) { open = $0 }.id(model.life).zIndex(1) // la page qui tourne passe devant ce qui est posé dessous
-            PassportObjets(passport: p, stickers: model.stickers, store: router.store).id("planche")
-            if !VillePage.shows(p), let next = p.next ?? p.goals.first.map({ ($0, $0.text) }) { // passeport vierge ou ville finie : le livret ne le montre pas
+    private func page(_ p: Passport, _ wide: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: T.s4) {
+            LivretView(passport: p, model: model, active: active, wide: wide) { open = $0 }.id(model.life).zIndex(1) // la page qui tourne passe devant ce qui est posé dessous
+            PassportObjets(passport: p, stickers: model.stickers, store: router.store, wide: wide).id("planche")
+            if !VillePage.shows(p), let next = p.next ?? Self.start(p) { // passeport vierge ou ville finie : le livret ne le montre pas
                 NextSticker(goal: next.goal, text: next.text, side: 88) { open = $0 }.padding(.horizontal, T.s1)
             }
             Pochette(few: p.cafes < 5).padding(.horizontal, -T.s3).padding(.top, T.s2).id("suite")
         }
+    }
+    /// Sans prochain sticker : un objectif qui se gagne au café, avant ceux des Éclaireurs (corriger une fiche n'est pas un premier pas).
+    private static func start(_ p: Passport) -> (goal: Passport.Goal, text: String)? {
+        (p.goals.first { $0.family != "eclaireurs" } ?? p.goals.first).map { ($0, $0.text) }
     }
 }
 
@@ -78,19 +95,13 @@ struct GuestPassport: View {
     private var cover: some View {
         BookCover {
             VStack(alignment: .leading, spacing: T.s3) {
-                HStack(alignment: .top, spacing: T.s2) {
-                    VStack(alignment: .leading, spacing: T.s3) {
-                        Text("Where’s Coffee?").font(.subheadline.bold())
-                        PosterFit("Ton", tone: .cobalt, cap: 44, lines: 1...1)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    if !size.isAccessibilitySize { Image(decorative: "Sticker-01-first-sip").resizable().scaledToFit().frame(width: 92, height: 92).rotationEffect(.degrees(9)) }
-                }
-                PosterFit("passeport café", tone: .cobalt, cap: 44, lines: 2...2)
+                Text("Where’s Coffee?").font(.subheadline.bold())
+                PosterFit("Ton\npasseport\ncafé", tone: .cobalt, cap: 46, lines: 3...3) // un seul titre : ses trois lignes ont le même jour
                 Spacer(minLength: T.s2)
-                Image(decorative: "WQuestion").resizable().scaledToFit().frame(maxWidth: 172, maxHeight: 129).frame(maxWidth: .infinity)
+                Image(decorative: "WQuestion").resizable().scaledToFit().frame(maxWidth: 200, maxHeight: 150).frame(maxWidth: .infinity)
             }
             .multilineTextAlignment(.leading).padding(.vertical, T.s2)
+            .overlay(alignment: .topTrailing) { if !size.isAccessibilitySize { Image(decorative: "Sticker-01-first-sip").resizable().scaledToFit().frame(width: 92, height: 92).rotationEffect(.degrees(9)).offset(y: -T.s1) } } // à droite du mot court
         }
         .frame(height: size.isAccessibilitySize ? nil : min(tall, 560))
         .background { T.espresso.opacity(0.2).offset(y: 5) }

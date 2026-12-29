@@ -406,7 +406,7 @@ struct CafeRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(cafe.shortName.poster).font(.custom("BowlbyOne-Regular", size: large ? 21 : 17, relativeTo: large ? .title3 : .headline)).foregroundStyle(T.cobalt)
                 OpenLine(status: status)
-                if !place.isEmpty { Text(place).font(.subheadline).foregroundStyle(T.muted) }
+                if !place.isEmpty { Text(place.replacingOccurrences(of: "-", with: "\u{2011}")).font(.subheadline).foregroundStyle(T.muted) } // « Saint-Paul » ne se coupe pas
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             if !size.isAccessibilitySize { Spacer(minLength: 0) }

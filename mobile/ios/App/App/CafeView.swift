@@ -112,14 +112,14 @@ struct CafeView: View {
         Task { try? await Task.sleep(nanoseconds: 100_000_000); bring("horaires", proxy) }
     }
 
-    /// Amène une partie juste sous le sélecteur.
+    /// Amène une partie sous le sélecteur, avec un peu d'air : son scotch ne touche pas l'intercalaire.
     private func bring(_ id: String, _ proxy: ScrollViewProxy) {
         if let view = scroll.view, scroll.pin > scroll.y + Double(view.bounds.height) { // trop bas pour être déjà dessinée (très grand texte) : on s'en approche d'abord
             scroll.go(to: scroll.pin)
             DispatchQueue.main.async { bring(id, proxy) }
             return
         }
-        let under = UnitPoint(x: 0, y: size.isAccessibilitySize ? 0 : Double(segRoom) / Double(max(1, scroll.view.map { $0.bounds.height - $0.adjustedContentInset.top - $0.adjustedContentInset.bottom } ?? 700)))
+        let under = UnitPoint(x: 0, y: size.isAccessibilitySize ? 0 : Double(segRoom + T.s3) / Double(max(1, scroll.view.map { $0.bounds.height - $0.adjustedContentInset.top - $0.adjustedContentInset.bottom } ?? 700)))
         if still { proxy.scrollTo(id, anchor: under) } else { withAnimation(Motion.morph) { proxy.scrollTo(id, anchor: under) } }
     }
 
@@ -129,17 +129,25 @@ struct CafeView: View {
         router.asked = nil
         switch asked.what {
         case .stamp: router.stamp(cafe)
-        case .tab(let wanted): tab = wanted // le journal attend de savoir qui regarde ; jusque-là, les infos
+        case .tab(let wanted): // le journal attend de savoir qui regarde ; jusque-là, les infos
+            tab = wanted
+            if wanted != .infos, router.signedIn != false || wanted != .journal { Task { try? await Task.sleep(nanoseconds: 300_000_000); uncover(from: scroll.y) } }
         case .reviews: tab = .infos; Task { try? await Task.sleep(nanoseconds: 300_000_000); bring("avis", proxy) } // la fiche se pose d'abord
         }
     }
 
-    /// Une autre vue : le sélecteur ne bouge pas sous le doigt, et la vue reprend où on l'avait laissée (FicheScroll).
+    /// Une autre vue : elle reprend où on l'avait laissée (FicheScroll), et se montre.
     private func pick(_ new: FicheTab) {
         guard new != tab else { return }
         let y = positions.change(from: tab, to: new, y: scroll.y, pin: scroll.pin)
         picked = true; tab = new
-        DispatchQueue.main.async { scroll.go(to: y) }
+        DispatchQueue.main.async { scroll.go(to: y); uncover(from: y) }
+    }
+    /// En haut de la fiche, les intercalaires touchent presque la barre basse : la vue choisie s'ouvrirait hors de l'écran. La page monte alors jusqu'à elle.
+    private func uncover(from y: Double) {
+        guard let view = scroll.view else { return }
+        let room = Double(view.bounds.height - view.adjustedContentInset.top - view.adjustedContentInset.bottom)
+        if scroll.pin - y > room * 0.4 { scroll.go(to: scroll.pin, animated: !still) }
     }
 
     private func present(_ bon: Bon) { router.visit(bon.count > 1 ? ShopScreen.bons.site : bon.path) }
@@ -185,7 +193,7 @@ struct CafeView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             hero(cafe, d, photos, screen)
                                 .background(GeometryReader { g in Color.clear.onAppear { scroll.edge = g.size.height }.onChange(of: g.size.height) { scroll.edge = $0 } })
-                            decide(cafe, d, proxy).padding(.horizontal, T.s4).padding(.top, T.s1).padding(.bottom, T.s5)
+                            decide(cafe, d, proxy).padding(.horizontal, T.s4).padding(.top, T.s1).padding(.bottom, T.s4)
                         }
                         .background(GeometryReader { g in Color.clear.onAppear { scroll.pin = g.size.height }.onChange(of: g.size.height) { scroll.pin = $0 } })
                         Section {
@@ -279,7 +287,7 @@ struct CafeView: View {
     /// Ouvert ou non, où, et ce qu'on fait : tout tient avant le premier défilement. Très grand texte : l'état et les actions d'abord.
     private func decide(_ cafe: Cafe, _ d: CafeDetail?, _ proxy: ScrollViewProxy) -> some View {
         let closed = cafe.status == "closed", huge = size.isAccessibilitySize
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 0) { // chaque pièce apporte son écart : un tampon ou un bon absent n'en laisse pas
             VStack(alignment: .leading, spacing: 2) {
                 TimelineView(.everyMinute) { tick in
                     let now = Clock.now(tick.date)
@@ -287,22 +295,26 @@ struct CafeView: View {
                 }
                 if !huge { place(cafe, d) }
             }
-            if closed { ClosedNote(kept: member.journal?.passages.isEmpty == false) } else { act(cafe) } // fermé pour de bon : ni itinéraire, ni tampon, ni bon
+            if closed { ClosedNote(kept: member.journal?.passages.isEmpty == false).padding(.top, Self.gap) } else { act(cafe) } // fermé pour de bon : ni itinéraire, ni tampon, ni bon
             if huge {
-                place(cafe, d)
-                PlaceLine(branch: d?.cafe.branch ?? cafe.branch, quartier: cafe.quartier, ink: T.cobalt)
-                let marks = d?.cafe.distinctions?.map(\.label) ?? []
-                if !marks.isEmpty { DistinctionLine(labels: marks, ink: T.cobalt, spoken: "Distinctions : \(marks.joined(separator: ", "))") }
+                VStack(alignment: .leading, spacing: Self.gap) {
+                    place(cafe, d)
+                    PlaceLine(branch: d?.cafe.branch ?? cafe.branch, quartier: cafe.quartier, ink: T.cobalt)
+                    let marks = d?.cafe.distinctions?.map(\.label) ?? []
+                    if !marks.isEmpty { DistinctionLine(labels: marks, ink: T.cobalt, spoken: "Distinctions : \(marks.joined(separator: ", "))") }
+                }
+                .padding(.top, Self.gap)
             }
         }
         .animation(still ? nil : Motion.change, value: member.bon)
     }
+    private static let gap: CGFloat = 10
     @ViewBuilder private func act(_ cafe: Cafe) -> some View {
-        FicheActions(opening: router.opening == cafe.id, go: { Self.directions(to: cafe) }, stamp: { router.stamp(cafe) })
-        if failed { UnsentNote(retry: reload) }
-        TodayStamp(passport: router.passport, cafe: cafe.id, journal: member.journal) { pick(.journal) }
+        FicheActions(opening: router.opening == cafe.id, go: { Self.directions(to: cafe) }, stamp: { router.stamp(cafe) }).padding(.top, Self.gap)
+        if failed { UnsentNote(retry: reload).padding(.top, Self.gap) }
+        TodayStamp(passport: router.passport, cafe: cafe.id, journal: member.journal, above: Self.gap) { pick(.journal) }
         TimelineView(.everyMinute) { tick in // passé minuit, un bon expiré s'en va
-            if let bon = member.bon, bon.valid(on: Heure.key(Clock.now(tick.date))) { ticket(bon).transition(.unveil(.top)) }
+            if let bon = member.bon, bon.valid(on: Heure.key(Clock.now(tick.date))) { ticket(bon).padding(.top, Self.gap).transition(.unveil(.top)) }
         }
     }
     private func place(_ cafe: Cafe, _ d: CafeDetail?) -> some View {
@@ -315,8 +327,22 @@ struct CafeView: View {
     /// Sous l'état : ce qui vient bientôt le contredire, puis d'où il sort et de quand.
     private func under(_ cafe: Cafe, _ d: CafeDetail?, now: Date) -> [String] {
         guard cafe.status != "closed" else { return [] }
-        if failed, let saved = store.lastSuccess { return [cafe.comingUp(from: now), (Trouble.now == .offline ? "Hors ligne\u{00A0}: horaires" : "Horaires") + " enregistrés le \(ExploreView.stamp(saved))"].compactMap { $0 } }
-        return [cafe.comingUp(from: now), cafe.week.isEmpty ? nil : FicheInfos.verified(d?.cafe, now: now).map { "Vérifié le \($0)" }].compactMap { $0 }
+        if failed, let saved = store.lastSuccess { return [Self.news(cafe, now), (Trouble.now == .offline ? "Hors ligne\u{00A0}: horaires" : "Horaires") + " enregistrés le \(ExploreView.stamp(saved))"].compactMap { $0 } }
+        return [Self.news(cafe, now), cafe.week.isEmpty ? nil : FicheInfos.verified(d?.cafe, now: now).map { "Vérifié le \($0)" }].compactMap { $0 }
+    }
+
+    /// Le prochain jour qui change vraiment quelque chose : un jour relevé aux heures habituelles cacherait la fermeture d'après. La partie Horaires les dit tous.
+    private static func news(_ cafe: Cafe, _ now: Date) -> String? {
+        let usual = Dictionary(cafe.week.map { ($0.day, $0.text) }, uniquingKeysWith: { a, _ in a }) // vide : semaine inconnue, rien n'est habituel
+        let changed = Dictionary(grouping: cafe.exceptions ?? [], by: \.date).filter { date, slots in
+            guard let day = Heure.date(date), !slots.contains(where: { $0.closed || $0.unconfirmed == true || $0.note?.isEmpty == false }) else { return true }
+            let text = slots.sorted { ($0.opens ?? "") < ($1.opens ?? "") }
+                .map { e in "\(e.opens.flatMap(Heure.minutes).map(Heure.label) ?? "?")–\(e.closes.flatMap(Heure.minutes).map(Heure.label) ?? "?")" }.joined(separator: ", ")
+            return usual[Heure.jours[Heure.weekday(day)]] != text
+        }
+        let kept = Cafe(id: cafe.id, status: cafe.status, slug: cafe.slug, name: cafe.name, address: cafe.address, lat: cafe.lat, lon: cafe.lon, citySlug: cafe.citySlug,
+                        countrySlug: cafe.countrySlug, hours: cafe.hours, exceptions: cafe.exceptions?.filter { changed[$0.date] != nil })
+        return kept.comingUp(from: now)
     }
 
     /// Un seul bon : le talon ouvre l'écran du comptoir. Plusieurs : on choisit d'abord.

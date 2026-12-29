@@ -86,19 +86,18 @@ struct ListScreen: View {
     @EnvironmentObject private var router: AppRouter
     @State private var sortedAt = Clock.now()
     @State private var rows = RowTracker()
+    @ObservedObject private var stickers = QuartierArts.shared
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         TimelineView(.everyMinute) { tick in
-            let now = Clock.now(tick.date), shown = list.filter.apply(to: store.cafes, now: now), open = shown.filter { $0.status(at: now).isOpen }.count
+            let now = Clock.now(tick.date), shown = list.filter.apply(to: store.cafes, now: now)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) { // le titre reste mesurable, même loin : hors de la pile paresseuse
-                    Affiche(tone: tone, title: poster(shown.count), pose: list.quartier == nil ? .lookout : .nearby) {
-                        Text(Opens.among(shown.count, open, saved: store.staleSince != nil)).font(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
-                    }
-                    .topTitle().padding(.bottom, T.s5)
+                    head(shown, now).topTitle().padding(.bottom, T.s6).zIndex(1) // le dessin de la couture passe devant la première photo
                     LazyVStack(alignment: .leading, spacing: 0) {
                         if shown.isEmpty {
-                            StateMessage(title: "Rien ici pour le moment", text: store.cafes.isEmpty ? "La liste n’est pas encore chargée." : "Aucun café ne correspond.", drawing: "Vide") { EmptyView() }
+                            StateMessage(title: "Rien ici pour le moment", text: store.cafes.isEmpty ? "La liste n’est pas encore chargée." : "Aucun café ne correspond.", pose: .empty) { EmptyView() }
                         } else {
                             CafeFeed(items: Feed.items(shown, grouped: false, now: now, sortedAt: sortedAt, meters: store.meters(to:)), now: now, store: store, rows: rows, named: list.quartier == nil)
                         }
@@ -111,6 +110,32 @@ struct ListScreen: View {
         }
         .background(T.crema.ignoresSafeArea())
         .screenTop(title: list.title.isEmpty ? "Les cafés" : list.title, tone: tone)
+        .task { if list.quartier != nil { await QuartierArts.shared.load() } }
+    }
+
+    /// Le titre d'une marge à l'autre, le nombre juste dessous, et ce qui passe la couture : le grain pour une envie, son sticker pour un quartier.
+    private func head(_ shown: [Cafe], _ now: Date) -> some View {
+        let art = size.isAccessibilitySize ? nil : list.quartier.flatMap { stickers.art[$0] }
+        return Affiche(tone: tone, title: poster(shown.count), pose: list.quartier == nil ? .lookout : art == nil ? .nearby : nil, top: 72, side: 112, cap: 84) {
+            tally(shown, now).frame(minHeight: art == nil ? 0 : 84, alignment: .topLeading).padding(.trailing, art == nil ? 0 : Self.sticker)
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if let art, let name = list.quartier { CoverMark(art: art, id: name, side: Self.sticker, past: 0.35).padding(.trailing, T.s3).accessibilityHidden(true) }
+        }
+    }
+    private static let sticker: CGFloat = 148
+
+    /// Combien, et ce qu'on peut en faire maintenant.
+    @ViewBuilder private func tally(_ shown: [Cafe], _ now: Date) -> some View {
+        if !shown.isEmpty {
+            let saved = store.staleSince != nil, open = saved ? 0 : shown.filter { $0.status(at: now).isOpen }.count
+            let says = open > 0 ? "\(open) \(open == 1 ? "ouvert" : "ouverts") maintenant" : saved ? nil : Feed.closedNote(shown, now: now)
+            VStack(alignment: .leading, spacing: T.s2) {
+                if !list.title.isEmpty { PosterFit(HomeEdition.cafes(shown.count), tone: tone, cap: 34, lines: 1...1, ink: tone == .miel ? T.espresso : T.miel, slams: false) }
+                if let says { Text(says).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
+            }
+            .accessibilityElement(children: .ignore).accessibilityLabel([HomeEdition.cafes(shown.count), says].compactMap { $0 }.joined(separator: ". "))
+        }
     }
     /// Un quartier est en Miel, une envie en Cobalt, comme sa plaque et son tableau à l'Accueil.
     private var tone: Tone { list.quartier == nil ? .cobalt : .miel }

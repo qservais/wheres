@@ -47,6 +47,9 @@ struct CachetView: View {
         let c = Cachet(id)
         inked(CachetPrint(frame: c.frame, ink: c.ink.color, day: day, core: core, wet: wet))
             .frame(width: side, height: side * Self.ratio)
+            .overlay {
+                if core == .bean { Image("NavBean").renderingMode(.template).resizable().frame(width: side * 88 / 360, height: side * 88 / 360).foregroundStyle(c.ink.color) }
+            }
             .rotationEffect(.degrees(c.tilt)).brightness(-0.08 * wet).opacity(pale ? 0.66 : 0.92 + 0.08 * wet) // l'encre laisse voir le papier
             .accessibilityHidden(true)
     }
@@ -77,11 +80,7 @@ private struct CachetPrint: View, Animatable {
             ctx.draw(plate, in: whole)
             switch core {
             case .date: size.width < 90 ? short(ctx) : full(ctx)
-            case .bean:
-                var bean = ctx.resolve(Image("NavBean").renderingMode(.template))
-                bean.shading = .color(ink)
-                ctx.draw(bean, in: CGRect(x: 136, y: 62, width: 88, height: 88))
-            case .blank: break
+            case .bean, .blank: break // le grain se pose au-dessus : dans le Canvas, il sortait presque blanc
             }
             ctx.blendMode = .destinationOut
             ctx.draw(ctx.resolve(Image("Usure-\(frame)").renderingMode(.template)), in: whole)

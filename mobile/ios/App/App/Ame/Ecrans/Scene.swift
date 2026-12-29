@@ -14,7 +14,7 @@ struct SceneState<Action: View>: View {
     let top: CGFloat
     let action: Action
 
-    init(tone: Tone, title: String, text: String?, pose: GrainPose, compact: Bool = false, top: CGFloat = 64, @ViewBuilder action: () -> Action) {
+    init(tone: Tone, title: String, text: String?, pose: GrainPose, compact: Bool = false, top: CGFloat = 72, @ViewBuilder action: () -> Action) {
         self.tone = tone; self.title = title; self.text = text; self.pose = pose; self.compact = compact; self.top = top; self.action = action()
     }
 

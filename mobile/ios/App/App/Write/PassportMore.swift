@@ -6,7 +6,7 @@ import SwiftUI
 private struct PaperPage<Content: View>: View {
     let title: String
     let active: Bool
-    /// Vrai : le titre est scotché dans la page. Faux : la page porte le sien, et la plaque du haut dit où l'on est.
+    /// Vrai : le titre est scotché dans la page. Faux : la page porte le sien, marqué `topTitle`.
     var taped = true
     @ViewBuilder let content: Content
     @EnvironmentObject private var router: AppRouter
@@ -22,7 +22,7 @@ private struct PaperPage<Content: View>: View {
         .modifier(GrainScroll(active: active))
         .refreshable { await router.passport.refresh() }
         .background(T.crema.ignoresSafeArea())
-        .screenTop(title: title, plate: taped ? .scrolled : .always)
+        .screenTop(title: title, plate: .scrolled)
     }
 }
 
@@ -42,23 +42,30 @@ struct DocumentScreen: View {
     private static let leaf = Leaf(id: "identite")
 
     var body: some View {
-        PaperPage(title: "Mon document", active: active, taped: false) {
+        PaperPage(title: "Mon document", active: active, taped: !told) {
             MemberGate(heard: model.heard, waiting: "Chargement de ton document", retry: { passport.retry() }) { d in
                 VStack(alignment: .leading, spacing: T.s5) {
                     if size.isAccessibilitySize {
-                        VStack(spacing: T.s4) { DocumentCover(document: d); DocumentPage(document: d) } // très grand texte : les pages se suivent
+                        VStack(spacing: T.s4) { DocumentCover(document: d); DocumentPage(document: d) }.background(alignment: .top) { bandeau } // très grand texte : les pages se suivent
                     } else {
                         BookView(pages: [Self.leaf], selection: $at, label: "Document", ratio: 0.6, name: { _ in "Mon identité" }) { DocumentCover(document: d) } page: { _ in DocumentPage(document: d) }
+                            .environment(\.leafTotal, false) // un seul feuillet : « Page 1 sur 1 » ne dit rien
+                            .background(alignment: .top) { bandeau }
                             .task { await unfold() }
-                        Button(at == nil ? "Ouvrir" : "Voir la couverture") { Haptic.choice(); at = at == nil ? Self.leaf.id : nil }.buttonStyle(SmallAct())
                     }
                     Button { router.nav.push(.me(.identity)) } label: { NavRow(title: "Modifier mon profil", detail: "Pseudo, photo et visibilité") }.buttonStyle(PressStyle())
+                    if !size.isAccessibilitySize { Button(at == nil ? "Ouvrir" : "Voir la couverture") { Haptic.choice(); at = at == nil ? Self.leaf.id : nil }.buttonStyle(SmallAct()) }
                     Text(Self.legal(d)).font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
         .task(id: [passport.round, passport.life]) { model.sync(router, "/api/me/document/", round: passport.round, life: passport.life, PassportDocument.init) }
     }
+
+    /// Le document est là : son bandeau dit le titre. Avant (attente, invité, panne), la page le dit elle-même.
+    private var told: Bool { if case .ready = model.heard.shown { true } else { false } }
+    /// La place du titre dans le livret : quand elle passe sous les commandes, la plaque descend.
+    private var bandeau: some View { Color.clear.frame(height: 92).topTitle() }
 
     /// Il s'ouvre seul une fois ; ensuite, il reste où la main l'a laissé.
     private func unfold() async {
@@ -228,7 +235,6 @@ struct CityScreen: View {
                 if let city {
                     VStack(alignment: .leading, spacing: T.s5) {
                         book(city, p.districts(of: city.slug))
-                            .background { GeometryReader { g in Color.clear.onAppear { wide = g.size.width }.onChange(of: g.size.width) { wide = $0 } } }
                         VStack(spacing: 0) {
                             PassportRow(title: "Mon journal à \(city.name)", path: "/fr/passport/journal/?ville=\(city.slug)")
                             PassportRow(title: "Ajouter des visites passées", path: "/fr/passport/remplir/?ville=\(city.slug)")
@@ -237,6 +243,8 @@ struct CityScreen: View {
                 } else { StateMessage(title: "Pas encore de passage", text: "Cette page s’ouvrira à ton premier café dans la ville.", pose: .coffeeBreak) { EmptyView() } }
             }
         }
+        // La largeur se prend sur l'écran, pas sur le livret : il en dépend, et se mesurer lui-même le ferait grandir sans fin.
+        .background { GeometryReader { g in Color.clear.onAppear { wide = g.size.width - 2 * T.s4 }.onChange(of: g.size.width) { wide = $0 - 2 * T.s4 } } }
         .sheet(item: $open) { StickerSheet(slot: $0) }
         .onAppear { model.load() }
     }
@@ -376,6 +384,8 @@ struct FillScreen: View {
     @ViewBuilder private func list(_ had: Set<String>) -> some View {
         let key = { (s: String) in s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr_BE")) }
         let found = query.trimmed.isEmpty ? cafes : cafes.filter { key($0.name).contains(key(query.trimmed)) }
+        let fresh = found.filter { !had.contains($0.id) }, kept = found.filter { had.contains($0.id) }
+        FillCount(kept: cafes.filter { had.contains($0.id) }.count, picked: draft.picks.count, of: cafes.count)
         Text("Touche les cafés de \(name) que tu as déjà faits.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
         if let added {
             VStack(alignment: .leading, spacing: T.s2) {
@@ -385,21 +395,16 @@ struct FillScreen: View {
         }
         SearchField(prompt: "Chercher un café", text: $query, focused: $typing)
         if found.isEmpty { Text("Aucun café de ce nom à \(name).").font(.body).foregroundStyle(T.cobalt) }
-        LazyVStack(spacing: 0) { ForEach(found, id: \.id) { c in row(c, done: had.contains(c.id)) } }
+        else if fresh.isEmpty, query.trimmed.isEmpty { Text("Tous les cafés de \(name) sont déjà dans ton passeport.").font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
+        if !fresh.isEmpty { LazyVStack(spacing: 0) { ForEach(fresh, id: \.id) { c in row(c) } } }
+        if !kept.isEmpty { FillKept(cafes: kept) } // après : rien à y toucher
     }
 
-    private func row(_ c: Cafe, done: Bool) -> some View {
+    private func row(_ c: Cafe) -> some View {
         let on = draft.picks[c.id] != nil
         return VStack(alignment: .leading, spacing: 0) {
-            Button { toggle(c.id) } label: {
-                HStack(spacing: T.s3) {
-                    Group { if done { KitIcon(.check, size: 20) } else { KitTick(on: on, size: 24) } }.frame(width: 26).accessibilityHidden(true) // déjà là : ni coché, ni à cocher
-                    VStack(alignment: .leading, spacing: 2) { Text(c.name).font(done ? .body : .body.bold()); Text(done ? "Déjà au passeport" : c.address).font(.subheadline).foregroundStyle(T.muted) }.multilineTextAlignment(.leading)
-                    Spacer(minLength: 0)
-                }
-                .foregroundStyle(done ? T.muted : T.cobalt).padding(.vertical, T.s2).frame(maxWidth: .infinity, minHeight: T.rowH, alignment: .leading).contentShape(Rectangle())
-            }
-            .buttonStyle(PressStyle()).disabled(done).accessibilityElement(children: .combine).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+            Button { toggle(c.id) } label: { FillRow(cafe: c, on: on) }
+                .buttonStyle(PressStyle()).accessibilityElement(children: .combine).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             if on { when(c).padding(.bottom, T.s2) }
         }
         .overlay(alignment: .bottom) { InkDashes() }
@@ -424,5 +429,55 @@ struct FillScreen: View {
             Label("Quand\u{00A0}? \(picked.isEmpty ? "Je ne sais plus" : Jour.full(picked))", kit: .calendar).font(.subheadline.bold()).foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle())
         }
         .disabled(model.busy).padding(.leading, 34).accessibilityLabel("Quand, \(c.name)").accessibilityValue(picked.isEmpty ? "Je ne sais plus" : Jour.full(picked))
+    }
+}
+
+/// Où en est le passeport : une case par café, et chaque café coché remplit la sienne. Ce qui n'est pas encore envoyé se dit à part.
+private struct FillCount: View {
+    let kept: Int, picked: Int, of: Int
+    private var said: String { "\(kept) sur \(of) au passeport" + (picked > 0 ? ", \(picked) à ajouter" : "") }
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.s2) {
+            CityCells(done: kept + picked, of: of, goal: nil, tone: .crema).accessibilityHidden(true) // la phrase dit le compte
+            Text(said).font(.headline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// Un café à cocher : sa photo aide à s'en souvenir mieux que son adresse.
+private struct FillRow: View {
+    let cafe: Cafe, on: Bool
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        HStack(spacing: T.s3) {
+            KitTick(on: on, size: 24).frame(width: 26).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(cafe.name).font(.body.bold())
+                Text(cafe.address).font(.subheadline).foregroundStyle(T.muted)
+            }
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            if !size.isAccessibilitySize {
+                PrintedPhoto(cafe.photo, key: cafe.slug, width: 320, ratio: PhotoFrame.square, framing: .scissors(for: cafe.slug)).frame(width: 60, height: 60)
+            }
+        }
+        .foregroundStyle(T.cobalt).padding(.vertical, T.s3).frame(maxWidth: .infinity, minHeight: T.rowH, alignment: .leading).contentShape(Rectangle())
+    }
+}
+
+/// Les cafés déjà au passeport, dits une fois par leur titre.
+private struct FillKept: View {
+    let cafes: [Cafe]
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.s3) {
+            TapedTitle("Déjà au passeport", tilt: 1.5, size: .points(21))
+            ForEach(cafes, id: \.id) { c in
+                HStack(alignment: .firstTextBaseline, spacing: T.s2) {
+                    KitIcon(.check, size: 18).accessibilityHidden(true)
+                    Text(c.name).font(.body).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(T.cobalt).accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

@@ -62,6 +62,12 @@ struct Livret: Equatable {
     /// Ce qui tient sur la page `i`.
     static func slice<Item>(_ all: [Item], _ i: Int, _ size: Int) -> [Item] { i < 0 ? [] : Array(all.dropFirst(i * size).prefix(size)) }
 
+    /// Partage en pages égales : huit quartiers font quatre et quatre, jamais six et deux perdus sur une feuille.
+    static func part<Item>(_ all: [Item], _ i: Int, _ size: Int) -> (items: [Item], full: Int) {
+        let n = pages(all.count, size), full = n > 0 ? (all.count + n - 1) / n : 0
+        return (slice(all, i, full), full)
+    }
+
     /// La case du prochain palier dans la ville affichée. Le prochain sticker est ailleurs, ou n'est pas un palier : aucune case.
     static func palier(_ goal: Passport.Goal?, in city: String) -> Int? {
         guard let goal, !city.isEmpty else { return nil }

@@ -32,7 +32,7 @@ struct FilterSheet: View {
                 .padding(.horizontal, T.s4).padding(.top, T.s3).padding(.bottom, T.s2).background(T.cobalt.ignoresSafeArea())
         }
         .modifier(TornSheet())
-        .presentationDetents(size.isAccessibilitySize ? [.large] : [.fraction(0.72), .large])
+        .presentationDetents([.large]) // à mi-hauteur, iOS 26 la détache des bords, et son bouton coupait les stickers des quartiers
         .presentationDragIndicator(.visible)
         .tint(T.crema)
         .task { await QuartierArts.shared.load() }

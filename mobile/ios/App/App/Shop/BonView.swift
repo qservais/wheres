@@ -47,7 +47,12 @@ struct BonView: View {
             }
             VStack(alignment: .leading, spacing: T.s5) {
                 if let note { Text(note).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
-                about(open, usable: usable, now: now)
+                HStack(alignment: .top, spacing: T.s5) {
+                    about(open, usable: usable, now: now).frame(maxWidth: .infinity, alignment: .leading)
+                    if !big, let photo = router.store.cafe(bon.cafe.route)?.photo { // l'endroit où il sert, à reconnaître dans la rue
+                        PrintedPhoto(photo, key: bon.cafe.slug, width: 480, ratio: PhotoFrame.portrait).taped(3).frame(width: 132).accessibilityHidden(true)
+                    }
+                }
                 VStack(spacing: 0) {
                     if let cafe = router.store.cafe(bon.cafe.route) { Button { router.route(cafe.url, fromWeb: true) } label: { NavRow(title: "Voir \(bon.cafe.name)", kit: .coffee) }.buttonStyle(PressStyle()) }
                     if usable, bon.counter { manage }
@@ -60,7 +65,7 @@ struct BonView: View {
     private func face(_ bon: Shop.Bon, usable: Bool, now: Date) -> some View {
         VStack(alignment: .leading, spacing: T.s4) {
             Text(bon.cafe.name).font(.headline)
-            PosterFit(bon.title, tone: .crema, cap: 74, lines: 1...4).topTitle()
+            PosterFit(CouponTitle.cut(bon.title), tone: .crema, cap: 74).topTitle()
             if !usable { Text(bon.said(now: now)).font(.title3.bold()) }
         }
         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).padding(.vertical, T.s2)
@@ -215,7 +220,7 @@ struct CounterView: View {
     }
     private func place(_ bon: Shop.Bon, usable: Bool, now: Date) -> some View {
         VStack(alignment: .leading, spacing: T.s3) {
-            PosterFit(bon.title, tone: .miel, cap: 58, lines: 1...3, slams: false)
+            PosterFit(CouponTitle.cut(bon.title), tone: .miel, cap: 58, slams: false)
             VStack(alignment: .leading, spacing: T.s1) {
                 Text(bon.cafe.name).font(.title2.bold())
                 Text(bon.cafe.address).font(.body)

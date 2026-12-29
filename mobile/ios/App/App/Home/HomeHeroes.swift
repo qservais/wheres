@@ -143,18 +143,15 @@ private struct PlanSheet: View {
 
 /// Ce que le Passeport permet d'écrire en tête.
 enum HomeTally: Equatable {
-    /// Il arrive : sa place est tenue.
-    case coming
     case count(Int, of: Int)
     /// Aucun café encore, ou aucune ville commencée.
     case start
-    /// Il n'est pas venu : la ville, et rien d'inventé.
+    /// Il n'est pas encore venu, ou ne viendra pas (hors ligne) : la ville, et rien d'inventé.
     case bare
 
-    init(_ heard: Heard<Passport>, patient: Bool) {
+    init(_ heard: Heard<Passport>) {
         if let step = heard.value?.active?.progress, step.current > 0, step.target > 0 { self = .count(step.current, of: step.target) }
         else if heard.value != nil { self = .start }
-        else if heard.shown == .waiting, patient { self = .coming }
         else { self = .bare }
     }
 }
@@ -166,13 +163,12 @@ struct MemberHero: View {
     let note: String?
     let lit: Bool
     let now: Date
-    @State private var patient = true
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
         let read = passport.heard.value, city = read?.active?.name ?? edition.city
         VStack(alignment: .leading, spacing: 0) {
-            MemberCount(tally: HomeTally(passport.heard, patient: patient), city: city, lit: lit)
+            MemberCount(tally: HomeTally(passport.heard), city: city, total: edition.total, lit: lit)
             VStack(alignment: .leading, spacing: 0) {
                 HomeSearch().padding(.top, -MemberCount.under) // à cheval sur la couture
                 if let note { HomeNote(text: note).padding(.top, T.s4).transition(.unveil(.top)) }
@@ -183,10 +179,6 @@ struct MemberHero: View {
             .padding(.horizontal, T.s4)
             .animation(still ? nil : Motion.change, value: note)
         }
-        .task {
-            do { try await Task.sleep(nanoseconds: 8_000_000_000) } catch { return }
-            withAnimation(still ? nil : Motion.change) { patient = false }
-        }
     }
     private func photo(of visit: Passport.Visit) -> Cafe.Photo? { store.cafes.first { $0.id == visit.place.id }?.photo }
 }
@@ -195,6 +187,7 @@ struct MemberHero: View {
 private struct MemberCount: View {
     let tally: HomeTally
     let city: String
+    let total: Int
     let lit: Bool
     @Environment(\.dynamicTypeSize) private var type
     @ScaledMetric(relativeTo: .title2) private var words: CGFloat = 27
@@ -210,20 +203,20 @@ private struct MemberCount: View {
 
     @ViewBuilder private var content: some View {
         switch tally {
-        case .coming: tape.padding(.top, T.s1)
         case .count(let n, let target): count(n, target)
-        case .start: named { Text("Ton premier tampon t’attend au comptoir.").font(.body.weight(.semibold)).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true) }
-        case .bare: named { EmptyView() }
+        case .start: named("Ton premier tampon\nt’attend au comptoir.")
+        case .bare: named(total == 0 ? nil : "\(HomeEdition.cafes(total))\ndans le guide.")
         }
     }
     private var tape: some View { TapedTitle(city, tone: .cobalt, size: .points(24)) }
 
-    private func named<Below: View>(@ViewBuilder _ below: () -> Below) -> some View {
-        VStack(alignment: .leading, spacing: T.s4) {
-            PosterFit(city, tone: .cobalt, slams: false).slam(when: lit, em: 90)
-            below()
+    /// Sans nombre à montrer, la ville tient l'affiche d'une marge à l'autre, et une phrase en Miel prend la place des grains.
+    private func named(_ line: String?) -> some View {
+        VStack(alignment: .leading, spacing: T.s5) {
+            PosterFit(city, tone: .cobalt, cap: 124, slams: false).slam(when: lit, em: 90)
+            if let line { PosterFit(line, tone: .cobalt, cap: words, ink: T.miel, slams: false).accessibilityRemoveTraits(.isHeader) }
         }
-        .padding(.top, 76)
+        .padding(.top, 80)
     }
 
     private func count(_ n: Int, _ target: Int) -> some View {

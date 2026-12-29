@@ -221,15 +221,23 @@ private struct SerieScene: View {
     }
     private func sort() { if Set(order) != Set(section.items.map(\.id)) { order = Shop.window(section.items) } }
 
-    /// La vedette : le dessin prend plus de la moitié de l'écran, la phrase de la série à sa gauche, puis son nom sur toute la largeur.
+    /// La vedette : le dessin prend plus de la moitié de l'écran, la phrase de la série et son nom à sa gauche.
     private func lead(_ s: Shop.Sticker) -> some View {
         button(s) {
             VStack(alignment: .leading, spacing: T.s3) {
                 HStack(alignment: .top, spacing: T.s3) {
-                    if beside { intro.hidden() } // sa place ; le texte est posé dessus, hors du bouton, pour que VoiceOver le lise
+                    if beside {
+                        VStack(alignment: .leading, spacing: T.s3) {
+                            intro.hidden() // sa place ; le texte est posé dessus, hors du bouton, pour que VoiceOver le lise
+                            Spacer(minLength: 0)
+                            PosterFit(CouponTitle.cut(s.name, at: 10), tone: .cobalt, cap: 44, slams: false)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    }
                     ShopSticker(sticker: s, side: star, guest: guest, leans: true).frame(maxWidth: beside ? nil : .infinity)
                 }
-                PosterFit(s.name, tone: .cobalt, cap: 44, lines: 1...2, slams: false)
+                .fixedSize(horizontal: false, vertical: true) // la colonne prend la hauteur du sticker : son nom se pose en bas
+                if !beside { PosterFit(s.name, tone: .cobalt, cap: 44, lines: 1...2, slams: false) }
                 if let line = s.line { Text(line).font(.subheadline).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
                 SideBySide(alignment: .center) { facts(s) }
             }
@@ -335,13 +343,14 @@ private struct Coupon: View {
         if !rest.isEmpty { PosterText(text: rest, font: .section) }
         place(until)
     }
-    /// Pas de valeur à détacher : le titre prend toute la largeur, le sticker descend à côté du café.
+    /// Pas de valeur à détacher : le titre prend toute la largeur ; dessous, le sticker ou la photo, et le café à côté.
     @ViewBuilder private func whole(_ until: String?) -> some View {
-        PosterFit(offer.title, tone: .miel, cap: 34, lines: 1...4, slams: false)
-        HStack(alignment: .bottom, spacing: T.s2) {
-            place(until).frame(maxWidth: .infinity, alignment: .leading)
+        PosterFit(CouponTitle.cut(offer.title), tone: .miel, cap: 38, slams: false)
+        HStack(spacing: T.s3) {
             if !big { picture(over: false) }
+            place(until).frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.top, T.s1)
     }
     private func place(_ until: String?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -352,7 +361,7 @@ private struct Coupon: View {
     /// Le sticker du café (`over` : il dépasse du coupon) ; à défaut, sa photo, bords nets.
     @ViewBuilder private func picture(over: Bool) -> some View {
         if let gift = offer.sticker, gift.art != nil {
-            StickerView(art: gift.art, id: "partenaire-\(offer.id)", side: over ? 92 : 78).padding(.top, over ? -T.s6 : 0).padding(.trailing, over ? -T.s3 : -T.s1)
+            StickerView(art: gift.art, id: "partenaire-\(offer.id)", side: over ? 92 : 78).padding(.top, over ? -T.s6 : 0).padding(.trailing, over ? -T.s3 : 0)
         } else {
             PrintedPhoto(cafe?.photo, key: offer.cafe.slug, width: 320, ratio: PhotoFrame.portrait).frame(width: over ? 78 : 64)
         }
@@ -377,6 +386,21 @@ enum CouponTitle {
         let words = title.split(separator: " ", maxSplits: 1).map(String.init)
         guard let value = words.first, value.contains(where: \.isNumber), value.contains("%") || value.contains("€") else { return nil }
         return (value, words.count > 1 ? words[1] : "")
+    }
+    /// La coupe d'un titre, fixée par ses mots et non par sa largeur : « Un espresso / offert ». Choisie par `PosterFit`, elle changeait pour un tiers
+    /// de point : deux lignes comptées, trois dessinées, et la page se remesurait. Un petit mot reste avec celui qui le suit.
+    static func cut(_ title: String, at room: Int = 12) -> String {
+        var groups: [String] = [], held = ""
+        for word in title.split(whereSeparator: \.isWhitespace) {
+            held += held.isEmpty ? String(word) : " \(word)"
+            if word.count > 3 { groups.append(held); held = "" }
+        }
+        if !held.isEmpty { if let last = groups.last { groups[groups.count - 1] = "\(last) \(held)" } else { groups = [held] } }
+        var rows: [String] = []
+        for group in groups {
+            if let last = rows.last, last.count + 1 + group.count <= room { rows[rows.count - 1] = "\(last) \(group)" } else { rows.append(group) }
+        }
+        return rows.count > 1 ? rows.joined(separator: "\n") : rows.joined().replacingOccurrences(of: " ", with: "\u{00A0}")
     }
 }
 
@@ -553,7 +577,7 @@ struct BonTicket: View {
             Button { Haptic.choice(); router.nav.push(.shop(.bon(bon.id))) } label: {
                 HStack(alignment: .bottom, spacing: T.s3) {
                     VStack(alignment: .leading, spacing: T.s2) {
-                        PosterFit(bon.title, tone: .crema, cap: 34, lines: 1...3, slams: false)
+                        PosterFit(CouponTitle.cut(bon.title), tone: .crema, cap: 42, slams: false)
                         Text(bon.cafe.name).font(.body.weight(.semibold))
                     }
                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)

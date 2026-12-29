@@ -120,14 +120,16 @@ private struct CityHead: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if Self.mapped(guide.slug) {
-                Color.clear.frame(height: 292).background(alignment: .bottom) { CityPlan().frame(height: 360) } // il dépasse sous l'heure, et garde sa taille quand on défile
+                Color.clear.frame(height: 292).background(alignment: .bottom) { CityPlan().frame(height: CityPlan.tall) } // il dépasse sous l'heure, et garde sa taille quand on défile
             } else {
                 stamp.frame(maxWidth: .infinity).padding(.top, 64).padding(.bottom, big ? T.s4 : 64).background { T.cobalt.ignoresSafeArea(edges: .top) }
             }
             T.cobalt.frame(height: T.stroke)
-            TapedTitle(guide.name, size: .points(size > .xLarge ? 40 : 54)).topTitle().padding(.horizontal, T.s4).padding(.top, big ? T.s3 : -66)
+            TapedTitle(guide.name, size: .points(points)).topTitle().padding(.horizontal, T.s4).padding(.top, big ? T.s3 : -12 - points)
         }
     }
+    /// Le nom est le géant de l'écran. Liège est court : il tient en 70 dès 350 points de large.
+    private var points: CGFloat { size > .xLarge ? 40 : Self.mapped(guide.slug) && UIScreen.main.bounds.width >= 350 ? 70 : 54 }
     private var stamp: some View {
         StickerArt(path: "/brand/city-stamps/png/\(Self.english[guide.slug] ?? guide.slug).png", side: big ? 132 : 200).rotationEffect(.degrees(big ? 0 : -3)).accessibilityHidden(true)
     }
@@ -138,16 +140,26 @@ private struct CityPlan: View {
     @State private var plan: UIImage?
     @State private var shown = 0.0
     @Environment(\.accessibilityReduceMotion) private var still
+    /// Ce qui se voit : la ligne d'échelle, en bas du dessin, est coupée, et aucun nom de quartier ne l'est à droite. Les repères du sud passent sous
+    /// l'étiquette du nom, pas sous son scotch.
+    static let tall: CGFloat = 324
+    private static let map = CGSize(width: 497, height: 402.6), east: CGFloat = 49, south: CGFloat = 78.6
+
     var body: some View {
-        T.paperLo.overlay { if let plan { Image(uiImage: plan).resizable().scaledToFill().modifier(Unveil(p: shown)) } }
-            .clipped().accessibilityHidden(true)
-            .task {
-                if plan != nil { shown = 1; return } // quitté pendant l'impression : au retour, le plan est là
-                guard let ready = await AmeArt.liegeCarte.uiImage?.byPreparingForDisplay(), !Task.isCancelled else { return }
-                plan = ready
-                try? await Task.sleep(nanoseconds: 16_000_000) // une image : le masque a un départ d'où monter
-                withAnimation(still ? nil : Motion.unveil) { shown = 1 }
+        GeometryReader { g in
+            let k = max(1, g.size.width / (Self.map.width - Self.east))
+            T.paperLo.overlay(alignment: .bottomTrailing) {
+                if let plan { Image(uiImage: plan).resizable().frame(width: Self.map.width * k, height: Self.map.height * k).modifier(Unveil(p: shown)).offset(x: Self.east * k, y: Self.south * k) }
             }
+        }
+        .clipped().accessibilityHidden(true)
+        .task {
+            if plan != nil { shown = 1; return } // quitté pendant l'impression : au retour, le plan est là
+            guard let ready = await AmeArt.liegeCarte.uiImage?.byPreparingForDisplay(), !Task.isCancelled else { return }
+            plan = ready
+            try? await Task.sleep(nanoseconds: 16_000_000) // une image : le masque a un départ d'où monter
+            withAnimation(still ? nil : Motion.unveil) { shown = 1 }
+        }
     }
 }
 

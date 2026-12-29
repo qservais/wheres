@@ -59,7 +59,7 @@ struct FriendsView: View {
                     .disabled(model.busy.contains(r.id))
                     if first { detail(sees) }
                 }
-                .foregroundStyle(T.cobalt).padding(.horizontal, T.s4).padding(.vertical, T.s4).frame(maxWidth: .infinity, alignment: .leading)
+                .foregroundStyle(T.cobalt).padding(.horizontal, T.s4).padding(.top, T.s4).padding(.bottom, first ? T.s1 : T.s4).frame(maxWidth: .infinity, alignment: .leading)
                 .background(T.miel).overlay(alignment: .bottom) { if r.id != list.last?.id { PaperEdge() } }
             }
         }
@@ -251,7 +251,7 @@ struct ContributionsView: View {
             }
         } head: { mine in
             if let mine, mine.contributions.isEmpty { empty } else {
-                Affiche(tone: .miel, title: "Mes contributions", pose: .message, side: 116, cap: 50) { Text("Toi seul vois cette page.").font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true) }.topTitle()
+                Affiche(tone: .miel, title: "Mes contributions", pose: .message, top: 76, side: 96, cap: 50) { Text("Toi seul vois cette page.").font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true) }.topTitle()
             }
         } content: { mine in
             if let mine {

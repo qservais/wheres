@@ -57,7 +57,7 @@ import Foundation
             var held = shape
             held.bon = true
             precondition(tall(held, 393, 852, 77) == tall(shape, 393, 852, 77), "un bon, un nom d'une ligne : rien ne change")
-            precondition(tall(held, 393, 852, 126) == min(tall(shape, 393, 852, 126), 339 - 59), "un bon, un nom de plusieurs lignes : la photo rend ce qui manque")
+            precondition(tall(held, 393, 852, 126) == min(tall(shape, 393, 852, 126), 321 - 59), "un bon, un nom de plusieurs lignes : la photo rend ce qui manque")
             precondition(tall(held, 393, 852, 300) == 240 - 59, "jamais sous 240")
             for (width, screen) in [(375, 812), (393, 852), (440, 956)] as [(CGFloat, CGFloat)] {
                 for name in [77, 126] as [CGFloat] {

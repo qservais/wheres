@@ -37,10 +37,10 @@ struct RankingView: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: T.s3) {
                 PosterFit("Classement", tone: .miel, cap: 66, lines: 1...1).topTitle()
-                chips
+                chips.padding(.top, T.s1).padding(.bottom, T.s2)
                 if let first = ranking?.rows.first { Leader(row: first, sight: first.me ? see : nil) } else if waiting { LeaderShape() }
             }
-            .padding(.top, 64).padding(.horizontal, T.s4).padding(.bottom, T.s4).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 74).padding(.horizontal, T.s4).padding(.bottom, T.s4).frame(maxWidth: .infinity, alignment: .leading)
             .background { T.miel.ignoresSafeArea(edges: .top) }
             Checker()
         }
@@ -78,6 +78,7 @@ struct RankingView: View {
             ForEach(Array(podium.enumerated()), id: \.element.handle) { n, row in
                 Place(row: row) { Podium(row: row, second: n == 0) }.modifier(Mine(on: row.me, see: see))
             }
+            if let me = ranking.me, banded(me), podium.contains(where: \.me), let next = me.next { Chase(said: next.said) }
             if !rest.isEmpty {
                 Rectangle().fill(T.cobalt).frame(height: 2).padding(.top, T.s2).accessibilityHidden(true)
                 ForEach(rest, id: \.handle) { row in
@@ -199,8 +200,19 @@ private struct Podium: View {
             (Text("\(row.cafes)").font(.bowlby(24)) + Text(row.cafes == 1 ? " café" : " cafés").font(.subheadline)).fixedSize()
         }
         .foregroundStyle(T.cobalt).padding(.vertical, T.s2).contentShape(Rectangle())
-        .background { if row.me { T.miel.padding(.horizontal, -T.s2) } }
+        .background { if row.me { T.miel.padding(.horizontal, -T.s4) } }
         .accessibilityElement(children: .ignore).accessibilityLabel(row.said)
+    }
+}
+
+/// Ma ligne est sur le podium : ce qui me sépare de la place d'avant, en affiche, sous elle. La bande du bas le dirait quand elle part de l'écran.
+private struct Chase: View {
+    let said: String
+    var body: some View {
+        PosterFit(said, tone: .cobalt, cap: 34, lines: 2...4, slams: false).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, T.s4).padding(.top, T.s4).padding(.bottom, T.s5 + 10)
+            .background { T.cobalt.clipShape(TornEdge(.bottom, depth: 10, seed: 21)) }
+            .padding(.horizontal, -T.s4)
     }
 }
 

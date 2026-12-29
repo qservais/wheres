@@ -78,7 +78,7 @@ private struct EnvieRow: View {
                 Text("\(count)").font(.subheadline.bold().monospacedDigit()).foregroundStyle(T.crema)
                     .padding(.horizontal, T.s1).frame(minWidth: 40, minHeight: 30).overlay { Rectangle().strokeBorder(T.crema, lineWidth: T.stroke) }
             }
-            .padding(.vertical, T.s2).frame(minHeight: 66)
+            .padding(.vertical, T.s3).frame(minHeight: 66)
             .overlay(alignment: .bottom) { T.crema.opacity(0.35).frame(height: 1) }
         }
         .buttonStyle(PressStyle())
@@ -89,26 +89,31 @@ private struct EnvieRow: View {
 
 // MARK: Quartier par quartier
 
-/// Des plaques de rue en émail, sur deux colonnes décalées : le plus fourni d'abord.
+/// Des plaques de rue en émail : le quartier le plus fourni sur toute la largeur, son sticker collé dessus, puis les autres sur deux colonnes décalées.
 struct HomeQuartiers: View {
     let quartiers: [HomeEdition.Quartier]
     let saved: Bool
+    @ObservedObject private var stickers = QuartierArts.shared
     @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.s4) {
             TapedTitle("Quartier par quartier", tilt: 1.5, size: .points(24))
-            if type.isAccessibilitySize { column(0, of: 1) } else {
-                HStack(alignment: .top, spacing: T.s3) { column(0, of: 2); column(1, of: 2).padding(.top, 28) }
-                    .accessibilityElement(children: .contain)
+            if type.isAccessibilitySize { column(0, of: 1, from: 0) } else {
+                VStack(spacing: T.s3) {
+                    if let first = quartiers.first { StreetPlate(quartier: first, first: true, saved: saved, art: stickers.art[first.name], wide: true).accessibilitySortPriority(Double(quartiers.count)).zIndex(1) }
+                    HStack(alignment: .top, spacing: T.s3) { column(0, of: 2, from: 1); column(1, of: 2, from: 1).padding(.top, 28) }
+                }
+                .accessibilityElement(children: .contain)
             }
         }
+        .task { await QuartierArts.shared.load() }
         .padding(.horizontal, T.s4).padding(.top, T.s6)
         .frame(maxWidth: 600, alignment: .leading).frame(maxWidth: .infinity)
     }
     /// VoiceOver garde l'ordre du compte : une colonne après l'autre le mêlerait.
-    private func column(_ start: Int, of columns: Int) -> some View {
-        let mine = Array(quartiers.enumerated()).filter { $0.offset % columns == start }
+    private func column(_ start: Int, of columns: Int, from skipped: Int) -> some View {
+        let mine = Array(quartiers.enumerated()).filter { $0.offset >= skipped && ($0.offset - skipped) % columns == start }
         return VStack(spacing: T.s3) {
             ForEach(mine, id: \.element.id) { n, quartier in
                 StreetPlate(quartier: quartier, first: n == 0, saved: saved).accessibilitySortPriority(Double(quartiers.count - n))
@@ -123,19 +128,24 @@ private struct StreetPlate: View {
     /// Le plus fourni : en Miel.
     let first: Bool
     let saved: Bool
+    /// Le dessin de son sticker ; le site montre les mêmes à tout le monde.
+    var art: String?
+    var wide = false
     @ScaledMetric(relativeTo: .title3) private var size: CGFloat = 20
+    private static let sticker: CGFloat = 128
 
     var body: some View {
         let tone: Tone = first ? .miel : .cobalt, count = Opens.among(quartier.count, quartier.open, saved: saved)
         Button { HomeDoor.list(ListFilter(quartier: quartier.name)) } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                PosterFit(quartier.name.replacingOccurrences(of: " / ", with: "\n"), tone: tone, cap: size, lines: 1...2, slams: false)
+            VStack(alignment: .leading, spacing: 9) {
+                PosterFit(quartier.name.replacingOccurrences(of: " / ", with: "\n"), tone: tone, cap: wide ? size * 1.6 : size, lines: 1...2, slams: false)
                 Text(count).font(.footnote.weight(.semibold)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(tone.ink)
-            .padding(.horizontal, 14).padding(.vertical, T.s4)
-            .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
+            .padding(.leading, wide ? 18 : 14).padding(.trailing, art == nil ? 14 : Self.sticker + T.s3).padding(.vertical, T.s4)
+            .frame(maxWidth: .infinity, minHeight: wide ? 116 : 84, alignment: .leading)
             .background { tone.ground.overlay { Rectangle().strokeBorder(tone.ink, lineWidth: T.stroke).padding(5) } }
+            .overlay(alignment: .trailing) { if let art { StickerView(art: art, id: quartier.name, side: Self.sticker).padding(.trailing, T.s1).offset(y: 10).allowsHitTesting(false) } } // plus haut que la plaque : il en sort par le bas, où la colonne de droite lui laisse la place
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .ignore).accessibilityLabel("\(quartier.name), \(count)").accessibilityAddTraits(.isButton)
@@ -193,7 +203,7 @@ struct HomeSteps: View {
             art.image.resizable().scaledToFit().frame(width: side, height: side).rotationEffect(.degrees(tilt))
         }
         private var words: some View {
-            VStack(alignment: .leading, spacing: T.s1) {
+            VStack(alignment: .leading, spacing: T.s2) {
                 PosterFit(title, cap: size, slams: false)
                 Text(text).font(.subheadline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
             }
@@ -213,7 +223,7 @@ struct HomeEnd: View {
         Group {
             if type.isAccessibilitySize { line.padding(.horizontal, T.s4).padding(.top, 80) } else {
                 ViewThatFits(in: .horizontal) { // sur 320, les mots passent dessous : à côté, ils seraient trop petits pour du Cobalt sur Praline
-                    HStack(alignment: .bottom, spacing: T.s2) { grain; line.frame(minWidth: 150, idealWidth: 150, maxWidth: .infinity, alignment: .leading).padding(.bottom, T.s6) }
+                    HStack(alignment: .top, spacing: T.s2) { grain; line.frame(minWidth: 150, idealWidth: 150, maxWidth: .infinity, alignment: .leading).padding(.top, 64) } // 24 sous la couture
                         .padding(.leading, T.s1).padding(.trailing, T.s4)
                     VStack(alignment: .leading, spacing: T.s4) { grain; line.padding(.horizontal, T.s3) }.padding(.horizontal, T.s1)
                 }

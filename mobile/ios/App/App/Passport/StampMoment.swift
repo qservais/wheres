@@ -36,6 +36,18 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
     /// La scène est finie : le facultatif peut venir.
     @State private var settled = false
     @State private var away = false
+    /// Le titre, le papier sous la photo, les actions : mesurés tant que rien n'est envoyé, figés ensuite.
+    @State private var crown: CGFloat = 0
+    @State private var paper: CGFloat = 0
+    @State private var feet: CGFloat = 0
+    @Environment(\.dynamicTypeSize) private var size
+
+    /// Tout sauf la photo. nil : pas encore mesuré, ou très grand texte, où la page défile.
+    private var around: CGFloat? { size.isAccessibilitySize || crown == 0 || paper == 0 || feet == 0 ? nil : crown + paper + feet + T.s5 + T.s2 + T.s3 }
+    private func keep(_ height: CGFloat, _ held: Binding<CGFloat>) {
+        guard abs(height - held.wrappedValue) > 0.5 else { return }
+        withAnimation(still || held.wrappedValue == 0 ? nil : Motion.change) { held.wrappedValue = height }
+    }
 
     private var calm: Bool { still || UIAccessibility.isVoiceOverRunning }
     private var staged: Bool { ticket?.fresh == true && !calm && !rushed }
@@ -43,7 +55,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
     var body: some View {
         GeometryReader { g in
             VStack(spacing: 0) {
-                page(VisitFit(g.size))
+                page(VisitFit(g.size, around: around))
                 base
             }
             .overlay(alignment: .bottom) { if word { StampedBand().padding(.bottom, g.size.height < 700 ? T.s4 : g.size.height * 0.09).transition(.flood(.leading, bleed: 40)) } }
@@ -69,7 +81,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
             ScrollView {
                 VStack(spacing: 0) {
                     if !laid { // sa place reste jusqu'au ticket : le billet ne bouge pas sous le tampon
-                        head.modifier(Unveil(p: ticket == nil ? 1 : 0, from: .top)).animation(calm ? nil : Motion.sheetOut, value: ticket == nil)
+                        head.modifier(Tall { keep($0, $crown) }).modifier(Unveil(p: ticket == nil ? 1 : 0, from: .top)).animation(calm ? nil : Motion.sheetOut, value: ticket == nil)
                             .allowsHitTesting(ticket == nil).accessibilityHidden(ticket != nil).transition(.identity)
                     }
                     card(fit).padding(.top, laid ? 30 : 0)
@@ -91,7 +103,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
     }
 
     private func card(_ fit: VisitFit) -> some View {
-        VisitCard(cafe: cafe, place: place, fit: fit, ticket: ticket, laid: laid, rushed: rushed, counted: counted, open: $open, glued: glued, onHit: hit)
+        VisitCard(cafe: cafe, place: place, fit: fit, ticket: ticket, laid: laid, rushed: rushed, counted: counted, open: $open, glued: glued, onHit: hit, onPaper: { keep($0, $paper) })
             .modifier(PageDent(share: dent, settled: calm)).modifier(Unveil(p: away ? 0 : 1, from: .top, bleed: 40)).offset(y: away ? -10 : 0)
             .zIndex(1)
     }
@@ -99,7 +111,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
     /// Le bas de la page : une seule action principale à la fois.
     private var base: some View {
         VStack(spacing: 0) {
-            if ticket == nil { foot.transition(.unveil(.top)) } else if laid {
+            if ticket == nil { foot.modifier(Tall { keep($0, $feet) }).transition(.unveil(.top)) } else if laid {
                 Button("Ranger le ticket") { putAway() }.buttonStyle(ActStyle(main: true, on: .cobalt)).disabled(away).transition(.unveil(.bottom))
             }
         }

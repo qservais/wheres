@@ -49,7 +49,7 @@ struct NearCollage: View {
             VStack(alignment: .leading, spacing: 0) {
                 PrintedPhoto(next.cafe.photo, key: next.cafe.slug, width: 640, ratio: nil).source(of: next.cafe.route)
                     .frame(width: cut.w, height: cut.h)
-                    .overlay(alignment: .topTrailing) { if !next.place.isEmpty { MielTag(text: next.place, tilt: 3).offset(x: 6, y: 12) } }
+                    .overlay(alignment: .topTrailing) { if !next.place.isEmpty { MielTag(text: next.place, tilt: i == 0 ? 3 : 0).offset(x: 6, y: 12) } }
                     .overlay(alignment: .bottomLeading) { NameTag(next.cafe.shortName, size: i == 0 ? 21 : 17).frame(maxWidth: cut.w - 6, alignment: .leading).offset(y: 10) }
                 OpenLine(status: status, font: .footnote, stacked: true).padding(.top, 18).frame(width: cut.w, alignment: .leading)
             }
@@ -88,7 +88,7 @@ struct SpiritPair: View {
         return VoisinLink(next: next, status: status) {
             SideBySide(alignment: .center, gap: T.s4) {
                 if !mirrored || huge { photo(next) }
-                words(next, status, tilt: mirrored ? 1.5 : -1.5).frame(maxWidth: .infinity, alignment: .leading)
+                words(next, status, tilt: mirrored ? 0 : -1.5).frame(maxWidth: .infinity, alignment: .leading)
                 if mirrored, !huge { photo(next) }
             }
         }

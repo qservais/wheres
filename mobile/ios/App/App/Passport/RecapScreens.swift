@@ -2,6 +2,21 @@ import SwiftUI
 
 // Deux bilans, deux objets : le mois est une feuille posée sur un aplat Cobalt, l'année une suite d'affiches. Les mots et les comptes viennent du site.
 
+/// Un nombre en Bowlby. Le « 1 » y porte beaucoup de blanc à sa droite : « 11 » se lisait comme deux chiffres. L'air au-dessus et au-dessous se retire aussi.
+private enum Digits {
+    static func text(_ value: String, _ size: CGFloat) -> Text {
+        var line = Text(verbatim: "")
+        for digit in value {
+            let tight: CGFloat = digit == "1" ? -0.13 * size : 0
+            line = line + Text(verbatim: String(digit)).kerning(tight)
+        }
+        return line
+    }
+    static let above: CGFloat = 0.28, below: CGFloat = 0.38
+    /// Le « 1 » part en retrait : il revient sur la marge.
+    static func start(_ value: String, _ size: CGFloat) -> CGFloat { value.hasPrefix("1") ? -0.06 * size : 0 }
+}
+
 // MARK: Mon mois
 
 /// « Mon mois » : les petites manies, telles que le site les compte et les dit.
@@ -87,7 +102,7 @@ private struct MonthSheet: View {
         VStack(alignment: .leading, spacing: T.s4) {
             if recap.passages == 0 {
                 Text("Aucun passage daté de ce mois dans ton passeport.").font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
-                    .padding(.trailing, big ? 0 : 104).padding(.bottom, big ? 0 : T.s5)
+                    .padding(.trailing, big ? 0 : 136).padding(.bottom, big ? 0 : 52)
             }
             if let first = recap.figures.first { count(first) }
             if !recap.lines.isEmpty {
@@ -102,24 +117,24 @@ private struct MonthSheet: View {
 
     private var mascot: some View {
         ZStack {
-            Circle().fill(T.miel).overlay { Circle().strokeBorder(T.cobalt, lineWidth: T.stroke) }.frame(width: 118, height: 118)
-            GrainView(pose).frame(width: 124)
+            Circle().fill(T.miel).overlay { Circle().strokeBorder(T.cobalt, lineWidth: T.stroke) }.frame(width: 148, height: 148)
+            GrainView(pose).frame(width: 156)
         }
-        .rotationEffect(.degrees(6)).offset(x: -4, y: -46).accessibilityHidden(true)
+        .rotationEffect(.degrees(6)).offset(x: -2, y: -44).accessibilityHidden(true)
     }
 
     private func count(_ f: MonthRecap.Figure) -> some View {
         VStack(alignment: .leading, spacing: T.s1) {
-            Text(f.value).font(.custom("BowlbyOne-Regular", size: big ? 72 : 118, relativeTo: .largeTitle)).lineLimit(1).minimumScaleFactor(0.4)
-                .padding(.vertical, big ? 0 : -T.s5) // Bowlby porte beaucoup d'air au-dessus et au-dessous de ses chiffres
-                .frame(maxWidth: big ? .infinity : 214, alignment: .leading).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            Digits.text(f.value, big ? 72 : 118).font(.custom("BowlbyOne-Regular", size: big ? 72 : 118, relativeTo: .largeTitle)).lineLimit(1).minimumScaleFactor(0.4)
+                .padding(.top, big ? 0 : -T.s5).padding(.bottom, big ? 0 : -40).padding(.leading, big ? 0 : Digits.start(f.value, 118))
+                .frame(maxWidth: big ? .infinity : 186, alignment: .leading).dynamicTypeSize(...DynamicTypeSize.accessibility1)
             Text(f.unit).font(.title3.weight(.heavy))
             if !others.isEmpty { Text("Et \(others).").font(.subheadline) }
         }
         .fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
     }
     private func habit(_ l: MonthRecap.Line, first: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: T.s1) {
             Text(l.title).font(.subheadline).foregroundStyle(T.muted)
             CarnetName(l.name, size: first ? 32 : 24)
             if first, !big { Scribble(.underline, width: 150) }
@@ -332,9 +347,9 @@ private struct YearCount: View {
     @State private var p = 0.0
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
-        Text(value).font(.custom("BowlbyOne-Regular", fixedSize: size)).lineLimit(1).fixedSize().hidden()
+        Digits.text(value, size).font(.custom("BowlbyOne-Regular", fixedSize: size)).lineLimit(1).fixedSize().hidden()
             .overlay(alignment: .leading) { Rolling(p: still ? 1 : p, total: Int(value), text: value, size: size) }
-            .foregroundStyle(ink).padding(.vertical, -size * 0.16) // l'air de la fonte
+            .foregroundStyle(ink).padding(.top, -size * Digits.above).padding(.bottom, -size * Digits.below).padding(.leading, Digits.start(value, size))
             .accessibilityElement(children: .ignore).accessibilityLabel(value)
             .onChange(of: when) { play($0) }.onAppear { play(when) }
     }
@@ -345,7 +360,7 @@ private struct YearCount: View {
         let total: Int?, text: String, size: CGFloat
         var animatableData: Double { get { p } set { p = newValue } }
         var body: some View {
-            Text(total.map { String(Int((Double($0) * p).rounded())) } ?? text).font(.custom("BowlbyOne-Regular", fixedSize: size)).lineLimit(1).fixedSize()
+            Digits.text(total.map { String(Int((Double($0) * p).rounded())) } ?? text, size).font(.custom("BowlbyOne-Regular", fixedSize: size)).lineLimit(1).fixedSize()
         }
     }
 }

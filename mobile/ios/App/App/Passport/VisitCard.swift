@@ -27,6 +27,8 @@ struct VisitCard: View {
     var glued: [Passport.Sticker] = []
     /// Au choc, une seule fois.
     var onHit: () -> Void = {}
+    /// La hauteur du papier sous la photo, avant l'envoi : la photo prend ce qui reste.
+    var onPaper: (CGFloat) -> Void = { _ in }
 
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.accessibilityReduceMotion) private var still
@@ -52,6 +54,7 @@ struct VisitCard: View {
                 if laid, let ticket, ticket.woffees == 0, !details(ticket).isEmpty { VisitDetail(lines: details(ticket), open: open).padding(.bottom, T.s2) }
             }
             .padding(.horizontal, 20).padding(.top, T.s4)
+            .modifier(Tall { if ticket == nil { onPaper($0) } })
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(TicketHalf(cut: laid && (ticket?.woffees ?? 0) > 0 ? .bottom : nil))
@@ -69,7 +72,7 @@ struct VisitCard: View {
             photo.frame(height: picture).modifier(Unveil(p: laid ? 0 : 1, from: .top)).accessibilityHidden(true)
         }
     }
-    private var picture: CGFloat { cafe.photo == nil ? 72 : fit.photo }
+    private var picture: CGFloat { cafe.photo == nil ? min(120, fit.photo) : fit.photo }
     @ViewBuilder private var photo: some View {
         if cafe.photo == nil { T.miel.overlay { Trame(.grain, tone: .miel) } } // aucune image inventée
         else { PrintedPhoto(cafe.photo, key: cafe.slug, width: 640, ratio: nil) }
@@ -106,10 +109,13 @@ struct VisitCard: View {
     private var inks: Bool { ticket.map { $0.fresh || $0.status != .confirmed && !$0.back } ?? false }
     private var day: String? { ticket.map { $0.visitedOn ?? Heure.key($0.confirmedAt ?? Clock.now()) } }
 
+    /// Sur le ticket : un sticker va venir, il lui laisse sa place ; sinon, le cachet la prend.
+    private var small: CGFloat { ticket.map { $0.fresh && $0.won.isEmpty } == true ? fit.full : fit.small }
+
     private var slot: some View {
-        let k = laid ? fit.small / fit.stamp : 1
+        let k = laid ? small / fit.stamp : 1
         let wide = big ? fit.width - 40 : fit.place.width // très grand texte : toute la largeur du papier
-        let room = laid ? CGSize(width: fit.small, height: fit.small * CachetView.ratio) : CGSize(width: wide, height: fit.place.height)
+        let room = laid ? CGSize(width: small, height: small * CachetView.ratio) : CGSize(width: wide, height: fit.place.height)
         return VStack(alignment: .leading, spacing: T.s4) {
             InkImpact(visit: ticket?.visitId ?? "", day: day, side: fit.stamp, pale: pale, struck: inks, rushed: rushed, delay: InkTime.settle, onHit: onHit) {
                 page.frame(width: wide, height: big ? nil : fit.place.height).frame(minHeight: fit.place.height)
@@ -186,17 +192,28 @@ struct VisitCard: View {
     }
 }
 
+/// La hauteur d'une vue, dite à chaque changement.
+struct Tall: ViewModifier {
+    let tell: (CGFloat) -> Void
+    init(_ tell: @escaping (CGFloat) -> Void) { self.tell = tell }
+    func body(content: Content) -> some View {
+        content.background { GeometryReader { g in Color.clear.onAppear { tell(g.size.height) }.onChange(of: g.size.height) { tell($0) } }.accessibilityHidden(true) }
+    }
+}
+
 /// Les mesures du billet, d'après la feuille. Sur un petit iPhone, la photo et la place se resserrent ; le bouton garde sa place.
 struct VisitFit: Equatable {
-    let width, photo, stamp, small: CGFloat
+    let width, photo, stamp, small, full: CGFloat
     let place: CGSize
-    init(_ sheet: CGSize) {
+    /// `around` : tout ce qui n'est pas la photo, une fois mesuré. Un message de plus en bas la réduit, au lieu de couper le billet.
+    init(_ sheet: CGSize, around: CGFloat? = nil) {
         let low = sheet.height < 700
         width = max(220, min(420, sheet.width - T.s4 * 2))
-        photo = min(196, max(104, sheet.height - 560)) // ce que le billet et les actions laissent
+        photo = around.map { min(244, max(96, sheet.height - $0)) } ?? min(196, max(104, sheet.height - 560))
         place = CGSize(width: min(276, width - 40), height: low ? 128 : 164)
         stamp = min(352, width - 9, (place.height + 44) / CachetView.ratio)
         small = min(252, width - 70)
+        full = low ? small : min(stamp, width - 40, 300)
     }
 }
 

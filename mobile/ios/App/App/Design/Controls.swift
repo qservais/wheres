@@ -476,7 +476,10 @@ struct OpenLine: View {
         HStack(alignment: .firstTextBaseline, spacing: T.s2) {
             Image(systemName: mark.name).resizable().scaledToFit().fontWeight(.bold).foregroundStyle(mark.color)
                 .frame(width: sign, height: sign).alignmentGuide(.firstTextBaseline) { $0[.bottom] }
-            Group { if stacked || status.saved { ViewThatFits(in: .horizontal) { words(" ").lineLimit(1); words("\n") } } else { words("  ") } }
+            Group { if stacked || status.saved { ViewThatFits(in: .horizontal) {
+                words(" ").lineLimit(1)
+                VStack(alignment: .leading, spacing: T.s1) { Text(status.lead).bold(); if let rest = status.rest { Text(rest) } }
+            } } else { words("  ") } }
                 .font(font).foregroundStyle(onCobalt ? T.crema : T.cobalt).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(status.spoken)

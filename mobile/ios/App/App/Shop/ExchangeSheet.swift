@@ -97,7 +97,7 @@ struct ExchangeSheet: View {
                 if let cut = CouponTitle.split(o.title) {
                     PosterFit(cut.value, tone: .miel, cap: 112, lines: 1...1, slams: false)
                     if !cut.rest.isEmpty { PosterText(text: cut.rest, font: .section) }
-                } else { PosterFit(o.title, tone: .miel, cap: 58, lines: 1...3, slams: false) }
+                } else { PosterFit(CouponTitle.cut(o.title), tone: .miel, cap: 58, slams: false) }
             }
             .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .ignore).accessibilityLabel(o.title).accessibilityAddTraits(.isHeader)
             Text(o.cafe.name).font(.title3.bold()).fixedSize(horizontal: false, vertical: true)

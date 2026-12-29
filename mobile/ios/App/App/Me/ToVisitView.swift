@@ -87,11 +87,11 @@ private struct Horizon<Acts: View>: View {
     var body: some View {
         if size.isAccessibilitySize { SceneState(tone: .praline, title: title, text: text, pose: move.rest) { acts } } else {
             VStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: T.s2) {
+                VStack(alignment: .leading, spacing: T.s4) {
                     PosterFit(title, tone: .praline, cap: 66).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, T.s4)
                     lookout
                 }
-                .padding(.top, 64).padding(.bottom, T.s2)
+                .padding(.top, 80).padding(.bottom, T.s4)
                 .background { Tone.praline.ground.clipShape(TornEdge(.bottom, depth: 10, seed: TornEdge.seed(title))).ignoresSafeArea(edges: .top) }
                 VStack(alignment: .leading, spacing: T.s4) {
                     Text(text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
@@ -248,7 +248,7 @@ private struct RouteStop: View {
         if let cafe = row.cafe {
             CafeDoor(cafe: cafe, status: cafe.status(at: now)) {
                 VStack(alignment: .leading, spacing: T.s1) {
-                    PosterFit(cafe.shortName, cap: 34, slams: false)
+                    PosterFit(cafe.shortName, cap: 46, slams: false)
                     if let spot = whereabouts(cafe) { Text(spot).font(.subheadline.weight(.semibold)) }
                     OpenLine(status: cafe.status(at: now), stacked: true)
                 }

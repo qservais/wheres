@@ -245,7 +245,7 @@ struct RankLine: View {
         }
         .foregroundStyle(T.cobalt).padding(.vertical, T.s2).frame(minHeight: 48).contentShape(Rectangle())
         .overlay(alignment: .bottom) { if !me { Hairline() } }
-        .background { if me { T.miel.padding(.horizontal, -T.s2) } }
+        .background { if me { T.miel.padding(.horizontal, -T.s4) } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.said(rank, me ? "toi" : name, cafes, detail))
     }

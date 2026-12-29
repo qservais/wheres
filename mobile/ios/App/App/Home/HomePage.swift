@@ -74,8 +74,8 @@ struct HomePage: View {
             let now = Clock.now(tick.date)
             let edition = HomeEdition(store.cafes, filter: filter, saved: store.staleSince != nil, now: now)
             VStack(alignment: .leading, spacing: 0) {
-                cover(edition, now).id(HomeView.topID).zIndex(1) // hors de la pile paresseuse : son titre reste mesurable, même loin
-                LazyVStack(alignment: .leading, spacing: 0) {
+                cover(edition, now).id(HomeView.topID).zIndex(1)
+                VStack(alignment: .leading, spacing: 0) { // cinq sections de hauteurs très inégales : paresseuse, la pile se trompait de longueur et le bas de page restait vide
                     HomePicks(store: store, edition: edition, member: member, now: now).id(Part.selection)
                     if !edition.envies.isEmpty { HomeEnvies(envies: edition.envies).padding(.top, T.s6).id(Part.envies) }
                     if !edition.quartiers.isEmpty { HomeQuartiers(quartiers: edition.quartiers, saved: store.staleSince != nil).id(Part.quartiers) }

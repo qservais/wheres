@@ -7,6 +7,8 @@ struct LivretView: View {
     let passport: Passport
     @ObservedObject var model: PassportModel
     let active: Bool
+    /// La largeur du livret, donnée par l'écran. Mesurée ici puis gardée, elle restait parfois à une valeur d'avant la pose, et le livret doublait de hauteur.
+    let wide: CGFloat
     let open: (Passport.Slot) -> Void
     @EnvironmentObject private var router: AppRouter
     /// Les tampons d'avant viennent du journal, lu tranche après tranche.
@@ -14,12 +16,11 @@ struct LivretView: View {
     /// La page ouverte ; nil : le livret est fermé, sur sa couverture.
     @State private var page: Feuille?
     @State private var opened: Bool
-    @State private var wide: CGFloat = 0
     @ScaledMetric(relativeTo: .body) private var tall: CGFloat = 470
     @Environment(\.dynamicTypeSize) private var size
 
-    init(passport: Passport, model: PassportModel, active: Bool, open: @escaping (Passport.Slot) -> Void) {
-        self.passport = passport; self.model = model; self.active = active; self.open = open
+    init(passport: Passport, model: PassportModel, active: Bool, wide: CGFloat, open: @escaping (Passport.Slot) -> Void) {
+        self.passport = passport; self.model = model; self.active = active; self.wide = wide; self.open = open
         let known = LivretMemory.opened || UIAccessibility.isReduceMotionEnabled // sans mouvement, il est ouvert d'emblée
         _opened = State(initialValue: known)
         if known { LivretMemory.opened = true }
@@ -36,7 +37,6 @@ struct LivretView: View {
     var body: some View {
         let stamps = stamps, livret = Livret(passport, tampons: stamps.count)
         Group { if size.isAccessibilitySize { unfolded(livret, stamps) } else { book(livret, stamps) } }
-            .background { GeometryReader { g in Color.clear.onAppear { wide = g.size.width }.onChange(of: g.size.width) { wide = $0 } } }
             .task(id: Key(round: model.round, life: model.life)) { if !passport.recent.isEmpty { journal.sync(router, round: model.round, life: model.life) } }
             .task(id: active) { await firstTime(livret) }
             .onChange(of: page) { ahead($0, of: stamps.count) }
@@ -49,16 +49,18 @@ struct LivretView: View {
     private func book(_ livret: Livret, _ stamps: [[Passport.Visit]]) -> some View {
         VStack(spacing: 0) {
             Intercalaires(livret: livret, city: passport.active, page: $page)
-            BookView(pages: livret.feuilles, selection: $page, ratio: ratio, name: { title($0) }) {
+            BookView(pages: livret.feuilles, selection: $page, ratio: wide / high, name: { title($0) }) {
                 LivretCover(stickers: Array(model.stickers.prefix(3)), side: min(108, (room + 24) / 3))
             } page: { leaf($0, stamps, room: room) }
             .environment(\.leafTotal, journal.heard.value?.next == nil)
         }
     }
-    /// Toutes les pages au même format : la proportion du livret, plus haute sur un petit écran ou en grand texte.
-    private var ratio: CGFloat { wide > 0 ? min(0.785, wide / min(tall, 640)) : 0.785 }
+    /// Toutes les pages au même format.
+    private var high: CGFloat { Self.high(wide, tall) }
+    /// 470 de haut : le livret, son journal et sa planche tiennent au-dessus de la barre. Plus haut sur un grand écran ou en grand texte.
+    static func high(_ wide: CGFloat, _ tall: CGFloat) -> CGFloat { max(min(tall, 640), wide / 0.8) }
     /// Ce que le plat et les marges d'une page laissent à son contenu.
-    private var room: CGFloat { wide > 0 ? max(200, wide - 69) : 300 }
+    private var room: CGFloat { max(200, wide - 69) }
 
     /// Le dépliant : les pages l'une sous l'autre, droites, sur toute la largeur. Des tampons, les derniers seulement ; le journal a les autres.
     private func unfolded(_ livret: Livret, _ stamps: [[Passport.Visit]]) -> some View {
@@ -80,9 +82,9 @@ struct LivretView: View {
 
     @ViewBuilder private func leaf(_ f: Feuille, _ stamps: [[Passport.Visit]], room: CGFloat) -> some View {
         switch f {
-        case .ville: VillePage(passport: passport, stickers: model.stickers, open: open)
+        case .ville: VillePage(passport: passport, open: open)
         case .quartiers(let slug, let i): QuartiersPage(city: passport.active?.name ?? "", slots: passport.districts(of: slug), at: i, room: room, open: open)
-        case .tampons(let i): TamponsPage(visits: stamps.indices.contains(i) ? stamps[i] : [], first: i == 0, room: room)
+        case .tampons(let i): TamponsPage(visits: stamps.indices.contains(i) ? stamps[i] : [], first: i == 0, room: room, high: high - 12)
         case .semaine: SemainePage(streak: passport.streak, quest: passport.quest)
         case .villes(let i): VillesPage(cities: Livret.slice(passport.cities, i, Livret.villesParPage), count: passport.cities.count, room: room)
         }
@@ -149,7 +151,7 @@ private struct LivretCover: View {
                 Text("Where’s Coffee?").font(.subheadline.bold())
                 PosterFit("Mon passeport", tone: .cobalt, cap: 58, lines: 2...2, slams: false).multilineTextAlignment(.leading)
                 Spacer(minLength: T.s2)
-                Image(decorative: "WQuestion").resizable().scaledToFit().frame(maxWidth: 176, maxHeight: 132).frame(maxWidth: .infinity)
+                Image(decorative: "WQuestion").resizable().scaledToFit().frame(maxWidth: 176, minHeight: 72, idealHeight: 88, maxHeight: 132).frame(maxWidth: .infinity) // il cède sa place : la couverture n'allonge pas le livret
                 Spacer(minLength: T.s2)
                 HStack(spacing: -T.s3) { ForEach(stickers) { s in StickerView(art: s.art, id: s.id, side: side) } } // ils se chevauchent, collés à la main
                     .frame(maxWidth: .infinity, minHeight: stickers.isEmpty ? 0 : side)
@@ -243,6 +245,7 @@ private struct TabCut: Shape {
 
 /// Le livret avant la première réponse : ouvert, vide, à sa place. Il ne lit aucune donnée, donc rien d'un autre membre, et ne montre aucun chiffre.
 struct LivretShape: View {
+    let wide: CGFloat
     @ScaledMetric(relativeTo: .body) private var tall: CGFloat = 470
     var body: some View {
         VStack(spacing: 0) {
@@ -252,7 +255,7 @@ struct LivretShape: View {
             }
             .padding(.leading, 18).frame(height: T.tap, alignment: .bottom)
             VStack(spacing: 0) { head; foot }
-                .frame(maxWidth: .infinity).frame(height: min(tall, 640) - 12).background(T.paperHi)
+                .frame(maxWidth: .infinity).frame(height: LivretView.high(wide, tall) - 12).background(T.paperHi)
                 .padding(EdgeInsets(top: 6, leading: 18, bottom: 6, trailing: 11))
                 .background { ZStack { T.espresso.opacity(0.2).offset(y: 5); T.cobalt } }
         }

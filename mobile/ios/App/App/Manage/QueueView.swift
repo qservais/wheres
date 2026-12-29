@@ -46,7 +46,7 @@ private struct QueueHead: View {
     var body: some View {
         if let queue, queue.total > 0 {
             ShortHead(title: "Gestion", detail: words(queue), side: 132) {
-                PosterFit("\(queue.total)", tone: .praline, cap: 96, lines: 1...1).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing).padding(.bottom, T.s4).accessibilityHidden(true) // la phrase le dit
+                PosterFit("\(queue.total)", tone: .praline, cap: 96, lines: 1...1).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing).padding(.bottom, T.s4).padding(.trailing, 14).accessibilityHidden(true) // la phrase le dit ; la tête mord sur la marge, un chiffre n'y va pas
             }
         } else { ShortHead(title: "Gestion") }
     }
@@ -59,13 +59,17 @@ private struct QueueHead: View {
 private struct QueueFilters: View {
     let filters: GestionQueue.Filters
     @Binding var filter: QueueFilter
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        Flow(spacing: T.s2) {
-            menu("Statut", filters.statut.map { ($0.id, $0.label) }, $filter.status)
-            menu("Type", filters.type.map { ($0.id, $0.label) }, $filter.kind)
-            menu("Ville", filters.ville.map { ($0, $0) }, $filter.city)
-            menu("Café", filters.cafe.map { ($0.id, $0.label) }, $filter.cafe)
+        if size.isAccessibilitySize { Flow(spacing: T.s2) { menus } } else { // une ligne : le quatrième filtre tombait seul dessous
+            ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: T.s2) { menus }.padding(.horizontal, T.s4) }.padding(.horizontal, -T.s4)
         }
+    }
+    @ViewBuilder private var menus: some View {
+        menu("Statut", filters.statut.map { ($0.id, $0.label) }, $filter.status)
+        menu("Type", filters.type.map { ($0.id, $0.label) }, $filter.kind)
+        menu("Ville", filters.ville.map { ($0, $0) }, $filter.city)
+        menu("Café", filters.cafe.map { ($0.id, $0.label) }, $filter.cafe)
     }
     @ViewBuilder private func menu(_ name: String, _ items: [(String, String)], _ on: Binding<String?>) -> some View {
         if !items.isEmpty {

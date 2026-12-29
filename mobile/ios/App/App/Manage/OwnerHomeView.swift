@@ -11,7 +11,7 @@ struct OwnerHomeView: View {
     }
     var body: some View {
         DeskPage(title: "Espace gérant", active: active, read: { await desk.follow("/api/owner/") }) {
-            Affiche(tone: .praline, title: "Espace\ngérant", pose: staged ? nil : .owner, place: .beside, edge: .torn, top: 72, side: 176, cap: 54)
+            Affiche(tone: .praline, title: "Espace\ngérant", pose: staged ? nil : .owner, place: .beside, edge: .torn, top: 72, side: 150, cap: 54)
         } content: {
             DeskGate(desk: desk, guest: "Connecte-toi avec le compte qui gère ton café.", absent: ("Espace indisponible", "Ce compte n’y a pas accès.")) { home in
                 if home.cafes.isEmpty, home.claims.isEmpty {
@@ -137,14 +137,14 @@ struct VoucherCheck: View {
     private func fail(_ text: String) { problem = text; announce(text) }
 }
 
-/// Le code, en très grand : il se relit d'un coup d'œil entre deux personnes, par-dessus un comptoir.
+/// Vide, elle montre des points : un code d'exemple se prenait pour un code tapé. En très grand : il se relit d'un coup d'œil entre deux personnes, par-dessus un comptoir.
 private struct CodeLine: View {
     @Binding var code: String
     var focused: FocusState<Bool>.Binding
     @ScaledMetric(relativeTo: .title) private var side: CGFloat = 38
     var body: some View {
         PaperBox(label: "Code", focused: focused.wrappedValue, named: false) {
-            TextField("", text: $code, prompt: Text("K7MZ-3QXA").foregroundColor(T.muted))
+            TextField("", text: $code, prompt: Text("••••-••••").foregroundColor(T.muted))
                 .font(.system(size: min(side, 50), weight: .bold, design: .monospaced)).minimumScaleFactor(0.6)
                 .textInputAutocapitalization(.characters).autocorrectionDisabled().keyboardType(.asciiCapable).focused(focused).submitLabel(.done)
                 .frame(minHeight: DesignTokens.actionH)

@@ -23,7 +23,8 @@ enum PosterCut {
         for n in least...most {
             for cut in cuts(all[...], n) {
                 let tried = fit(cut, width, budget, cap, measure)
-                if tried.score > best.score { best = tried }
+                // Une ligne de plus doit valoir la peine : à score voisin, une fraction de point ferait basculer la coupe à chaque passe.
+                if tried.score > best.score * (n > best.lines.count ? 1.05 : 1) || best.lines.isEmpty { best = tried }
             }
         }
         return best.lines

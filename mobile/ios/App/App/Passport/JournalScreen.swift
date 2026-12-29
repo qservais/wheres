@@ -257,11 +257,22 @@ private struct AlbumEntry: View {
         }
         .foregroundStyle(T.cobalt).frame(maxWidth: .infinity, alignment: .leading)
     }
+    /// « 26 décembre » : l'année ne s'écrit que si elle est passée.
+    private static func short(_ day: String) -> String {
+        let full = Jour.full(day), year = " " + String(Heure.key(Clock.now()).prefix(4))
+        return full.hasSuffix(year) ? String(full.dropLast(year.count)) : full
+    }
     private var words: some View {
         VStack(alignment: .leading, spacing: T.s1) {
-            CarnetName(name, size: 19)
+            CarnetName(name, size: 21)
             if let line = album.closed ? "Fermé définitivement" : album.quartier { Text(line).font(.subheadline.weight(.semibold)) }
-            if let day = album.lastDay { Text("Dernier passage : \(Jour.full(day))").font(.subheadline).foregroundStyle(T.muted) }
+            if let day = album.lastDay {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Dernier passage").font(.footnote).foregroundStyle(T.muted)
+                    Text(Self.short(day)).font(Annotation.font(18, relativeTo: .headline)).foregroundStyle(T.tomateText) // la main du journal
+                }
+                .padding(.top, T.s1)
+            }
         }
         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
     }

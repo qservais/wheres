@@ -132,7 +132,9 @@ struct PassageShot: View {
     let retry: () -> Void
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        PrintedPhoto(image: image, ratio: nil).taped(size.isAccessibilitySize ? 0 : -2.5).frame(width: 168, height: 126)
+        PrintedPhoto(image: image, ratio: nil).taped(size.isAccessibilitySize ? 0 : -2.5)
+            .background { Rectangle().fill(T.cobalt).padding(-T.stroke).rotationEffect(.degrees(size.isAccessibilitySize ? 0 : -2.5)) } // papier clair sur page claire : un filet le détache
+            .frame(width: 168, height: 126)
             .accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityAddTraits(.isImage).accessibilityHidden(failed)
             .overlay {
                 if failed {

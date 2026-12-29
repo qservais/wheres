@@ -6,8 +6,8 @@ struct TamponsPage: View {
     let visits: [Passport.Visit]
     /// La page la plus récente : le prochain tampon y a sa place.
     let first: Bool
-    /// La largeur du contenu de la page.
-    let room: CGFloat
+    /// La largeur du contenu de la page, et la hauteur de la page entière.
+    let room: CGFloat, high: CGFloat
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dynamicTypeSize) private var size
 
@@ -26,11 +26,13 @@ struct TamponsPage: View {
         }
     }
     private var months: String? { Livret.mois(visits, year: Cafe.calendar.component(.year, from: Clock.now())) }
-    /// Deux colonnes. Un cachet de travers reste dans la sienne ; il rapetisse un peu quand un statut s'écrit sous un nom, pour que la page garde sa hauteur.
+    /// Deux colonnes, trois rangées. Les cachets prennent toute la hauteur que laissent le titre et les noms, sans quitter leur colonne.
     private var side: CGFloat {
         if size.isAccessibilitySize { return min(200, room * 0.9) }
-        let fit = (room - T.s2) / 2 / 1.06
-        return min(visits.contains { $0.status != .confirmed } ? 114 : FeuilleTitle.short(months) ? 160 : 128, fit) // des mois sur deux lignes prennent leur place aux cachets
+        let fit = (room - T.s2) / 2 / 1.06, noted = stride(from: 0, to: visits.count, by: 2).filter { i in visits[i..<min(i + 2, visits.count)].contains { $0.status != .confirmed } }.count
+        let title: CGFloat = FeuilleTitle.short(months) ? 30 : 48, words = CGFloat(3 + noted) * 18 // un statut ajoute une ligne à sa rangée
+        let row = (high - T.tap - T.s4 - title - T.s2 - T.s1 * 2 - words) / 3
+        return max(90, min(168, fit, (row - 4) / 0.69)) // 0,69 : la boîte d'un cachet de travers, voir `tall`
     }
 }
 

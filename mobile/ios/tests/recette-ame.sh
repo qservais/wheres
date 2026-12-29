@@ -40,7 +40,10 @@ accueil-neuf|neuf|wait:3500
 accueil-recherche|actif|wait:3500;scroll:recherche;wait:1500
 accueil-filtres|actif|wait:3500;scroll:filtres;wait:1500
 liste-envie|actif|wait:3000;push:matcha;wait:2500
-liste-vide|actif|wait:3000;query:zzzz;wait:2000
+liste-vide|actif|wait:3000;open:$S/explore/;wait:1500;query:zzzz;wait:2000
+liste-quartier|actif|wait:3000;push:q=Centre;wait:2500
+catalogue|actif|wait:3000;open:$S/explore/;wait:2500
+catalogue-resultats|actif|wait:3000;open:$S/explore/;wait:1500;query:mug;wait:2000
 barre-grain|actif|wait:3500;defiler:600;replier;wait:1500
 fiche|actif|wait:3000;pushcafe:{fiche};wait:4000
 fiche-bon|actif|wait:3000;pushcafe:{bon};wait:4000
@@ -48,6 +51,10 @@ fiche-horaires|actif|wait:3000;pushcafe:{fiche};wait:3500;scroll:horaires;wait:1
 fiche-prix|actif|wait:3000;pushcafe:{fiche};wait:3500;scroll:vue:prix;wait:1500
 fiche-journal|actif|wait:3000;pushcafe:{vu};wait:3500;scroll:vue:journal;wait:2000
 fiche-avis|actif|wait:3000;pushcafe:{fiche};wait:3500;scroll:avis;wait:1500
+fiche-infos|actif|wait:3000;pushcafe:{fiche};wait:3500;scroll:y:620;wait:1500
+fiche-habitues|actif|wait:3000;pushcafe:{fiche};wait:3500;scroll:habitues;wait:1500
+fiche-alentours|actif|wait:3000;pushcafe:{fiche};wait:3500;scroll:alentours;wait:1500
+fiche-fin|actif|wait:3000;pushcafe:{fiche};wait:3500;scroll:liens;wait:1500
 fiche-galerie|actif|wait:3000;pushcafe:{fiche};wait:3500;scroll:act:photo;wait:1500
 fiche-invite|invite|wait:3000;pushcafe:{fiche};wait:4000
 carte|actif|wait:3000;tab:Carte;wait:7000
@@ -71,6 +78,9 @@ planche-neuf|neuf|wait:3000;open:$S/passport/planche/;wait:4000
 planche-unseul|unseul|wait:3000;open:$S/passport/planche/;wait:4000
 planche-pleine|pleine|wait:3000;open:$S/passport/planche/;wait:5000
 planche-gagner|actif|wait:3000;open:$S/passport/planche/?filtre=a-gagner;wait:4000
+planche-bas|actif|wait:3000;open:$S/passport/planche/;wait:3000;scroll:mystere;wait:1500
+planche-detail|actif|wait:3000;open:$S/passport/planche/;wait:3000;scroll:sticker:quartier:liege:guillemins;wait:2500
+planche-detail-gagner|actif|wait:3000;open:$S/passport/planche/;wait:3000;scroll:sticker:quartier:liege:outremeuse;wait:2500
 journal|actif|wait:3000;open:$S/passport/journal/;wait:4000
 journal-cafes|actif|wait:3000;open:$S/passport/journal/?vue=cafes;wait:4000
 mois|actif|wait:3000;open:$S/passport/mois/;wait:3500

@@ -118,7 +118,13 @@ private enum PosterPress {
     }
     private static func outline(_ line: String) -> CGPath {
         let font = UIFont(name: "BowlbyOne-Regular", size: em) ?? .systemFont(ofSize: em, weight: .black)
-        let set = CTLineCreateWithAttributedString(NSAttributedString(string: line, attributes: [.font: font])), all = CGMutablePath()
+        // Bowlby laisse beaucoup d'air autour du 1 : dans un nombre, « 12 » se lirait « 1 2 ».
+        let text = NSMutableAttributedString(string: line, attributes: [.font: font]), signs = Array(line.utf16), one = UInt16(49), digit = UInt16(48)...UInt16(57)
+        for i in signs.indices.dropLast() where digit.contains(signs[i]) && digit.contains(signs[i + 1]) {
+            let kern = (signs[i] == one ? -0.17 : 0) + (signs[i + 1] == one ? -0.06 : 0)
+            if kern != 0 { text.addAttribute(.kern, value: kern * em, range: NSRange(location: i, length: 1)) }
+        }
+        let set = CTLineCreateWithAttributedString(text), all = CGMutablePath()
         for run in CTLineGetGlyphRuns(set) as? [CTRun] ?? [] {
             let count = CTRunGetGlyphCount(run), used = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName].map { $0 as! CTFont } ?? font as CTFont // une lettre absente de Bowlby vient d'une autre police
             var glyphs = [CGGlyph](repeating: 0, count: count), spots = [CGPoint](repeating: .zero, count: count)
@@ -178,9 +184,9 @@ struct Affiche<Below: View>: View {
     private let below: Below
     @Environment(\.dynamicTypeSize) private var type
 
-    /// `top` : du haut de l'affiche au titre. 64 laisse passer les commandes sous la zone sûre, accent compris ; un écran qui a déjà fait cette place donne 0.
+    /// `top` : du haut de l'affiche au titre. 72 laisse passer les commandes sous la zone sûre, accent compris ; un écran qui a déjà fait cette place donne 0.
     init(tone: Tone, title: String, lines: ClosedRange<Int> = 1...2, pose: GrainPose? = nil, place: Place = .seam, edge: Bord = .torn,
-         top: CGFloat = 64, side: CGFloat = 132, cap: CGFloat = 66, @ViewBuilder below: () -> Below) {
+         top: CGFloat = 72, side: CGFloat = 132, cap: CGFloat = 66, @ViewBuilder below: () -> Below) {
         self.tone = tone; self.title = title; self.lines = lines; self.pose = pose; self.edge = edge; self.top = top; self.side = side; self.cap = cap
         self.place = tone == .cobalt ? .disc : place // au trait, le grain se perd sur le Cobalt
         self.below = below()
@@ -233,7 +239,7 @@ enum AffichePlace { case seam, beside, disc }
 enum AfficheBord { case straight, torn, checker }
 
 extension Affiche where Below == EmptyView {
-    init(tone: Tone, title: String, lines: ClosedRange<Int> = 1...2, pose: GrainPose? = nil, place: Place = .seam, edge: Bord = .torn, top: CGFloat = 64, side: CGFloat = 132, cap: CGFloat = 66) {
+    init(tone: Tone, title: String, lines: ClosedRange<Int> = 1...2, pose: GrainPose? = nil, place: Place = .seam, edge: Bord = .torn, top: CGFloat = 72, side: CGFloat = 132, cap: CGFloat = 66) {
         self.init(tone: tone, title: title, lines: lines, pose: pose, place: place, edge: edge, top: top, side: side, cap: cap) { EmptyView() }
     }
 }

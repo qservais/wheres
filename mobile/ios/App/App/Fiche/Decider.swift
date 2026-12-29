@@ -149,11 +149,13 @@ struct UnsentNote: View {
 struct TodayStamp: View {
     @ObservedObject var passport: PassportModel
     let cafe: String, journal: Journal?
+    /// L'écart au-dessus, seulement s'il y a une empreinte.
+    var above: CGFloat = 0
     let open: () -> Void
     var body: some View {
         TimelineView(.everyMinute) { tick in // elle ne passe pas minuit
             let now = Clock.now(tick.date)
-            if let trace = passport.trace(cafe, now: now) ?? Stamp.Trace(journal, now: now) { face(trace).transition(.unveil(.top)) }
+            if let trace = passport.trace(cafe, now: now) ?? Stamp.Trace(journal, now: now) { face(trace).padding(.top, above).transition(.unveil(.top)) }
         }
     }
     private func face(_ trace: Stamp.Trace) -> some View {

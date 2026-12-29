@@ -49,6 +49,7 @@ import Foundation
     }
 
     static func mots() {
+        precondition(Livret.part(Array(0..<8), 0, 6).items == [0, 1, 2, 3] && Livret.part(Array(0..<8), 1, 6).items == [4, 5, 6, 7] && Livret.part([Int](), 0, 6).items.isEmpty)
         let page = { (days: [String?]) in days.enumerated().compactMap { Passport.Visit(visit("01V\($0)", $1)) } }
         precondition(Livret.mois(page(["2026-12-26", "2026-12-02"]), year: 2026) == "décembre" && Livret.mois(page(["2026-12-26", "2026-10-02"]), year: 2026) == "octobre à décembre")
         precondition(Livret.mois(page(["2026-01-05", "2025-12-02"]), year: 2026) == "décembre 2025 à janvier 2026" && Livret.mois(page(["2025-12-02"]), year: 2026) == "décembre 2025" && Livret.mois(page([nil]), year: 2026) == nil)

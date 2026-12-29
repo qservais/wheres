@@ -46,7 +46,7 @@ struct StampSheet: View {
     var body: some View {
         StampMoment(ticket: ticket, cafe: cafe, place: place, passport: router.passport) { head } under: { below } foot: { foot }
         .overlay(alignment: .topTrailing) { // hors du défilement : « Fermer » reste au même endroit, même en très grand texte
-            if ticket == nil { CloseCut { dismiss() }.disabled(flow.busy).opacity(flow.busy ? 0.4 : 1).padding(.top, 26).padding(.trailing, T.s4).transition(.unveil(.top)) }
+            if ticket == nil { CloseCut { dismiss() }.disabled(flow.busy).opacity(flow.busy ? 0.4 : 1).padding(.top, 18).padding(.trailing, T.s4).transition(.unveil(.top)) }
         }
         .animation(Motion.sheetOut, value: ticket == nil)
         #if DEBUG
@@ -54,7 +54,7 @@ struct StampSheet: View {
         #endif
         .modifier(FlatSheet(paper: T.cobalt))
         .presentationDetents([.large]) // une seule taille, de l'ouverture au ticket rangé
-        .presentationDragIndicator(.visible)
+        .presentationDragIndicator(.hidden) // sa teinte n'est pas à nous ; « Fermer » et le geste restent
         .interactiveDismissDisabled(flow.busy) // pas de retour pendant l'envoi
         .onChange(of: flow.busy) { router.stampBusy = $0 }
         .onChange(of: flow.busy || ticket != nil) { router.covers.keeps(Covers.sheet, $0) } // une demande venue d'ailleurs attend la fin de l'envoi, puis que le ticket soit fermé
@@ -74,7 +74,7 @@ struct StampSheet: View {
         PosterText(text: title, font: .custom("BowlbyOne-Regular", size: 30, relativeTo: .title)).foregroundStyle(T.crema)
             .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             .frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading)
-            .padding(.trailing, T.tap + T.s3).padding(.top, 28).padding(.bottom, T.s4)
+            .padding(.trailing, T.tap + T.s3).padding(.top, 18).padding(.bottom, T.s4)
     }
 
     /// En très grand texte : les phrases et l'autre façon, sous le billet.
@@ -103,11 +103,15 @@ struct StampSheet: View {
     @ViewBuilder private var words: some View {
         if flow.phase == .done { say(it: Self.knownText) } else if again { back }
         if let told {
-            HStack(spacing: 10) {
-                if flow.busy { GrainTurn().foregroundStyle(T.crema) }
-                Text(told).font(.subheadline.weight(.semibold)).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true)
+            SideBySide(alignment: .center, gap: T.s3) {
+                HStack(spacing: 10) {
+                    if flow.busy { GrainTurn().foregroundStyle(T.crema) }
+                    Text(told).font(.subheadline.weight(.semibold)).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine).frame(maxWidth: .infinity, alignment: .leading)
+                if refused, !flow.busy { settings }
             }
-            .accessibilityElement(children: .combine).frame(maxWidth: .infinity, alignment: .leading).id(told).transition(.nextStep)
+            .id(told).transition(.nextStep)
         }
     }
     private func say(it text: String) -> some View { Text(text).font(.body).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
@@ -135,7 +139,6 @@ struct StampSheet: View {
             } else {
                 Button { confirm() } label: { Label("Confirmer sur place", kit: .visitOnsite, size: 22) }.buttonStyle(ActStyle(main: true, busy: flow.busy, on: .cobalt)).disabled(flow.busy)
                 if !big, asks { asking.padding(.top, T.s1) }
-                if refused { settings }
             }
             if !confirmOnly, !big { beside } // une visite déjà notée aujourd'hui se confirme aujourd'hui
         }
@@ -265,9 +268,10 @@ struct StampSheet: View {
         UIAccessibility.post(notification: .announcement, argument: text)
     }
 
-    /// Position refusée au téléphone : lui seul peut la rendre.
+    /// Position refusée au téléphone : lui seul peut la rendre. À côté de la phrase, pour ne pas faire un second lien souligné sous le bouton.
     private var settings: some View {
-        CobaltLink("Ouvrir les réglages") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
+        Button(big ? "Ouvrir les réglages" : "Réglages") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
+            .buttonStyle(SmallAct()).fixedSize(horizontal: !big, vertical: false).accessibilityLabel("Ouvrir les réglages")
     }
 
     // MARK: Rebonjour
@@ -291,7 +295,6 @@ struct StampSheet: View {
                 if now == .ready {
                     Button { confirm() } label: { Label(message == nil || flow.busy ? "Tamponner à nouveau" : "Réessayer", kit: .visitOnsite, size: 22) }.buttonStyle(ActStyle(main: true, busy: flow.busy, on: .cobalt))
                 }
-                if refused { settings }
                 if now == .held { Button("Voir mon journal") { dismiss(); router.journal(of: cafe) }.buttonStyle(ActStyle(main: true, on: .cobalt)) }
                 if now == .stale { Button("Actualiser") { dismiss(); router.stamp(cafe) }.buttonStyle(ActStyle(main: true, on: .cobalt)) } // minuit est passé
             }

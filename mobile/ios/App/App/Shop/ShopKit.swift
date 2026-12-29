@@ -66,7 +66,7 @@ struct Caution: View {
 struct EdgeToEdge: ViewModifier {
     let tone: Tone
     func body(content: Content) -> some View {
-        content.frame(maxWidth: .infinity, alignment: .leading)
+        content.frame(maxWidth: .infinity, alignment: .topLeading) // en haut : si la pile paresseuse garde une hauteur d'avant, le jour va en bas, pas sous l'heure
             .background(alignment: .top) { tone.ground.frame(height: 600).offset(y: -600).accessibilityHidden(true) }
             .padding(.horizontal, -T.s4).padding(.top, -T.s2)
     }

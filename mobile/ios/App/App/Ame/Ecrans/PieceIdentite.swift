@@ -64,9 +64,10 @@ struct IdentityPage: View {
     private var facts: some View {
         VStack(alignment: .leading, spacing: T.s2) {
             if blank {
-                EmptyLine(width: 160, height: 26); EmptyLine(width: 120); EmptyLine(width: 90)
+                Text("Pseudo").font(.footnote).foregroundStyle(T.muted); EmptyLine(width: 160, height: 26)
+                Text("Membre depuis").font(.footnote).foregroundStyle(T.muted); EmptyLine(width: 110)
             } else {
-                VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text("Pseudo").font(.footnote).foregroundStyle(T.muted)
                     PosterFit(Self.cut(name), cap: 28, lines: 1...2, slams: false)
                 }
@@ -98,10 +99,10 @@ struct IdentityPage: View {
         }
     }
 
-    /// Le cachet de membre du kit, en une encre. Un pseudo sur deux lignes le fait descendre sur le remplissage des lignes de lecture, comme un vrai.
+    /// Le cachet de membre du kit, en une encre.
     private var seal: some View {
         Image(decorative: "Identity-member").resizable().scaledToFit().frame(width: 88).foregroundStyle(T.cobalt)
-            .rotationEffect(.degrees(12)).padding(.trailing, T.s2).padding(.bottom, mrz.isEmpty ? T.s3 : long ? 34 : 52)
+            .rotationEffect(.degrees(12)).padding(.trailing, T.s2).padding(.bottom, mrz.isEmpty ? T.s3 : long ? 62 : 52)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).allowsHitTesting(false)
     }
     private var long: Bool { Self.cut(name).contains("\n") || (name.count > 11 && name.contains(" ")) }
