@@ -227,7 +227,7 @@ jouer() { # étapes, puis arguments de l'app. Le pilote note chaque étape au jo
   xcrun simctl terminate "$UDID" $APP >/dev/null 2>&1
   PID=$(xcrun simctl launch "$UDID" $APP -wc.v3.resume 0 -WCAPIBase "$BASE" -WCStampBase "$BASE" -WCScript "$etapes;recette-$TOUR-finie" "$@" ${PLUS[@]+"${PLUS[@]}"} | awk '{print $NF}')
   [ -n "$PID" ] || return 1
-  for _ in $(seq 180); do
+  for _ in $(seq "${WC_PATIENCE:-180}"); do # demi-secondes ; WC_PATIENCE=480 sur un Mac chargé
     grep -q "recette-$TOUR-finie" "$JOURNAL" && return 0
     kill -0 "$PID" 2>/dev/null || return 1
     sleep 0.5
