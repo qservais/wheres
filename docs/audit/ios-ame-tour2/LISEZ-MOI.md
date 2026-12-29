@@ -2,8 +2,8 @@
 
 Ce dossier répond à la [revue artistique indépendante](https://github.com/qservais/wheres/issues/219#issuecomment-8182762108) (7,6/10). Tout vient du simulateur iPhone 17 (402 x 874), avec des membres, offres, avis et classements inventés sur de vrais cafés.
 
-- **Code :** PR [#256](https://github.com/qservais/wheres/pull/256), branche `feat/ios-ame`, commit `943dc75`.
-- **Captures :** écrans au commit `246b9ff`, widgets au commit `4ba5404`. Le dernier commit ne change qu'un texte de l'écran verrouillé (« Encore 2 cafés »), pas encore photographié.
+- **Code :** PR [#256](https://github.com/qservais/wheres/pull/256), branche `feat/ios-ame`, commit `43b6810`.
+- **Captures :** toutes refaites au commit `43b6810` (écrans, petit iPhone, très grand texte, raccourcis, iMessage). Widgets, Dynamic Island et Coffee Tour : commit `4ba5404`, inchangés depuis. Écran verrouillé : commit `943dc75`.
 - **Build :** Debug, Xcode 27.3, version 1.0.0 (1), compilé sur Mac sans GitHub Actions. Aucun build TestFlight de cette refonte.
 - **Tests :** 24 groupes Swift réussis, vitest 1162/1162, `astro check` sans erreur.
 
@@ -13,7 +13,7 @@ Ce dossier répond à la [revue artistique indépendante](https://github.com/qse
 |---|---|
 | `planches/` | Toutes les surfaces, par sujet, numérotées comme au tour 1 pour comparer |
 | `avant-apres/` | Tour 1 (jugé par la revue) à gauche, tour 2 à droite, mêmes cadrages |
-| `barre/` | Les trois dessins de barre A, B, C, sur plusieurs écrans et tailles |
+| `barre/` | La barre B retenue par Quentin : chaque onglet, trois formats, le grain. La comparaison A, B, C du tour précédent est dans `barre/comparaison/` |
 | `videos/` | Les animations et les parcours, en continu |
 | `MATRICE.md` | Chaque remarque de la revue, son statut, ce qui a changé, la preuve |
 | `MOUVEMENT.md` | Chaque animation examinée : avant, après, repli « Réduire les animations » |
@@ -38,7 +38,7 @@ Ce dossier répond à la [revue artistique indépendante](https://github.com/qse
 | 18 | Petit iPhone (375 x 667) | 14 |
 | 19, 20 | Widgets : clair, sombre, teinté, transparent, états | 15 |
 | 21 | Écran verrouillé, Dynamic Island, Coffee Tour | 16, 17, 18 |
-| 22 | iMessage, raccourcis, partage d'un sticker | 19, 20 |
+| 22 | iMessage, notifications, raccourcis de l'icône, PNG transparent | 19, 20 |
 
 ## Ce qui a été réellement testé
 
@@ -56,13 +56,15 @@ Ce dossier répond à la [revue artistique indépendante](https://github.com/qse
 - Notifications reçues avec leur vignette.
 - Un build signé : aucune distribution TestFlight n'est faite sans l'accord de Quentin.
 
-## Trois désaccords à trancher
+## Décisions de Quentin (29 décembre)
 
-Ils sont détaillés dans `MATRICE.md`. Dans les trois cas, la réserve vient de notre propre direction artistique.
+1. **Barre B** : quatre libellés, pastille Cobalt autour du picto actif seul, tampon Miel au centre. A et C sont retirés du code.
+2. **Bons** : « Présenter » en contour quand plusieurs bons sont affichés, en Miel quand le bon est seul dans sa fiche.
+3. **Photos** : le point focal décide toujours ; une photo debout ne descend que légèrement, sans couper une enseigne.
+4. **Très grand texte** : bande de papier opaque derrière la navigation, qui reste dépliée.
+5. **Accueil** : une seule mention par café à la une.
 
-1. **« Présenter » sur chaque bon.** Dans la liste Mes bons, les boutons sont en contour, car la direction demande une seule action Miel par vue. Le bon seul, lui, garde son bouton Miel.
-2. **Recadrage de la photo de fiche.** Les photos debout sont cadrées un peu plus bas pour garder le sujet au sol (le chevalet de Grain). La direction disait « cadrage centré ». À juger sur plusieurs fiches.
-3. **Zone de navigation en très grand texte.** Une bande de papier opaque sépare la barre du contenu, et la barre ne se replie plus en grain à ces tailles. La direction refusait une bande derrière la barre ; ici elle est réservée à l'accessibilité.
+Une revue interne indépendante a aussi noté 59 surfaces sur les rendus compilés (moyenne 7,8) ; ses 74 défauts sont corrigés ou refusés avec leur raison.
 
 ## Les vidéos
 
@@ -77,11 +79,11 @@ Ils sont détaillés dans `MATRICE.md`. Dans les trois cas, la réserve vient de
 | `videos/7-bilans.mp4` | Mon mois, puis Mon année |
 | `videos/8-carte.mp4` | La carte, puis un café choisi et son panneau |
 
-Limites des vidéos : simulateur sur un Mac de 8 Go, donc la cadence n'est pas celle d'un iPhone. La première s'arrête au sticker gagné ; le ticket posé est sur la planche 10. Les trois barres ne sont pas filmées, elles sont en images dans `barre/`.
+**Les vidéos datent d'avant la barre B et la revue interne** (commit `246b9ff`) : elles montrent le mouvement, pas le dessin final de la barre. Simulateur sur un Mac de 8 Go, donc la cadence n'est pas celle d'un iPhone. La première s'arrête au sticker gagné ; le ticket posé est sur la planche 10. La transformation de la barre B en grain n'est pas refilmée : elle est en images dans `barre/b-grain.jpg`.
 
 ## Non prouvé dans ce dossier
 
-- **iMessage :** le tiroir de l'extension n'a pas pu être rouvert sur le simulateur à ce tour (le menu de Messages ne s'ouvrait pas). Le code est corrigé (« Ma planche · 9 », personnage réduit), sans image. La planche 22 du tour 1 reste la dernière preuve.
 - **Notifications :** les trois arrivent avec leurs textes, mais la vignette dessinée ne s'affiche pas sur le simulateur.
-- **WhatsApp :** absent du simulateur, donc seul l'état « sans WhatsApp » est montré.
-- **Les trois barres en très grand texte**, et le dessin C sur le Passeport d'un membre (la capture montre l'état de chargement).
+- **WhatsApp et Messenger :** absents du simulateur. Seul l'état « sans WhatsApp » est montré.
+- **Mouvement de la barre B :** non refilmé.
+- **Fluidité, vibrations, VoiceOver à l'oreille :** iPhone physique.
