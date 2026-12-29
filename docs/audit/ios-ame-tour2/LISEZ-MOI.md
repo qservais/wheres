@@ -79,11 +79,10 @@ Une revue interne indépendante a aussi noté 59 surfaces sur les rendus compil�
 | `videos/7-bilans.mp4` | Mon mois, puis Mon année |
 | `videos/8-carte.mp4` | La carte, puis un café choisi et son panneau |
 
-**Les vidéos datent d'avant la barre B et la revue interne** (commit `246b9ff`) : elles montrent le mouvement, pas le dessin final de la barre. Simulateur sur un Mac de 8 Go, donc la cadence n'est pas celle d'un iPhone. La première s'arrête au sticker gagné ; le ticket posé est sur la planche 10. La transformation de la barre B en grain n'est pas refilmée : elle est en images dans `barre/b-grain.jpg`.
+**La vidéo 2 est refaite avec la barre B** (commit `43b6810`) : la barre se replie en grain, puis revient. Les sept autres datent d'avant la barre B (commit `246b9ff`) : elles montrent le mouvement des écrans, pas le dessin final de la barre. Simulateur sur un Mac de 8 Go, donc la cadence n'est pas celle d'un iPhone. La première s'arrête au sticker gagné ; le ticket posé est sur la planche 10. 
 
 ## Non prouvé dans ce dossier
 
 - **Notifications :** les trois arrivent avec leurs textes, mais la vignette dessinée ne s'affiche pas sur le simulateur.
 - **WhatsApp et Messenger :** absents du simulateur. Seul l'état « sans WhatsApp » est montré.
-- **Mouvement de la barre B :** non refilmé.
 - **Fluidité, vibrations, VoiceOver à l'oreille :** iPhone physique.
