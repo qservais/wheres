@@ -319,13 +319,21 @@ private struct ChosenPage: View {
         guard let dot = place.range(of: "\u{00A0}· ") else { return place }
         return place.replacingCharacters(in: dot, with: "\n")
     }
+    /// Trop long pour un petit écran : le quartier se coupe, jamais la distance.
+    private var clipped: some View {
+        let parts = brief.components(separatedBy: "\u{00A0}· ")
+        return HStack(spacing: 0) {
+            Text(parts[0]).lineLimit(1)
+            if parts.count > 1 { Text("\u{00A0}· " + parts.dropFirst().joined(separator: "\u{00A0}· ")).lineLimit(1).fixedSize() }
+        }
+    }
     /// 34, ou 24 au-delà de 16 signes.
     private var cap: CGFloat { name.count > 16 ? 24 : tight ? 28 : 34 }
 
     private var facts: some View {
         VStack(alignment: .leading, spacing: T.s1) {
             Group {
-                if tight { ViewThatFits(in: .horizontal) { Text(place).lineLimit(1); Text(brief).lineLimit(1) } } else if !place.isEmpty {
+                if tight { ViewThatFits(in: .horizontal) { Text(place).lineLimit(1); Text(brief).lineLimit(1); clipped } } else if !place.isEmpty {
                     ViewThatFits(in: .horizontal) { Text(place).lineLimit(1); Text(broken).fixedSize(horizontal: false, vertical: true) }
                 }
             }
