@@ -14,8 +14,9 @@ import XCTest
         preparer(["-WCPlanche", reglage("PLANCHE", "pleine")])
         fond(reglage("FOND", "clair") == "sombre")
         ouvrirGalerie()
+        pause(8) // les aperçus se dessinent après l'ouverture : blancs avant
         for objet in Objet.allCases {
-            pause(1.2); capture(objet.nom)
+            pause(2.5); capture(objet.nom)
             if objet != Objet.allCases.last { pageSuivante() }
         }
     }
@@ -132,7 +133,7 @@ import XCTest
             .reduce(into: []) { gardes, e in if !gardes.contains(where: { $0.frame.contains(CGPoint(x: e.frame.midX, y: e.frame.midY)) }) { gardes.append(e) } } // un bouton dans un widget déjà compté
     }
     private static let pages = 6
-    private func tourner() { accueil.swipeLeft(); pause(0.9) }
+    private func tourner() { glisser(0.8) }
     /// Passe sur chaque page, depuis la première, et s'arrête quand tous nos widgets sont vus : cinq ne tiennent pas sur une seule. Rend leur nombre.
     @discardableResult private func chaquePage(_ faire: ([XCUIElement]) -> Void = { _ in }) -> Int {
         rentrer()
@@ -177,7 +178,16 @@ import XCTest
         presser(ligne); pause(1.5)
         XCTAssert(attendre(["Add Widget", "Ajouter le widget"], dans: [accueil], type: .button) != nil, "la fiche de nos widgets ne s'est pas ouverte")
     }
-    private func pageSuivante() { point(0.85, 0.5).press(forDuration: 0.05, thenDragTo: point(0.12, 0.5)); pause(0.8) }
+    /// Un glissé trop lent, ou un simulateur chargé, laisse la page en place : on relit le repère et on recommence.
+    private func pageSuivante() { glisser(0.6) }
+    private func repere() -> String { accueil.pageIndicators.allElementsBoundByIndex.compactMap { visible($0) ? $0.value as? String : nil }.joined(separator: "|") }
+    private func glisser(_ y: Double) {
+        let avant = repere()
+        for _ in 0..<4 {
+            point(0.88, y).press(forDuration: 0.02, thenDragTo: point(0.08, y), withVelocity: .fast, thenHoldForDuration: 0); pause(1)
+            if avant.isEmpty || repere() != avant { return }
+        }
+    }
 
     /// Ajoute les cinq, s'ils n'y sont pas. Le dernier posé arrive en haut de la première page : dans cet ordre, les deux petits se retrouvent côte à côte,
     /// les moyens dessous, et le grand passe à la page suivante.
