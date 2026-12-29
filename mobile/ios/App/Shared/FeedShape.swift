@@ -105,14 +105,16 @@ enum FeedShape {
     /// La une de l'Accueil : dans la sélection, la première adresse à découvrir où l'on peut entrer maintenant, et encore en arrivant, passe devant.
     /// Les autres gardent leur ordre. Elle a une photo et n'est pas déjà au journal du membre.
     /// Un café qui ferme avant qu'on y soit (`reachable`) ne prend pas la une tant qu'un autre candidat reste ouvert assez longtemps : il reste dans
-    /// la sélection, à son rang. Si aucun ne tient, le premier encore ouvert passe quand même devant, son état dit « Ferme dans 6 min ». Tout est fermé,
+    /// la sélection, à son rang. Si aucun ne tient, celui qui reste ouvert le plus longtemps passe devant. Tout est fermé,
     /// ou la première tient : rien ne bouge.
     /// `left` : les minutes avant la fermeture (`Cafe.closesIn`), nil s'il n'est pas ouvert ; `meters` : la distance, nil si on ne la connaît pas.
     /// Lus à l'instant du rangement ; l'appelant garde ensuite l'ordre, une heure qui passe ne change pas la une sous les yeux.
     static func front(_ picks: [Cafe], left: (Cafe) -> Int?, meters: (Cafe) -> Double? = { _ in nil }) -> [Cafe] {
         let open = picks.indices.filter { picks[$0].photo != nil && picks[$0].unvisited != false && left(picks[$0]) != nil }
         let lasting = open.first { n in left(picks[n]).map { reachable(left: $0, meters: meters(picks[n])) } ?? false }
-        guard let n = lasting ?? open.first, n > 0 else { return picks }
+        // Aucun ne tient : celui qui reste ouvert le plus longtemps, plutôt que le premier venu qui ferme dans six minutes.
+        let latest = open.max { (left(picks[$0]) ?? 0, -$0) < (left(picks[$1]) ?? 0, -$1) }
+        guard let n = lasting ?? latest, n > 0 else { return picks }
         var out = picks
         out.insert(out.remove(at: n), at: 0)
         return out

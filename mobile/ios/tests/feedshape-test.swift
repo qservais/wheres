@@ -113,7 +113,7 @@ import Foundation
         precondition(lead(eight, left: ["c0": 6, "c3": 240]) == ["c3", "c0", "c1", "c2", "c4", "c5", "c6", "c7"], "« ferme dans 6 min » cède la une, et reste deuxième")
         precondition(lead(eight, left: ["c0": 6, "c3": 10, "c5": 240]) == ["c5", "c0", "c1", "c2", "c3", "c4", "c6", "c7"])
         precondition(lead(eight, left: ["c0": 240, "c3": 6]) == eight.map(\.id), "la première tient : rien ne bouge")
-        precondition(lead(eight, left: ["c0": 6]) == eight.map(\.id) && lead(eight, left: ["c2": 6, "c5": 4]).first == "c2", "personne ne tient : le premier encore ouvert, comme avant")
+        precondition(lead(eight, left: ["c0": 6]) == eight.map(\.id) && lead(eight, left: ["c2": 6, "c5": 4]).first == "c2" && lead(eight, left: ["c0": 6, "c5": 30]).first == "c5" && lead(eight, left: ["c2": 6, "c5": 6]).first == "c2", "personne ne tient : celui qui reste ouvert le plus longtemps, le premier à égalité")
         precondition(lead(mixed, left: ["c0": 6, "c2": 240, "c4": 240]) == mixed.map(\.id), "déjà au journal, ou sans photo : ne prend pas la une pour autant")
         // « Assez longtemps » : le trajet à pied (80 m par minute, 45 min au plus) et vingt minutes sur place ; sans distance, 45 min.
         precondition(FeedShape.needed(meters: nil) == 45 && FeedShape.needed(meters: 0) == 20 && FeedShape.needed(meters: 800) == 30 && FeedShape.needed(meters: 810) == 31)
