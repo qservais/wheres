@@ -68,6 +68,7 @@ import XCTest
         for style in reglage("STYLES", "clair,sombre").split(separator: ",").map(String.init) {
             fond(style == "sombre")
             verrouiller(); capture(style)
+            XCTAssertFalse(widgetsVerrou().isEmpty, "aucun de nos widgets sur l'écran verrouillé")
         }
         fond(false); rentrer()
     }
@@ -81,16 +82,23 @@ import XCTest
         preparer(["-WCTour", etat], arreter: false)
         XCUIDevice.shared.press(.home); pause(2.5); autoriser()
         if etat == "perime" { pause(6) }
+        XCTAssert(tourVisible(), "le tour lancé n'est pas dans la Dynamic Island")
         capture(etat == "double" ? "minimale" : "compacte")
         // L'îlot est au milieu du haut, à la même hauteur sur tous les modèles qui l'ont. Sans îlot, le geste ne touche rien.
         accueil.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: accueil.frame.width / 2, dy: 32)).press(forDuration: 1.1)
         pause(1.2); capture("etendue")
         point(0.5, 0.75).tap(); pause(1)
         verrouiller(); capture("verrou")
+        XCTAssert(tourVisible(), "le ticket du tour n'est pas sur l'écran verrouillé")
         // La première fois, iOS demande sous l'activité s'il peut continuer à en montrer.
         if toucher(["Allow", "Autoriser", "Always Allow", "Toujours autoriser"], dans: [accueil], type: .button, 1.5, facultatif: true) { pause(1); capture("verrou-autorise") }
         rentrer()
         preparer(["-WCTour", "arret"])
+    }
+
+    /// Dit par VoiceOver sur le ticket et dans l'îlot : « Coffee Tour, 2 sur 5 ».
+    private func tourVisible() -> Bool {
+        accueil.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Coffee Tour'")).firstMatch.waitForExistence(timeout: 4)
     }
 
     // MARK: iMessage
@@ -104,7 +112,12 @@ import XCTest
         defer { arbre(messages, "messages") }
         for _ in 0..<3 where !toucher(["Continue", "Continuer", "OK", "Not Now", "Plus tard"], dans: [messages], type: .button, 1, facultatif: true) { break } // nouveautés
         ouvrirConversation(messages)
-        toucher(["plusButton", "Add", "Ajouter", "Apps"], dans: [messages], type: .button, 8, quoi: "le bouton + de Messages")
+        // Son nom change d'une version d'iOS à l'autre : à défaut, le bouton à gauche du champ, en bas.
+        if !toucher(["plusButton", "Add", "Ajouter", "Apps"], dans: [messages], type: .button, 3, facultatif: true) {
+            let cadre = messages.frame
+            let plus = messages.buttons.allElementsBoundByIndex.first { $0.exists && $0.frame.midY > cadre.height * 0.85 && $0.frame.midX < cadre.width * 0.25 }
+            if let plus { presser(plus) } else { messages.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.945)).tap() }
+        }
         pause(1.2); capture("menu")
         var nous = messages.descendants(matching: .any).matching(NSPredicate(format: Self.nous))
         for _ in 0..<4 where !visible(nous.firstMatch) {
@@ -234,7 +247,7 @@ import XCTest
         pause(1.5)
         toucher(["Lock Screen", "Écran verrouillé"], 3, facultatif: true); pause(1.5)
         capture("reglage")
-        choisirVerrou(["Add Widgets", "Ajouter des widgets", "Add Widget", "Ajouter un widget"], combien: 2)
+        choisirVerrou(["grouped-widgets-reticle-view", "Add Widgets", "Ajouter des widgets", "Add Widget", "Ajouter un widget", "Ajouter le widget"], combien: 2)
         // La ligne : l'emplacement de la date. Facultatif, son étiquette est la date du jour.
         if let date = attendre(["lockscreen-date-view"], 1.5) {
             presser(date); pause(1.5)
