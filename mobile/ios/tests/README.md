@@ -257,7 +257,7 @@ Pages HTML du site bloquées : `WC_APP_URL=https://pages-bloquees.invalid/fr/ np
 | `villes` | `actif`, avec Bruxelles et Namur en plus, inventées : la page « Mes villes » du livret |
 | `horsligne` | Aucune réponse : la connexion se ferme |
 
-Les autres scénarios (`attente`, `panne`, `muet`…) jouent sur le membre actif. Lancer l'app avec `-WCStampBase` et `-WCAPIBase` sur le même port. Le point focal d'une photo n'est pas dans l'API : `/recette/reperes.json` dit ceux du site, `--focaux` les ajoute aux photos pour un essai. Vérifier le mode : `python3 -B mobile/ios/tests/faux_reel.py`.
+Les autres scénarios (`attente`, `panne`, `muet`…) jouent sur le membre actif. Lancer l'app avec `-WCStampBase` et `-WCAPIBase` sur le même port. Le point focal d'une photo arrive par l'API (`photo.focal`, `docs/api-mobile.md`) ; pour les captures, `/recette/reperes.json` dit ceux du site, `--focaux` les ajoute aux photos pour un essai. Vérifier le mode : `python3 -B mobile/ios/tests/faux_reel.py`.
 
 Sur le Mac, `mobile/ios/tests/recette-ame.sh "<simulateur>"` compile, installe et photographie une liste d'écrans par `-WCScript` (`-h` : les options, `-L` : la liste). Les images montrent des offres, des avis et des habitués inventés sur de vrais cafés : elles servent à la recette, elles ne se publient pas. Une image `<nom>-inachevee.png` n'est pas l'écran demandé : le pilote n'a pas fini en 90 s, l'app est sans doute figée, et la console dit sa dernière étape.
 
@@ -274,6 +274,8 @@ xcrun simctl location <udid> set 50.6413823,5.5700987   # devant The Coffee Liè
 xcrun simctl launch <udid> coffee.wheres.app -WCStampBase http://127.0.0.1:8765 \
   -WCOpen https://wheres.coffee/fr/belgique/liege/the-coffee-liege-yosh-club/ \
   -WCScript "wait:9000;tamponner;wait:3000;scroll:feuille:confirmer"
+
+Sans réseau, le tampon dit la même chose que la fiche : `reseau:0;stamp` (message bref, aucune feuille), ou `stamp;wait:2500;reseau:0` (feuille : « Pas de réseau », « Réessayer »). `scroll:feuille:muet` : le service qui ne répond pas, l'action reste. Replié, le grain se range au bout droit de la barre (`replier`, puis `grain` pour la rouvrir).
 ```
 
 Scénarios (`gerant` : gérant et administrateur ; `echo loin > mobile/ios/tests/scenario`, fichier ignoré par git) : `membre`, `invite`, `loin`, `panne` (503), `muet` (visite enregistrée, réponse jamais rendue), `retour` (les 2 h de « Rebonjour ! » tenues pour écoulées). Le faux site répond aussi à `GET /api/visits/?cafeId=`. Étapes du pilote propres au tampon : `tamponner` (bouton de la fiche), `stamp` (tampon central), `scroll:feuille:confirmer`, `scroll:feuille:noter`, `scroll:feuille:fermer`, `scroll:feuille:hier` (une date passée), `scroll:feuille:passer` (le toucher qui va à la fin), `scroll:feuille:detail`, `scroll:feuille:suite` (le lien de la suite, une fois le ticket posé ; scénarios `quete`, `avis`, `ailleurs` pour ses trois formes). À regarder image par image : le tampon tombe, l'encre n'apparaît qu'à son départ, les stickers un par un, les woffees en dernier ; revenir au Passeport : aucun sticker déjà collé n'y rejoue. `-WCStampBase` n'existe que dans un build Debug.
