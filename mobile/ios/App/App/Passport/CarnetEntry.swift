@@ -91,7 +91,7 @@ struct CarnetEntry: View {
         }
     }
 
-    /// Sans photo, le cachet est à droite du nom, sous le crayon ; avec elle, il est sur la photo. Très grand texte : il reste au-dessus des mots.
+    /// Sans photo, le cachet est à droite du nom, sous le crayon ; avec elle, il est sur la photo. Très grand texte : il passe sous les mots.
     private var stamped: Bool { visit.photo == nil && !big }
     /// Quelques mots tiennent à côté du cachet ; une longue note prend toute la page, dessous.
     private var beside: Bool { stamped && !tight && (visit.note?.count ?? 0) <= 90 }
@@ -100,13 +100,13 @@ struct CarnetEntry: View {
             .accessibilityLabel(spoken).accessibilityHint("Ouvre le café").accessibilityAction(named: "Corriger le passage", edit)
     }
     @ViewBuilder private var head: some View {
-        if big { VStack(alignment: .leading, spacing: T.s3) { seal(178, over: false); words } }
+        if big { VStack(alignment: .leading, spacing: T.s3) { words; seal(178, over: false) } }
         else if stamped { words }
         else { words.padding(.trailing, T.tap + Carnet.tab) }
     }
     private var words: some View {
         VStack(alignment: .leading, spacing: T.s1) {
-            Text(Carnet.day(visit.day)).font(Annotation.font(20, relativeTo: .title3)).foregroundStyle(T.tomateText)
+            Text(Carnet.day(visit.day)).font(Annotation.font(20, relativeTo: .title3)).foregroundStyle(T.tomateText).padding(.trailing, big ? T.tap : 0) // le crayon est en face
             CarnetName(name)
             if !facts.isEmpty { Text(facts.joined(separator: big ? "\n" : "\u{00A0}· ")).font(.subheadline.weight(.semibold)) }
             if visit.status != .confirmed { Label(visit.status.label, kit: visit.status == .declared ? .visitDeclared : .visitMemory, size: 16).font(.subheadline) }

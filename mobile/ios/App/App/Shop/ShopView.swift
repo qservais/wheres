@@ -112,7 +112,7 @@ private struct ShopHead: View {
     }
     private var welcome: some View {
         VStack(alignment: .leading, spacing: T.s3) {
-            Text("Tes visites rapportent des woffees. Connecte-toi pour les échanger.").font(.body.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+            Text("Tes visites rapportent des woffees. Connecte\u{2011}toi pour les échanger.").font(.body.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
             Button("Me connecter") { Haptic.action(); router.signIn() }.buttonStyle(ActStyle(main: true, on: .miel))
         }
     }
@@ -555,13 +555,12 @@ struct BonsView: View {
 /// Le comptoir Miel où les bons sont posés, déchiré en bas.
 private struct BonsHead<Content: View>: View {
     @ViewBuilder let content: Content
-    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         VStack(alignment: .leading, spacing: T.s4) {
             PosterFit("Mes bons", tone: .miel, cap: 72, lines: 1...1).topTitle()
             content
         }
-        .padding(.horizontal, T.s4).padding(.top, size.isAccessibilitySize ? 76 : 64).padding(.bottom, T.s6).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, T.s4).padding(.top, 76).padding(.bottom, T.s6).frame(maxWidth: .infinity, alignment: .leading)
         .background { T.miel.clipShape(TornEdge(.bottom, depth: 10, seed: TornEdge.seed("Mes bons"))) }
     }
 }

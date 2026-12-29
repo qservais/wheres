@@ -295,7 +295,7 @@ struct FilterChip: View {
             .padding(.horizontal, T.s4).padding(.vertical, T.s1)
             .frame(minHeight: T.tap)
             .background(shape.fill(on ? T.cobalt : T.paperHi))
-            .overlay(shape.strokeBorder(on ? T.cobalt : T.hairline, lineWidth: T.strokeBold))
+            .overlay(shape.strokeBorder(T.cobalt, lineWidth: T.stroke)) // un filet pâle la disait éteinte
             .contentShape(shape)
         }
         .buttonStyle(.plain)
@@ -430,10 +430,12 @@ struct SearchField: View {
     let prompt: String
     @Binding var text: String
     var focused: FocusState<Bool>.Binding
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         HStack(spacing: T.s2) {
-            KitIcon(.search)
-            TextField("", text: $text, prompt: Text(prompt).foregroundColor(T.muted)) // iOS 16 : foregroundStyle sur Text demande iOS 17
+            KitIcon(.search).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            // Très grand texte : un seul mot, à la taille demandée ; l'invite entière rapetissait. VoiceOver garde la phrase.
+            TextField("", text: $text, prompt: Text(size.isAccessibilitySize ? "Chercher" : prompt).foregroundColor(T.muted)) // iOS 16 : foregroundStyle sur Text demande iOS 17
                 .font(.body).foregroundStyle(T.cobalt).focused(focused)
                 .submitLabel(.search).autocorrectionDisabled().textInputAutocapitalization(.never)
                 .accessibilityLabel(prompt).accessibilityAddTraits(.isSearchField)
@@ -495,7 +497,7 @@ struct MenuChip: View {
         HStack(spacing: 6) { Text(label).lineLimit(1); KitIcon(.chevronDown, size: 16, relativeTo: .subheadline) }
             .font(.subheadline.weight(.semibold)).foregroundStyle(on ? T.crema : T.cobalt)
             .padding(.horizontal, T.s4).frame(minHeight: T.tap)
-            .background(Capsule().fill(on ? T.cobalt : T.paperHi)).overlay(Capsule().strokeBorder(on ? T.cobalt : T.hairline, lineWidth: T.strokeBold)).contentShape(Capsule())
+            .background(Capsule().fill(on ? T.cobalt : T.paperHi)).overlay(Capsule().strokeBorder(T.cobalt, lineWidth: T.stroke)).contentShape(Capsule())
     }
 }
 

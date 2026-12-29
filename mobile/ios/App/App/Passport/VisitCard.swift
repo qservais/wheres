@@ -23,7 +23,7 @@ struct VisitCard: View {
     /// Le talon compte, de 0 à 1.
     var counted = 0.0
     var open: Binding<Bool> = .constant(false)
-    /// Les stickers déjà collés : le premier déborde sur la couture, le nombre des autres s'écrit au-dessus.
+    /// Les stickers déjà collés : le premier déborde sur la couture, le nombre des autres s'écrit à côté.
     var glued: [Passport.Sticker] = []
     /// Au choc, une seule fois.
     var onHit: () -> Void = {}
@@ -49,7 +49,7 @@ struct VisitCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 PosterFit(cafe.shortName, cap: 36, lines: 1...2, slams: false)
                 Text(line).font(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
-                    .id(line).transition(.nextStep).padding(.top, T.s1) // l'ancienne est déjà partie : jamais deux textes l'un sur l'autre
+                    .id(line).transition(.nextStep).padding(.top, T.s2) // l'ancienne est déjà partie : jamais deux textes l'un sur l'autre
                 slot.padding(.top, laid ? T.s4 : 22).padding(.bottom, laid ? T.s5 : 26)
                 if laid, let ticket, ticket.woffees == 0, !details(ticket).isEmpty { VisitDetail(lines: details(ticket), open: open).padding(.bottom, T.s2) }
             }
@@ -112,6 +112,12 @@ struct VisitCard: View {
     /// Sur le ticket : un sticker va venir, il lui laisse sa place ; sinon, le cachet la prend.
     private var small: CGFloat { ticket.map { $0.fresh && $0.won.isEmpty } == true ? fit.full : fit.small }
 
+    /// Le cachet rond laisse un blanc de chaque côté de sa matrice : sur le ticket, il se cale sur la marge du texte, et le sticker a sa place à côté.
+    private var flush: CGFloat {
+        guard laid, let t = ticket, !t.won.isEmpty, Cachet(t.visitId).frame == .circular else { return 0 }
+        return -small * 72 / 360
+    }
+
     private var slot: some View {
         let k = laid ? small / fit.stamp : 1
         let wide = big ? fit.width - 40 : fit.place.width // très grand texte : toute la largeur du papier
@@ -122,6 +128,7 @@ struct VisitCard: View {
             }
             .scaleEffect(k)
             .frame(width: room.width, height: big && !laid ? nil : room.height)
+            .offset(x: flush)
             .frame(maxWidth: .infinity, alignment: laid ? .leading : .center)
             if big { reward }
         }
@@ -163,8 +170,9 @@ struct VisitCard: View {
 
     @ViewBuilder private var reward: some View {
         if laid, let first = glued.first {
-            VStack(alignment: .trailing, spacing: 0) {
-                if glued.count > 1 { Text("+\(glued.count - 1)").font(.custom("BowlbyOne-Regular", size: 17, relativeTo: .headline)).padding(.trailing, 34) }
+            VStack(alignment: big ? .leading : .trailing, spacing: T.s1) {
+                // En mots : « +1 » se lisait comme un woffee, à deux doigts du total.
+                if glued.count > 1 { Text("et " + plural(glued.count - 1, "autre", "autres")).font(.subheadline.bold()).padding(.trailing, big ? 0 : 20) }
                 StickerView(art: first.art, id: first.id, side: min(126, fit.width * 0.34))
             }
             .transition(.modifier(active: StickerLands(p: 0, still: still), identity: StickerLands(p: 1, still: still)))

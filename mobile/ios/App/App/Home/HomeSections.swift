@@ -73,10 +73,13 @@ private struct EnvieRow: View {
     let envie: Envies.Home
     let count: Int
     @ScaledMetric(relativeTo: .title2) private var size: CGFloat = 24
+    @Environment(\.dynamicTypeSize) private var type
+    /// La plus longue prend deux lignes : sur une seule, elle serait plus petite que ses voisines. En très grand texte, elle passe à la ligne seule.
+    private var title: String { type.isAccessibilitySize ? envie.title : envie.title.replacingOccurrences(of: " de spécialité", with: "\nde spécialité") }
     var body: some View {
         Button { HomeDoor.list(ListFilter(envie: envie.slug)) } label: {
             HStack(spacing: T.s3) {
-                PosterFit(envie.title, tone: .cobalt, cap: size, lines: 1...2, slams: false).frame(maxWidth: .infinity, alignment: .leading)
+                PosterFit(title, tone: .cobalt, cap: size, lines: 1...2, slams: false).frame(maxWidth: .infinity, alignment: .leading)
                 Text("\(count)").font(.subheadline.bold().monospacedDigit()).foregroundStyle(T.crema)
                     .padding(.horizontal, T.s1).frame(minWidth: 40, minHeight: 30).overlay { Rectangle().strokeBorder(T.crema, lineWidth: T.stroke) }
             }

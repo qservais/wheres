@@ -223,9 +223,9 @@ private struct LoginPoster: View {
                 .frame(maxWidth: .infinity, minHeight: small ? T.tap : nil, alignment: .leading)
             if !small { foot.transition(.asymmetric(insertion: .identity, removal: still ? .identity : .unveil(.top))) }
         }
-        .padding(.top, small ? T.s4 : 68).padding(.horizontal, T.s4).padding(.bottom, small ? T.s5 : 10)
+        .padding(.top, small ? T.s4 : 68).padding(.horizontal, T.s4).padding(.bottom, small ? T.s5 : size.isAccessibilitySize ? T.s5 + 10 : 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background { T.cobalt.clipShape(Self.edge).background { T.crema.padding(.top, T.s5) }.ignoresSafeArea(edges: .top) }
+        .background { T.cobalt.clipShape(Self.edge).background { T.crema.padding(.top, T.s5).padding(.bottom, -1) }.ignoresSafeArea(edges: .top) }
     }
     /// Le clavier levé le couvre par le bas ; il revient avec son grain.
     @ViewBuilder private var foot: some View {

@@ -60,7 +60,7 @@ private struct CarnetDeRoute: View {
     /// Le tirage de ce café, glissé sous le bord du bloc : il en dépasse un peu.
     private func print(_ photo: Cafe.Photo, of last: Passport.Visit) -> some View {
         PrintedPhoto(photo, key: last.place.slug, width: 320, ratio: PhotoFrame.portrait).frame(width: 60).padding(4).background(T.paperHi)
-            .overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: 1) }.rotationEffect(.degrees(5)).offset(x: 5, y: 8)
+            .overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: 1) }.rotationEffect(.degrees(5)).offset(x: 5, y: 5)
     }
     /// Le jour a toute la ligne : « Aujourd’hui » ne se coupe pas. Le café s'écrit à côté du tirage.
     @ViewBuilder private func words(beside framed: Bool) -> some View {
@@ -115,7 +115,7 @@ private struct PlancheObjet: View {
             .frame(maxWidth: .infinity, minHeight: 112, maxHeight: .infinity, alignment: .topLeading)
             .background(Color(hex: DesignTokens.praline)).overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: 1) }
             // Plus grands que leur feuille : ils en débordent en bas et à droite, sans l'allonger.
-            .overlay(alignment: .bottom) { if !big { HStack(spacing: -T.s2) { glued }.offset(x: stickers.count > 1 ? T.s1 : 0, y: 9) } }
+            .overlay(alignment: .bottom) { if !big { HStack(spacing: -T.s2) { glued }.offset(x: stickers.count > 1 ? T.s1 : 0, y: 4) } }
         }
         .buttonStyle(ObjetPress())
         .accessibilityElement(children: .ignore).accessibilityLabel("Voir ma planche").accessibilityValue(count == 0 ? Self.blank : plural(count, "sticker obtenu", "stickers obtenus"))

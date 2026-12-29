@@ -86,7 +86,7 @@ struct TapedTitle: View {
         .onChange(of: when) { settle(seen: seen, when: $0) }
     }
     private func label(_ limit: DynamicTypeSize, tight: Bool = false) -> some View {
-        TapedLabel(text: text, tone: tone, tilt: tilt, size: size, tight: tight, scene: scene, turn: turn, sway: type.isAccessibilitySize ? 0.5 : 1)
+        TapedLabel(text: text, tone: tone, tilt: type.isAccessibilitySize ? 0 : tilt, size: size, tight: tight, scene: scene, turn: turn, sway: type.isAccessibilitySize ? 0.5 : 1)
             .opacity((stage == .waiting || stage == .fresh && !when) && !still ? 0 : 1).dynamicTypeSize(...limit)
     }
     private func settle(seen: Bool, when: Bool) {

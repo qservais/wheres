@@ -42,12 +42,16 @@ struct MeHome: View {
 
     private var invitation: some View {
         VStack(alignment: .leading, spacing: T.s3) {
-            PosterFit("Ton passeport\nt’attend", cap: 48).frame(maxWidth: .infinity, alignment: .leading)
-            Text(Self.guest).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-            Button("Me connecter") { Haptic.action(); router.signIn(from: .me) }.buttonStyle(ActStyle(main: true)).padding(.top, T.s2)
+            if size.isAccessibilitySize { signIn; pitch } else { // très grand texte : le titre est dans la tête, et le bouton passe avant la phrase
+                PosterFit(GuestCover.title, cap: 48).frame(maxWidth: .infinity, alignment: .leading)
+                pitch
+                signIn.padding(.top, T.s2)
+            }
         }
-        .padding(.horizontal, T.s4).padding(.top, GuestCover.past + T.s4) // sous le disque, qui passe la couture
+        .padding(.horizontal, T.s4).padding(.top, size.isAccessibilitySize ? T.s5 : GuestCover.past + T.s4) // sous le disque, qui passe la couture
     }
+    private var pitch: some View { Text(Self.guest).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
+    private var signIn: some View { Button("Me connecter") { Haptic.action(); router.signIn(from: .me) }.buttonStyle(ActStyle(main: true)) }
 
     // MARK: Un membre
 
@@ -108,20 +112,26 @@ struct MeHome: View {
 
 // MARK: La page d'identité
 
-/// Sans compte : la page est là, vierge, et le grain attend devant.
+/// Sans compte : la page est là, vierge, et le grain attend devant. En très grand texte, une page vierge repousserait la connexion hors de l'écran : le
+/// titre prend sa place.
 private struct GuestCover: View {
     /// Ce que le disque prend sous la couture.
     static let past: CGFloat = 40
+    static let title = "Ton passeport\nt’attend"
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
+        if size.isAccessibilitySize { words } else { page }
+    }
+    private var words: some View {
+        PosterFit(Self.title, tone: .cobalt, cap: 48).topTitle()
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, T.s4).padding(.top, 76).padding(.bottom, T.s5 + 10)
+            .background { T.cobalt.clipShape(TornEdge(.bottom, depth: 10, seed: TornEdge.seed("moi"))).ignoresSafeArea(edges: .top) }
+    }
+    private var page: some View {
         IdentityPage(name: "", initial: "", number: nil, since: nil).topTitle()
             .padding(.horizontal, 14).padding(.top, 72).padding(.bottom, 40).frame(maxWidth: .infinity)
             .background { T.cobalt.ignoresSafeArea(edges: .top) }
-            .overlay(alignment: .bottomTrailing) {
-                if !size.isAccessibilitySize {
-                    SignGrain(text: "Bienvenue\u{00A0}!", side: 160).padding(.trailing, T.s4).offset(y: Self.past)
-                }
-            }
+            .overlay(alignment: .bottomTrailing) { SignGrain(text: "Bienvenue\u{00A0}!", side: 160).padding(.trailing, T.s4).offset(y: Self.past) }
     }
 }
 
@@ -305,7 +315,9 @@ private struct WalletHead: View {
         HStack(alignment: .bottom, spacing: T.s2) {
             VStack(alignment: .leading, spacing: T.s2) {
                 if let woffees {
-                    PosterFit(Releve.figure(woffees), tone: .miel, cap: 116, lines: 1...1, ink: T.espresso)
+                    // Très grand texte : le même nombre qu'à la Boutique ; à 48, il se lisait moins que « woffees »
+                    if size.isAccessibilitySize { BigCount(n: Double(woffees), size: BigCount.size(for: woffees)).foregroundStyle(T.espresso).padding(.top, T.s2) }
+                    else { PosterFit(Releve.figure(woffees), tone: .miel, cap: 116, lines: 1...1, ink: T.espresso) }
                     Text(abs(woffees) <= 1 ? "woffee" : "woffees").font(.title3.bold()).foregroundStyle(T.espresso)
                 } else { EmptyLine(width: 150, height: 84, tone: .miel); EmptyLine(width: 90, tone: .miel).padding(.top, T.s3) }
             }

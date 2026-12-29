@@ -87,7 +87,7 @@ struct StickerReveal: View {
         VStack(alignment: .leading, spacing: T.s2) {
             hand("Collés\u{00A0}!").accessibilityHidden(true)
             PosterFit("\(stickers.count) stickers", tone: .praline, cap: 52, lines: 1...2, ink: title, slams: false)
-            if big { column } else if stickers.count > 3 { sheet } else { group(room) }
+            if big { column.padding(.top, T.s3) } else if stickers.count > 3 { sheet } else { group(room) }
             HStack(alignment: .bottom, spacing: T.s2) {
                 VStack(alignment: .leading, spacing: 0) {
                     // Leurs noms : un dessin qui n'est pas venu reste nommé. En très grand texte, chacun a déjà le sien.

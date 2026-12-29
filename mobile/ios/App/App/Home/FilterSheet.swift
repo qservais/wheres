@@ -160,11 +160,11 @@ private struct CheckLine: View {
     }
 }
 
-/// La feuille du système, sans ses coins ronds : du Cobalt au bord déchiré. Avant iOS 16.4, le même aplat, dans la feuille d'origine.
+/// La feuille du système, sans ses coins ronds : du Cobalt au bord déchiré, sur du papier Crema (transparent, le système y montrait une bande blanche). Avant iOS 16.4, le même aplat, dans la feuille d'origine.
 private struct TornSheet: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 16.4, *) {
-            content.background { T.cobalt.torn(.top, depth: 12).ignoresSafeArea(edges: .bottom) }.presentationBackground(.clear).presentationCornerRadius(0)
+            content.background { T.cobalt.torn(.top, depth: 12, seed: TornEdge.seed("Filtres")).ignoresSafeArea(edges: .bottom) }.presentationBackground(T.crema).presentationCornerRadius(0)
         } else {
             content.background(T.cobalt.ignoresSafeArea())
         }

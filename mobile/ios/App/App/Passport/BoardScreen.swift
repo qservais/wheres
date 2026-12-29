@@ -180,20 +180,24 @@ private struct BoardSheet: View {
     private var top: CGFloat { album.blank || size.isAccessibilitySize ? T.s6 : 44 }
 
     var body: some View {
-        let families = album.shown(view)
-        LazyVStack(spacing: 0) {
-            ForEach(Array(families.enumerated()), id: \.element.id) { n, family in
-                VStack(spacing: 0) {
-                    if n > 0 { Perforation(ground: ground) }
-                    BoardFamily(family: family, left: n.isMultiple(of: 2), leaf: leaf, pick: pick)
-                }
-                .id(family.id)
-            }
-            BoardEnd(ground: ground, open: album.open, view: view, cut: !families.isEmpty && view != .held).id("mystere")
+        Group {
+            // Un sticker par ligne : les familles deviennent si hautes que la pile paresseuse se trompait de hauteur, et le bas s'ouvrait sur une page vide.
+            if size.isAccessibilitySize { VStack(spacing: 0) { leaves } } else { LazyVStack(spacing: 0) { leaves } }
         }
         .padding(.top, top).padding(.bottom, T.s6)
         .id(view).transition(.asymmetric(insertion: .unveil(.top), removal: .identity)) // la nouvelle feuille se déroule sur l'ancienne
         .frame(maxWidth: .infinity).background(T.crema).padding(.horizontal, T.s2)
+    }
+    @ViewBuilder private var leaves: some View {
+        let families = album.shown(view)
+        ForEach(Array(families.enumerated()), id: \.element.id) { n, family in
+            VStack(spacing: 0) {
+                if n > 0 { Perforation(ground: ground) }
+                BoardFamily(family: family, left: n.isMultiple(of: 2), leaf: leaf, pick: pick)
+            }
+            .id(family.id)
+        }
+        BoardEnd(ground: ground, open: album.open, view: view, cut: !families.isEmpty && view != .held).id("mystere")
     }
 }
 
@@ -201,6 +205,7 @@ private struct BoardSheet: View {
 private struct BoardFamily: View {
     let family: PlancheAlbum.Family, left: Bool, leaf: CGFloat, pick: (Passport.Slot) -> Void
     @Environment(\.dynamicTypeSize) private var size
+    @ScaledMetric(relativeTo: .headline) private var digits: CGFloat = 17
     private var big: Bool { size.isAccessibilitySize }
 
     var body: some View {
@@ -222,7 +227,7 @@ private struct BoardFamily: View {
 
     @ViewBuilder private var tally: some View {
         if let t = family.tally {
-            Text("\(t.held)/\(t.all)").font(.custom("BowlbyOne-Regular", size: 17, relativeTo: .headline)).foregroundStyle(T.cobalt).fixedSize()
+            Text(tight: "\(t.held)/\(t.all)", size: digits).font(.custom("BowlbyOne-Regular", size: 17, relativeTo: .headline)).foregroundStyle(T.cobalt).fixedSize()
                 .accessibilityLabel("\(t.held) sur \(t.all)")
         }
     }
@@ -240,7 +245,7 @@ private struct BoardFamily: View {
         BoardPiece(slot: slot, side: side, pick: pick).id(slot.id).sheetSeed(slot.id)
     }
     private var rows: some View {
-        VStack(alignment: .leading, spacing: T.s4) { ForEach(family.slots) { BoardRow(slot: $0, pick: pick) } }.frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: size >= .accessibility3 ? T.s5 : T.s4) { ForEach(family.slots) { BoardRow(slot: $0, pick: pick) } }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -277,7 +282,7 @@ private struct BoardArt: View {
         case .toWin(let g):
             VStack(spacing: T.s1) {
                 StickerSlot(art: g.art, id: g.id, side: side)
-                if counted { Text("\(g.current)/\(g.target)").font(.custom("BowlbyOne-Regular", size: 13, relativeTo: .footnote)).foregroundStyle(T.cobalt).fixedSize() }
+                if counted { Text(tight: "\(g.current)/\(g.target)", size: 13).font(.custom("BowlbyOne-Regular", size: 13, relativeTo: .footnote)).foregroundStyle(T.cobalt).fixedSize() }
             }
             .contentShape(Rectangle())
         }
@@ -293,9 +298,11 @@ private struct BoardRow: View {
     var body: some View {
         Button { Haptic.choice(); pick(slot) } label: {
             // Aux trois plus grandes tailles, le nom prend toute la largeur : à côté du dessin, « Outremeuse » se couperait.
-            let line = size >= .accessibility3 ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(spacing: T.s4))
+            // Seul sur sa ligne, le dessin grandit : c'est lui qu'on collectionne, pas son nom.
+            let alone = size >= .accessibility3
+            let line = alone ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(spacing: T.s4))
             line {
-                BoardArt(slot: slot, side: 104, tilted: false).frame(width: 124)
+                BoardArt(slot: slot, side: alone ? 176 : 104, tilted: false).frame(width: alone ? nil : 124)
                 VStack(alignment: .leading, spacing: T.s1) {
                     Text(slot.name).font(.headline).dynamicTypeSize(...DynamicTypeSize.accessibility4)
                     Text(state).font(.subheadline)

@@ -116,11 +116,13 @@ private struct CityHead: View {
     static func mapped(_ slug: String) -> Bool { slug == "liege" }
 
     private var big: Bool { size.isAccessibilitySize }
+    /// En très grand texte, le nom ne couvre plus le bas du plan : on le coupe au-dessus des repères du sud, et la suite remonte d'autant.
+    private var cut: CGFloat { big ? 56 : 0 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if Self.mapped(guide.slug) {
-                Color.clear.frame(height: 292).background(alignment: .bottom) { CityPlan().frame(height: CityPlan.tall) } // il dépasse sous l'heure, et garde sa taille quand on défile
+                Color.clear.frame(height: 292 - cut).background(alignment: .bottom) { CityPlan(cut: cut).frame(height: CityPlan.tall - cut) } // il dépasse sous l'heure, et garde sa taille quand on défile
             } else {
                 stamp.frame(maxWidth: .infinity).padding(.top, 64).padding(.bottom, big ? T.s4 : 64).background { T.cobalt.ignoresSafeArea(edges: .top) }
             }
@@ -137,6 +139,8 @@ private struct CityHead: View {
 
 /// Le plan de Liège, prêt hors du fil principal, découvert d'un bord net quand il arrive.
 private struct CityPlan: View {
+    /// Ce qu'on retire en bas ; le haut ne bouge pas.
+    var cut: CGFloat = 0
     @State private var plan: UIImage?
     @State private var shown = 0.0
     @Environment(\.accessibilityReduceMotion) private var still
@@ -149,7 +153,7 @@ private struct CityPlan: View {
         GeometryReader { g in
             let k = max(1, g.size.width / (Self.map.width - Self.east))
             T.paperLo.overlay(alignment: .bottomTrailing) {
-                if let plan { Image(uiImage: plan).resizable().frame(width: Self.map.width * k, height: Self.map.height * k).modifier(Unveil(p: shown)).offset(x: Self.east * k, y: Self.south * k) }
+                if let plan { Image(uiImage: plan).resizable().frame(width: Self.map.width * k, height: Self.map.height * k).modifier(Unveil(p: shown)).offset(x: Self.east * k, y: Self.south * k + cut) }
             }
         }
         .clipped().accessibilityHidden(true)
@@ -173,7 +177,7 @@ private struct CityCount: View {
         case nil: return all
         case 0: return plural(guide.cafeCount, "café de spécialité", "cafés de spécialité") + " à explorer."
         case let n? where n >= guide.cafeCount: return all + " Tout visité."
-        case let n?: return all + " Tu en as exploré \(n)."
+        case let n?: return all + " Tu en as exploré\u{00A0}\(n)."
         }
     }
     var body: some View {

@@ -13,6 +13,9 @@ struct SceneState<Action: View>: View {
     let compact: Bool
     let top: CGFloat
     let action: Action
+    @Environment(\.dynamicTypeSize) private var type
+    /// En très grand texte, le grain passe après la phrase et l'action : au-dessus, il poussait le bouton sous la barre.
+    private var last: Bool { type.isAccessibilitySize }
 
     init(tone: Tone, title: String, text: String?, pose: GrainPose, compact: Bool = false, top: CGFloat = 72, @ViewBuilder action: () -> Action) {
         self.tone = tone; self.title = title; self.text = text; self.pose = pose; self.compact = compact; self.top = top; self.action = action()
@@ -28,10 +31,11 @@ struct SceneState<Action: View>: View {
         VStack(spacing: 0) {
             VStack(spacing: 0) {
                 heading
-                SceneGrain(pose: pose, share: 0.28, most: 262).padding(.top, T.s2)
+                if !last { SceneGrain(pose: pose, share: 0.28, most: 262).padding(.top, T.s2) }
             }
-            .padding(.bottom, T.s2).frame(maxWidth: .infinity).background { ground.ignoresSafeArea(edges: .top) }
+            .padding(.bottom, last ? T.s5 : T.s2).frame(maxWidth: .infinity).background { ground.ignoresSafeArea(edges: .top) }
             words.foregroundStyle(T.cobalt).background(T.crema)
+            if last { SceneGrain(pose: pose, share: 0.28, most: 262).padding(.bottom, T.s5) }
         }
     }
     @ViewBuilder private var ground: some View {
@@ -41,12 +45,17 @@ struct SceneState<Action: View>: View {
     /// Cobalt : le trait du grain s'y perdrait. Il a sa bande de papier, déchirée en haut et en bas.
     private var night: some View {
         VStack(spacing: 0) {
-            heading.padding(.bottom, T.s5)
-            SceneGrain(pose: pose, share: 0.36, most: 306).padding(.vertical, T.s2).frame(maxWidth: .infinity)
-                .background { T.crema.clipShape(TornEdge(.vertical, depth: 10, seed: TornEdge.seed(title))) }
+            heading.padding(.bottom, last ? 0 : T.s5)
+            if !last { strip }
             words.foregroundStyle(T.crema)
+            if last { strip.padding(.bottom, T.s5) }
         }
         .background { T.cobalt.ignoresSafeArea() }
+    }
+
+    private var strip: some View {
+        SceneGrain(pose: pose, share: 0.36, most: 306).padding(.vertical, T.s2).frame(maxWidth: .infinity)
+            .background { T.crema.clipShape(TornEdge(.vertical, depth: 10, seed: TornEdge.seed(title))) }
     }
 
     private var heading: some View {

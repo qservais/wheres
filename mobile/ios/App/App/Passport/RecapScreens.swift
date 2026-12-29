@@ -67,9 +67,9 @@ struct MonthScreen: View {
     private var head: some View {
         VStack(alignment: .leading, spacing: T.s2) {
             if let m = told {
-                Text("Mes petites manies").font(Annotation.font(20, relativeTo: .title3)).foregroundStyle(T.miel)
+                Text("Mes petites manies").font(Annotation.font(20, relativeTo: .title3)).foregroundStyle(T.miel).dynamicTypeSize(...DynamicTypeSize.accessibility1) // une ligne : le mois et son nombre passent avant
                 PosterFit(m.label, tone: .cobalt, cap: 64, lines: 1...2).topTitle().id(m.month)
-                if m.current { Text("Jusqu’à aujourd’hui").font(.body.weight(.semibold)) }
+                if m.current { Text("Jusqu’à aujourd’hui").font(.body.weight(.semibold)).dynamicTypeSize(...DynamicTypeSize.accessibility2) }
             } else {
                 PosterFit("Mes petites manies", tone: .cobalt, cap: 64, lines: 1...2).topTitle()
             }
@@ -372,10 +372,15 @@ private struct YearCount: View {
 /// La même donnée quand les affiches se suivent.
 private struct YearLines: View {
     let page: YearRecap.Page, tone: Tone
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         VStack(alignment: .leading, spacing: T.s3) {
             PosterText(text: page.title, font: .lead).foregroundStyle(tone.title)
-            PosterFit(page.value ?? page.name ?? "", tone: tone, cap: 84, lines: 1...3, ink: tone.figure, slams: false)
+            // Très grand texte : `PosterFit` s'arrête à 48, et le nombre devenait plus petit que ses mots.
+            if size.isAccessibilitySize, let value = page.value {
+                Digits.text(value, 96).font(.custom("BowlbyOne-Regular", fixedSize: 96)).foregroundStyle(tone.figure).lineLimit(1).minimumScaleFactor(0.4)
+                    .padding(.top, -96 * Digits.above).padding(.bottom, -96 * Digits.below).padding(.leading, Digits.start(value, 96))
+            } else { PosterFit(page.value ?? page.name ?? "", tone: tone, cap: 84, lines: 1...3, ink: tone.figure, slams: false) }
             Text(page.unit).font(.body.bold())
             if let note = page.note { Text(note).font(.body) }
         }

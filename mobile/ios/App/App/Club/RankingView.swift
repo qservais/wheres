@@ -141,8 +141,8 @@ private struct Leader: View {
         Place(row: row) { face }.background { if let sight { Color.clear.onSight(0.5, sight) } }
     }
     private var face: some View {
-        SideBySide(alignment: .top, gap: T.s3, stacked: T.s2) {
-            Digit(n: row.rank, size: 178, ink: T.espresso).unveil() // il monte, une fois
+        SideBySide(alignment: .top, gap: T.s3, stacked: T.s4) {
+            Digit(n: row.rank, size: big ? 120 : 178, ink: T.espresso).unveil() // il monte, une fois
             VStack(alignment: .leading, spacing: T.s2) {
                 HandlePoster(handle: name, tone: .miel, cap: big ? 48 : 27, ink: T.espresso, most: 7)
                 Text(plural(row.cafes, "café", "cafés")).font(.bowlby(20))

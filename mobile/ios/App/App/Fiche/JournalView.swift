@@ -75,7 +75,8 @@ struct FicheJournalEntry: View {
     var body: some View {
         SideBySide(alignment: .top, gap: T.s4, stacked: T.s3) {
             CachetView(id: passage.id, day: passage.day, side: first ? 128 : 96, pale: passage.status != .confirmed)
-                .padding(.top, first && !size.isAccessibilitySize ? -14 : 0)
+                .padding(.top, first && !size.isAccessibilitySize ? -24 : 0) // il mord franchement : à 14, il ne faisait que frôler la déchirure
+                .frame(width: size.isAccessibilitySize ? nil : 128) // une seule colonne de cachets : les boissons s’alignent d’un passage à l’autre
             VStack(alignment: .leading, spacing: T.s2) {
                 words
                 if let note = passage.note { HandNote(text: note) }

@@ -69,8 +69,16 @@ private struct ClockInk: View {
     @Environment(\.shellTab) private var tab
     @ObservedObject private var router = AppRouter.shared
     @ObservedObject private var passport = AppRouter.shared.passport
-    private var shown: Bool { (tab == nil || tab == router.nav.tab) && !passport.revealing }
-    var body: some View { ClockAsk(light: light && shown).frame(width: 0, height: 0) }
+    /// Combien d'écrans dans la pile quand celui-ci est au-dessus. Dès qu'un autre le recouvre, il rend l'heure, sans attendre la fin de la poussée :
+    /// en clair sur le papier Crema de l'écran qui arrive, elle ne se lisait plus.
+    @State private var place: Int?
+    private var depth: Int { tab.map { router.nav[$0].count } ?? 0 }
+    private var shown: Bool { (tab == nil || tab == router.nav.tab) && depth <= (place ?? depth) && !passport.revealing }
+    var body: some View {
+        ClockAsk(light: light && shown).frame(width: 0, height: 0)
+            .onAppear { place = min(place ?? depth, depth) }
+            .onChange(of: depth) { now in place = min(place ?? now, now) }
+    }
 }
 private struct ClockAsk: UIViewRepresentable {
     let light: Bool
@@ -168,7 +176,7 @@ struct TitlePlate: View {
         Text(text.poster).font(.bar).foregroundStyle(T.crema)
             .lineLimit(1).minimumScaleFactor(0.65).padding(.horizontal, 13).frame(minHeight: 34).cutSurface(Rectangle(), fill: T.cobalt)
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            .offset(y: shown ? 0 : -60) // plus que sa hauteur et sa marge : entière sous le papier, même sur un iPhone à bouton
+            .offset(y: shown ? 0 : -76) // plus que sa hauteur et sa marge : entière sous le papier, même sur un iPhone à bouton
             .animation(still ? nil : Motion.change, value: shown)
             .allowsHitTesting(false).accessibilityHidden(!shown).accessibilityLabel(text).accessibilityAddTraits(.isHeader)
     }

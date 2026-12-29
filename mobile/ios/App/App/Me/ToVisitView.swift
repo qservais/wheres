@@ -248,8 +248,8 @@ private struct RouteStop: View {
         if let cafe = row.cafe {
             CafeDoor(cafe: cafe, status: cafe.status(at: now)) {
                 VStack(alignment: .leading, spacing: T.s1) {
-                    PosterFit(cafe.shortName, cap: 46, slams: false)
-                    if let spot = whereabouts(cafe) { Text(spot).font(.subheadline.weight(.semibold)) }
+                    PosterFit(cafe.shortName, cap: 46, slams: false).padding(.bottom, T.s1)
+                    whereabouts(cafe).font(.subheadline.weight(.semibold))
                     OpenLine(status: cafe.status(at: now), stacked: true)
                 }
                 .foregroundStyle(T.cobalt).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
@@ -263,9 +263,16 @@ private struct RouteStop: View {
             .fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
         }
     }
-    private func whereabouts(_ cafe: Cafe) -> String? {
-        let parts = [cafe.branch ?? cafe.quartier, cafe.twinStreet, distance].compactMap { $0 }.filter { !$0.isEmpty }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    /// Le lieu et la distance sur une ligne ; s'ils n'y tiennent pas, une ligne chacun, sans point qui pend au bout.
+    @ViewBuilder private func whereabouts(_ cafe: Cafe) -> some View {
+        let spot = [cafe.branch ?? cafe.quartier, cafe.twinStreet].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        let parts = [spot, distance ?? ""].filter { !$0.isEmpty }
+        if !parts.isEmpty {
+            ViewThatFits(in: .horizontal) {
+                Text(parts.joined(separator: " · ")).lineLimit(1)
+                Text(parts.joined(separator: "\n"))
+            }
+        }
     }
     private var acts: some View {
         HStack(spacing: T.s3) {

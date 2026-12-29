@@ -542,10 +542,16 @@ struct TicketHalf: ViewModifier {
 // MARK: Les woffees
 
 extension Text {
-    /// Un nombre dans la police d'affiche : son « 1 » garde un blanc à droite qui coupait « 130 » en deux.
+    /// Un nombre dans la police d'affiche : son « 1 » garde un blanc à droite qui coupait « 130 » en deux, et « 1/8 » plus encore, sous la barre penchée.
     init(tight number: String, size: CGFloat) {
-        let last = number.count - 1
-        self = number.enumerated().reduce(Text(verbatim: "")) { $0 + Text(verbatim: String($1.element)).kerning($1.element == "1" && $1.offset < last ? -0.1 * size : 0) }
+        let signs = Array(number)
+        var line = Text(verbatim: "")
+        for (n, sign) in signs.enumerated() {
+            let next: Character? = n + 1 < signs.count ? signs[n + 1] : nil
+            let gap: CGFloat = sign != "1" || next == nil ? 0 : next == "/" ? -0.17 : -0.1
+            line = line + Text(verbatim: String(sign)).kerning(gap * size)
+        }
+        self = line
     }
 }
 

@@ -52,7 +52,7 @@ private struct QueueHead: View {
     }
     private func words(_ queue: GestionQueue) -> String {
         let late = queue.contributions.filter(\.late).count
-        return plural(queue.total, "proposition", "propositions") + (late == 0 || queue.contributions.count < queue.total ? "" : ", \(late) en retard")
+        return plural(queue.total, "proposition", "propositions") + (late == 0 || queue.contributions.count < queue.total ? "" : ", \(late)\u{00A0}en retard")
     }
 }
 
@@ -61,8 +61,26 @@ private struct QueueFilters: View {
     @Binding var filter: QueueFilter
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        if size.isAccessibilitySize { Flow(spacing: T.s2) { menus } } else { // une ligne : le quatrième filtre tombait seul dessous
+        if size.isAccessibilitySize { gathered } else { // une ligne : le quatrième filtre tombait seul dessous
             ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: T.s2) { menus }.padding(.horizontal, T.s4) }.padding(.horizontal, -T.s4)
+        }
+    }
+    /// En très grand texte, quatre pastilles empilées repoussaient la première proposition : une seule les réunit, chaque sujet y est un sous-menu.
+    private var gathered: some View {
+        let n = [filter.status, filter.kind, filter.city, filter.cafe].compactMap { $0 }.count
+        return Menu {
+            part("Statut", filters.statut.map { ($0.id, $0.label) }, $filter.status)
+            part("Type", filters.type.map { ($0.id, $0.label) }, $filter.kind)
+            part("Ville", filters.ville.map { ($0, $0) }, $filter.city)
+            part("Café", filters.cafe.map { ($0.id, $0.label) }, $filter.cafe)
+        } label: { MenuChip(label: n == 0 ? "Filtres" : "Filtres (\(n))", on: n > 0) }
+            .accessibilityLabel("Filtres").accessibilityValue(n == 0 ? "Aucun" : plural(n, "actif", "actifs"))
+    }
+    @ViewBuilder private func part(_ name: String, _ items: [(String, String)], _ on: Binding<String?>) -> some View {
+        if !items.isEmpty {
+            Menu(items.first { $0.0 == on.wrappedValue }.map { "\(name)\u{00A0}: \($0.1)" } ?? name) {
+                Picker(name, selection: on) { Text("Tout").tag(String?.none); ForEach(items, id: \.0) { Text($0.1).tag(Optional($0.0)) } }
+            }
         }
     }
     @ViewBuilder private var menus: some View {

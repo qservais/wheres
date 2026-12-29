@@ -20,13 +20,12 @@ enum Charte { // design/tokens.json : l'extension n'a pas DesignTokens.swift
     static func titre(_ size: CGFloat) -> Font { .custom(bowlby, size: size, relativeTo: .headline) }
     /// Une courte note à la main, quatre mots au plus, jamais la seule source d'une information.
     static func feutre(_ size: CGFloat) -> Font { .custom(main, size: size, relativeTo: .footnote) }
-    /// Permanent Marker, lu dans le catalogue de l'extension (comme `Annotation` dans l'app). À défaut, Marker Felt, comme le site.
+    /// Permanent Marker, déclaré dans Info.plist comme Bowlby One. Enregistré à la volée, il rend le widget blanc : iOS relit la vue archivée hors de
+    /// l'extension, n'y trouve pas la police et rejette l'image (badTimelineData). L'app, elle, le lit dans l'extension. À défaut, Marker Felt.
     private static let main: String = {
         #if canImport(UIKit)
         let nom = "PermanentMarker-Regular"
-        if UIFont(name: nom, size: 12) == nil, let data = NSDataAsset(name: "PermanentMarker", bundle: paquet)?.data, let source = CGDataProvider(data: data as CFData), let police = CGFont(source) {
-            CTFontManagerRegisterGraphicsFont(police, nil)
-        }
+        if UIFont(name: nom, size: 12) == nil, let url = paquet.url(forResource: nom, withExtension: "ttf") { CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil) }
         if UIFont(name: nom, size: 12) != nil { return nom }
         #endif
         return "MarkerFelt-Thin"

@@ -186,10 +186,14 @@ struct ProposeSheet: View {
         case "new_place":
             LineField(label: f["place.name"], text: value("nom"), max: 120)
             LineField(label: f["place.city"], text: value("ville"), max: 80)
-            WritePart(title: f["place.where"]) {
-                LineField(label: f["place.address"], text: value("adresse"), max: 200)
+            VStack(alignment: .leading, spacing: T.s4) { // l'un ou l'autre : la consigne reste en retrait, les deux champs portent leur nom
+                VStack(alignment: .leading, spacing: T.s2) {
+                    FineText(text: f["place.where"])
+                    LineField(label: f["place.address"], text: value("adresse"), max: 200)
+                }
                 LineField(label: f["place.link"], prompt: "https://", text: value("lien"), max: 500, web: true)
             }
+            .modifier(FaultMark(label: f["place.where"]))
         default: EmptyView()
         }
         WritePart(title: f[p.wordsLabel], hint: p.kind == "closure" ? f["closure.why.hint"] : nil, optional: p.kind != "other" && !(p.kind == "closure" && p["etat"] == "permanent")) {

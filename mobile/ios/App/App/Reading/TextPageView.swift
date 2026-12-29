@@ -97,6 +97,7 @@ private struct TextHead: View {
             }
         }
         .padding(.top, told && !size.isAccessibilitySize ? T.s2 : 0)
+        .padding(.bottom, told && !size.isAccessibilitySize ? -T.s3 : 0) // le dessin a déjà sa marge en bas : le chapeau remonte dessous
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

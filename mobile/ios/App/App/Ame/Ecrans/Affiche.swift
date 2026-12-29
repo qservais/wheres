@@ -22,8 +22,8 @@ struct PosterFit: View {
         if slams { title.slam(em: 60) } else { title }
     }
     private var title: some View {
-        let big = type.isAccessibilitySize
-        return PosterPrint(plan: PosterPlan(text: text, mode: big ? .flow(size: min(large, 48, cap), most: .max) : .fit(cap: cap, budget: budget, lines: lines)), ink: ink ?? tone.title)
+        let big = type.isAccessibilitySize, chiffre = text.count <= 4 && text.allSatisfy(\.isNumber) // un total reste le plus gros de sa scène
+        return PosterPrint(plan: PosterPlan(text: text, mode: big ? .flow(size: chiffre ? min(cap, 96) : min(large, 48, cap), most: chiffre ? 1 : .max) : .fit(cap: cap, budget: budget, lines: lines)), ink: ink ?? tone.title)
             .accessibilityElement(children: .ignore).accessibilityLabel(PosterCut.spoken(text)).accessibilityAddTraits(.isHeader)
     }
 }

@@ -49,7 +49,7 @@ struct NearCollage: View {
             VStack(alignment: .leading, spacing: 0) {
                 PrintedPhoto(next.cafe.photo, key: next.cafe.slug, width: 640, ratio: nil).source(of: next.cafe.route)
                     .frame(width: cut.w, height: cut.h)
-                    .overlay(alignment: .topTrailing) { if !next.place.isEmpty { MielTag(text: next.place, tilt: i == 0 ? 3 : 0).offset(x: 6, y: 12) } }
+                    .overlay(alignment: i % 2 == 1 ? .topLeading : .topTrailing) { if !next.place.isEmpty { MielTag(text: next.place, tilt: i == 0 ? 3 : 0).offset(x: i % 2 == 1 ? -6 : 6, y: 12) } } // la deuxième photo sort de l’écran à droite : sa distance se tient du côté qu’on voit
                     .overlay(alignment: .bottomLeading) { NameTag(next.cafe.shortName, size: i == 0 ? 21 : 17).frame(maxWidth: cut.w - 6, alignment: .leading).offset(y: 10) }
                 OpenLine(status: status, font: .footnote, stacked: true).padding(.top, 18).frame(width: cut.w, alignment: .leading)
             }
@@ -98,7 +98,7 @@ struct SpiritPair: View {
     }
     private func words(_ next: Voisin, _ status: OpenStatus, tilt: Double) -> some View {
         VStack(alignment: .leading, spacing: T.s2) {
-            PosterText(text: next.cafe.shortName, font: .fiche(23, .title2)).foregroundStyle(T.cobalt).multilineTextAlignment(.leading).minimumScaleFactor(0.6)
+            PosterFit(next.cafe.shortName, cap: size.isAccessibilitySize ? 48 : 30, slams: false) // des lignes serrées, comme sur la Carte : l’interligne de la police les éparpillait
             if !next.place.isEmpty { MielTag(text: next.place, tilt: tilt) }
             OpenLine(status: status, font: .footnote, stacked: true)
         }
@@ -108,12 +108,15 @@ struct SpiritPair: View {
 
 /// Le pied de la fiche : un damier, l'aplat Cobalt et le grain qui dit au revoir. Décoratif.
 struct FicheFoot: View {
+    @Environment(\.dynamicTypeSize) private var size
+    /// « Peut-être » ne se coupe pas à son trait d’union. En grand texte, PosterText ne coupe déjà qu’aux espaces.
+    private var words: String { size > .xLarge ? "Le prochain café est peut-être tout près." : "Le prochain\ncafé est\npeut-être\ntout près." }
     var body: some View {
         VStack(spacing: 0) {
             Checker(side: 8)
             SideBySide(alignment: .center, gap: T.s4, stacked: T.s5) {
                 card
-                PosterText(text: "Le prochain café est peut-être tout près.", font: .fiche(20, .title3)).foregroundStyle(T.crema)
+                PosterText(text: words, font: .fiche(20, .title3)).foregroundStyle(T.crema)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, T.s4).padding(.top, T.s5).padding(.bottom, T.s5)
@@ -124,6 +127,6 @@ struct FicheFoot: View {
     private var card: some View {
         GrainView(.welcome).frame(width: 140, height: 140)
             .overlay { Text("À bientôt\u{00A0}!".poster).font(.custom("BowlbyOne-Regular", fixedSize: 13)).foregroundStyle(T.cobalt).rotationEffect(.degrees(-2)).offset(y: 38) } // sur la pancarte du grain
-            .padding(7).background(T.crema).rotationEffect(.degrees(-3))
+            .padding(7).background(T.crema).rotationEffect(.degrees(size.isAccessibilitySize ? 0 : -3))
     }
 }

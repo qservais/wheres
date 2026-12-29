@@ -48,7 +48,7 @@ struct ShortHead<Art: View>: View {
                 if side > 0 { HStack(alignment: .bottom, spacing: T.s3) { words.padding(.bottom, T.s5); Spacer(minLength: 0); art.frame(width: low).padding(.trailing, -Self.over) } } else { words }
             }
         }
-        .padding(.top, top).padding(.horizontal, T.s4).padding(.bottom, side > 0 && !type.isAccessibilitySize ? 10 : T.s5)
+        .padding(.top, type.isAccessibilitySize ? top + T.s2 : top).padding(.horizontal, T.s4).padding(.bottom, side > 0 && !type.isAccessibilitySize ? 10 : T.s5)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background { Tone.praline.ground.clipShape(TornEdge(.bottom, depth: 10, seed: TornEdge.seed("formulaire"))) }
         .background(alignment: .top) { Tone.praline.ground.frame(height: 600).offset(y: -590).accessibilityHidden(true) } // tirée vers le bas, la page reste Praline
@@ -138,7 +138,8 @@ struct FormPage<Head: View, Content: View>: View {
             HStack(spacing: 11) {
                 CloseCut(act: close).disabled(locked).opacity(locked ? 0.4 : 1)
                     .accessibilityElement(children: .ignore).accessibilityLabel(leave).accessibilityAddTraits(.isButton).accessibilityAction { if !locked { close() } }
-                TitlePlate(title, shown: past && !bare).accessibilityHidden(true) // le titre est déjà lu dans la page
+                TitlePlate(title, shown: past && !bare)
+                    .accessibilityHidden(true) // le titre est déjà lu dans la page
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, T.s4).padding(.top, 18)

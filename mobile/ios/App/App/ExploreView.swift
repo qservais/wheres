@@ -402,13 +402,18 @@ struct CafeRow: View {
     var body: some View {
         // Très grand texte : la photo au-dessus, le nom sur toute la largeur, sans mot coupé.
         (size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(alignment: large ? .center : .top, spacing: large ? T.s4 : T.s3))) {
-            photo
+            if !after { photo }
             VStack(alignment: .leading, spacing: 4) {
-                Text(cafe.shortName.poster).font(.custom("BowlbyOne-Regular", size: large ? 21 : 17, relativeTo: large ? .title3 : .headline)).foregroundStyle(T.cobalt)
-                OpenLine(status: status)
-                if !place.isEmpty { Text(place.replacingOccurrences(of: "-", with: "\u{2011}")).font(.subheadline).foregroundStyle(T.muted) } // « Saint-Paul » ne se coupe pas
+                if size.isAccessibilitySize { PosterFit(cafe.shortName, slams: false) } // sur deux lignes, la police laisserait un trou entre elles
+                else { Text(cafe.shortName.poster).font(.custom("BowlbyOne-Regular", size: large ? 21 : 17, relativeTo: large ? .title3 : .headline)).foregroundStyle(T.cobalt) }
+                OpenLine(status: status, stacked: size.isAccessibilitySize)
+                if !place.isEmpty { // le point ne reste pas seul en bout de ligne
+                    let said = place.replacingOccurrences(of: "-", with: "\u{2011}")
+                    ViewThatFits(in: .horizontal) { Text(said).lineLimit(1); Text(said.replacingOccurrences(of: "\u{00A0}· ", with: "\n")) }.font(.subheadline).foregroundStyle(T.muted)
+                } // « Saint-Paul » ne se coupe pas
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            if after { photo }
             if !size.isAccessibilitySize { Spacer(minLength: 0) }
             if chevron, !size.isAccessibilitySize { KitIcon(.chevronRight, size: 16, relativeTo: .headline).foregroundStyle(T.cobalt).padding(.top, 4) }
         }
@@ -419,12 +424,14 @@ struct CafeRow: View {
         .accessibilityLabel([cafe.shortName, place.replacingOccurrences(of: "\u{00A0}· ", with: ", "), status.spoken].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
     }
+    /// Un résultat en très grand texte : le nom et l'état d'abord, puis la photo entière. Au-dessus, elle les chassait de l'écran, ou n'était plus qu'une bande.
+    private var after: Bool { large && size.isAccessibilitySize }
     /// Une institution garde son double filet dans les résultats ; sur une vignette, il mangerait la photo.
     private var framing: PhotoFrame { large ? .card(PhotoMark.first(of: cafe.badges), key: cafe.slug) : .scissors(for: cafe.slug) }
     private var photo: some View {
         let tall: CGFloat = large ? 104 : 76, wide: CGFloat = !large ? 76 : cafe.shape >= FeedShape.lying ? 132 : 96
         let full = size.isAccessibilitySize // une bande sur toute la largeur : une vignette flotterait au-dessus d'un nom géant
-        return PrintedPhoto(cafe.photo, key: cafe.slug, width: full ? 1080 : large ? 640 : 320, ratio: full ? nil : wide / tall, framing: full && !large ? .edge : framing)
-            .source(of: zoom ? cafe.route : nil).frame(width: full ? nil : wide, height: full ? 132 : tall).frame(maxWidth: full ? .infinity : nil)
+        return PrintedPhoto(cafe.photo, key: cafe.slug, width: full ? 1080 : large ? 640 : 320, ratio: after ? cafe.shape : full ? nil : wide / tall, framing: full && !large ? .edge : framing)
+            .source(of: zoom ? cafe.route : nil).frame(width: full ? nil : wide, height: after ? nil : full ? 132 : tall).frame(maxWidth: full ? .infinity : nil)
     }
 }

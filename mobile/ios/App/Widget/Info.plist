@@ -31,6 +31,7 @@
 	<key>UIAppFonts</key>
 	<array>
 		<string>BowlbyOne-Regular.ttf</string>
+		<string>PermanentMarker-Regular.ttf</string>
 	</array>
 </dict>
 </plist>

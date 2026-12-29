@@ -96,6 +96,8 @@ struct IdentityPage: View {
             VStack(alignment: .leading, spacing: 3) {
                 ForEach(mrz.indices, id: \.self) { Text(mrz[$0]).font(.system(size: 12.4, weight: .semibold, design: .monospaced)).lineLimit(1).minimumScaleFactor(0.4) }
             }
+        } else if blank, !type.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: T.s2) { EmptyLine(width: 300, height: 10); EmptyLine(width: 300, height: 10) }
         }
     }
 

@@ -39,7 +39,7 @@ struct GuestHero: View {
     private var kind: some View { Text("Le guide indépendant des cafés de spécialité").font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true) }
     private func stroke(_ width: CGFloat) -> some View { Scribble(.underline, width: width, delay: 0.6, when: lit).padding(.leading, T.s1) }
     private var lede: String {
-        edition.total == 0 ? "À \(edition.city) pour commencer." : "À \(edition.city) pour commencer\u{00A0}: \(HomeEdition.cafes(edition.total)) \(edition.total == 1 ? "choisi" : "choisis")."
+        edition.total == 0 ? "À \(edition.city) pour commencer." : "À \(edition.city) pour commencer\u{00A0}: \(HomeEdition.cafes(edition.total).replacingOccurrences(of: " ", with: "\u{00A0}")) \(edition.total == 1 ? "choisi" : "choisis")."
     }
     private var actions: some View {
         SideBySide(alignment: .center, gap: 10, stacked: T.s3) {

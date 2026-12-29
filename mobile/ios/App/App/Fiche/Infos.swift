@@ -295,7 +295,7 @@ struct FicheInfos: View {
             if let phone = d?.links?.phone, let url = URL(string: "tel:" + phone.filter { $0.isNumber || $0 == "+" }) { OutRow(title: "Appeler le \(Phone.label(phone))", icon: .phone, url: url) }
             Button { router.visit(Site.base.appendingPathComponent("fr/contribuer/").appending(queryItems: [URLQueryItem(name: "cafe", value: cafe.id)])) } label: { NavRow(title: "Signaler une modification", kit: .edit) }
                 .buttonStyle(PressStyle())
-            Button { router.visit(cafe.url.appendingPathComponent("revendiquer/")) } label: { NavRow(title: "Tu tiens cet établissement\u{00A0}?", kit: .store) }
+            Button { router.visit(cafe.url.appendingPathComponent("revendiquer/")) } label: { NavRow(title: size.isAccessibilitySize ? "Tu tiens ce café\u{00A0}?" : "Tu tiens cet établissement\u{00A0}?", kit: .store) }
                 .buttonStyle(PressStyle())
         }
         .id("liens")

@@ -127,15 +127,19 @@ struct CarteView: View {
 
     // MARK: Au-dessus de la carte
 
+    /// La taille de texte la plus grande de ce qui flotte sur le plan : au-delà, la loupe et « Filtres » le recouvraient.
+    private static let over = DynamicTypeSize.accessibility2
+
     private func above(_ now: Date, zone: @escaping (PanelStep) -> MapZone) -> some View {
         VStack(alignment: .leading, spacing: T.s2) {
             HStack(spacing: T.s2) {
                 SearchField(prompt: "Café, rue, quartier…", text: $filter.query, focused: $searching)
+                    .dynamicTypeSize(...Self.over)
                     .onSubmit { set { map.context.step = .half }; reveal(zone) }
                 TopActions { RootActions() }
             }
             .padding(.horizontal, T.s3)
-            rail(now)
+            rail(now).dynamicTypeSize(...Self.over)
             if map.backdrop.lost {
                 HStack(spacing: T.s3) {
                     Text("Fond de carte indisponible").font(.footnote.weight(.semibold)).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
@@ -181,6 +185,7 @@ struct CarteView: View {
             if map.context.step != .full {
                 Button { around(found, zone) } label: {
                     Group { if locating { GrainTurn(side: 22) } else { KitIcon(.locate, size: 22) } }
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge) // le rond garde ses 48 : le dessin y tient
                         .foregroundStyle(T.cobalt).frame(width: 48, height: 48).contentShape(Circle())
                 }
                 .buttonStyle(PressStyle()).commandSurface(Circle()).disabled(locating)
@@ -308,13 +313,20 @@ private struct ChosenPage: View {
             NavigationLink(value: Screen.cafe(cafe.route)) { Text("Voir le café") }.buttonStyle(ActStyle(main: true)).padding(.top, tight ? T.s2 : T.s3)
         }
     }
+    /// Le lieu sur deux lignes : on coupe à la place du premier point, il ne reste pas pendu en bout de ligne.
+    private var broken: String {
+        guard let dot = place.range(of: "\u{00A0}· ") else { return place }
+        return place.replacingCharacters(in: dot, with: "\n")
+    }
     /// 34, ou 24 au-delà de 16 signes.
     private var cap: CGFloat { name.count > 16 ? 24 : tight ? 28 : 34 }
 
     private var facts: some View {
         VStack(alignment: .leading, spacing: T.s1) {
             Group {
-                if tight { ViewThatFits(in: .horizontal) { Text(place).lineLimit(1); Text(brief).lineLimit(1) } } else if !place.isEmpty { Text(place).fixedSize(horizontal: false, vertical: true) }
+                if tight { ViewThatFits(in: .horizontal) { Text(place).lineLimit(1); Text(brief).lineLimit(1) } } else if !place.isEmpty {
+                    ViewThatFits(in: .horizontal) { Text(place).lineLimit(1); Text(broken).fixedSize(horizontal: false, vertical: true) }
+                }
             }
             .font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt)
             OpenLine(status: status, stacked: true) // des horaires gardés sur le téléphone s'y disent « enregistrés »
@@ -368,11 +380,11 @@ private struct ChosenCard: View {
             .padding(.horizontal, T.s4).padding(.bottom, T.s4).frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .bottom) { Hairline().padding(.horizontal, T.s4) }
     }
-    /// Très grand texte : le nom se lit d'abord, dès la mi-hauteur ; la photo vient après l'action, sur toute la largeur.
+    /// Très grand texte : le nom et « Voir le café » tiennent dès la mi-hauteur ; le lieu, l'état, puis la photo sur toute la largeur viennent dessous.
     @ViewBuilder private var huge: some View {
         HStack(alignment: .top, spacing: T.s2) { name(48).frame(maxWidth: .infinity, alignment: .leading); LeaveButton(act: leave) }
-        facts
         see
+        facts
         PrintedPhoto(cafe.photo, key: cafe.slug, width: 1080, ratio: PhotoFrame.portrait).source(of: cafe.route).frame(maxWidth: .infinity).accessibilityHidden(true)
     }
     @ViewBuilder private var grown: some View {

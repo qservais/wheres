@@ -147,7 +147,7 @@ private struct DocumentPage: View {
         .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading).background { ZStack { T.cobalt; Trame(.grain, tone: .cobalt) } }
     }
     private func column(_ fields: [Field]) -> some View {
-        VStack(alignment: .leading, spacing: T.s2) { ForEach(fields) { row($0) } }.frame(maxWidth: .infinity, alignment: .topLeading)
+        VStack(alignment: .leading, spacing: T.s3) { ForEach(fields) { row($0) } }.frame(maxWidth: .infinity, alignment: .topLeading)
     }
     @ViewBuilder private func row(_ f: Field) -> some View {
         if let value = f.value {

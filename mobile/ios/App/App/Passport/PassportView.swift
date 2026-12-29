@@ -45,7 +45,7 @@ struct PassportView: View {
     private func page(_ p: Passport, _ wide: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: T.s4) {
             LivretView(passport: p, model: model, active: active, wide: wide) { open = $0 }.id(model.life).zIndex(1) // la page qui tourne passe devant ce qui est posé dessous
-            PassportObjets(passport: p, stickers: model.stickers, store: router.store, wide: wide).id("planche")
+            PassportObjets(passport: p, stickers: model.stickers, store: router.store, wide: wide).padding(.top, -T.s1).id("planche") // le bas des stickers reste au-dessus de la barre
             if !VillePage.shows(p), let next = p.next ?? Self.start(p) { // passeport vierge ou ville finie : le livret ne le montre pas
                 NextSticker(goal: next.goal, text: next.text, side: 88) { open = $0 }.padding(.horizontal, T.s1)
             }
@@ -68,13 +68,16 @@ struct GuestPassport: View {
         VStack(alignment: .leading, spacing: T.s4) {
             book.accessibilityElement(children: .ignore).accessibilityAddTraits(.isHeader)
                 .accessibilityLabel("Ton passeport café. Passeport d’exemple\u{00A0}: un livret fermé, d’où dépassent un cachet et le visa de Liège, avec le sticker First Sip.")
-            Text("Un tampon par café visité, des stickers à collectionner quartier par quartier.").font(.body).fixedSize(horizontal: false, vertical: true)
-            Button("Créer mon passeport") { router.passportSignIn() }.buttonStyle(ActStyle(main: true))
+            // Très grand texte : l'action passe avant la phrase, qui la poussait hors de l'écran.
+            if size.isAccessibilitySize { create; pitch } else { pitch; create }
             Text("Gratuit, sans mot de passe à retenir. Déjà membre\u{00A0}? C’est le même bouton.").font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(T.cobalt)
         .onAppear { LivretMemory.opened = false } // le membre qui se connectera d'ici verra son livret s'ouvrir
     }
+
+    private var pitch: some View { Text("Un tampon par café visité, des stickers à collectionner quartier par quartier.").font(.body).fixedSize(horizontal: false, vertical: true) }
+    private var create: some View { Button("Créer mon passeport") { router.passportSignIn() }.buttonStyle(ActStyle(main: true)) }
 
     private var book: some View {
         VStack(alignment: .leading, spacing: T.s4) {
@@ -82,7 +85,7 @@ struct GuestPassport: View {
                 if !size.isAccessibilitySize { slipped }
                 cover.padding(.top, size.isAccessibilitySize ? 0 : 52)
             }
-            if size.isAccessibilitySize { label(0) } // sous la couverture : posée dessus, elle cacherait l'emblème
+            if size.isAccessibilitySize { label(0) } // sous la couverture : posée dessus, elle cacherait le titre
         }
         .padding(.bottom, T.s4)
     }
@@ -98,13 +101,15 @@ struct GuestPassport: View {
     private var cover: some View {
         BookCover {
             VStack(alignment: .leading, spacing: T.s3) {
-                Text("Where’s Coffee?").font(.subheadline.bold()).fixedSize(horizontal: false, vertical: true)
+                Text("Where’s Coffee?").font(.subheadline.bold()).dynamicTypeSize(...DynamicTypeSize.accessibility2).fixedSize(horizontal: false, vertical: true)
                 PosterFit("Ton\npasseport\ncafé", tone: .cobalt, cap: 46, lines: 3...3) // un seul titre : ses trois lignes ont le même jour
-                Spacer(minLength: T.s2)
-                Image(decorative: "WQuestion").resizable().scaledToFit().frame(maxWidth: 200, maxHeight: 150).frame(maxWidth: .infinity)
+                if !size.isAccessibilitySize { // un décor : en très grand texte, il repoussait l'action
+                    Spacer(minLength: T.s2)
+                    Image(decorative: "WQuestion").resizable().scaledToFit().frame(maxWidth: 200, maxHeight: 150).frame(maxWidth: .infinity)
+                }
             }
-            .multilineTextAlignment(.leading).padding(.vertical, T.s2)
-            .overlay(alignment: .topTrailing) { if !size.isAccessibilitySize { Image(decorative: "Sticker-01-first-sip").resizable().scaledToFit().frame(width: 92, height: 92).rotationEffect(.degrees(9)).offset(y: -T.s1) } } // à droite du mot court
+            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, T.s2)
+            .overlay(alignment: .topTrailing) { if !size.isAccessibilitySize { Image(decorative: "Sticker-01-first-sip").resizable().scaledToFit().frame(width: 92, height: 92).rotationEffect(.degrees(9)).offset(y: -T.s3) } } // à droite du mot court
         }
         .frame(height: size.isAccessibilitySize ? nil : min(tall, 560))
         .background { T.espresso.opacity(0.2).offset(y: 5) }

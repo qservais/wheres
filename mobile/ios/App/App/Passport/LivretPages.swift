@@ -61,13 +61,18 @@ private struct VilleEnCours: View {
     }
     private var suite: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let next { NextSticker(goal: next.goal, text: next.text, side: 108, open: open) }
-            else if let hint = city.progress?.hint { Text(hint).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
-            Spacer(minLength: T.s1)
-            Button { router.go(city.path + "?nonvisites=1#toutes") } label: { Label("Continuer à explorer", kit: .explore) }.buttonStyle(ActStyle(main: true))
-                .accessibilityLabel("Explorer \(city.name), les cafés pas encore visités").accessibilityInputLabels(["Continuer à explorer", "Explorer \(city.name)"])
+            // Très grand texte : l'action d'abord, elle reste au-dessus de la barre.
+            if size.isAccessibilitySize { explore; goal.padding(.top, T.s4) } else { goal; Spacer(minLength: T.s1); explore }
         }
         .padding(.leading, T.s5).padding(.trailing, T.s4).padding(.top, T.s3).padding(.bottom, size.isAccessibilitySize ? T.s4 : 0).frame(maxHeight: .infinity)
+    }
+    @ViewBuilder private var goal: some View {
+        if let next { NextSticker(goal: next.goal, text: next.text, side: 108, open: open) }
+        else if let hint = city.progress?.hint { Text(hint).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
+    }
+    private var explore: some View {
+        Button { router.go(city.path + "?nonvisites=1#toutes") } label: { Label("Continuer à explorer", kit: .explore) }.buttonStyle(ActStyle(main: true))
+            .accessibilityLabel("Explorer \(city.name), les cafés pas encore visités").accessibilityInputLabels(["Continuer à explorer", "Explorer \(city.name)"])
     }
 }
 
@@ -81,14 +86,14 @@ private struct VilleHead: View {
         VStack(alignment: .leading, spacing: T.s2) {
             HStack(alignment: .top, spacing: T.s2) {
                 VStack(alignment: .leading, spacing: T.s2) {
-                    Text("Ma ville en cours").font(.subheadline.bold())
+                    Text("Ma ville en cours").font(.subheadline.bold()).dynamicTypeSize(...DynamicTypeSize.accessibility3) // au-delà, elle dominerait le nom de la ville
                     PosterFit(city.name, tone: .cobalt, cap: 92, budget: big ? nil : 84, lines: 1...2, slams: false)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if city.stamp != nil, !big { StickerArt(path: city.stamp, side: 88).rotationEffect(.degrees(6)).padding(.top, -T.s2) }
             }
             Spacer(minLength: 0)
-            VilleCount(city: city, ink: T.miel)
+            VilleCount(city: city, ink: T.miel).dynamicTypeSize(...DynamicTypeSize.accessibility3)
             if let p = city.progress, p.target > 0 { CityCells(done: p.current, of: p.target, goal: goal).accessibilityHidden(true) } // le compte est écrit
         }
         .foregroundStyle(T.crema)
@@ -103,10 +108,11 @@ private struct VilleHead: View {
 private struct VilleCount: View {
     let city: Passport.City
     let ink: Color
+    @ScaledMetric(relativeTo: .title2) private var tall: CGFloat = 25
     var body: some View {
         let n = city.progress?.current ?? city.cafes, one = n < 2
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(n.formatted(.number.locale(Locale(identifier: "fr_BE")))).font(.custom("BowlbyOne-Regular", size: 25, relativeTo: .title2)).foregroundStyle(ink)
+            Text(tight: n.formatted(.number.locale(Locale(identifier: "fr_BE"))), size: tall).font(.custom("BowlbyOne-Regular", fixedSize: tall)).foregroundStyle(ink)
             Text(city.progress.map { "\(one ? "café" : "cafés") sur \($0.target)" } ?? (one ? "café exploré" : "cafés explorés")).font(.subheadline.bold())
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(Self.spoken(city))
@@ -129,12 +135,21 @@ struct NextSticker: View {
         Button { open(.toWin(goal)) } label: {
             line {
                 StickerSlot(art: goal.art, id: goal.id, side: side).frame(width: side, height: side)
-                Text(size.isAccessibilitySize ? text.replacingOccurrences(of: "\u{00A0}· ", with: "\n").replacingOccurrences(of: " · ", with: "\n") : text) // empilé : pas de point seul en bout de ligne
+                Text(Self.phrase(text))
                     .font(.body.weight(.heavy)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(T.cobalt).frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading)
         }
         .buttonStyle(PressStyle()).accessibilityElement(children: .combine)
+    }
+    /// Le site écrit « Encore 7 pour Liège · Carnet complet. » : le point médian restait seul en bout de ligne. On dit « pour Carnet complet, à Liège. »
+    private static func phrase(_ text: String) -> String {
+        guard let pour = text.range(of: " pour "), let dot = text.range(of: "·", range: pour.upperBound..<text.endIndex) else { return text }
+        let city = text[pour.upperBound..<dot.lowerBound].trimmingCharacters(in: .whitespaces)
+        var name = text[dot.upperBound...].trimmingCharacters(in: .whitespaces)
+        if name.hasSuffix(".") { name.removeLast() }
+        guard !city.isEmpty, !name.isEmpty else { return text }
+        return "\(text[..<pour.upperBound])\(name), à\u{00A0}\(city)."
     }
 }
 
@@ -144,15 +159,16 @@ private struct VilleDepart: View {
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if size.isAccessibilitySize { find.padding(.bottom, T.s4) } // l'action d'abord : sous la phrase, la barre la cachait
             HStack(spacing: T.s3) {
                 if !size.isAccessibilitySize { GrainView(.checkIn).frame(width: 104, height: 104).accessibilityHidden(true) }
-                Text("Pousse la porte d’un café, puis touche le tampon jaune. Il t’attend ici.").font(.subheadline.weight(.heavy)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+                Text("Pousse la porte d’un café, puis touche le tampon jaune.").font(.subheadline.weight(.heavy)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: T.s2)
-            Button { router.choose(.home) } label: { Label("Trouver un café", kit: .explore) }.buttonStyle(ActStyle(main: true))
+            if !size.isAccessibilitySize { Spacer(minLength: T.s2); find }
         }
         .padding(.leading, T.s5).padding(.trailing, T.s4).padding(.top, T.s3).padding(.bottom, size.isAccessibilitySize ? T.s4 : 0).frame(maxHeight: .infinity)
     }
+    private var find: some View { Button { router.choose(.home) } label: { Label("Trouver un café", kit: .explore) }.buttonStyle(ActStyle(main: true)) }
 }
 
 /// La première fois : une vraie page de garde, sans un chiffre.
@@ -241,6 +257,7 @@ private struct QuartierCell: View {
     let slot: Passport.Slot
     let side: CGFloat
     let open: (Passport.Slot) -> Void
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         Button { open(slot) } label: {
             VStack(spacing: T.s1) {
@@ -261,7 +278,7 @@ private struct QuartierCell: View {
     }
     @ViewBuilder private var state: some View {
         switch slot {
-        case .held: Text("Gagné".poster).font(.custom("BowlbyOne-Regular", size: 13, relativeTo: .footnote)).padding(.horizontal, T.s2).background(T.miel)
+        case .held: Text("Gagné".poster).font(.custom("BowlbyOne-Regular", size: 13, relativeTo: .footnote)).padding(.horizontal, T.s2).padding(.top, size.isAccessibilitySize ? T.s2 : 3).background(T.miel) // l'accent a sa place dans l'étiquette
         case .toWin(let g): Text("\(g.current)/\(g.target)").font(.custom("BowlbyOne-Regular", size: 15, relativeTo: .subheadline))
         }
     }
@@ -278,7 +295,7 @@ struct SemainePage: View {
         PageFace(tone: T.miel, corner: T.cobalt, inset: false) {
             VStack(alignment: .leading, spacing: T.s2) {
                 SectionTitle(text: "Cette semaine")
-                if let streak { Serie(streak: streak, tall: quest == nil ? 158 : quest?.done == false ? 122 : 150) }
+                if let streak { Serie(streak: streak, tall: quest == nil ? 158 : quest?.done == false ? 104 : 150) }
                 Spacer(minLength: 0)
                 if let quest { Quete(quest: quest) }
             }
@@ -313,8 +330,10 @@ private struct Serie: View {
         if rest.isEmpty { Color.clear.frame(height: 0) } else { Text(rest).font(.footnote.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
     }
     private func number(_ big: Bool) -> some View {
-        VStack(alignment: .leading, spacing: T.s1) {
-            PosterFit("\(streak.weeks)", tone: .miel, cap: big ? 48 : 158, budget: tall, lines: 1...1, ink: T.espresso, slams: false)
+        VStack(alignment: .leading, spacing: T.s2) {
+            // Très grand texte : `PosterFit` s'arrête à 48, et le nombre devenait plus petit que ses mots.
+            if big { Text(tight: "\(streak.weeks)", size: 96).font(.custom("BowlbyOne-Regular", fixedSize: 96)).foregroundStyle(T.espresso).lineLimit(1).minimumScaleFactor(0.4).padding(.top, -96 * 0.28).padding(.bottom, -96 * 0.38) }
+            else { PosterFit("\(streak.weeks)", tone: .miel, cap: 158, budget: tall, lines: 1...1, ink: T.espresso, slams: false) }
             Text(streak.weeks < 2 ? "semaine de suite" : "semaines de suite").font(.body.weight(.heavy)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
             if !big { Scribble(.underline, width: 140, tone: .miel) }
         }

@@ -61,7 +61,7 @@ private struct StickerHeld: View {
     private var words: some View {
         VStack(alignment: .leading, spacing: T.s3) {
             if let obtained = sticker.obtained {
-                Text(obtained).font(.subheadline.bold()).foregroundStyle(T.cobalt).padding(.horizontal, 10).padding(.vertical, 7).background(T.miel)
+                Text(obtained).font(.subheadline.bold()).dynamicTypeSize(...DynamicTypeSize.accessibility2).foregroundStyle(T.cobalt).padding(.horizontal, 10).padding(.vertical, 7).background(T.miel)
                     .rotationEffect(.degrees(big ? 0 : -2)).padding(.top, big ? T.s4 : -18)
             }
             PosterFit(sticker.name, cap: 44, lines: 1...2).frame(maxWidth: .infinity, alignment: .leading).padding(.top, sticker.obtained == nil ? T.s5 : 0)
@@ -77,7 +77,8 @@ private struct BoardBack: View {
     var body: some View {
         Canvas { ctx, size in
             var bean = ctx.resolve(Image("NavBean").renderingMode(.template))
-            bean.shading = .color(T.crema.opacity(0.16))
+            bean.shading = .color(T.crema)
+            ctx.opacity = 0.16 // sur tout le tracé : l'opacité de l'encre était ignorée, et le semis sortait presque blanc derrière le sticker
             let wide: CGFloat = 48, tall: CGFloat = 44, rows = Int(size.height / tall) + 1, columns = Int(size.width / wide) + 1
             for row in 0...rows {
                 let shift = row.isMultiple(of: 2) ? 0 : wide / 2
@@ -154,7 +155,7 @@ private struct StickerToWin: View {
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var size
-    private var side: CGFloat { size.isAccessibilitySize ? 180 : min(290, room.width * 0.72, room.height * 0.36) }
+    private var side: CGFloat { size.isAccessibilitySize ? 180 : min(350, room.width * 0.84, room.height * 0.43) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.s3) {
@@ -173,6 +174,7 @@ private struct StickerToWin: View {
 private struct GoalSteps: View {
     let goal: Passport.Goal, wide: CGFloat
     @Environment(\.dynamicTypeSize) private var size
+    @ScaledMetric(relativeTo: .title2) private var digits: CGFloat = 24
 
     var body: some View {
         let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(alignment: .center, spacing: T.s4))
@@ -181,7 +183,7 @@ private struct GoalSteps: View {
                 beans
                 if !size.isAccessibilitySize { Spacer(minLength: 0) }
             } else { InkBar(share: goal.share) } // elle prend toute la place : un espace à côté la couperait en deux
-            Text("\(goal.current)/\(goal.target)").font(.custom("BowlbyOne-Regular", size: 24, relativeTo: .title2)).foregroundStyle(T.cobalt).fixedSize()
+            Text(tight: "\(goal.current)/\(goal.target)", size: digits).font(.custom("BowlbyOne-Regular", size: 24, relativeTo: .title2)).foregroundStyle(T.cobalt).fixedSize()
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(goal.spoken)
     }

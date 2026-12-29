@@ -84,7 +84,7 @@ private struct MemberHead: View {
     }
 
     private func tally(_ member: ClubMember) -> some View {
-        Flow(spacing: T.s5) {
+        Flow(spacing: big ? T.s3 : T.s5) {
             count("\(member.cafes)", member.cafes == 1 ? "café" : "cafés")
             if let rank = member.rank { count("\(rank)", "au classement", nth: rank == 1 ? "er" : "e") }
             count("\(member.stickerCount)", member.stickerCount == 1 ? "sticker" : "stickers")
@@ -96,9 +96,11 @@ private struct MemberHead: View {
     /// `nth` : la fin du rang, en plus petit et dans la même encre.
     private func count(_ n: String, _ what: String, nth: String = "") -> some View {
         let number = Text(n).font(.custom("BowlbyOne-Regular", fixedSize: 44)), end = Text(nth).font(.custom("BowlbyOne-Regular", fixedSize: 24))
-        return VStack(alignment: .leading, spacing: 0) { // le mot sous son nombre : les trois tiennent sur une ligne
+        // Le mot sous son nombre : les trois tiennent sur une ligne. En très grand texte, à côté : un nombre par ligne, pas deux.
+        let layout = big ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: T.s3)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+        return layout {
             (number + end).foregroundColor(T.miel).fixedSize().padding(.vertical, -T.s2)
-            Text(what).font(.body.weight(.semibold))
+            Text(what).font(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

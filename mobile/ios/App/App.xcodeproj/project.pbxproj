@@ -95,6 +95,7 @@
 		C0FFEE000000000000000005 /* NearbyWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000014 /* NearbyWidget.swift */; };
 		C0FFEE000000000000000006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000015 /* Assets.xcassets */; };
 		C0FFEE000000000000000007 /* BowlbyOne-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000016 /* BowlbyOne-Regular.ttf */; };
+		C0FFEE2190000000000FE007 /* PermanentMarker-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE2190000000000FE016 /* PermanentMarker-Regular.ttf */; };
 		C0FFEE000000000000000008 /* CafeWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000018 /* CafeWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		C0FFEE0000000000000000F4 /* CoffeeTour.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000F1 /* CoffeeTour.swift */; };
 		C0FFEE0000000000000000F5 /* CoffeeTour.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000F1 /* CoffeeTour.swift */; };
@@ -318,6 +319,7 @@
 		C0FFEE000000000000000014 /* NearbyWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NearbyWidget.swift"; sourceTree = "<group>"; };
 		C0FFEE000000000000000015 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Assets.xcassets"; sourceTree = "<group>"; };
 		C0FFEE000000000000000016 /* BowlbyOne-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "BowlbyOne-Regular.ttf"; sourceTree = "<group>"; };
+		C0FFEE2190000000000FE016 /* PermanentMarker-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "PermanentMarker-Regular.ttf"; sourceTree = "<group>"; };
 		C0FFEE000000000000000017 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info.plist"; sourceTree = "<group>"; };
 		C0FFEE000000000000000018 /* CafeWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CafeWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		C0FFEE0000000000000000F1 /* CoffeeTour.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CoffeeTour.swift"; sourceTree = "<group>"; };
@@ -728,6 +730,7 @@
 				C0FFEE0000000000000000F3 /* TourActivity.swift */,
 				C0FFEE000000000000000015 /* Assets.xcassets */,
 				C0FFEE000000000000000016 /* BowlbyOne-Regular.ttf */,
+				C0FFEE2190000000000FE016 /* PermanentMarker-Regular.ttf */,
 				C0FFEE000000000000000017 /* Info.plist */,
 			);
 			path = Widget;
@@ -944,6 +947,7 @@
 			files = (
 				C0FFEE000000000000000006 /* Assets.xcassets in Resources */,
 				C0FFEE000000000000000007 /* BowlbyOne-Regular.ttf in Resources */,
+				C0FFEE2190000000000FE007 /* PermanentMarker-Regular.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

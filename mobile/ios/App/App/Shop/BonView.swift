@@ -84,7 +84,7 @@ struct BonView: View {
     private func about(_ open: BonOuvert, usable: Bool, now: Date) -> some View {
         VStack(alignment: .leading, spacing: T.s2) {
             if let about = open.about { Text(about) }
-            if usable { Text("Un bon sert une seule fois, uniquement chez \(open.bon.cafe.name).") }
+            if usable { Text("Un bon sert une seule fois, uniquement dans ce café.") }
             if let got = open.gotOn { Text("Obtenu le \(Shop.day(got, now: now)).") }
         }
         .font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)

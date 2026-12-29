@@ -32,6 +32,7 @@ struct JournalScreen: View {
                     sheet
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).background(GrainProbe())
+                .background(T.crema) // le bureau descend jusqu'au bord du cahier, quelle que soit la hauteur du titre
                 .background { GeometryReader { g in Color.clear.onAppear { tight = g.size.width < 350 }.onChange(of: g.size.width) { tight = $0 < 350 } } }
             }
             .modifier(GrainScroll(active: active))

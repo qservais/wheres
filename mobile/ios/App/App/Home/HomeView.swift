@@ -120,7 +120,7 @@ struct ListScreen: View {
             tally(shown, now).frame(minHeight: art == nil ? 0 : 84, alignment: .topLeading).padding(.trailing, art == nil ? 0 : Self.sticker)
         }
         .overlay(alignment: .bottomTrailing) {
-            if let art, let name = list.quartier { CoverMark(art: art, id: name, side: Self.sticker, past: 0.35).padding(.trailing, T.s3).accessibilityHidden(true) }
+            if let art, let name = list.quartier { StickerView(art: art, id: name, side: Self.sticker).offset(y: Self.sticker * 0.25).padding(.trailing, T.s3).allowsHitTesting(false).accessibilityHidden(true) } // décalé, pas aligné : calé sur la couture, il touchait le nom du quartier
         }
     }
     private static let sticker: CGFloat = 148
@@ -131,7 +131,7 @@ struct ListScreen: View {
             let saved = store.staleSince != nil, open = saved ? 0 : shown.filter { $0.status(at: now).isOpen }.count
             let says = open > 0 ? "\(open) \(open == 1 ? "ouvert" : "ouverts") maintenant" : saved ? nil : Feed.closedNote(shown, now: now)
             VStack(alignment: .leading, spacing: T.s2) {
-                if !list.title.isEmpty { PosterFit(HomeEdition.cafes(shown.count), tone: tone, cap: 34, lines: 1...1, ink: tone == .miel ? T.espresso : T.miel, slams: false) }
+                if !list.title.isEmpty { PosterFit(HomeEdition.cafes(shown.count), tone: tone, cap: size.isAccessibilitySize ? 44 : 34, lines: 1...1, ink: tone == .miel ? T.espresso : T.miel, slams: false) }
                 if let says { Text(says).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
             }
             .accessibilityElement(children: .ignore).accessibilityLabel([HomeEdition.cafes(shown.count), says].compactMap { $0 }.joined(separator: ". "))
