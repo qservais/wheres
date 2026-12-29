@@ -118,7 +118,8 @@ membre|actif|wait:3000;open:$S/membres/noe-fictif/;wait:3500
 methode|actif|wait:3000;open:$S/methode/;wait:3000
 gerant|gerant|wait:3000;open:$S/proprietaire/;wait:3500
 gestion|gerant|wait:3000;open:$S/profil/gestion/;wait:3500
-horsligne-accueil|horsligne|wait:4000
+horsligne-accueil|horsligne|wait:4000;reseau:0;wait:2500
+horsligne-muet|horsligne|wait:16500
 horsligne-fiche|horsligne|wait:4000;pushcafe:{fiche};wait:4000
 horsligne-passeport|actif|wait:3000;tab:Passeport;wait:4500;reseau:0;wait:1500
 kit|actif|wait:2500|-WCKit YES

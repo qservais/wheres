@@ -445,7 +445,7 @@ private struct Share: View {
     static func item(_ text: String) -> String { "\(text)\n\(Site.base.absoluteString)" }
     var body: some View {
         VStack(spacing: T.s2) {
-            Text(verbatim: "«\u{00A0}\(text)\u{00A0}»").font(.body.weight(.semibold)).foregroundStyle(tone.ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: "«\u{00A0}\(text.replacingOccurrences(of: "(\\d) ", with: "$1\u{00A0}", options: .regularExpression))\u{00A0}»").font(.body.weight(.semibold)).foregroundStyle(tone.ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Text("Seul ce texte part, avec l’adresse du site\(without).").font(.footnote).foregroundStyle(tone == .crema ? T.muted : tone.ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Partager(texte: Self.item(text), .bilan(apercu)) { Label(title, kit: .share) }.buttonStyle(ActStyle(main: tone != .miel))
         }
