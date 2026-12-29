@@ -80,7 +80,9 @@ remplir|actif|wait:3000;open:$S/passport/remplir/;wait:3500
 tampon-ou|actif|wait:3000;stamp;wait:3000
 tampon|actif|wait:3000;pushcafe:{gagne};wait:3000;tamponner;wait:3500
 tampon-ticket|actif|wait:3000;pushcafe:{gagne};wait:3000;tamponner;wait:3500;scroll:feuille:confirmer;wait:7000
+tampon-ticket-pose|actif|wait:3000;pushcafe:{gagne};wait:3000;tamponner;wait:3500;scroll:feuille:confirmer;wait:7000;scroll:feuille:passer;wait:1500
 tampon-premier|neuf|wait:3000;pushcafe:{fiche};wait:3000;tamponner;wait:3500;scroll:feuille:confirmer;wait:7000
+tampon-premier-pose|neuf|wait:3000;pushcafe:{fiche};wait:3000;tamponner;wait:3500;scroll:feuille:confirmer;wait:7000;scroll:feuille:passer;wait:1500
 boutique|actif|wait:3000;tab:Boutique;wait:3500
 boutique-stickers|actif|wait:3000;tab:Boutique;wait:3500;scroll:boutique:stickers;wait:1500
 boutique-offres|actif|wait:3000;tab:Boutique;wait:3500;scroll:boutique:offres;wait:1500

@@ -102,7 +102,7 @@ struct FriendsView: View {
                     Button("Envoyer la demande") { request() }
                         .buttonStyle(ActStyle(main: all.incoming.isEmpty, busy: sending)).disabled(wanted.isEmpty || sending)
                         .accessibilityLabel(sending ? "Envoi de la demande" : "Envoyer la demande")
-                    if let share = all.shareUrl { ShareLink(item: SitePath.url(share)) { Label("Partager mon lien", kit: .share) }.buttonStyle(ActStyle()) }
+                    if let share = all.shareUrl { Partager(SitePath.url(share), .profil(all.handle ?? "")) { Label("Partager mon lien", kit: .share) }.buttonStyle(ActStyle()) }
                 }
                 .padding(.top, T.s2)
             }

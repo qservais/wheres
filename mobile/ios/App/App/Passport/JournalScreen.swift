@@ -108,7 +108,7 @@ struct JournalScreen: View {
                 Text(plural(log.total, "passage", "passages")).font(.subheadline.weight(.semibold)).foregroundStyle(T.muted)
                 pages(log)
                 if log.next != nil {
-                    Button { model.more(router) } label: { if model.busy { ProgressView().tint(T.cobalt) } else { Text("Voir la suite") } }.buttonStyle(ActStyle(busy: model.busy)).disabled(model.busy)
+                    Button("Voir la suite") { model.more(router) }.buttonStyle(ActStyle(busy: model.busy)).disabled(model.busy)
                 }
             }
         }

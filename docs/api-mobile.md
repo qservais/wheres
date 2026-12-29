@@ -486,7 +486,7 @@ L'attribut ne compte qu'avec l'User-Agent de l'app (`data-app`). Sans lui, rien 
 
 | Sujet | Contrat |
 |---|---|
-| `--shell-bottom` | Tout ce que la barre native couvre en bas de la webview, zone sûre comprise. Par défaut : 72 px plus la zone sûre. Si la webview a déjà la barre dans sa zone sûre, l'app pose `env(safe-area-inset-bottom)`. L'app peut changer la valeur à tout moment (barre repliée, clavier). |
+| `--shell-bottom` | Tout ce que la barre native couvre en bas de la webview, zone sûre comprise. Par défaut : 72 px plus la zone sûre ; la barre de la refonte pose `max(92px, calc(68px + env(safe-area-inset-bottom)))`. Si la webview a déjà la barre dans sa zone sûre, l'app pose `env(safe-area-inset-bottom)`. L'app peut changer la valeur à tout moment (barre repliée, clavier). |
 | Haut de page | Le site dégage `env(safe-area-inset-top)`. Une webview posée sous la barre du haut n'a rien à dire ; une webview qui passe derrière reçoit sa hauteur d'iOS, dans la zone sûre. |
 | Titre | La barre native affiche `document.title` sans la fin « ` · Where's Coffee?` ». Quand le `h1` dit la même chose, il reste dans la page pour VoiceOver mais ne s'affiche plus. Quand il dit autre chose (`@pseudo` sur Moi, phrase d'accueil), il reste visible. |
 | Retour | Les liens « ← » du corps et « Fermer » de l'année sont masqués. « Retour » entre deux étapes d'une proposition reste : il ne quitte pas la page. |

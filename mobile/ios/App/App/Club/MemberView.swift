@@ -153,7 +153,7 @@ private struct MemberFriendship: View {
                 Button("Me connecter pour l’ajouter") { Haptic.action(); router.openLogin(.sheet(next: nil), follow: false) }.buttonStyle(ActStyle())
             case .me:
                 Text("C’est ta page publique. Envoie-la\u{00A0}: qui l’ouvre avec son compte peut te demander en ami.").font(.body).foregroundStyle(T.cobalt)
-                ShareLink(item: SitePath.url("/fr/membres/\(member.handle)/")) { Label("Partager mon lien", kit: .share) }.buttonStyle(ActStyle(main: true))
+                Partager(SitePath.url("/fr/membres/\(member.handle)/"), .profil(member.handle)) { Label("Partager mon lien", kit: .share) }.buttonStyle(ActStyle(main: true))
             case .some(.none):
                 Text(member.sees).font(.subheadline).foregroundStyle(T.muted)
                 act("Demander en ami", .request, kit: .plus)

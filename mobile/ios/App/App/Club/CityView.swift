@@ -486,8 +486,8 @@ private struct TourPanel: View {
             if let warning { Text(warning).font(.subheadline) }
             if let problem { Problem(text: problem) }
             if Self.possible, done.map({ $0 < ids.count }) ?? running { // la dernière visite finit le tour : plus rien à arrêter
-                Button { touch() } label: { if busy { ProgressView().tint(T.cobalt).accessibilityLabel("Un instant") } else { Text(running ? "Arrêter le tour" : warning == nil ? "Commencer le tour" : "Commencer quand même") } }
-                    .buttonStyle(ActStyle(main: !running)).disabled(busy)
+                Button(running ? "Arrêter le tour" : warning == nil ? "Commencer le tour" : "Commencer quand même") { touch() }
+                    .buttonStyle(ActStyle(main: !running, busy: busy)).disabled(busy)
             }
             Button("Voir sur la Carte") { router.go("/fr/carte/" + SiteQuery.of([("q", page.label)])) }.buttonStyle(ActStyle())
         }

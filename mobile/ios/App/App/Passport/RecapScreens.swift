@@ -28,7 +28,7 @@ struct MonthScreen: View {
                         StateMessage(title: "Manies coupées", text: "Tu les as désactivées sur cet appareil.") { Button("Ouvrir les réglages") { router.go("/fr/profil/parametres/#manies") }.buttonStyle(ActStyle()) }
                     } else {
                         MonthSheet(recap: m).padding(.top, model.heard.late ? 56 : -bite).id(m.month)
-                        if let text = m.shareText { Share(title: "Partager mon mois", text: text, without: "\u{00A0}: ni café, ni quartier, ni horaire, ni ton nom").padding(.top, T.s6) }
+                        if let text = m.shareText { Share(title: "Partager mon mois", text: text, apercu: "Mon mois en cafés", without: "\u{00A0}: ni café, ni quartier, ni horaire, ni ton nom").padding(.top, T.s6) }
                     }
                 }
                 .padding(.horizontal, T.s4).padding(.top, told == nil ? T.s5 : model.heard.late ? T.s4 : 0)
@@ -43,7 +43,7 @@ struct MonthScreen: View {
             if let m = told {
                 turn(.chevronLeft, "Mois précédent", m.previous)
                 turn(.chevronRight, "Mois suivant", m.next)
-                if let text = m.shareText { ShareLink(item: Share.item(text)) { KitIcon(.share, size: 22).frame(width: T.tap, height: T.tap) }.accessibilityLabel("Partager mon mois") }
+                if let text = m.shareText { Partager(texte: Share.item(text), .bilan("Mon mois en cafés")) { KitIcon(.share, size: 22).frame(width: T.tap, height: T.tap) }.accessibilityLabel("Partager mon mois") }
             }
         }
         .task(id: Key(month: month, round: passport.round, life: passport.life)) { model.sync(router, "/api/me/month/" + (month.map { "?m=\($0)" } ?? ""), round: passport.round, life: passport.life, MonthRecap.init) }
@@ -385,7 +385,7 @@ private struct YearEnd: View {
                     Rangs(columns: size.isAccessibilitySize ? 1 : 3, gap: T.s2, rowGap: T.s5) { ForEach(year.stickers) { s in StickerCell(slot: .held(s), side: 92) { open($0) } } }
                 }
             }
-            if let text = year.shareText { Share(title: "Partager mon année", text: text, tone: tone) }
+            if let text = year.shareText { Share(title: "Partager mon année", text: text, apercu: "Mon année en cafés", tone: tone) }
         }
         .foregroundStyle(tone.ink).padding(.horizontal, T.s4).frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -393,14 +393,14 @@ private struct YearEnd: View {
 
 /// Le partage du système, avec le texte du site et rien d'autre.
 private struct Share: View {
-    let title: String, text: String
+    let title: String, text: String, apercu: String
     var without = ""
     var tone = Tone.crema
     static func item(_ text: String) -> String { "\(text)\n\(Site.base.absoluteString)" }
     var body: some View {
         VStack(spacing: T.s2) {
             Text("Seul ce texte part, avec l’adresse du site\(without).").font(.footnote).foregroundStyle(tone == .crema ? T.muted : tone.ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            ShareLink(item: Self.item(text)) { Label(title, kit: .share) }.buttonStyle(ActStyle(main: tone != .miel))
+            Partager(texte: Self.item(text), .bilan(apercu)) { Label(title, kit: .share) }.buttonStyle(ActStyle(main: tone != .miel))
         }
         .frame(maxWidth: .infinity)
     }
