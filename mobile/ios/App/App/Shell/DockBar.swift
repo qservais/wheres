@@ -331,9 +331,10 @@ private struct DockMark: View {
     var body: some View {
         let down = CGFloat(drop)
         ZStack {
-            NavPicto(tab.picto, count: count).offset(y: -9 + 9 * down)
+            NavPicto(tab.picto, count: count).offset(y: -10 + 10 * down)
+            // Le bas de la pastille est rond : à la hauteur du pied des lettres, elle a déjà perdu 8 pt de chaque côté. Le mot remonte d'un rien et garde 9 pt de marge.
             Text(tab.title).font(font).lineLimit(1).minimumScaleFactor(0.75)
-                .frame(width: max(0, cell - 12)).offset(y: 12.5 + 26 * down) // le bas de la pastille est rond : sans marge, il mangerait les lettres
+                .frame(width: max(0, cell - 18)).offset(y: 11 + 27.5 * down)
         }
         .frame(width: cell, height: DockMetrics.height)
         .dynamicTypeSize(...DynamicTypeSize.xLarge) // comme une barre d'onglets du système : au-delà, la loupe de contenu (appui long)
