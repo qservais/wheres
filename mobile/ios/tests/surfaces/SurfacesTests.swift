@@ -9,6 +9,15 @@ import XCTest
 
     // MARK: Écran d'accueil
 
+    /// iOS demande la position pour les widgets à part, par-dessus l'app : répondre avant les captures d'écrans (recette-ame.sh).
+    func testPermission() {
+        let app = XCUIApplication(bundleIdentifier: Self.app)
+        app.launchArguments = ["-wc.v3.resume", "0"]
+        app.launch(); pause(6); autoriser()
+        XCTAssertFalse(accueil.alerts.firstMatch.exists, "une demande d'iOS est restée à l'écran")
+        app.terminate()
+    }
+
     /// La galerie d'ajout : chaque page de notre app, avec son exemple.
     func testGalerie() {
         preparer(["-WCPlanche", reglage("PLANCHE", "pleine")])

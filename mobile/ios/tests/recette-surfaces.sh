@@ -41,6 +41,7 @@ appli-tour-sombre|app|tour:sombre|
 appli-imessage|app|imessage|
 appli-imessage-sombre|app|imessage:sombre|
 appli-partage|app|partage|
+permission|test|testPermission|
 galerie|test|testGalerie|PLANCHE=pleine
 galerie-sombre|test|testGalerie|PLANCHE=pleine FOND=sombre
 accueil|test|testAccueil|PLANCHE=pleine

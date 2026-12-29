@@ -16,6 +16,7 @@
 #
 # Le script n'impose rien d'autre : taille du texte, contraste, « Réduire les animations », position et droits restent ceux du simulateur. Pour un tampon confirmé
 # sur place, les donner avant : simctl privacy <udid> grant location coffee.wheres.app, puis simctl location <udid> set <lat>,<lon>.
+# iOS demande aussi la position pour les widgets, par-dessus l'app : recette-surfaces.sh … permission y répond, après « grant » et non avant.
 # {fiche}, {bon}, {vu} et {gagne} sont des slugs que le faux site choisit (/recette/reperes.json) : une fiche fournie, un café où un bon est valable,
 # un café déjà visité, un café dont le tampon fait gagner un sticker.
 # Bash 3.2 (celui de macOS) : ni tableau associatif, ni mapfile.
