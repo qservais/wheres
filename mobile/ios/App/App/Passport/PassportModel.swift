@@ -51,9 +51,10 @@ final class PassportModel: ObservableObject {
         read()
     }
     /// Une visite, une page du site refermée, l'app revenue devant : ce qu'on montre date peut-être.
-    func outdated() { stale = true; round += 1; shown() }
+    func outdated() { stale = true; round += 1; if router.nav.tab == .home { glance() }; shown() }
     func retry() { heard.retrying(); round += 1; claim.opened(); read() }
-    func refresh() async { stale = true; round += 1; read(); await reading?.value }
+    func refresh() async { stale = true; round += 1; refreshing = true; defer { refreshing = false }; read(); await reading?.value }
+    private var refreshing = false
 
     /// Déconnexion ou autre compte : plus rien de lui, ni à l'écran, ni en route.
     func forget() {
@@ -66,6 +67,13 @@ final class PassportModel: ObservableObject {
 
     /// Avant sa première ouverture : la page est prête quand on y vient. Elle se relit alors, stickers compris, et cette lecture-ci s'arrête.
     func ahead() { guard heard.shown == .waiting, reading == nil else { return }; let mine = life; reading = Task { _ = await load(mine, ahead: true) } }
+
+    /// L'Accueil montre le compte : une relecture seule, sans demander ni révéler de sticker, et qui n'arrête jamais une lecture demandée.
+    func glance() {
+        guard !onScreen, !asking, !refreshing else { return }
+        let mine = life
+        reading?.cancel(); reading = Task { _ = await load(mine, ahead: true) }
+    }
 
     /// Un écran du Passeport ouvert hors de son onglet : lire, sans rien demander d'autre qu'à l'onglet.
     func load() { if stale { claim.opened(); read() } }

@@ -8,22 +8,21 @@ struct VisitSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var state = Loading.waiting
     @State private var asking = false
-    private enum Loading { case waiting, ready, absent, failed }
+    private enum Loading: String { case waiting, ready, absent, failed }
 
     var body: some View {
         let f = model.facts[id], draft = model.drafts.visits[id] ?? VisitDraft()
-        WriteFrame(title: f.map { $0.drink.isEmpty && $0.note == nil && $0.photo == nil } == true ? "Compléter" : "Corriger", detail: f?.spot.name) {
-            if let f { form(f, draft) } else {
+        WriteFrame(title: f.map { $0.drink.isEmpty && $0.note == nil && $0.photo == nil } == true ? "Compléter" : "Corriger", detail: f?.spot.name, pose: nil, step: f != nil ? "passage" : state.rawValue) {
+            if let f { VStack(alignment: .leading, spacing: T.s5) { form(f, draft) }.transition(.nextStep) } else {
                 switch state {
-                case .waiting, .ready: Waiting(label: "Chargement du passage").frame(height: 240)
-                case .absent: StateMessage(title: "Passage introuvable", text: "Il n’est plus dans ton journal.") { EmptyView() }
-                case .failed: Unavailable { Task { await load() } }
+                case .waiting, .ready: FormWaiting(label: "Chargement du passage", walks: true).transition(.nextStep)
+                case .absent: StateMessage(title: "Passage introuvable", text: "Il n’est plus dans ton journal.", pose: .empty) { EmptyView() }.padding(.horizontal, -T.s4).transition(.nextStep)
+                case .failed: Unavailable { Task { await load() } }.padding(.horizontal, -T.s4).transition(.nextStep)
                 }
             }
         } foot: {
             if let f { SendButton(title: "Enregistrer", busy: model.busy, enabled: !draft.steps(from: f).isEmpty) { Task { if await model.save(id) { done("C’est enregistré dans ton journal.") } } } }
         }
-        .environment(\.compactPage, true)
         .task { await load() }
         .alert("Supprimer ce passage\u{00A0}?", isPresented: $asking) {
             Button("Supprimer", role: .destructive) { Task { if await model.erase(visit: id) { done("Passage supprimé.") } } }
@@ -49,10 +48,11 @@ struct VisitSheet: View {
         WritePart(title: "Ta note", hint: f.note == nil ? "Toi seul la vois." : "Toi seul la vois. Tu peux la remplacer\u{00A0}; la vider ne l’efface pas.", optional: true) {
             WordsField(label: "Ta note", prompt: "Ce que tu as bu, l’ambiance…", text: Binding(get: { d.note ?? f.note ?? "" }, set: { v in put { $0.note = v == f.note ? nil : v } }), max: VisitDraft.noteMax)
         }
-        WritePart(title: "Ta photo", hint: "Toi seul la vois. Sa position et les réglages de l’appareil sont effacés avant l’envoi.", optional: true) {
+        VStack(alignment: .leading, spacing: T.s2) {
             if f.photo != nil, d.photo == nil { Text("Une photo est déjà là. Une nouvelle la remplace.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
-            PhotoField(title: f.photo == nil ? "Ajouter une photo" : "Remplacer la photo", photo: Binding(get: { d.photo }, set: { v in put { $0.photo = v } }), model: model)
+            PhotoPart(title: "Ta photo", hint: "Toi seul la vois. Sa position et les réglages de l’appareil sont effacés avant l’envoi.", optional: true, pick: f.photo == nil ? "Ajouter une photo" : "Remplacer la photo",
+                      photo: Binding(get: { d.photo }, set: { v in put { $0.photo = v } }), model: model)
         }
-        Button("Supprimer ce passage") { asking = true }.buttonStyle(DangerStyle()).disabled(model.busy).padding(.top, T.s3)
+        Button { asking = true } label: { Label("Supprimer ce passage", kit: .trash) }.buttonStyle(DangerStyle()).disabled(model.busy).padding(.top, T.s3)
     }
 }

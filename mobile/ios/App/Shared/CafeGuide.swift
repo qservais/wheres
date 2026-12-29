@@ -728,10 +728,6 @@ struct Fold: Equatable {
     /// C'est aussi l'échange des calques : la pastille passe au-dessus du tampon quand il est faux, avant qu'ils ne se touchent.
     var open: Bool { p < 0.15 }
 
-    // Les trois fondus de la barre d'avant ; ils partent avec elle (DockBar.swift, lot 1A).
-    var tabs: Double { 1 - span(0.02, 0.16) }
-    var word: Double { 1 - span(0.02, 0.08) }
-    var bean: Double { span(0.07, 0.13) }
 }
 
 /// Les cotes de la barre selon l'écran, en points : `metrics()` et `drawDock()` de la maquette (dock.js), sans interface. Les abscisses partent du
@@ -931,7 +927,7 @@ enum Stamp {
         }
     }
 
-    /// Ce que le site a dit d'aujourd'hui dans un café, pour la fiche (TodayTrace). Il ne vaut que ce jour-là.
+    /// Ce que le site a dit d'aujourd'hui dans un café, pour la fiche. Il ne vaut que ce jour-là.
     struct Trace: Equatable {
         let id: String, day: String, confirmed: Bool, at: Date?
         init?(_ day: Day?, now: Date) {

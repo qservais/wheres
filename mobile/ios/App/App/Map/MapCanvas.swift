@@ -1,8 +1,8 @@
 import MapLibre
 import SwiftUI
 
-/// La carte cobalt du site, dessinée par MapLibre Native. Le style, le regroupement et les ronds des cafés viennent de `src/lib/map-style.ts`
-/// (carte-style.json) : ici, on ne fait que remplir ses deux sources, `cafes` et `sel`.
+/// La carte cobalt du site, dessinée par MapLibre Native. Le fond et le regroupement viennent de `src/lib/map-style.ts`, les épingles de
+/// `scripts/map-style.mjs` (carte-style.json). Ici, on remplit sa source `cafes`, on donne ses images, et on plante l'épingle du café choisi.
 struct MapCanvas: UIViewRepresentable {
     let cafes: [Cafe]
     let visited: Set<String>
@@ -52,16 +52,22 @@ struct MapCanvas: UIViewRepresentable {
             guide.moved = move.id
             map.setCenter(CLLocationCoordinate2D(latitude: move.camera.lat, longitude: move.camera.lon), zoomLevel: move.camera.zoom, animated: move.animated && !UIAccessibility.isReduceMotionEnabled)
         }
+        guide.plant(map)
         guide.mark(map)
     }
 
     @MainActor final class Guide: NSObject, @preconcurrency MLNMapViewDelegate, UIGestureRecognizerDelegate {
         struct Spot: Equatable { let id: String, lat: Double, lon: Double, visited: Bool }
-        struct Filled: Equatable { let cafes: [Spot], chosen: Spot? }
         var view: MapCanvas
         var moved: Int?
-        var filled: Filled?
+        var filled: [Spot]?
         private var me: MLNPointAnnotation?
+        private var pin: MLNPointAnnotation?
+        /// Le café que `pin` montre.
+        private var pinned: String?
+        /// Vrai après le premier passage : revenir sur la Carte ne replante rien, seul un nouveau choix tombe.
+        private var ready = false
+        private var drops = false
         private var late: Task<Void, Never>?
         #if DEBUG
         private var frames: [Double] = [], last = 0.0
@@ -80,10 +86,9 @@ struct MapCanvas: UIViewRepresentable {
         // MARK: Cafés
 
         func fill(_ map: MLNMapView) {
-            let now = Filled(cafes: view.cafes.map(spot), chosen: view.chosen.map(spot))
-            guard now != filled, let style = map.style, let cafes = style.source(withIdentifier: "cafes") as? MLNShapeSource, let sel = style.source(withIdentifier: "sel") as? MLNShapeSource else { return }
-            if now.cafes != filled?.cafes { cafes.shape = shape(now.cafes) }
-            sel.shape = shape(now.chosen.map { [$0] } ?? [])
+            let now = view.cafes.map(spot)
+            guard now != filled, let cafes = map.style?.source(withIdentifier: "cafes") as? MLNShapeSource else { return }
+            cafes.shape = shape(now)
             filled = now
             Perf.mark("carte-remplie")
         }
@@ -93,6 +98,18 @@ struct MapCanvas: UIViewRepresentable {
                 let p = MLNPointFeature(); p.coordinate = CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon); p.attributes = ["id": $0.id, "visited": $0.visited]
                 return p
             })
+        }
+
+        /// L'épingle du café choisi, au-dessus de toutes les autres : le petit modèle reste dessous, à la même place.
+        func plant(_ map: MLNMapView) {
+            defer { ready = true }
+            guard view.chosen?.id != pinned else { return }
+            if let pin { map.removeAnnotation(pin) }
+            pin = nil; pinned = view.chosen?.id
+            guard let cafe = view.chosen else { return }
+            drops = ready && !UIAccessibility.isReduceMotionEnabled
+            let new = MLNPointAnnotation(); new.coordinate = CLLocationCoordinate2D(latitude: cafe.lat, longitude: cafe.lon)
+            pin = new; map.addAnnotation(new)
         }
 
         func mark(_ map: MLNMapView) {
@@ -114,12 +131,15 @@ struct MapCanvas: UIViewRepresentable {
 
         // MARK: Toucher
 
-        /// Un carré de 44 pt autour du doigt. Le café le plus proche du doigt l'emporte.
+        /// Un carré de 44 pt autour du doigt. L'épingle ou le regroupement le plus proche du doigt l'emporte.
         @objc func tapped(_ tap: UITapGestureRecognizer) {
             guard tap.state == .ended, let map = tap.view as? MLNMapView else { return }
             Perf.mark("carte-toucher")
             let at = tap.location(in: map), box = CGRect(x: at.x - 22, y: at.y - 22, width: 44, height: 44)
-            func far(_ f: MLNFeature) -> Double { let p = map.convert(f.coordinate, toPointTo: map); return hypot(p.x - at.x, p.y - at.y) }
+            func far(_ f: MLNFeature) -> Double {
+                let p = map.convert(f.coordinate, toPointTo: map), up = f is MLNPointFeatureCluster ? 0 : PinView.heart // on vise le corps de l'épingle, pas sa pointe
+                return hypot(p.x - at.x, p.y - up - at.y)
+            }
             guard let hit = map.visibleFeatures(in: box, styleLayerIdentifiers: ["clusters", "points"]).min(by: { far($0) < far($1) }) else { return }
             if let group = hit as? MLNPointFeatureCluster, let source = map.style?.source(withIdentifier: "cafes") as? MLNShapeSource {
                 view.opened(group.coordinate, source.zoomLevel(forExpanding: group))
@@ -136,11 +156,21 @@ struct MapCanvas: UIViewRepresentable {
             let c = map.centerCoordinate, model = view.model, camera = MapContext.Camera(lat: c.latitude, lon: c.longitude, zoom: map.zoomLevel)
             DispatchQueue.main.async { model.settled(camera) } // la carte peut le dire pendant une mise à jour de SwiftUI
         }
-        /// Le nombre d'un regroupement (« n22 », src/lib/map-style.ts) : dessiné ici, il ne dépend pas d'une police du réseau.
+        /// Les images du style : les épingles du kit, et le nombre d'un regroupement (« n22 »), dessiné ici pour ne pas dépendre d'une police du réseau.
         func mapView(_ map: MLNMapView, didFailToLoadImage name: String) -> UIImage? {
+            switch name {
+            case "pin-visited": return AmeArt.pinVisited.uiImage
+            case "pin-unvisited": return AmeArt.pinUnvisited.uiImage
+            default: break
+            }
             guard name.first == "n", name.dropFirst().first?.isNumber == true else { return nil }
-            let text = NSAttributedString(string: String(name.dropFirst()), attributes: [.font: UIFont.systemFont(ofSize: 14, weight: .bold), .foregroundColor: UIColor(hex: DesignTokens.paperHi)])
-            return UIGraphicsImageRenderer(size: text.size()).image { _ in text.draw(at: .zero) }
+            return number(String(name.dropFirst()))
+        }
+        /// En Bowlby, calé sur la hauteur des chiffres : la ligne de la police, elle, les poserait trop bas dans le disque.
+        private func number(_ digits: String) -> UIImage {
+            let font = UIFont.bowlby(15), text = NSAttributedString(string: digits, attributes: [.font: font, .foregroundColor: UIColor(hex: DesignTokens.paperHi)])
+            let air: CGFloat = 2, size = CGSize(width: ceil(text.size().width), height: ceil(font.capHeight) + air * 2)
+            return UIGraphicsImageRenderer(size: size).image { _ in text.draw(at: CGPoint(x: 0, y: size.height - air - font.ascender)) }
         }
         /// Au repos, les regroupements sont les bons : avant, leurs milieux datent du cadrage précédent.
         func mapViewDidBecomeIdle(_ map: MLNMapView) { name(map) }
@@ -154,7 +184,10 @@ struct MapCanvas: UIViewRepresentable {
                 if next != view.model.backdrop { view.model.backdrop = next }
             }
         }
-        func mapView(_ map: MLNMapView, viewFor annotation: MLNAnnotation) -> MLNAnnotationView? { annotation === me ? MeView(reuseIdentifier: "moi") : nil }
+        func mapView(_ map: MLNMapView, viewFor annotation: MLNAnnotation) -> MLNAnnotationView? {
+            if annotation === me { return MeView(reuseIdentifier: "moi") }
+            return annotation === pin ? PinView(drops: drops) : nil
+        }
         func mapView(_ map: MLNMapView, didAdd views: [MLNAnnotationView]) { name(map) }
 
         #if DEBUG
@@ -182,8 +215,8 @@ private final class MeView: MLNAnnotationView {
         frame = CGRect(x: 0, y: 0, width: 28, height: 28); isUserInteractionEnabled = false
         let ring = UIView(frame: bounds); ring.backgroundColor = UIColor(hex: DesignTokens.paperHi); ring.layer.cornerRadius = 14
         let dot = UIView(frame: bounds.insetBy(dx: 3, dy: 3)); dot.backgroundColor = miel; dot.layer.cornerRadius = 11; dot.layer.borderWidth = 3; dot.layer.borderColor = cobalt.cgColor
-        name.text = "Toi"; name.font = .systemFont(ofSize: 13, weight: .heavy); name.textColor = cobalt; name.backgroundColor = miel; name.textAlignment = .center
-        name.frame = CGRect(x: -6, y: -30, width: 40, height: 24); name.layer.borderWidth = 1.5; name.layer.borderColor = cobalt.cgColor; name.layer.cornerRadius = 12; name.clipsToBounds = true
+        name.text = "TOI"; name.font = .bowlby(13); name.textColor = cobalt; name.backgroundColor = miel; name.textAlignment = .center // un bout de papier, posé de biais
+        name.bounds = CGRect(origin: .zero, size: MeMark.label); name.center = CGPoint(x: 14, y: -18); name.transform = CGAffineTransform(rotationAngle: -3 * .pi / 180)
         dots = [ring, dot]
         halo.strokeColor = miel.cgColor; halo.fillColor = nil; halo.lineWidth = 4; layer.addSublayer(halo)
         [ring, dot, name].forEach(addSubview)
@@ -204,4 +237,51 @@ private final class MeView: MLNAnnotationView {
         if let at = mark.name { name.center = CGPoint(x: mid.x + at.x, y: mid.y + at.y) }
     }
     @available(*, unavailable) required init?(coder: NSCoder) { nil }
+}
+
+/// L'épingle du café choisi : elle tombe sur sa coordonnée, sèche, et six rayons Tomate s'ouvrent derrière elle, une fois. Ensuite elle ne bouge plus.
+private final class PinView: MLNAnnotationView {
+    /// Du milieu du corps d'une petite épingle à sa pointe.
+    static let heart: CGFloat = 23
+    private static let side: CGFloat = 114, pin = CGSize(width: 62, height: 75)
+    /// Du milieu des rayons, qui est celui du corps, à la pointe.
+    private static let reach: CGFloat = 44
+    private let rays = UIImageView(image: AmeArt.spark.uiImage), body = UIImageView(image: AmeArt.pinSelected.uiImage)
+    private var waits: Bool
+
+    init(drops: Bool) {
+        waits = drops
+        super.init(reuseIdentifier: nil)
+        frame = CGRect(x: 0, y: 0, width: Self.side, height: Self.side)
+        centerOffset = CGVector(dx: 0, dy: -Self.reach); isUserInteractionEnabled = false; isEnabled = false
+        rays.frame = bounds
+        body.frame = CGRect(x: (Self.side - Self.pin.width) / 2, y: Self.side / 2 + Self.reach - Self.pin.height, width: Self.pin.width, height: Self.pin.height)
+        [rays, body].forEach(addSubview)
+    }
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard waits, window != nil else { return }
+        waits = false; fall()
+    }
+    /// La chute dure 0,15 s et s'arrête net ; les rayons partent du corps à cet instant, bord net.
+    private func fall() {
+        let start = CACurrentMediaTime(), hit = 0.15
+        let drop = CABasicAnimation(keyPath: "transform.translation.y")
+        drop.fromValue = -46; drop.toValue = 0; drop.duration = hit; drop.timingFunction = CAMediaTimingFunction(name: .easeIn)
+        body.layer.add(drop, forKey: "chute")
+
+        let mid = CGPoint(x: rays.bounds.midX, y: rays.bounds.midY), out = Self.side * 0.71
+        func disc(_ r: CGFloat) -> CGPath { UIBezierPath(ovalIn: CGRect(x: mid.x - r, y: mid.y - r, width: r * 2, height: r * 2)).cgPath }
+        let hole = CAShapeLayer(); hole.frame = rays.bounds; hole.path = disc(out)
+        rays.layer.mask = hole
+        let c = DesignTokens.easeOut, open = CABasicAnimation(keyPath: "path")
+        open.fromValue = disc(1); open.toValue = disc(out); open.duration = 0.32; open.beginTime = start + hit; open.fillMode = .backwards
+        open.timingFunction = CAMediaTimingFunction(controlPoints: Float(c.x1), Float(c.y1), Float(c.x2), Float(c.y2))
+        hole.add(open, forKey: "rayons")
+    }
+    @available(*, unavailable) required init?(coder: NSCoder) { nil }
+}
+
+private extension UIFont {
+    static func bowlby(_ size: CGFloat) -> UIFont { UIFont(name: "BowlbyOne-Regular", size: size) ?? .systemFont(ofSize: size, weight: .black) }
 }

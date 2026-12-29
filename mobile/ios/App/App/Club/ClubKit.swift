@@ -121,14 +121,14 @@ struct DeskGate<Value: Decodable & Equatable, Content: View>: View {
     @EnvironmentObject private var router: AppRouter
     var body: some View {
         if desk.absent {
-            StateMessage(title: absent.title, text: absent.text, drawing: "Vide") { EmptyView() }.padding(.vertical, T.s4)
+            StateMessage(title: absent.title, text: absent.text, pose: .lookout) { EmptyView() }.modifier(GateScene())
         } else {
             switch desk.heard.shown {
-            case .waiting: Waiting(label: "Chargement").frame(height: 240)
+            case .waiting: FormWaiting()
             case .guest:
-                StateMessage(title: "Ton passeport t’attend", text: guest) { Button("Me connecter") { Haptic.action(); router.openLogin(.sheet(next: nil), follow: false) }.buttonStyle(ActStyle(main: true)) }.padding(.vertical, T.s4)
+                StateMessage(title: "Ton passeport t’attend", text: guest, pose: .welcome) { Button("Me connecter") { Haptic.action(); router.openLogin(.sheet(next: nil), follow: false) }.buttonStyle(ActStyle(main: true)) }.modifier(GateScene())
             case .failed:
-                Unavailable(kept: "Rien n’est perdu.") { desk.retry() }.padding(.vertical, T.s4)
+                Unavailable(kept: "Rien n’est perdu.") { desk.retry() }.modifier(GateScene())
             case .ready(let value):
                 VStack(alignment: .leading, spacing: T.s5) { // pas la pile paresseuse de PageFrame : une feuille ou une saisie posée plus bas doit exister dès l'ouverture
                     if desk.heard.late { OfflineBanner(text: "\(Trouble.now.title). Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
@@ -138,6 +138,9 @@ struct DeskGate<Value: Decodable & Equatable, Content: View>: View {
         }
     }
 }
+
+/// Une scène posée dans une page qui a déjà ses marges : elle porte les siennes.
+private struct GateScene: ViewModifier { func body(content: Content) -> some View { content.padding(.horizontal, -T.s4).padding(.vertical, T.s4) } }
 
 /// Une lecture publique (textes, villes) : la dernière copie reçue reste sur le téléphone, et se montre sans réseau.
 @MainActor final class Shelf<Value: Decodable & Equatable>: ObservableObject {
@@ -171,9 +174,9 @@ struct ShelfGate<Value: Decodable & Equatable, Content: View>: View {
         if let value = shelf.value {
             if shelf.old { OfflineBanner(text: "Hors ligne\u{00A0}: voici la dernière version reçue.") }
             content(value)
-        } else if shelf.state == .waiting { Waiting(label: "Chargement").frame(height: 240) }
-        else if shelf.state == .absent { Unavailable(cause: .gone) { EmptyView() }.padding(.vertical, T.s4) }
-        else { Unavailable { router.reread() }.padding(.vertical, T.s4) }
+        } else if shelf.state == .waiting { FormWaiting() }
+        else if shelf.state == .absent { Unavailable(cause: .gone) { EmptyView() }.modifier(GateScene()) }
+        else { Unavailable { router.reread() }.modifier(GateScene()) }
     }
 }
 
@@ -181,14 +184,49 @@ struct ShelfGate<Value: Decodable & Equatable, Content: View>: View {
 struct SiteRow: View {
     let title: String
     var icon: String?
+    var kit: KitIcon.Name?
     var detail: String?
     var value: String?
     let path: String
     @EnvironmentObject private var router: AppRouter
-    var body: some View { Button { router.go(path) } label: { NavRow(title: title, icon: icon, detail: detail, value: value) }.buttonStyle(PressStyle()) }
+    var body: some View { Button { router.go(path) } label: { NavRow(title: title, icon: icon, kit: kit, detail: detail, value: value) }.buttonStyle(PressStyle()) }
 }
 
-/// Une place dans un classement : le rang, le nom, puis la mesure, nommée. La mienne se voit d'un coup d'œil : papier plus soutenu, trait Cobalt.
+/// Les chiffres et les noms d'un classement, d'une page de membre : la police des titres, à la taille du texte.
+extension Font {
+    static func bowlby(_ size: CGFloat, _ style: Font.TextStyle = .title3) -> Font { .custom("BowlbyOne-Regular", size: size, relativeTo: style) }
+}
+
+/// Un pseudo imprimé en capitales. Il ne se coupe qu'après un tiret. Sans tiret et trop long, il passe en texte : réduit, on ne le lirait plus.
+struct HandlePoster: View {
+    let handle: String
+    var tone = Tone.crema
+    let cap: CGFloat
+    var ink: Color?
+    /// Au-delà de tant de signes, il passe à la ligne après un tiret.
+    var most = 12
+    var slams = false
+    var body: some View {
+        if Self.longest(handle, most) > (cap > 40 ? 18 : max(most, 14)) {
+            Text(handle).font(cap > 40 ? .title.bold() : .headline).foregroundStyle(ink ?? tone.title).fixedSize(horizontal: false, vertical: true)
+        } else { PosterFit(Self.cut(handle, most), tone: tone, cap: cap, ink: ink, slams: slams) }
+    }
+    /// « lou-fictive » : « lou-\nfictive ». Les morceaux courts restent ensemble.
+    static func cut(_ handle: String, _ most: Int) -> String { pieces(handle, most).joined(separator: "\n") }
+    static func longest(_ handle: String, _ most: Int) -> Int { pieces(handle, most).map(\.count).max() ?? 0 }
+    private static func pieces(_ handle: String, _ most: Int) -> [String] {
+        guard handle.count > most else { return [handle] }
+        let words = handle.split(separator: "-", omittingEmptySubsequences: false).map(String.init)
+        var lines = [""]
+        for (n, word) in words.enumerated() {
+            let part = n < words.count - 1 ? word + "-" : word
+            if let last = lines.last, last.isEmpty || last.count + part.count <= most { lines[lines.count - 1] = last + part } else { lines.append(part) }
+        }
+        return lines
+    }
+}
+
+/// Une place dans un classement : le rang, le nom, puis la mesure, nommée. La mienne se voit d'un coup d'œil : une bande Miel, et « Toi ».
 struct RankLine: View {
     let rank: Int
     let name: String
@@ -196,34 +234,23 @@ struct RankLine: View {
     let me: Bool
     var detail: String?
     var body: some View {
-        SideBySide(alignment: .center, stacked: 2) {
-            Text("\(rank)").font(rank <= 3 ? .lead : .body.bold().monospacedDigit()).padding(me ? T.s1 : 0).frame(minWidth: 40, minHeight: 40, alignment: me ? .center : .leading)
-                .background { if me { Capsule().fill(T.miel).overlay(Capsule().strokeBorder(T.cobalt, lineWidth: 2)) } } // « Toi », comme sur la Carte
+        SideBySide(alignment: .firstTextBaseline, stacked: 2) {
+            Text("\(rank)").font(.bowlby(rank <= 3 ? 26 : 17)).frame(minWidth: 40, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
-                Text(me ? "Toi" : name).font(me ? .body.bold() : .body)
-                if let detail { Text(detail).font(.subheadline).foregroundStyle(T.muted) }
+                if me { Text("Toi".poster).font(.bowlby(19)) } else { Text(name).font(.body.weight(.semibold)) }
+                if let detail { Text(detail).font(.subheadline).foregroundStyle(me ? T.cobalt : T.muted) }
             }
             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-            Text(plural(cafes, "café", "cafés")).font(.body.bold().monospacedDigit())
+            Text(plural(cafes, "café", "cafés")).font(.body.monospacedDigit().weight(me ? .bold : .regular))
         }
-        .foregroundStyle(T.cobalt).padding(.vertical, T.s2).frame(minHeight: T.rowH).contentShape(Rectangle()).overlay(alignment: .bottom) { Hairline() }
+        .foregroundStyle(T.cobalt).padding(.vertical, T.s2).frame(minHeight: 48).contentShape(Rectangle())
+        .overlay(alignment: .bottom) { if !me { Hairline() } }
+        .background { if me { T.miel.padding(.horizontal, -T.s2) } }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(["Rang \(rank)", me ? "toi" : name, plural(cafes, "café", "cafés"), detail].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel(Self.said(rank, me ? "toi" : name, cafes, detail))
     }
-}
-
-/// Un cachet sans date, dans les matrices de CachetView : au centre, le grain pour un ami (sa date ne se partage pas), rien tant qu'aucun tampon n'est posé.
-struct CachetBare: View {
-    let id: String
-    let side: CGFloat
-    var bean = false
-    var body: some View {
-        let c = Cachet(id)
-        ZStack {
-            CachetEdge(frame: c.frame).stroke(lineWidth: side * 0.032)
-            CachetEdge(frame: c.frame).scale(0.87).stroke(lineWidth: max(0.75, side * 0.01))
-            if bean { Image("NavBean").resizable().frame(width: side * 0.4, height: side * 0.4) }
-        }
-        .foregroundStyle(c.ink.color).frame(width: side, height: side).rotationEffect(.degrees(c.tilt)).opacity(0.92).accessibilityHidden(true)
+    /// Ce que VoiceOver lit d'une place, en grand comme en ligne.
+    static func said(_ rank: Int, _ name: String, _ cafes: Int, _ detail: String?) -> String {
+        ["Rang \(rank)", name, plural(cafes, "café", "cafés"), detail].compactMap { $0 }.joined(separator: ", ")
     }
 }

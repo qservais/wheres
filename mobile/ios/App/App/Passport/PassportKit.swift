@@ -9,37 +9,6 @@ extension Cachet.Ink {
     var color: Color { switch self { case .tomate: Self.red; case .cobalt: T.cobalt; case .espresso: T.espresso } }
 }
 
-/// Le contour simplifié d'un cachet carré. Ne sert plus qu'à CachetBare (ClubKit) : à ôter avec lui, CachetView(core:) le remplace.
-struct CachetEdge: Shape {
-    let frame: Cachet.Frame
-    func path(in r: CGRect) -> Path {
-        func points(_ p: [(Double, Double)]) -> Path { Path { b in b.addLines(p.map { CGPoint(x: r.minX + r.width * $0.0, y: r.minY + r.height * $0.1) }); b.closeSubpath() } }
-        let wide = r.insetBy(dx: 0, dy: r.height * 0.1)
-        switch frame {
-        case .oval: return Path(ellipseIn: r.insetBy(dx: 0, dy: r.height * 0.06))
-        case .circular, .postmark: return Path(ellipseIn: r.insetBy(dx: r.width * 0.04, dy: r.height * 0.04))
-        case .box: return Path(wide)
-        case .roundrect: return Path(roundedRect: wide, cornerRadius: r.width * 0.16)
-        case .octagon: return points([(0.28, 0.02), (0.72, 0.02), (0.98, 0.28), (0.98, 0.72), (0.72, 0.98), (0.28, 0.98), (0.02, 0.72), (0.02, 0.28)])
-        case .lozenge: return points([(0.5, -0.04), (1.04, 0.5), (0.5, 1.04), (-0.04, 0.5)])
-        case .flag: return points([(0, 0.1), (1, 0.1), (0.88, 0.5), (1, 0.9), (0, 0.9), (0.12, 0.5)])
-        case .arch: return Path { b in
-            b.move(to: CGPoint(x: r.minX + r.width * 0.08, y: r.maxY)); b.addLine(to: CGPoint(x: r.minX + r.width * 0.08, y: r.minY + r.height * 0.42))
-            b.addArc(center: CGPoint(x: r.midX, y: r.minY + r.height * 0.42), radius: r.width * 0.42, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
-            b.addLine(to: CGPoint(x: r.maxX - r.width * 0.08, y: r.maxY)); b.closeSubpath()
-        }
-        case .ticket: return Path { b in
-            let n = r.height * 0.1
-            b.move(to: CGPoint(x: wide.minX, y: wide.minY)); b.addLine(to: CGPoint(x: wide.maxX, y: wide.minY))
-            b.addLine(to: CGPoint(x: wide.maxX, y: r.midY - n)); b.addArc(center: CGPoint(x: wide.maxX, y: r.midY), radius: n, startAngle: .degrees(270), endAngle: .degrees(90), clockwise: true)
-            b.addLine(to: CGPoint(x: wide.maxX, y: wide.maxY)); b.addLine(to: CGPoint(x: wide.minX, y: wide.maxY))
-            b.addLine(to: CGPoint(x: wide.minX, y: r.midY + n)); b.addArc(center: CGPoint(x: wide.minX, y: r.midY), radius: n, startAngle: .degrees(90), endAngle: .degrees(270), clockwise: true)
-            b.closeSubpath()
-        }
-        }
-    }
-}
-
 extension Cachet.Frame {
     /// Ce que la matrice du site ajoute au cadre (stamp-renderer.ts) : son mot, et la largeur où tient la date.
     fileprivate var word: String {
@@ -262,42 +231,8 @@ struct InkBar: View {
     }
 }
 
-/// Un sticker en grand : ce que c'est, quand il a été gagné ou ce qu'il reste à faire. Les règles sont celles que le site publie.
-struct StickerSheet: View {
-    let slot: Passport.Slot
-    @EnvironmentObject private var router: AppRouter
-    @Environment(\.dismiss) private var dismiss
-    @State private var tall: CGFloat = 0
-    var body: some View {
-        ScrollView {
-            VStack(spacing: T.s4) {
-                switch slot {
-                case .held(let s):
-                    StickerArt(path: s.art, side: 220).rotationEffect(.degrees(Cachet.tilt(sticker: s.id)))
-                    words(s.name, s.text)
-                    if let day = s.awardedOn { Text("Obtenu le \(Jour.full(day))").font(.subheadline).foregroundStyle(T.muted) }
-                case .toWin(let g):
-                    StickerArt(path: g.art, side: 220, won: false)
-                    words(g.name, g.text)
-                    VStack(spacing: T.s2) { InkBar(share: g.share); Text("\(g.current) sur \(g.target)").font(.body.bold().monospacedDigit()).foregroundStyle(T.cobalt) }
-                    if let href = g.href { Button("Continuer") { dismiss(); router.go(href) }.buttonStyle(ActStyle(main: true)) }
-                }
-            }
-            .padding(.horizontal, T.s5).padding(.top, T.s6).padding(.bottom, T.s4).frame(maxWidth: .infinity)
-            .overlay(alignment: .topTrailing) { CloseDisc { dismiss() }.padding(.top, T.s5).padding(.trailing, T.s4) }
-            .background { GeometryReader { g in Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { tall = $0 } } }
-        }
-        .background(T.crema.ignoresSafeArea())
-        .presentationDetents(tall > 0 ? [.height(tall)] : [.medium]).presentationDragIndicator(.visible).tint(T.cobalt).covering()
-    }
-    private func words(_ name: String, _ text: String) -> some View {
-        VStack(spacing: T.s2) {
-            SectionTitle(text: name)
-            if !text.isEmpty { Text(text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
-        }
-        .multilineTextAlignment(.center)
-    }
-}
+/// Le détail d'un sticker (StickerDetail.swift), sous le nom que ses appelants connaissent.
+typealias StickerSheet = StickerDetail
 
 /// Un écran du membre, selon ce que le site a répondu : attente, invité, panne, contenu (et le dire s'il date).
 struct MemberGate<Value: Equatable, Content: View>: View {

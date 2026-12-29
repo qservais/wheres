@@ -30,6 +30,11 @@ ecrans() {
 accueil|actif|wait:3500
 accueil-milieu|actif|wait:3500;defiler:900;wait:1500
 accueil-bas|actif|wait:3500;bas;wait:2000
+accueil-selection|actif|wait:3500;scroll:selection;wait:1500
+accueil-envies|actif|wait:3500;scroll:envies;wait:1500
+accueil-quartiers|actif|wait:3500;scroll:quartiers;wait:1500
+accueil-fin|actif|wait:3500;scroll:fin;wait:1500
+accueil-comment|invite|wait:3500;scroll:comment;wait:1500
 accueil-invite|invite|wait:3500
 accueil-neuf|neuf|wait:3500
 accueil-recherche|actif|wait:3500;scroll:recherche;wait:1500
@@ -49,6 +54,10 @@ carte|actif|wait:3000;tab:Carte;wait:7000
 carte-cafe|actif|wait:3000;montrer:{fiche};wait:7000
 passeport|actif|wait:3000;tab:Passeport;wait:4500
 passeport-page|actif|wait:3000;tab:Passeport;wait:4500;scroll:page:avant;wait:2000
+passeport-quartiers|actif|wait:3000;tab:Passeport;wait:4500;scroll:quartiers;wait:2000
+passeport-tampons|actif|wait:3000;tab:Passeport;wait:4500;scroll:tampons;wait:2000
+passeport-semaine|actif|wait:3000;tab:Passeport;wait:4500;scroll:semaine;wait:2000
+passeport-villes|actif|wait:3000;tab:Passeport;wait:4500;scroll:villes;wait:2000
 passeport-bas|actif|wait:3000;tab:Passeport;wait:4500;bas;wait:2000
 passeport-invite|invite|wait:3000;tab:Passeport;wait:4500
 passeport-neuf|neuf|wait:3000;tab:Passeport;wait:4500

@@ -29,38 +29,46 @@ struct SwitchRow: View {
     }
 }
 
+/// Ce qui a été refusé : une marge Tomate foncé, le signe, la phrase. La couleur ne le dit jamais seule.
 struct Problem: View {
     let text: String
     var body: some View {
-        Label { Text(text).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "exclamationmark.circle.fill").accessibilityHidden(true) }
-            .font(.subheadline.bold()).foregroundStyle(T.cobalt).accessibilityElement(children: .combine)
+        HStack(alignment: .firstTextBaseline, spacing: T.s2) {
+            KitIcon(.alert, size: 20, relativeTo: .subheadline).foregroundStyle(T.tomateText)
+            Text(text).font(.subheadline.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.leading, T.s3).padding(.vertical, T.s1)
+        .overlay(alignment: .leading) { Rectangle().fill(T.tomateText).frame(width: 4).accessibilityHidden(true) }
+        .accessibilityElement(children: .combine)
     }
 }
 
-/// Un champ : son nom au-dessus, la pilule de la maison, le contour qui s'épaissit quand on y écrit.
+/// Un champ : son nom au-dessus, un papier clair à bords nets, et la ligne d'encre sur laquelle on écrit. Elle s'épaissit sous le doigt.
 struct Field<Input: View>: View {
     let label: String
     let focused: Bool
+    /// Le code reçu se tape en grand.
+    var tall: CGFloat = 52
+    /// Refusé : la ligne passe en Tomate foncé, la phrase est dessous (`Problem`).
+    var wrong = false
     @ViewBuilder let input: Input
+    @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         VStack(alignment: .leading, spacing: T.s2) {
             Text(label).font(.body.bold()).foregroundStyle(T.cobalt).accessibilityHidden(true)
             input.font(.body).foregroundStyle(T.cobalt).accessibilityLabel(label)
-                .padding(.horizontal, T.s4).frame(maxWidth: .infinity, minHeight: T.actionH)
-                .background(Capsule().fill(T.paperHi)).overlay(Capsule().strokeBorder(T.cobalt, lineWidth: focused ? 2 : T.stroke))
+                .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: tall)
+                .background(T.paperHi)
+                .overlay(alignment: .bottom) { Rectangle().fill(wrong ? T.tomateText : T.cobalt).frame(height: focused ? 4 : 2).allowsHitTesting(false).accessibilityHidden(true) }
+                .animation(still ? nil : Motion.touch, value: focused)
         }
     }
 }
 
-/// Une action sans retour : contour Tomate, jamais l'aplat Miel d'une action qu'on encourage.
+/// Une action sans retour : l'aplat Tomate foncé, jamais le Miel d'une action qu'on encourage.
 struct DangerStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var enabled
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.body.bold()).foregroundStyle(T.cobalt).multilineTextAlignment(.center)
-            .padding(.horizontal, 20).padding(.vertical, T.s2).frame(maxWidth: .infinity, minHeight: T.actionH)
-            .background(Capsule().fill(T.paperHi)).overlay(Capsule().strokeBorder(T.tomate, lineWidth: 2)).contentShape(Capsule())
-            .opacity(!enabled ? 0.5 : configuration.isPressed ? 0.7 : 1).animation(Motion.touch, value: configuration.isPressed)
-    }
+    var busy = false
+    func makeBody(configuration: Configuration) -> some View { ActStyle(busy: busy, danger: true).makeBody(configuration: configuration) }
 }
 
 /// Conditions et confidentialité, dans le Safari du système, au-dessus de la feuille : la webview de l'app garde la connexion en cours.

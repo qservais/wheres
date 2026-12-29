@@ -4,6 +4,7 @@ import WebKit
 
 /// « Ma visite » : la feuille du tampon, en natif. Membre connecté, position déjà permise : « Tamponner » puis « Confirmer sur place »,
 /// deux gestes, sans page web. Les règles restent au serveur (Stamp, CafeGuide.swift) ; la feuille n'affiche que ce qu'il répond.
+/// Elle prend tout l'écran dès l'ouverture et n'en change plus : la scène est à StampMoment, les actions ont leur place en bas.
 struct StampSheet: View {
     let cafe: Cafe
     /// Le passage du jour lu sur le site juste avant d'ouvrir : déjà noté, la feuille ne propose que « Confirmer sur place ».
@@ -21,38 +22,44 @@ struct StampSheet: View {
     @State private var noted = false
     /// La réponse perdue portait sur un autre jour : c'est le journal du site qui dira si la visite y est.
     @State private var lostOtherDay = false
-    @State private var tall: CGFloat = 0
     /// Le jour du dernier envoi : passé minuit, « rien aujourd'hui » n'en dit plus rien.
     @State private var sentOn = ""
     @State private var refused = false
+    @State private var picking = false
 
     private var confirmOnly: Bool { noted || before.confirmed == false }
 
     private static var locationAllowed: Bool { [.authorizedWhenInUse, .authorizedAlways].contains(CLLocationManager().authorizationStatus) }
 
-    /// Rien d'autre à lire ni à décider : le ticket.
-    private var title: String? { ticket != nil ? nil : flow.phase == .done ? "Tamponné aujourd’hui" : before.confirmed == true ? nil : "Ma visite" }
+    private var big: Bool { size.isAccessibilitySize }
+    private var again: Bool { before.confirmed == true }
+    private var title: String { flow.phase == .done && ticket == nil ? "Tamponné aujourd’hui" : "Ma visite" }
+    /// Pendant l'envoi, c'est la place du tampon qui parle : rien ne s'ajoute, rien ne bouge.
+    private var place: VisitCard.Place {
+        if again || flow.phase == .done { return .stamped(id: before.id, day: opened) }
+        if flow.busy { return .busy(message ?? "Un instant…") }
+        return confirmOnly ? .noted : .empty
+    }
+    /// Ce qui s'est passé, et quoi faire. L'attente, elle, est déjà sur le billet.
+    private var told: String? { flow.busy && !again ? nil : message }
+
     var body: some View {
-        VStack(spacing: 0) {
-            head.background(Measure())
-            if let ticket { StampMoment(ticket: ticket, cafe: cafe, passport: router.passport) { foot(ticket) }.zIndex(1) } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: T.s4) { if flow.phase == .done { known } else if before.confirmed == true { again } else { choose } }
-                        .padding(.horizontal, T.s4).padding(.top, T.s1).padding(.bottom, T.s4).background(Measure())
-                }
-            }
+        StampMoment(ticket: ticket, cafe: cafe, place: place, passport: router.passport) { head } under: { below } foot: { foot }
+        .overlay(alignment: .topTrailing) { // hors du défilement : « Fermer » reste au même endroit, même en très grand texte
+            if ticket == nil { CloseCut { dismiss() }.disabled(flow.busy).opacity(flow.busy ? 0.4 : 1).padding(.top, 26).padding(.trailing, T.s4).transition(.unveil(.top)) }
         }
-        .onPreferenceChange(Tall.self) { tall = $0 }
+        .animation(Motion.sheetOut, value: ticket == nil)
         #if DEBUG
-        .frame(maxWidth: ShellView.asked("WCWidth"), maxHeight: ShellView.asked("WCHeight")).frame(maxWidth: .infinity) // le même petit écran que la coque
+        .frame(maxWidth: ShellView.asked("WCWidth"), maxHeight: ShellView.asked("WCHeight")).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top) // le même petit écran que la coque
         #endif
-        .background(T.crema.ignoresSafeArea())
-        .presentationDetents(size.isAccessibilitySize || ticket?.fresh == true ? [.large] : tall > 0 ? [.height(tall)] : [.medium]) // à la taille de ce qu'elle dit ; plus haut que l'écran, elle défile
+        .modifier(FlatSheet(paper: T.cobalt))
+        .presentationDetents([.large]) // une seule taille, de l'ouverture au ticket rangé
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(flow.busy) // pas de retour pendant l'envoi
         .onChange(of: flow.busy) { router.stampBusy = $0 }
         .onChange(of: flow.busy || ticket != nil) { router.covers.keeps(Covers.sheet, $0) } // une demande venue d'ailleurs attend la fin de l'envoi, puis que le ticket soit fermé
         .onDisappear { router.stampBusy = false }
+        .sheet(isPresented: $picking) { DayPage(day: $day) }
         .tint(T.cobalt)
         #if DEBUG
         .onChange(of: router.anchor) { step in // pilote de debug : « scroll:feuille:confirmer », « scroll:feuille:noter », « scroll:feuille:fermer »
@@ -63,77 +70,104 @@ struct StampSheet: View {
         #endif
     }
 
-    /// Le café, et « Fermer » toujours au même endroit, même en très grand texte.
     private var head: some View {
-        HStack(alignment: .top, spacing: T.s3) {
-            VStack(alignment: .leading, spacing: 2) {
-                if let title { SectionTitle(text: title) }
-                Text(cafe.shortName).font(.subheadline.weight(.semibold)).foregroundStyle(title == nil ? T.cobalt : T.muted).fixedSize(horizontal: false, vertical: true)
-            }
+        PosterText(text: title, font: .custom("BowlbyOne-Regular", size: 30, relativeTo: .title)).foregroundStyle(T.crema)
+            .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             .frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading)
-            CloseDisc { dismiss() }.disabled(flow.busy).opacity(flow.busy ? 0.4 : 1)
-        }
-        .padding(.horizontal, T.s4).padding(.top, T.s5).padding(.bottom, T.s2)
+            .padding(.trailing, T.tap + T.s3).padding(.top, 28).padding(.bottom, T.s4)
     }
+
+    /// En très grand texte : les phrases et l'autre façon, sous le billet.
+    @ViewBuilder private var below: some View {
+        if big {
+            VStack(alignment: .leading, spacing: T.s4) {
+                words
+                if asks { asking }
+                if !confirmOnly, !again, flow.phase != .lost, flow.phase != .done { beside }
+            }
+            .animation(Motion.change, value: told)
+        }
+    }
+
+    // MARK: Le bas de la page
+
+    /// Les actions, et ce qu'il faut savoir pour les toucher. En très grand texte, les phrases passent sous le billet : l'action reste en vue.
+    private var foot: some View {
+        VStack(alignment: .leading, spacing: T.s3) {
+            if !big { words }
+            if flow.phase == .done { known } else if again { retry } else if flow.phase == .lost { lost } else { choose }
+        }
+        .foregroundStyle(T.crema).frame(maxWidth: .infinity, alignment: .leading)
+        .animation(Motion.change, value: told).animation(Motion.change, value: past).animation(Motion.change, value: refused)
+    }
+    @ViewBuilder private var words: some View {
+        if flow.phase == .done { say(it: Self.knownText) } else if again { back }
+        if let told {
+            HStack(spacing: 10) {
+                if flow.busy { GrainTurn().foregroundStyle(T.crema) }
+                Text(told).font(.subheadline.weight(.semibold)).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine).frame(maxWidth: .infinity, alignment: .leading).id(told).transition(.nextStep)
+        }
+    }
+    private func say(it text: String) -> some View { Text(text).font(.body).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
 
     // MARK: Choisir
 
-    @ViewBuilder private var choose: some View {
-        if confirmOnly { Label("Visite notée aujourd’hui", systemImage: "book.closed").font(.subheadline.bold()).foregroundStyle(T.cobalt) }
-        if let message {
-            HStack(spacing: 10) {
-                if flow.busy { ProgressView().tint(T.cobalt) }
-                Text(message).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-            }
-            .accessibilityElement(children: .combine)
-        }
-        if flow.phase == .lost {
-            // Ni réponse, ni relecture : on relit encore, sans rien renvoyer. L'envoi ne revient que si le site dit que la visite n'y est pas.
-            if lostOtherDay { // la fiche ne parle que d'aujourd'hui : une visite d'un autre jour se retrouve dans le journal
-                Button("Vérifier dans mon journal") { dismiss(); router.journalPage() }.buttonStyle(ActStyle(main: true))
-            } else if AppRouter.isV3 {
-                Button("Vérifier") { verify() }.buttonStyle(ActStyle(main: true))
-            } else {
-                Button("Vérifier sur la fiche du site") { dismiss(); router.stampOnSite(cafe, fresh: true) }.buttonStyle(ActStyle(main: true))
-            }
+    /// Ni réponse, ni relecture : on relit encore, sans rien renvoyer. L'envoi ne revient que si le site dit que la visite n'y est pas.
+    @ViewBuilder private var lost: some View {
+        if lostOtherDay { // la fiche ne parle que d'aujourd'hui : une visite d'un autre jour se retrouve dans le journal
+            Button("Vérifier dans mon journal") { dismiss(); router.journalPage() }.buttonStyle(ActStyle(main: true, on: .cobalt))
+        } else if AppRouter.isV3 {
+            Button("Vérifier") { verify() }.buttonStyle(ActStyle(main: true, busy: flow.busy, on: .cobalt)).disabled(flow.busy)
         } else {
-            options
+            Button("Vérifier sur la fiche du site") { dismiss(); router.stampOnSite(cafe, fresh: true) }.buttonStyle(ActStyle(main: true, on: .cobalt)).disabled(flow.busy)
         }
     }
 
     /// Une autre date qu'aujourd'hui : elle se note, elle ne se confirme pas (Stamp.fields).
     private var past: Bool { day.map { Heure.key($0) != Heure.key(Date()) } ?? false }
 
-    @ViewBuilder private var options: some View {
-        VStack(alignment: .leading, spacing: T.s5) {
-            if !past {
-                VStack(alignment: .leading, spacing: T.s2) {
-                    Button { confirm() } label: { Label("Confirmer sur place", systemImage: "location.fill") }.buttonStyle(ActStyle(main: true)).disabled(flow.busy) // l'envoi est parti : le bouton se voit inactif (ActStyle)
-                    fine(Self.locationAllowed ? "Ta position est lue une fois, quand tu touches, puis oubliée." : AppRouter.isV3 ? "Demande ta position\u{00A0}: elle est lue une fois, puis oubliée." : "La position se permet sur la page du café\u{00A0}: «\u{00A0}Confirmer sur place\u{00A0}» t’y emmène.")
-                    if refused { settings }
-                }
+    @ViewBuilder private var choose: some View {
+        VStack(alignment: .leading, spacing: T.s1) {
+            if past {
+                if !confirmOnly { Button { note() } label: { Text("Noter ma visite") }.buttonStyle(ActStyle(main: true, busy: flow.busy, on: .cobalt)).disabled(flow.busy) }
+            } else {
+                Button { confirm() } label: { Label("Confirmer sur place", kit: .visitOnsite, size: 22) }.buttonStyle(ActStyle(main: true, busy: flow.busy, on: .cobalt)).disabled(flow.busy)
+                if !big, asks { asking.padding(.top, T.s1) }
+                if refused { settings }
             }
-            if !confirmOnly { // une visite déjà notée aujourd'hui se confirme aujourd'hui
-                VStack(alignment: .leading, spacing: T.s2) {
-                    Button { note() } label: { Text("Noter ma visite") }.buttonStyle(ActStyle(main: past)).disabled(flow.busy)
-                    fine("Sans position\u{00A0}: elle remplit ton passeport, pas le classement.")
-                    when
-                }
-            }
+            if !confirmOnly, !big { beside } // une visite déjà notée aujourd'hui se confirme aujourd'hui
         }
     }
-    private func fine(_ text: String) -> some View { Text(text.replacingOccurrences(of: " :", with: "\u{00A0}:")).font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
+    /// Permise, la phrase ne se redit pas à chaque visite (docs/TON.md) ; refusée, le téléphone ne demandera plus rien : le message et « Ouvrir les réglages » le disent.
+    private var asks: Bool { !past && !again && !refused && flow.phase != .lost && flow.phase != .done && !Self.locationAllowed }
+    private var asking: some View {
+        fine(AppRouter.isV3 ? "Demande ta position\u{00A0}: elle est lue une fois, puis oubliée." : "La position se permet sur la page du café\u{00A0}: «\u{00A0}Confirmer sur place\u{00A0}» t’y emmène.")
+    }
+    private func fine(_ text: String) -> some View { Text(text).font(.footnote).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true) }
 
-    /// La date, en une ligne : aujourd'hui, ou celle d'une visite passée. Le jour est celui de Bruxelles, comme au serveur, où que soit le téléphone.
-    private var when: some View {
-        let line = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s1)) : AnyLayout(HStackLayout(spacing: T.s2))
-        return line {
-            Text("Date de ta visite").font(.subheadline).foregroundStyle(T.cobalt).accessibilityHidden(true)
-            if !size.isAccessibilitySize { Spacer(minLength: T.s2) }
-            DatePicker("Date de ta visite", selection: Binding { day ?? Date() } set: { day = $0 }, in: (Heure.date("2000-01-01") ?? .distantPast)...Date(), displayedComponents: .date).labelsHidden()
-                .environment(\.locale, Locale(identifier: "fr_BE")).environment(\.calendar, Cafe.calendar).environment(\.timeZone, Cafe.calendar.timeZone)
+    /// L'autre façon : sans position, et pour un autre jour.
+    private var beside: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SideBySide(alignment: .center, gap: T.s3, stacked: 0) {
+                if !past { CobaltLink("Noter ma visite") { note() } }
+                if !big { Spacer(minLength: 0) }
+                when
+            }
+            fine("Sans position\u{00A0}: elle remplit ton passeport, pas le classement.")
         }
-        .frame(minHeight: T.tap).disabled(flow.busy)
+        .frame(maxWidth: .infinity, alignment: .leading).disabled(flow.busy).opacity(flow.busy ? 0.5 : 1)
+    }
+
+    /// Le jour, en un mot : aujourd'hui, ou celui d'une visite passée.
+    private var when: some View {
+        let said = past ? Jour.full(day.map { Heure.key($0) }) : "Aujourd’hui"
+        return Button { Haptic.choice(); picking = true } label: {
+            HStack(spacing: T.s2) { KitIcon(.calendar, size: 20); Text(said).font(.subheadline.bold()).multilineTextAlignment(.leading) }
+                .foregroundStyle(T.crema).frame(minHeight: T.tap).contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle()).accessibilityLabel("Date de ta visite").accessibilityValue(said).accessibilityHint("Choisit un autre jour")
     }
 
     /// « Confirmer sur place » : une lecture de position, une seule. Pas encore permise : le téléphone pose sa question (V2 : la page du café la pose).
@@ -233,70 +267,92 @@ struct StampSheet: View {
 
     /// Position refusée au téléphone : lui seul peut la rendre.
     private var settings: some View {
-        Button("Ouvrir les réglages") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }.buttonStyle(ActStyle())
+        CobaltLink("Ouvrir les réglages") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
     }
 
     // MARK: Rebonjour
 
     /// Déjà confirmé aujourd'hui : quand repasser, puis « Tamponner à nouveau ». L'heure tourne pendant que la feuille est ouverte.
-    private var again: some View {
+    private func state(_ now: Date) -> Stamp.Back { Stamp.Back(first: before.confirmedAt, held: router.passport.stickers.contains { $0.id == "rebonjour" }, now: now) }
+    private var back: some View {
         TimelineView(.everyMinute) { tick in
-            let state = Stamp.Back(first: before.confirmedAt, held: router.passport.stickers.contains { $0.id == "rebonjour" }, now: tick.date), copy = state.copy(first: before.confirmedAt)
-            VStack(alignment: .leading, spacing: 16) {
-                SectionTitle(text: copy.title)
-                if !copy.text.isEmpty { Text(copy.text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
-                if let message {
-                    HStack(spacing: 10) {
-                        if flow.busy { ProgressView().tint(T.cobalt) }
-                        Text(message).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-                VStack(spacing: 12) {
-                    if state == .ready { Button { confirm() } label: { Label(message == nil || flow.busy ? "Tamponner à nouveau" : "Réessayer", systemImage: "location.fill") }.buttonStyle(ActStyle(main: true)) }
-                    if refused { settings }
-                    if state == .held { Button("Voir mon journal") { dismiss(); router.journal(of: cafe) }.buttonStyle(ActStyle(main: true)) }
-                    if state == .stale { Button("Actualiser") { dismiss(); router.stamp(cafe) }.buttonStyle(ActStyle(main: true)) } // minuit est passé
-                }
-                .disabled(flow.busy)
+            let copy = state(tick.date).copy(first: before.confirmedAt)
+            VStack(alignment: .leading, spacing: T.s2) {
+                PosterText(text: copy.title, font: .section).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                if !copy.text.isEmpty { say(it: copy.text) }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+    private var retry: some View {
+        TimelineView(.everyMinute) { tick in
+            let now = state(tick.date)
+            VStack(alignment: .leading, spacing: T.s2) {
+                if now == .ready {
+                    Button { confirm() } label: { Label(message == nil || flow.busy ? "Tamponner à nouveau" : "Réessayer", kit: .visitOnsite, size: 22) }.buttonStyle(ActStyle(main: true, busy: flow.busy, on: .cobalt))
+                }
+                if refused { settings }
+                if now == .held { Button("Voir mon journal") { dismiss(); router.journal(of: cafe) }.buttonStyle(ActStyle(main: true, on: .cobalt)) }
+                if now == .stale { Button("Actualiser") { dismiss(); router.stamp(cafe) }.buttonStyle(ActStyle(main: true, on: .cobalt)) } // minuit est passé
+            }
+            .disabled(flow.busy)
         }
     }
 
-    // MARK: Ticket
+    // MARK: La réponse perdue, puis retrouvée
 
     private static let knownText = "La réponse s’était perdue, mais ta visite est bien enregistrée et confirmée."
-    /// La réponse s'est perdue, la relecture dit que la visite du jour est confirmée : on le dit, sans ticket deviné ni cachet.
+    /// La réponse s'est perdue, la relecture dit que la visite du jour est confirmée : on le dit, sans ticket deviné.
     @ViewBuilder private var known: some View {
-        Text(Self.knownText).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-        if AppRouter.isV3 { Button("Voir mon journal") { dismiss(); router.journal(of: cafe) }.buttonStyle(ActStyle(main: true)) }
-        else { Button("Voir sur la fiche du site") { dismiss(); router.stampOnSite(cafe, fresh: true) }.buttonStyle(ActStyle(main: true)) }
-    }
-
-    /// Toujours en vue, quel que soit le ticket.
-    @ViewBuilder private func foot(_ t: Stamp.Ticket) -> some View {
-        Group {
-            if AppRouter.isV3 {
-                Button("Compléter mon passage") { dismiss(); router.write(.visit(t.visitId)) }.buttonStyle(ActStyle(main: true)).accessibilityHint("Boisson, note et photo, facultatives")
-            } else if let url = t.url(cafe: cafe.url) {
-                Button("Voir mon ticket") { dismiss(); router.passport.shownOnSite(t.won); router.showTicket(cafe, url) }.buttonStyle(ActStyle(main: true))
-                    .accessibilityHint("Ouvre le ticket complet sur le site\u{00A0}: stickers, note, photo")
-            }
-        }
+        if AppRouter.isV3 { Button("Voir mon journal") { dismiss(); router.journal(of: cafe) }.buttonStyle(ActStyle(main: true, on: .cobalt)) }
+        else { Button("Voir sur la fiche du site") { dismiss(); router.stampOnSite(cafe, fresh: true) }.buttonStyle(ActStyle(main: true, on: .cobalt)) }
     }
 }
 
-/// La hauteur de la feuille : la somme de ses trois étages.
-struct Tall: PreferenceKey { static var defaultValue: CGFloat { 0 }; static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value += nextValue() } }
-struct Measure: View { var body: some View { GeometryReader { g in Color.clear.preference(key: Tall.self, value: g.size.height) } } }
+/// La date d'une visite passée, sur son propre papier. Le jour est celui de Bruxelles, comme au serveur, où que soit le téléphone.
+private struct DayPage: View {
+    @Binding var day: Date?
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var size
+    private static let first = Heure.date("2000-01-01") ?? .distantPast
 
-/// Le ticket demande si le bon de ce café vient de servir : personne d'autre ne peut le dire. Il se déclare sur le bon, qui redemande.
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.s3) {
+            HStack(alignment: .top, spacing: T.s3) {
+                SectionTitle(text: "Date de ta visite").frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading)
+                CloseCut { dismiss() }
+            }
+            ScrollView { calendar }
+            Button("Choisir ce jour") { dismiss() }.buttonStyle(ActStyle(main: true))
+        }
+        .padding(.horizontal, T.s4).padding(.top, T.s5).padding(.bottom, T.s3)
+        .modifier(FlatSheet(paper: T.crema))
+        .presentationDetents(size.isAccessibilitySize ? [.large] : [.height(530)])
+        .presentationDragIndicator(.visible).tint(T.cobalt)
+    }
+    private var calendar: some View {
+        let picked = Binding { day ?? Date() } set: { day = $0 }
+        return DatePicker("Date de ta visite", selection: picked, in: Self.first...Date(), displayedComponents: .date)
+            .datePickerStyle(.graphical).labelsHidden().environment(\.colorScheme, .light)
+            .environment(\.locale, Locale(identifier: "fr_BE")).environment(\.calendar, Cafe.calendar).environment(\.timeZone, Cafe.calendar.timeZone)
+    }
+}
+
+/// Une feuille en aplat, coins vifs là où l'iPhone le permet.
+private struct FlatSheet: ViewModifier {
+    let paper: Color
+    func body(content: Content) -> some View {
+        if #available(iOS 16.4, *) { content.background(paper.ignoresSafeArea()).presentationCornerRadius(0).presentationBackground(paper) } else { content.background(paper.ignoresSafeArea()) }
+    }
+}
+
+/// Sous le ticket, sur le Cobalt. Il demande si le bon de ce café vient de servir : personne d'autre ne peut le dire. Il se déclare sur le bon, qui redemande.
 struct BonAsk: View {
     let title: String
     let open: () -> Void
     var body: some View {
-        VStack(alignment: .leading, spacing: T.s2) {
-            Text("Tu as utilisé ton bon «\u{00A0}\(title)\u{00A0}»\u{00A0}?").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: T.s3) {
+            Text("Tu as utilisé ton bon «\u{00A0}\(title)\u{00A0}»\u{00A0}?").font(.body).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true)
             Button("Ouvrir mon bon", action: open).buttonStyle(SmallAct())
         }
     }
@@ -316,9 +372,9 @@ struct QuestionAsk: View {
     var body: some View {
         if !over {
             VStack(alignment: .leading, spacing: T.s2) {
-                Text(question.text).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-                if !question.slots.isEmpty { Text("\(Heure.jours[question.weekday].capitalized) : \(question.slots.joined(separator: ", "))").font(.subheadline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
-                if let said { Text(said).font(.subheadline.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
+                Text(question.text).font(.body.bold()).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true)
+                if !question.slots.isEmpty { Text("\(Heure.jours[question.weekday].capitalized) : \(question.slots.joined(separator: ", "))").font(.subheadline).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true) }
+                if let said { Text(said).font(.subheadline.bold()).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true) }
                 if said == nil || said == Self.failed {
                     Flow { ForEach([(Stamp.Question.Answer.yes, "Oui"), (.no, "Non"), (.unknown, "Je ne sais pas"), (.skip, "Passer")], id: \.0) { a in Button(a.1) { answer(a.0) }.buttonStyle(SmallAct()) } }.disabled(busy)
                 } else if wrong {
@@ -351,26 +407,27 @@ struct NearbySheet: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top, spacing: T.s3) { SectionTitle(text: "Où es-tu\u{00A0}?").frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading); CloseDisc { dismiss() } }
-                VStack(spacing: 0) {
-                    ForEach(near, id: \.cafe.id) { item in
-                        Button { router.stamp(item.cafe) } label: { // la feuille du tampon remplace celle-ci (AppRouter.Sheet)
-                            NavRow(title: item.cafe.shortName, detail: [item.cafe.branch, item.cafe.quartier].compactMap { $0 }.joined(separator: " · "),
-                                   value: Cafes.label(meters: item.meters), busy: router.opening == item.cafe.id)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityElement(children: .combine).accessibilityHint("Ouvre le tampon de ce café")
-                    }
+            VStack(alignment: .leading, spacing: 0) {
+                Affiche(tone: .miel, title: "Où es-tu\u{00A0}?", lines: 1...1, pose: .orient, place: .beside, top: 64, side: 108, cap: 48)
+                VStack(alignment: .leading, spacing: T.s4) {
+                    VStack(spacing: 0) { ForEach(near, id: \.cafe.id) { row($0.cafe, $0.meters) } }
+                    Button("Un autre café") { if !AppRouter.isV3 { dismiss() }; router.stampPicker() }.buttonStyle(ActStyle())
                 }
-                Button("Un autre café") { if !AppRouter.isV3 { dismiss() }; router.stampPicker() }.buttonStyle(ActStyle())
+                .padding(.horizontal, T.s4).padding(.top, T.s3).padding(.bottom, T.s4)
             }
-            .padding(.horizontal, T.s4).padding(.top, 28).padding(.bottom, 16)
         }
+        .overlay(alignment: .topTrailing) { CloseCut { dismiss() }.padding(.top, T.s4).padding(.trailing, T.s4) }
         .background(T.crema.ignoresSafeArea())
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .tint(T.cobalt)
+    }
+    private func row(_ cafe: Cafe, _ meters: Double) -> some View {
+        Button { router.stamp(cafe) } label: { // la feuille du tampon remplace celle-ci (AppRouter.Sheet)
+            NavRow(title: cafe.shortName, detail: [cafe.branch, cafe.quartier].compactMap { $0 }.joined(separator: " · "),
+                   value: Cafes.label(meters: meters), busy: router.opening == cafe.id)
+        }
+        .buttonStyle(PressStyle()).accessibilityElement(children: .combine).accessibilityHint("Ouvre le tampon de ce café")
     }
 }
 

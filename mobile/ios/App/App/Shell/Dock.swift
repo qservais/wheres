@@ -47,7 +47,7 @@ final class Dock: ObservableObject {
 
     /// La barre dessine-t-elle `actions(for:)` ? Faux : chaque écran garde sa capsule d'actions, posée au-dessus de la barre. Un seul endroit à changer,
     /// quand DockBar sait le faire ; c'est aussi le repli si les onglets doivent rester visibles.
-    static var takesActions = false
+    static var takesActions = true
     @Published private var seats = Seats<AppTab, [DockAction]>()
     func actions(for tab: AppTab) -> [DockAction] { seats.top(tab) ?? [] }
     func set(_ actions: [DockAction], for tab: AppTab, id: AnyHashable) {

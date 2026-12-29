@@ -280,7 +280,7 @@ final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
         } else if router.nav.page == page {
             follow { _ = router.nav.moved(page, to: path, pushed: body["how"] as? String != "replace" && body["how"] as? String != "traverse", native: router.isNativeCafe) }
         }
-        if router.nav.tab == .home, router.nav.path.isEmpty, case .explore(let wanted?) = SiteLink(SitePath.url(path)) { router.filter = wanted }
+        if router.nav.tab == .home, router.nav.path.isEmpty || router.nav.path.last == .catalogue, case .explore(let wanted?) = SiteLink(SitePath.url(path)) { router.filter = wanted }
         if router.nav.tab == .map, router.nav.path.isEmpty, case .map(let wanted?) = SiteLink(SitePath.url(path)) { router.filter = wanted; router.map.refit = true }
         if SitePath.isLogin(old), !SitePath.isLogin(path) { router.signedInAgain() }
         if SitePath.isLogin(path) { return router.loginLanded() } // page réservée ouverte par un invité : la feuille native prend le relais
@@ -296,6 +296,11 @@ final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
         title.components(separatedBy: CharacterSet(charactersIn: "·|")).first?.trimmingCharacters(in: .whitespaces) ?? title
     }
 
+    /// La réserve du bas, comptée depuis le bord de l'écran, comme dans les écrans natifs (DockRoom) : avec l'indicateur d'accueil, ou sans.
+    private static let room: String = {
+        let home = DockMetrics(screen: 393, home: true).room(safeBottom: 34), plain = DockMetrics(screen: 393, home: false).room(safeBottom: 0)
+        return "max(\(Int(plain))px, calc(\(Int(home))px + env(safe-area-inset-bottom)))"
+    }()
     /// Au tout début du document : le site sait qu'il est dans l'app V3 (`data-shell="native"`) et masque sa barre, son retour et un titre que la nôtre porte (docs/api-mobile.md). Puis il dit chaque écran posé,
     /// et rend à l'app les liens que personne dans la page n'a pris. En écoute normale, pas en capture : une feuille, un onglet ou un
     /// interrupteur du site gardent la main ; posé avant le routeur du site, il passe devant lui.
@@ -303,7 +308,7 @@ final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
     (function () {
       var root = document.documentElement, tell = function (m) { window.webkit.messageHandlers.wcShell.postMessage(m); };
       root.dataset.shell = 'native';
-      root.style.setProperty('--shell-bottom', 'calc(\(Int(DesignTokens.dockRoom))px + env(safe-area-inset-bottom))'); /* ce que la barre de l'app couvre (docs/api-mobile.md) */
+      root.style.setProperty('--shell-bottom', '\(room)'); /* ce que la barre de l'app couvre (docs/api-mobile.md) */
       var how = 'load', began = performance.timeOrigin, at = function () {
         var me = document.querySelector('meta[name="wc-me"]'), w = document.querySelector('[data-woffee-balance]');
         tell({ at: location.href, how: how, began: began, title: document.title, bare: !!document.querySelector('main h1.visually-hidden'), me: me ? me.content : null, woffees: me && me.content && w ? w.textContent : null });

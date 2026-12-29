@@ -25,7 +25,7 @@ enum InkTime {
 
     static func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(max(0, seconds) * slow * 1_000_000_000)) }
     static func pace(_ a: Animation) -> Animation { a.speed(1 / slow) }
-    /// `-WCLent 12` : la même scène douze fois plus lente, comme dans StampMoment. Absent d'une app publiée.
+    /// `-WCLent 12` : la même scène douze fois plus lente, lue ici seule. Absent d'une app publiée.
     private static var slow: Double {
         #if DEBUG
         max(1, UserDefaults.standard.double(forKey: "WCLent"))

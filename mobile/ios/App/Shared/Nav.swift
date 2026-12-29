@@ -14,7 +14,10 @@ enum SitePath {
     static func of(_ url: URL) -> String? {
         guard url.scheme == "https", url.host == Site.base.host, url.port == Site.base.port, url.user == nil, !url.path.hasPrefix("//") else { return nil }
         let c = URLComponents(url: url, resolvingAgainstBaseURL: true)
-        return (c?.percentEncodedPath).map { ($0.isEmpty ? "/" : $0) + (c?.percentEncodedQuery.map { "?" + $0 } ?? "") + (c?.percentEncodedFragment.map { "#" + $0 } ?? "") }
+        guard let c else { return nil }
+        let path = c.percentEncodedPath.isEmpty ? "/" : c.percentEncodedPath
+        let query = c.percentEncodedQuery.map { "?" + $0 } ?? "", anchor = c.percentEncodedFragment.map { "#" + $0 } ?? ""
+        return path + query + anchor
     }
     static func url(_ path: String) -> URL { URL(string: Site.base.absoluteString + path) ?? Site.base }
     /// La page, sans ce qui la règle (`?`, `#`) ni sa barre finale.
@@ -41,6 +44,8 @@ enum SitePath {
         if p == "/fr/boutique" { return ShopScreen(site: path) == nil ? .shop : nil } // « ?echange= » : le bon obtenu
         return nil
     }
+    /// Dans l'onglet Accueil, tous les cafés et leurs filtres : /fr/explore/ ou une ville filtrée. La couverture, elle, est /fr/.
+    static func catalogue(_ path: String) -> Bool { page(path) != "/fr" && root(path) == .home }
     /// Les ancres de l'ancien passeport qui mènent à une page du site : autant y aller tout droit (passport.astro).
     static func current(_ path: String) -> String {
         guard page(path) == "/fr/passport" else { return path }
@@ -128,11 +133,12 @@ struct Nav: Codable, Equatable {
         switch screen {
         case .web(let p): return SitePath.page(address(p)) == SitePath.page(path)
         case .cafe(let r): return SitePath.cafe(path) == r
-        case .list, .catalogue: return false
+        case .list: return false
+        case .catalogue: return t == .home && SitePath.catalogue(path)
         case .me, .shop: return Screen(site: path) == screen
         case .passport(let s): return s.same(as: PassportScreen(path))
         case .club(let s): return s.same(as: ClubScreen(path))
-        case nil: return SitePath.root(path) == t
+        case nil: return SitePath.root(path) == t && !SitePath.catalogue(path)
         }
     }
 
@@ -167,7 +173,7 @@ struct Nav: Codable, Equatable {
 
     private mutating func arrive(_ t: AppTab, _ path: String) {
         tab = t
-        self[t] = []
+        self[t] = SitePath.catalogue(path) ? [.catalogue] : [] // Explorer du site : tous les cafés, l'Accueil dessous
     }
 
     /// Un lien reçu de l'extérieur (lien universel, raccourci, notification, widget) : le bon onglet, le bon parent, rien d'empilé sur ce qu'on
@@ -225,6 +231,8 @@ struct Nav: Codable, Equatable {
         if SitePath.isLogin(old), tab == .passport, PassportScreen(path) != nil { self.path.removeLast(); return .popped }
         // Connecté depuis le relevé ou un bon, dont l'adresse a pu perdre son ancre en route (lien par e-mail, Google) : c'est la même page.
         if SitePath.isLogin(old), let from = self.path.dropLast().last?.site, SitePath.page(from) == SitePath.page(path) { self.path.removeLast(); return .popped }
+        // Connecté depuis l'Accueil ou le catalogue : le site rend l'un ou l'autre selon le lien ; celui d'où l'on vient reprend.
+        if SitePath.isLogin(old), tab == .home, SitePath.root(path) == .home, let last = self.path.indices.last, last == 0 || self.path[last - 1] == .catalogue { self.path.removeLast(); return .popped }
         // Déconnecté, ou envoyé sur une racine : l'onglet de cette racine, et rien ne reste de la pile qu'on quitte. Une connexion n'emporte qu'elle.
         if let t = SitePath.root(path) {
             self.path = SitePath.isLogin(old) ? self.path.dropLast() : []

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// « Journal » : ce que ce café est pour le membre. Privé : rien n'est écrit sur l'appareil, tout s'efface à la déconnexion.
+/// « Journal » : ce que ce café est pour le membre, comme une page de passeport tamponnée. Privé : rien n'est écrit sur l'appareil, tout s'efface à la déconnexion.
 struct FicheJournal: View {
     let cafe: Cafe
     @ObservedObject var member: CafeMember
@@ -11,48 +11,101 @@ struct FicheJournal: View {
         if let journal = member.journal {
             if journal.passages.isEmpty { empty } else { full(journal) }
         } else if member.journalFailed {
-            StateMessage(title: "Ton journal n’a pas pu être chargé", text: "Rien n’est perdu. Vérifie ta connexion, puis réessaie.") {
+            SceneState(tone: .praline, title: "Ton journal n’a pas pu être chargé", text: "Rien n’est perdu. Vérifie ta connexion, puis réessaie.", pose: .rain, top: T.s5) {
                 Button("Réessayer") { Task { await member.retry() } }.buttonStyle(ActStyle())
             }
-            .padding(.top, T.s3)
-        } else { Waiting(label: "Chargement de ton journal").frame(height: 160) }
+        } else { TabWait(label: "Chargement de ton journal", ground: T.praline) }
     }
 
     private var empty: some View {
-        StateMessage(title: "Pas encore de passage", text: cafe.status == "closed" ? "Tu n’as rien noté ici avant sa fermeture." : "Ton premier tampon ici ouvrira cette page.") {
+        SceneState(tone: .praline, title: "Pas encore de passage", text: cafe.status == "closed" ? "Tu n’as rien noté ici avant sa fermeture." : "Ton premier tampon ici ouvrira cette page.", pose: .empty, top: T.s5) {
             if cafe.status != "closed" { Button("Tamponner") { router.stamp(cafe) }.buttonStyle(ActStyle()) }
         }
-        .padding(.top, T.s3)
     }
 
     private func full(_ journal: Journal) -> some View {
         let now = Clock.now()
-        return VStack(alignment: .leading, spacing: T.s5) {
-            VStack(alignment: .leading, spacing: T.s1) {
-                PosterText(text: journal.total == 1 ? "1 passage" : "\(journal.total) passages", font: .poster).accessibilityAddTraits(.isHeader)
-                if let last = journal.last(now: now) { Text(last).font(.body.weight(.semibold)) }
-                if !journal.drinks.isEmpty { Text(journal.drinks.map { $0.count == 1 ? $0.name : "\($0.name) × \($0.count)" }.joined(separator: ", ")).font(.body).accessibilityLabel("Boissons notées\u{00A0}: " + journal.drinks.map { "\($0.name), \($0.count) fois" }.joined(separator: ", ")) }
-            }
-            .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+        return VStack(alignment: .leading, spacing: 0) {
+            head(journal, now).zIndex(0)
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(journal.passages) { p in
-                    PassageRow(passage: p) {
-                        if p.photo != nil {
-                            PassageShot(image: member.shots[p.id], failed: member.shotsFailed.contains(p.id), label: "Ta photo, \(p.when(now: now))") { Task { await member.readShot(p) } }
-                                .task(id: member.round) { await member.readShot(p) }
-                        }
-                    }
+                ForEach(Array(journal.passages.enumerated()), id: \.element.id) { i, p in
+                    FicheJournalEntry(passage: p, first: i == 0, now: now, image: member.shots[p.id], failed: member.shotsFailed.contains(p.id)) { Task { await member.readShot(p) } }
+                        .task(id: member.round) { if p.photo != nil { await member.readShot(p) } }
                 }
                 if journal.next != nil {
-                    Button { loading = true; Task { await member.readMore(); loading = false } } label: { if loading { ProgressView().tint(T.cobalt) } else { Text("Voir la suite") } }
-                        .buttonStyle(ActStyle()).disabled(loading).padding(.top, T.s4)
+                    Button { loading = true; Task { await member.readMore(); loading = false } } label: { if loading { GrainTurn().accessibilityElement().accessibilityLabel("Un instant") } else { Text("Voir la suite") } }
+                        .buttonStyle(ActStyle()).disabled(loading).padding(.top, T.s4).padding(.horizontal, T.s4)
                 }
             }
+            .zIndex(1) // le premier cachet mord sur l'aplat
             Button { router.visit(Site.base.appendingPathComponent("fr/passport/journal/").appending(queryItems: [URLQueryItem(name: "cafe", value: cafe.id)])) } label: {
-                NavRow(title: "Ouvrir dans mon journal", icon: "book.closed", detail: "Corriger une date, une boisson, une note")
+                NavRow(title: "Ouvrir dans mon journal", kit: .edit, detail: "Corriger une date, une boisson, une note")
             }
-            .buttonStyle(PressStyle())
+            .buttonStyle(PressStyle()).padding(.horizontal, T.s4).padding(.top, T.s4)
         }
+    }
+
+    private func head(_ journal: Journal, _ now: Date) -> some View {
+        VStack(alignment: .leading, spacing: T.s1) {
+            PosterFit(journal.total == 1 ? "1 passage" : "\(journal.total) passages", tone: .praline, budget: 70, lines: 1...1, slams: false)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, T.s2)
+            if let last = journal.last(now: now) { Text(last) }
+            if !journal.drinks.isEmpty {
+                Text(journal.drinks.map { $0.count == 1 ? $0.name : "\($0.name) × \($0.count)" }.joined(separator: ", "))
+                    .accessibilityLabel("Boissons notées\u{00A0}: " + journal.drinks.map { "\($0.name), \($0.count) fois" }.joined(separator: ", "))
+            }
+        }
+        .font(.body.weight(.semibold)).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, T.s4).padding(.top, T.s5).padding(.bottom, T.s6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background { T.praline.torn(.bottom, seed: TornEdge.seed(cafe.id + "journal")) }
+    }
+}
+
+/// Un passage dans la page du café : son cachet à gauche, ce qu'on y a bu en titre, la note au feutre si elle est courte, la photo en tirage.
+struct FicheJournalEntry: View {
+    let passage: Passage
+    /// Le plus récent : son cachet est plus grand et mord sur l'aplat.
+    let first: Bool
+    let now: Date
+    let image: UIImage?, failed: Bool
+    let retry: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        SideBySide(alignment: .top, gap: T.s4, stacked: T.s3) {
+            CachetView(id: passage.id, day: passage.day, side: first ? 128 : 96, pale: passage.status != .confirmed)
+                .padding(.top, first && !size.isAccessibilitySize ? -14 : 0)
+            VStack(alignment: .leading, spacing: T.s2) {
+                words
+                if let note = passage.note { HandNote(text: note) }
+                if passage.photo != nil { PassageShot(image: image, failed: failed, label: "Ta photo, \(passage.when(now: now))", retry: retry).padding(.vertical, T.s1) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, first ? T.s3 : 0)
+        }
+        .padding(.horizontal, T.s4).padding(.top, first ? 0 : T.s4).padding(.bottom, T.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .bottom) { Hairline() }
+    }
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            PosterText(text: passage.drink ?? passage.status.label, font: .fiche(20, .title3))
+            if passage.drink != nil { Text(passage.status.label).font(.subheadline).foregroundStyle(T.muted) }
+            Text(passage.when(now: now)).font(.subheadline).foregroundStyle(T.muted)
+        }
+        .foregroundStyle(T.cobalt).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Une note courte, d'une seule ligne, s'écrit au feutre ; plus longue, elle se lit en texte courant.
+private struct HandNote: View {
+    let text: String
+    private var short: Bool { text.count <= 60 && !text.contains("\n") }
+    var body: some View {
+        if short {
+            Text(text).font(Annotation.font(18, relativeTo: .body)).foregroundStyle(T.tomateText).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+        } else { PassageNote(text: text) }
     }
 }
 
@@ -61,13 +114,12 @@ struct FicheJournal: View {
 extension Passage.Status {
     /// Les mêmes mots partout : confirmée (sur place, par la position), notée (sans confirmation), souvenir (ajouté après coup).
     var label: String { switch self { case .confirmed: "Visite confirmée"; case .declared: "Visite notée"; case .souvenir: "Souvenir" } }
-    var icon: String { switch self { case .confirmed: "checkmark.seal.fill"; case .declared: "book.closed"; case .souvenir: "clock.arrow.circlepath" } }
 }
 extension Passage {
     /// « Visite confirmée · Flat white »
     var line: Text {
         let said = [status.label, drink].compactMap { $0 }
-        return (Text(Image(systemName: status.icon)) + Text("  " + said.joined(separator: "\u{00A0}· "))).accessibilityLabel(said.joined(separator: ", "))
+        return Text(said.joined(separator: "\u{00A0}· ")).accessibilityLabel(said.joined(separator: ", "))
     }
 }
 struct PassageNote: View {
@@ -78,11 +130,10 @@ struct PassageNote: View {
 struct PassageShot: View {
     let image: UIImage?, failed: Bool, label: String
     let retry: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        Color.clear.aspectRatio(1.25, contentMode: .fit).background(T.paperLo)
-            .overlay { if let image { Image(uiImage: image).resizable().scaledToFill().transition(.opacity) } }
-            .clipped().animation(Motion.change, value: image != nil)
-            .accessibilityElement().accessibilityLabel(label).accessibilityAddTraits(.isImage).accessibilityHidden(failed)
+        PrintedPhoto(image: image, ratio: nil).taped(size.isAccessibilitySize ? 0 : -2.5).frame(width: 168, height: 126)
+            .accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityAddTraits(.isImage).accessibilityHidden(failed)
             .overlay {
                 if failed {
                     VStack(spacing: T.s2) {
@@ -92,6 +143,6 @@ struct PassageShot: View {
                     .padding(T.s2).dynamicTypeSize(...DynamicTypeSize.accessibility1) // dans la place de la photo
                 }
             }
-            .frame(maxWidth: 200).frame(maxWidth: .infinity, alignment: .leading) // une vignette : le passage se lit d'abord
+            .padding(.vertical, T.s1).frame(maxWidth: .infinity, alignment: .leading) // un tirage : le passage se lit d'abord
     }
 }

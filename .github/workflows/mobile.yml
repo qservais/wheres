@@ -181,7 +181,7 @@ jobs:
         run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext}.swift ios/tests/carte-test.swift -o "$RUNNER_TEMP/carte" && "$RUNNER_TEMP/carte"
 
       - name: Fiche, logique (positions, avis, bon, journal, carte)
-        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche}.swift ios/tests/fiche-test.swift -o "$RUNNER_TEMP/fiche" && "$RUNNER_TEMP/fiche"
+        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche}.swift ios/App/App/Fiche/HeroHeight.swift ios/tests/fiche-test.swift -o "$RUNNER_TEMP/fiche" && "$RUNNER_TEMP/fiche"
 
       - name: Moi et À visiter, logique
         run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Feed,Me}.swift ios/tests/me-test.swift -o "$RUNNER_TEMP/me" && "$RUNNER_TEMP/me"
@@ -211,6 +211,24 @@ jobs:
 
       - name: Écrire, envois avec un faux routeur
         run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Ecrire,Compte,Rappels}.swift ios/App/App/Write/WriteModel.swift ios/tests/ecrire-modele-test.swift -o "$RUNNER_TEMP/envois" && "$RUNNER_TEMP/envois"
+
+      - name: Livret du Passeport, logique
+        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Passport,LivretModel}.swift ios/tests/livret-test.swift -o "$RUNNER_TEMP/livret" && "$RUNNER_TEMP/livret"
+
+      - name: Planche de stickers, logique
+        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Passport}.swift ios/App/App/Passport/Planche.swift ios/tests/planche-test.swift -o "$RUNNER_TEMP/planche" && "$RUNNER_TEMP/planche"
+
+      - name: Mise en page du catalogue, logique
+        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,FeedShape}.swift ios/tests/feedshape-test.swift -o "$RUNNER_TEMP/feedshape" && "$RUNNER_TEMP/feedshape"
+
+      - name: Titres d'affiche, logique
+        run: swiftc -parse-as-library ios/App/Shared/PosterCut.swift ios/tests/affiche-test.swift -o "$RUNNER_TEMP/affiche" && "$RUNNER_TEMP/affiche"
+
+      - name: Barre et grain, logique
+        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,DesignTokens}.swift ios/tests/dock-test.swift -o "$RUNNER_TEMP/dock" && "$RUNNER_TEMP/dock"
+
+      - name: Partage des stickers, logique
+        run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Passport,StickerExport}.swift ios/tests/partage-test.swift -o "$RUNNER_TEMP/partage" && "$RUNNER_TEMP/partage"
 
       - name: Routeur, liens d'un écran natif et retour
         run: swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Compte,Rappels}.swift ios/App/App/Shell/Router+Shell.swift ios/tests/routeur-test.swift -o "$RUNNER_TEMP/routeur" && "$RUNNER_TEMP/routeur"

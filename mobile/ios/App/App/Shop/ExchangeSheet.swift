@@ -6,11 +6,12 @@ struct ExchangeSheet: View {
     @ObservedObject var model: ShopModel
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.dynamicTypeSize) private var size
     @State private var asking = false
     @State private var problem: String?
     @State private var got: ShopModel.Got?
-    /// Le solde d'avant, gardé pendant l'envoi et le fondu qui suit : le calcul affiché reste celui qu'on a confirmé.
+    /// Le solde d'avant, gardé pendant l'envoi et la page qui suit : le calcul affiché reste celui qu'on a confirmé.
     @State private var before: Int?
     /// Retirée de la vente pendant qu'on la regardait, une offre quitte le catalogue : la feuille garde ce qu'elle montrait, et le dit.
     @State private var last: Shop.Item?
@@ -19,22 +20,24 @@ struct ExchangeSheet: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: T.s4) {
+            VStack(alignment: .leading, spacing: 0) {
                 if let shop = model.shop, let item = shop.item(id) ?? last {
-                    if let got { done(item, got) } else { offer(item, why: why) }
+                    if let got { VStack(alignment: .leading, spacing: 0) { done(item, got) }.transition(still ? .identity : .asymmetric(insertion: .unveil(.leading), removal: .identity)) }
+                    else { VStack(alignment: .leading, spacing: 0) { offer(item, why: why) }.transition(.identity) }
                 } else if model.shop != nil {
-                    StateMessage(title: "Plus en vente", text: "Elle vient de quitter la Boutique.") { EmptyView() }
+                    StateMessage(title: "Plus en vente", text: "Elle vient de quitter la Boutique.", pose: .empty) { EmptyView() }.padding(.top, 44)
                 } else if model.failed {
-                    Unavailable(kept: "Rien n’est parti.") { model.retry() }
-                } else { Waiting(label: "Chargement").frame(height: 160) }
+                    Unavailable(kept: "Rien n’est parti.") { model.retry() }.padding(.top, 44)
+                } else { Waiting(label: "Chargement").frame(height: 160).padding(.top, 44) }
                 Button(got == nil && why == nil ? "Annuler" : "Fermer") { dismiss() }.buttonStyle(ActStyle()).disabled(model.busy == id)
+                    .padding(.horizontal, T.s4).padding(.top, T.s3).padding(.bottom, T.s4)
             }
-            .padding(.horizontal, T.s4).padding(.top, 28).padding(.bottom, T.s4)
             .background { GeometryReader { g in Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { tall = $0 } } }
         }
+        .overlay(alignment: .top) { Capsule().fill(handle).frame(width: 48, height: 5).padding(.top, 10).allowsHitTesting(false).accessibilityHidden(true) }
         .background(T.crema.ignoresSafeArea())
         .onReceive(model.$shop) { if let item = $0?.item(id) { last = item } }
-        .presentationDetents(tall > 0 ? [.height(tall)] : [.medium]).presentationDragIndicator(.visible)
+        .presentationDetents(tall > 0 ? [.height(tall)] : [.medium]).presentationDragIndicator(.hidden).modifier(SquareTop())
         .interactiveDismissDisabled(model.busy == id)
         .tint(T.cobalt)
         #if DEBUG
@@ -49,38 +52,72 @@ struct ExchangeSheet: View {
     /// Pourquoi rien n'est possible ici ; nil : l'échange, ou la connexion.
     private var why: String? { model.shop.flatMap { $0.item(id).map { $0.why(now: Clock.now()) } ?? "Plus en vente" } }
 
+    /// La poignée se lit sur l'aplat du dessus.
+    private var handle: Color { if case .sticker? = model.shop?.item(id) ?? last { T.crema } else { T.cobalt } }
+
+    /// Le même côté avant et après : il se colle à sa place. En très grand texte, la place va aux mots et à l'action.
+    private var art: CGFloat { size.isAccessibilitySize ? 120 : 188 }
+
     // MARK: Avant
 
     @ViewBuilder private func offer(_ item: Shop.Item, why: String?) -> some View {
         let now = Clock.now(), balance = before ?? model.shop?.woffees
-        VStack(alignment: .leading, spacing: T.s3) {
-            if case .sticker(let s) = item { StickerArt(path: s.art, side: 176, won: s.state != .locked).frame(maxWidth: .infinity) }
-            PosterText(text: item.name, font: .poster).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityLabel(item.name).accessibilityAddTraits(.isHeader)
-            switch item {
-            case .sticker(let s): if let line = s.line { Text(line).font(.body) }
-            case .offer(let o): Text(o.cafe.name).font(.body.weight(.semibold))
-            }
+        switch item {
+        case .sticker(let s): stickerHead(s)
+        case .offer(let o): offerHead(o)
         }
-        .foregroundStyle(T.cobalt)
-        if item.state != .owned {
-            VStack(spacing: 0) {
-                figure("Prix", item.price)
-                if let balance {
-                    figure("Ton solde", balance)
-                    if why == nil { figure("Après l’échange", balance - item.price, strong: true) }
+        VStack(alignment: .leading, spacing: T.s4) {
+            if item.state != .owned { Ledger(lines: lines(item.price, balance, possible: why == nil)) }
+            if case .offer(let o) = item { terms(o, now: now) }
+            if let said = problem ?? why { Text(said).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityFocused($spoken) }
+            VStack(spacing: T.s3) { actions(item, blocked: why != nil) }
+        }
+        .padding(.horizontal, T.s4).padding(.top, T.s4)
+    }
+    private func lines(_ price: Int, _ balance: Int?, possible: Bool) -> [Ledger.Line] {
+        var all = [Ledger.Line(label: "Prix", woffees: price)]
+        guard let balance else { return all }
+        all.append(.init(label: "Ton solde", woffees: balance))
+        if possible { all.append(.init(label: "Après l’échange", woffees: balance - price, strong: true)) }
+        return all
+    }
+
+    /// Le sticker, seul et entier sur le Cobalt de sa série, tel qu'il sera dans la planche.
+    private func stickerHead(_ s: Shop.Sticker) -> some View {
+        SheetHead(tone: .cobalt, seed: s.id) {
+            ShopSticker(sticker: s, side: art, guest: s.state == .guest, leans: true).frame(maxWidth: .infinity)
+            PosterFit(s.name, tone: .cobalt, cap: 52, lines: 1...2, slams: false)
+            if let line = s.line { Text(line).font(.body).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true) }
+        }
+    }
+    /// L'offre, écrite comme sur son coupon : la valeur d'abord.
+    private func offerHead(_ o: Shop.Offer) -> some View {
+        SheetHead(tone: .miel, seed: o.id) {
+            VStack(alignment: .leading, spacing: T.s2) {
+                if let cut = CouponTitle.split(o.title) {
+                    PosterFit(cut.value, tone: .miel, cap: 112, lines: 1...1, slams: false)
+                    if !cut.rest.isEmpty { PosterText(text: cut.rest, font: .section) }
+                } else { PosterFit(o.title, tone: .miel, cap: 58, lines: 1...3, slams: false) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .ignore).accessibilityLabel(o.title).accessibilityAddTraits(.isHeader)
+            Text(o.cafe.name).font(.title3.bold()).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+    private func terms(_ o: Shop.Offer, now: Date) -> some View {
+        VStack(alignment: .leading, spacing: T.s3) {
+            VStack(alignment: .leading, spacing: T.s2) {
+                ForEach(o.conditions(now: now), id: \.self) { Text($0) }
+                if o.stock > 0 { Text(o.stock == 1 ? "1 bon disponible." : "\(o.stock) bons disponibles.") }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            if let gift = o.sticker {
+                HStack(spacing: T.s3) {
+                    StickerView(art: gift.art, id: "partenaire-\(o.id)", side: 64)
+                    Text(gift.owned ? "Sticker déjà dans ta collection." : "Sticker exclusif « \(gift.name) » inclus.").fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
-        if case .offer(let o) = item {
-            VStack(alignment: .leading, spacing: T.s2) {
-                ForEach(o.conditions(now: now), id: \.self) { Text($0) }
-                if let gift = o.sticker { Text(gift.owned ? "Sticker déjà dans ta collection." : "Sticker exclusif « \(gift.name) » inclus.").fontWeight(.semibold) }
-                if o.stock > 0 { Text(o.stock == 1 ? "1 bon disponible." : "\(o.stock) bons disponibles.") }
-            }
-            .font(.subheadline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-        }
-        if let said = problem ?? why { Text(said).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityFocused($spoken) }
-        actions(item, blocked: why != nil)
+        .font(.subheadline).foregroundStyle(T.cobalt)
     }
 
     @ViewBuilder private func actions(_ item: Shop.Item, blocked: Bool) -> some View {
@@ -88,7 +125,7 @@ struct ExchangeSheet: View {
             if !blocked { Button("Me connecter pour échanger") { signIn() }.buttonStyle(ActStyle(main: true)) }
         } else if !blocked {
             Button { asking = true } label: {
-                HStack(spacing: T.s2) { if model.busy == id { ProgressView().tint(T.cobalt) }; Text(model.busy == id ? "Échange en cours" : problem == nil ? "Échanger \(Releve.said(item.price))" : "Réessayer") }
+                HStack(spacing: T.s2) { if model.busy == id { GrainTurn().accessibilityHidden(true) }; Text(model.busy == id ? "Échange en cours" : problem == nil ? "Échanger \(Releve.said(item.price))" : "Réessayer") }
             }
             .buttonStyle(ActStyle(main: true)).disabled(model.busy != nil)
             .alert("Échanger \(Releve.said(item.price)) contre ce \(item.isSticker ? "sticker" : "bon") ?", isPresented: $asking) {
@@ -103,16 +140,6 @@ struct ExchangeSheet: View {
         }
     }
 
-    private func figure(_ label: String, _ woffees: Int, strong: Bool = false) -> some View {
-        let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
-        return row {
-            Text(label).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            Text(Releve.said(woffees)).monospacedDigit().fixedSize(horizontal: false, vertical: true)
-        }
-        .font(strong ? .body.bold() : .body).foregroundStyle(T.cobalt).padding(.vertical, T.s2).overlay(alignment: .bottom) { Hairline() }
-        .accessibilityElement(children: .combine)
-    }
-
     private func signIn() { Haptic.action(); dismiss(); router.shellSignIn(.exchange(id)) }
 
     private func confirm(_ item: Shop.Item) {
@@ -122,7 +149,7 @@ struct ExchangeSheet: View {
             guard let r = await model.exchange(item) else { before = nil; return }
             if r.outcome == .guest { return signIn() } // la session a expiré : on se reconnecte, puis on confirme de nouveau
             guard r.outcome == .done else { before = nil; problem = r.outcome.said; spoken = true; return }
-            withAnimation(Motion.change) { got = r.got }
+            withAnimation(still ? nil : Motion.change) { got = r.got }
             UIAccessibility.post(notification: .screenChanged, argument: nil)
         }
     }
@@ -130,26 +157,82 @@ struct ExchangeSheet: View {
     // MARK: Après
 
     @ViewBuilder private func done(_ item: Shop.Item, _ got: ShopModel.Got) -> some View {
-        VStack(alignment: .leading, spacing: T.s3) {
-            if got.bon == nil, let s = got.sticker { StickOn(id: s.id, art: s.art).frame(maxWidth: .infinity) }
-            PosterText(text: got.bon == nil ? "Il est à toi" : "Ton bon est prêt", font: .poster).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-            switch item {
-            case .sticker(let s): Text("\(s.name) a rejoint ta collection.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-            case .offer(let o):
-                let now = Clock.now(), bon = model.shop?.bons.first { $0.id == got.bon }
-                TornTicket(title: o.title, cafe: o.cafe.name, until: bon?.said(now: now))
-                if let s = got.sticker {
-                    HStack(spacing: T.s3) {
-                        StickOn(id: s.id, art: s.art, side: 72)
-                        Text("Le sticker « \(s.name) » reste dans ta collection, même quand le bon a servi.").font(.subheadline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-                    }
+        switch item {
+        case .sticker(let s): stuck(s, got)
+        case .offer(let o): ticket(o, got)
+        }
+        VStack(alignment: .leading, spacing: T.s4) {
+            if case .offer = item, let s = got.sticker {
+                HStack(spacing: T.s3) {
+                    StickDown(id: s.id, art: s.art, side: 72, delay: 0.75) // après le ticket
+                    Text("Le sticker « \(s.name) » reste dans ta collection, même quand le bon a servi.").font(.subheadline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            if let left = router.woffees { figure("Solde restant", left, strong: true) }
+            if let left = router.woffees { Ledger(lines: [.init(label: "Solde restant", woffees: left, strong: true)]) }
+            if let bon = got.bon { Button("Voir mon bon") { dismiss(); router.nav.push(.shop(.bon(bon))) }.buttonStyle(ActStyle(main: true)) }
+            else { Button("Voir ma planche") { dismiss(); router.visit("/fr/passport/planche/") }.buttonStyle(ActStyle(main: true)) }
         }
-        if let bon = got.bon { Button("Voir mon bon") { dismiss(); router.nav.push(.shop(.bon(bon))) }.buttonStyle(ActStyle(main: true)) }
-        else { Button("Voir ma planche") { dismiss(); router.visit("/fr/passport/planche/") }.buttonStyle(ActStyle(main: true)) }
+        .padding(.horizontal, T.s4).padding(.top, T.s4)
     }
+    /// Au même endroit que tout à l'heure, il se colle pour de bon.
+    private func stuck(_ s: Shop.Sticker, _ got: ShopModel.Got) -> some View {
+        SheetHead(tone: .cobalt, seed: s.id) {
+            StickDown(id: got.sticker?.id ?? s.id, art: got.sticker?.art ?? s.art, side: art).frame(maxWidth: .infinity)
+            PosterFit("Il est à toi", tone: .cobalt, cap: 60, lines: 1...2, slams: false)
+            Text("\(s.name) a rejoint ta collection.").font(.body).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+    private func ticket(_ o: Shop.Offer, _ got: ShopModel.Got) -> some View {
+        let bon = model.shop?.bons.first { $0.id == got.bon }
+        return SheetHead(tone: .miel, seed: o.id) {
+            PosterFit("Ton bon est prêt", tone: .miel, cap: 60, lines: 1...2, slams: false)
+            TornTicket(title: o.title, cafe: o.cafe.name, until: bon?.said(now: Clock.now()))
+        }
+    }
+}
+
+/// Le haut de la feuille : un aplat d'un bord à l'autre, déchiré en bas. Tirée vers le bas, elle montre encore son aplat.
+private struct SheetHead<Content: View>: View {
+    let tone: Tone
+    let seed: String
+    @ViewBuilder let content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.s3) { content }
+            .foregroundStyle(tone.ink).padding(.horizontal, T.s4).padding(.top, 40).padding(.bottom, T.s5).frame(maxWidth: .infinity, alignment: .leading)
+            .background { tone.ground.clipShape(TornEdge(.bottom, depth: 10, seed: TornEdge.seed(seed))) }
+            .background(alignment: .top) { tone.ground.frame(height: 600).offset(y: -600).accessibilityHidden(true) }
+    }
+}
+
+/// Le compte, en grands chiffres côte à côte : le prix, le solde, le reste. En très grand texte, une ligne chacun.
+private struct Ledger: View {
+    struct Line { let label: String; let woffees: Int; var strong = false }
+    let lines: [Line]
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        let big = size.isAccessibilitySize
+        let layout = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        layout { ForEach(lines, id: \.label) { cell($0, first: $0.label == lines.first?.label, big: big) } }
+            .fixedSize(horizontal: false, vertical: true)
+            .overlay(alignment: .top) { T.cobalt.frame(height: T.strokeBold) }.overlay(alignment: .bottom) { T.cobalt.frame(height: T.strokeBold) }
+    }
+    private func cell(_ line: Line, first: Bool, big: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(line.label).font(.footnote.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0) // un intitulé sur deux lignes : les trois nombres restent alignés
+            Text("\(line.woffees)").font(.poster).lineLimit(1).minimumScaleFactor(0.5)
+        }
+        .foregroundStyle(T.cobalt).padding(.horizontal, T.s2).padding(.top, T.s2)
+        .frame(maxWidth: .infinity, maxHeight: big ? nil : .infinity, alignment: .topLeading)
+        .background(line.strong ? T.miel : .clear)
+        .overlay(alignment: .leading) { if !first, !big { T.cobalt.frame(width: T.stroke) } }
+        .accessibilityElement(children: .ignore).accessibilityLabel("\(line.label), \(Releve.said(line.woffees))")
+    }
+}
+
+/// Une feuille de papier a le bord net (iOS 16.4 ; avant, l'arrondi du système).
+private struct SquareTop: ViewModifier {
+    func body(content: Content) -> some View { if #available(iOS 16.4, *) { content.presentationCornerRadius(0) } else { content } }
 }
 
 /// Le bon qui vient d'être pris : il sort de sa fente, puis se détache et se pose un peu de travers. « Réduire les animations » : il est là.
@@ -161,20 +244,20 @@ private struct TornTicket: View {
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         TicketCard {
-            VStack(alignment: .leading, spacing: 2) { Text(title).font(.title3.bold()); Text(cafe).font(.subheadline) }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) { PosterText(text: title, font: .section); Text(cafe).font(.subheadline.weight(.semibold)) }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
         } stub: { Text(until ?? "À utiliser").font(.subheadline.bold()).frame(maxWidth: .infinity, alignment: .leading) }
             .fixedSize(horizontal: false, vertical: true).foregroundStyle(T.cobalt)
             .background { GeometryReader { g in Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { tall = $0 } } }
             .offset(y: out || still ? 0 : -tall)
             .padding(.top, 2).mask { Rectangle().padding(.horizontal, torn ? -T.s4 : 0).padding(.bottom, -T.s5).padding(.top, torn ? -T.s4 : 0) }
-            .overlay(alignment: .top) { Capsule().fill(T.cobalt).frame(height: 4).padding(.horizontal, -T.s1).opacity(torn || still ? 0 : 1) }
+            .overlay(alignment: .top) { Capsule().fill(T.cobalt).frame(height: 4).padding(.horizontal, -T.s1).scaleEffect(x: torn || still ? 0 : 1) }
             .rotationEffect(.degrees(torn && !still ? -1.4 : 0), anchor: .topTrailing).offset(y: torn && !still ? T.s1 : 0)
             .padding(.bottom, T.s2)
             .accessibilityElement(children: .combine)
             .task {
                 guard !still else { return }
-                withAnimation(.easeOut(duration: 0.5)) { out = true }
-                try? await Task.sleep(nanoseconds: 560_000_000)
+                withAnimation(Motion.print) { out = true }
+                try? await Task.sleep(nanoseconds: 380_000_000)
                 withAnimation(Motion.press) { torn = true }
             }
     }

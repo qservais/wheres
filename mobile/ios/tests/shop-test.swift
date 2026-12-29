@@ -14,7 +14,7 @@ import Foundation
         #"{"id":"\#(id)","offerId":"O","title":"Un filtre offert","state":"\#(state)","counter":false,"lastDay":\#(lastDay),"usedOn":\#(used),"url":"/fr/passport/portefeuille/#bon-\#(id)",\#(cafe)\#(more)}"#
     }
 
-    static func main() async { lecture(); vitrine(); codes(); cles(); refus(); await perdues(); print("Boutique : ok") }
+    static func main() async { lecture(); vitrine(); coupons(); codes(); cles(); refus(); await perdues(); print("Boutique : ok") }
 
     static func lecture() {
         let shop: Shop = read(#"{"signedIn":true,"woffees":370,"rules":[{"woffees":30,"label":"Visite"}],"rulesNote":"n","bons":[\#(bon("A", "active", lastDay: "\"2026-12-28\"")),\#(bon("B", "used", used: "\"2026-12-24\"")),\#(bon("C", "expired", lastDay: "\"2026-12-01\""))],"sections":[{"id":"serie","title":"Série du mois","intro":"i","items":[{"id":"S","name":"Turbo","line":null,"price":300,"art":null,"requires":"Doppio","state":"locked","missing":0},{"id":"N","name":"Neuf","line":"l","price":1,"art":"/a.png","requires":null,"state":"un_etat_de_demain","missing":0}]}],"offers":[\#(offer("available")),\#(offer("later", #""lastDay":null,"validityDays":1,"cooldownDays":1,"once":false,"againOn":"2027-01-15","missing":0,"bons":[],"sticker":null"#)),\#(offer("missing", #""lastDay":"2027-02-01","validityDays":null,"cooldownDays":null,"once":true,"againOn":null,"missing":230,"bons":[],"sticker":{"name":"Chez Personne","art":"/s.png","owned":false}"#)),\#(offer("held")),\#(offer("once_done")),\#(offer("sold_out")),\#(offer("guest"))]}"#)
@@ -40,6 +40,18 @@ import Foundation
         let serie = [sticker("eu", "owned"), sticker("verrou", "locked"), sticker("cher", "missing", 200), sticker("la", "available"), sticker("presque", "missing", 20)]
         precondition(Shop.window(serie) == ["la", "presque", "cher", "verrou", "eu"], "\(Shop.window(serie))")
         precondition(serie.map { Shop.Item.sticker($0).short(now: now) } == ["Obtenu", "Après Doppio", "Il manque 200", nil, "Il manque 20"])
+    }
+
+    /// Au talon d'un coupon : rien sur une offre qu'on peut échanger, sinon la raison, assez courte pour y tenir. Une date de fin ne cache jamais ce qui bloque.
+    static func coupons() {
+        func note(_ state: String, _ day: String = "null") -> String? {
+            let o: Shop.Offer = read(offer(state, #""lastDay":\#(day),"validityDays":30,"cooldownDays":30,"once":false,"againOn":"2027-01-15","missing":230,"bons":[],"sticker":null"#))
+            return Shop.note(o, now: now)
+        }
+        precondition(note("available") == nil && note("guest") == nil && note("available", "\"2027-02-01\"") == "Jusqu’au 1er février 2027")
+        let end = "\"2027-02-01\""
+        precondition(["held", "once_done", "sold_out", "missing", "later"].map { note($0, end) } == ["Bon à utiliser", "Déjà pris", "Stock épuisé", "Il te manque 230 woffees", "Disponible à nouveau le 15 janvier 2027"])
+        precondition(note("demain") != nil, "un état inconnu se dit bloqué")
     }
 
     /// Le code n'existe que pour un bon actif, et ne se retrouve ni dans une description ni dans la liste.

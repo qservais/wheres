@@ -11,7 +11,7 @@ import Foundation
 
     static func main() async {
         ClubScreen.countries = ["belgique"]
-        piles(); retoucher(); liens(); directs(); frontiere(); connexion(); deconnexion(); reprise(); adresses(); gestes(); toutes(); accueil(); await covers(); grain()
+        piles(); retoucher(); liens(); directs(); catalogue(); frontiere(); connexion(); deconnexion(); reprise(); adresses(); gestes(); toutes(); accueil(); await covers(); grain()
         print("navigation V3 : ok")
     }
 
@@ -47,13 +47,31 @@ import Foundation
         var moi = Nav(); moi.push(site: "/fr/profil/"); moi.push(site: "/fr/profil/parametres/")
         precondition(moi.path == [.me(.me), .me(.settings)], "Moi et les réglages sont natifs")
         precondition(follow("/fr/profil/", from: moi).path == [.me(.me)], "réglages, puis « Moi » : un retour, pas une troisième page")
-        precondition(follow("/fr/explore/", from: moi).path.isEmpty, "Explorer du site est l'Accueil de l'app")
+        precondition(follow("/fr/explore/", from: moi).path == [.catalogue], "Explorer du site : tous les cafés, l'Accueil dessous")
         precondition(follow("/fr/profil/parametres/", from: moi).path.count == 2, "un lien vers la page affichée n'empile rien")
         var modif = moi; modif.push(site: "/fr/profil/parametres/#public")
         precondition(modif.path == moi.path, "un réglage montré par une ancre : l'écran déjà là")
         modif.push(site: "/fr/profil/parametres/#identite")
         precondition(modif.path == moi.path + [.me(.identity)] && follow("/fr/profil/parametres/", from: modif).path == moi.path, "choisir son pseudo : l'écran natif, et les réglages sont un retour")
         precondition(sites(follow("/fr/belgique/liege/kawa/?tampon=1", from: Nav())).count == 1, "une fiche avec un geste (tampon) reste la page du site")
+    }
+
+    /// Le catalogue est un écran poussé sur l'Accueil, et la page /fr/explore/ du site.
+    static func catalogue() {
+        var n = Nav(); n.push(.catalogue); n.push(.cafe(kawa))
+        precondition(follow("/fr/explore/", from: n).path == [.catalogue], "un lien vers lui depuis une fiche est un retour")
+        precondition(follow("/fr/", from: n).path.isEmpty, "un lien vers l'accueil le referme")
+        precondition(n.saved.path == n.path, "il se garde sur le disque comme une fiche")
+        _ = n.tap(.home); precondition(n.path.isEmpty, "l'onglet touché de nouveau rend l'Accueil")
+        for back in ["/fr/", "/fr/explore/"] {
+            for start in [[Screen](), [.catalogue]] {
+                var l = Nav(); l.path = start; l.push(site: "/fr/connexion/")
+                let how = l.moved(l.page!, to: back, pushed: true, native: native)
+                precondition(how == .popped && l.path == start && l.tab == .home, "connecté : l'écran d'où l'on vient reprend (\(back))")
+            }
+        }
+        var p = Nav(); _ = p.tap(.passport); p.push(site: "/fr/passport/page-du-site/")
+        precondition(p.moved(p.page!, to: "/fr/explore/?tag=matcha", pushed: true, native: native) == .replaced && p.tab == .home && p.path == [.catalogue], "une page du site qui mène à Explorer")
     }
 
     static func directs() {
@@ -93,16 +111,16 @@ import Foundation
         precondition(open("/fr/passport/", from: busy).tab == .passport && open("/fr/passport/").path.isEmpty, "raccourci Passeport")
         let scan = open("/fr/passport/?scan=1")
         precondition(scan.path.isEmpty && scan.tab == .passport && scan.page == nil, "le Passeport n'a plus de page du site dessous")
-        precondition(open("/fr/", from: busy).tab == .home && open("/fr/", from: busy).path.isEmpty && open("/fr/explore/", from: busy).path.isEmpty, "l'accueil du site est l'Accueil")
+        precondition(open("/fr/", from: busy).tab == .home && open("/fr/", from: busy).path.isEmpty && open("/fr/explore/", from: busy).path == [.catalogue] && open("/fr/explore/", from: busy).tab == .home, "l'accueil du site est l'Accueil, Explorer est le catalogue")
         precondition(open("/fr/belgique/namur/cafe-x/").path.count == 1 && open("/fr/belgique/namur/cafe-x/").page != nil, "un café sans fiche native : la page du site")
         precondition(open("/fr/belgique/liege/quartier/carre/").tab == .home, "un quartier : Accueil")
         let quete = "/fr/explore/?q=Outremeuse&tag=inconnu"
-        precondition(open(quete, from: busy).path.isEmpty && open(quete).tab == .home, "une envie inconnue : Accueil sans ce filtre, et l'app le dit (SiteLink.unserved)")
+        precondition(open(quete, from: busy).path == [.catalogue] && open(quete).tab == .home, "une envie inconnue : le catalogue sans ce filtre, et l'app le dit (SiteLink.unserved)")
         var journal = Nav(); journal.push(site: "/fr/passport/page-du-site/")
-        precondition(follow(quete, from: journal).path.isEmpty, "depuis une page posée sur Accueil aussi")
-        precondition(follow("/fr/explore/?tag=matcha", from: journal).path.isEmpty, "une envie connue : Accueil, filtré")
+        precondition(follow(quete, from: journal).path == [.catalogue], "depuis une page posée sur Accueil aussi")
+        precondition(follow("/fr/explore/?tag=matcha", from: journal).path == [.catalogue], "une envie connue : le catalogue, filtré")
         ClubScreen.cities = ["liege"]
-        precondition(follow("/fr/belgique/liege/?nonvisites=1#toutes", from: journal).path.isEmpty && follow("/fr/explore/?q=Outremeuse&nonvisites=1", from: journal).path.isEmpty, "les cafés qui restent, d'une ville ou d'une quête : Accueil")
+        precondition(follow("/fr/belgique/liege/?nonvisites=1#toutes", from: journal).path == [.catalogue] && follow("/fr/explore/?q=Outremeuse&nonvisites=1", from: journal).path == [.catalogue], "les cafés qui restent, d'une ville ou d'une quête : le catalogue")
         ClubScreen.cities = ["liege", "namur"]
         precondition(follow("/fr/belgique/liege/?nonvisites=1#toutes", from: journal).path.last == .club(.city("liege")), "deux villes : le guide de la ville")
         ClubScreen.cities = []

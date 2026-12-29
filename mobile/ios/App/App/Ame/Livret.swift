@@ -23,6 +23,7 @@ struct BookView<Page: Identifiable, Cover: View, Content: View>: View {
     @State private var pulse = Pulse()
     @State private var landed = 0
     @State private var wide: CGFloat = 1
+    @Environment(\.leafTotal) private var total
     @Environment(\.accessibilityReduceMotion) private var still
 
     /// - Parameters:
@@ -126,7 +127,7 @@ struct BookView<Page: Identifiable, Cover: View, Content: View>: View {
     }
     private func spoken(_ i: Int) -> String {
         guard pages.indices.contains(i - 1) else { return "Couverture" }
-        return ["Page \(i) sur \(last)", name(pages[i - 1])].compactMap { $0 }.joined(separator: ", ")
+        return [LeafPlace.says(i, of: last, total: total), name(pages[i - 1])].compactMap { $0 }.joined(separator: ", ")
     }
 
     // MARK: Le mouvement
@@ -277,6 +278,7 @@ struct PageFace<Content: View>: View {
     /// Faux : le contenu va jusqu'aux bords (carte, aplat, photo) et pose ses marges lui-même. Le pied garde sa place.
     var inset = true
     @ViewBuilder var content: Content
+    @Environment(\.leafTotal) private var total
     @Environment(\.leafPlace) private var place
 
     var body: some View {
@@ -293,9 +295,9 @@ struct PageFace<Content: View>: View {
     /// Un dessin seulement : le livret pose ses vraies commandes par-dessus, à la même place.
     private func foot(_ p: LeafPlace) -> some View {
         HStack(spacing: 0) {
-            Image(systemName: "chevron.left").foregroundStyle(ink).frame(width: T.tap, height: T.tap).opacity(p.back ? 1 : 0)
-            Text("Page \(p.at) sur \(p.of)").foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity)
-            Image(systemName: "chevron.right").foregroundStyle(corner == T.cobalt ? T.crema : T.cobalt).offset(x: 6, y: 6).frame(width: T.tap, height: T.tap)
+            KitIcon(.chevronLeft, size: 18).foregroundStyle(ink).frame(width: T.tap, height: T.tap).opacity(p.back ? 1 : 0)
+            Text(LeafPlace.says(p.at, of: p.of, total: total)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity)
+            KitIcon(.chevronRight, size: 18).foregroundStyle(corner == T.cobalt ? T.crema : T.cobalt).offset(x: 6, y: 6).frame(width: T.tap, height: T.tap)
                 .background(alignment: .bottomTrailing) { DogEar().fill(corner).frame(width: 54, height: 54) }.opacity(p.at < p.of ? 1 : 0)
         }
         .font(.footnote.bold()).dynamicTypeSize(...DynamicTypeSize.accessibility1) // le pied garde ses 44 points, VoiceOver dit la page
@@ -304,7 +306,15 @@ struct PageFace<Content: View>: View {
 }
 
 /// La place d'une page dans son livret, dite par lui à `PageFace`.
-struct LeafPlace: Equatable { let at: Int, of: Int, back: Bool }
+struct LeafPlace: Equatable {
+    let at: Int, of: Int, back: Bool
+    static func says(_ at: Int, of last: Int, total: Bool) -> String { total ? "Page \(at) sur \(last)" : "Page \(at)" }
+}
+private struct LeafTotalKey: EnvironmentKey { static let defaultValue = true }
+extension EnvironmentValues {
+    /// Faux tant que la suite du livret se lit encore : le total grandirait sous les yeux, il ne se dit pas.
+    var leafTotal: Bool { get { self[LeafTotalKey.self] } set { self[LeafTotalKey.self] = newValue } }
+}
 private struct LeafPlaceKey: EnvironmentKey { static let defaultValue: LeafPlace? = nil }
 extension EnvironmentValues { fileprivate(set) var leafPlace: LeafPlace? { get { self[LeafPlaceKey.self] } set { self[LeafPlaceKey.self] = newValue } } }
 

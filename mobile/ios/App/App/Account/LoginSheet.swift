@@ -2,11 +2,13 @@ import AuthenticationServices
 import SwiftUI
 
 /// Se connecter, ou créer son passeport : c'est le même geste, le site ouvre le compte à la première connexion.
+/// Une affiche Cobalt, déchirée sur le papier où l'on répond. Clavier levé, elle se réduit à son titre : le champ et son bouton restent en vue.
 struct LoginSheet: View {
     @ObservedObject var model: LoginModel
     let turn: Int
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var still
     @FocusState private var typing: Bool
     /// À part : le champ de l'adresse, en partant, reprenait au code le clavier qu'il venait d'avoir.
     @FocusState private var coding: Bool
@@ -14,45 +16,88 @@ struct LoginSheet: View {
     @State private var reading: Page?
     private struct Page: Identifiable { let id: String }
 
+    /// Où l'on en est. Chaque étape a son affiche ; toutes ont le même titre, à la même taille.
+    private enum Step: Equatable { case start, code, link, opened }
+    private var step: Step { model.opened != nil ? .opened : model.link != nil || model.doing == .link ? .link : model.codeFor != nil ? .code : .start }
+    private var held: Bool { model.doing == .link }
+
     var body: some View {
-        NavigationStack {
+        GeometryReader { g in
             ScrollView {
-                VStack(alignment: .leading, spacing: T.s4) {
-                    if let opened = model.opened { arrived(opened) } else if model.link != nil || model.doing == .link { question } else if let to = model.codeFor { code(to) } else { start }
+                VStack(alignment: .leading, spacing: 0) {
+                    head(g.size.width).zIndex(1)
+                    VStack(alignment: .leading, spacing: T.s4) { answers }
+                        .padding(.horizontal, T.s4).padding(.top, T.s4).padding(.bottom, T.s6).frame(maxWidth: .infinity, alignment: .leading).background(T.crema)
                 }
-                .padding(.horizontal, T.s4).padding(.bottom, T.s6).frame(maxWidth: .infinity, alignment: .leading)
+                .animation(still ? nil : Motion.change, value: typing || coding)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(T.crema.ignoresSafeArea())
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() }.foregroundStyle(model.doing == .link ? T.muted : T.cobalt).disabled(model.doing == .link) } }
-            .toolbarBackground(T.crema, for: .navigationBar)
         }
+        .background { VStack(spacing: 0) { T.cobalt.frame(height: 260); T.crema }.ignoresSafeArea() } // tirée vers le bas, l'affiche continue
+        .overlay(alignment: .topLeading) { CloseCut { dismiss() }.disabled(held).opacity(held ? 0.6 : 1).padding(.top, T.s4).padding(.leading, T.s4) }
         .tint(T.cobalt)
+        .environment(\.shellTab, nil)
         .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .interactiveDismissDisabled(model.doing == .link) // le lien est parti : on attend de pouvoir dire quel compte il a ouvert
+        .presentationDragIndicator(.hidden).modifier(SharpSheet())
+        .interactiveDismissDisabled(held) // le lien est parti : on attend de pouvoir dire quel compte il a ouvert
         .sheet(item: $reading) { ReadingSheet(path: $0.id).covering() }
         .onDisappear { model.closed(turn) }
     }
 
-    private func title(_ text: String) -> some View { PosterText(text: text, font: .poster).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader) }
+    // MARK: L'affiche
+
+    /// Le titre de l'étape, coupé à la main : des lignes assez courtes pour garder toutes la même taille.
+    private var title: String {
+        switch step {
+        case .opened: "Compte\nouvert"
+        case .link: "Se connecter\navec\nce lien\u{00A0}?"
+        case .code: "Tape\nton code"
+        case .start: model.confirming != nil ? "C’est bien\ntoi\u{00A0}?" : aim?.title ?? "Chaque café,\nune page\nde plus"
+        }
+    }
+    private var pose: GrainPose {
+        switch step {
+        case .opened: .approved
+        case .link, .code: .message
+        case .start: model.confirming != nil ? .locked : .checkIn
+        }
+    }
+    private func head(_ width: CGFloat) -> some View {
+        LoginPoster(title: title, note: step == .start && model.confirming == nil ? aim?.what : nil, pose: pose, wide: step == .start && model.confirming == nil && aim == nil, small: typing || coding, width: width)
+    }
+
+    // MARK: Le papier
+
+    @ViewBuilder private var answers: some View {
+        switch step {
+        case .opened: arrived(model.opened ?? "")
+        case .link: question
+        case .code: code(model.codeFor ?? "")
+        case .start: start
+        }
+    }
     private func text(_ text: String) -> some View { Text(text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
 
     // MARK: Un lien reçu
 
     @ViewBuilder private var question: some View {
-        title("Se connecter avec ce lien\u{00A0}?")
         if router.signedIn != false { text(router.signedIn == true ? "Un compte est déjà ouvert sur cet iPhone. Celui du lien prendra sa place." : "Si un compte est ouvert sur cet iPhone, celui du lien prendra sa place.") }
         text("Continue seulement si tu viens de demander ce lien toi-même.")
         if let error = model.error { Problem(text: error) }
-        if model.doing == .link { wait("On ouvre ton lien…") } else {
+        if held { wait("On ouvre ton lien…") } else {
             Button("Me connecter") { model.acceptLink() }.buttonStyle(ActStyle(main: true)).padding(.top, T.s2)
             Button("Ne pas l’ouvrir") { dismiss() }.buttonStyle(ActStyle())
         }
     }
     @ViewBuilder private func arrived(_ email: String) -> some View {
-        title("Compte ouvert").onAppear { model.told() }
-        if email.isEmpty { text("Un compte est ouvert sur cet iPhone, mais le site n’a pas dit son adresse. Vérifie-la dans Réglages.") } else { text("Tu es connecté avec cette adresse\u{00A0}:"); Text(email).font(.title3.bold()).foregroundStyle(T.cobalt).textSelection(.enabled) }
+        Group {
+            if email.isEmpty { text("Un compte est ouvert sur cet iPhone, mais le site n’a pas dit son adresse. Vérifie-la dans Réglages.") } else {
+                text("Tu es connecté avec cette adresse\u{00A0}:")
+                Text(email).font(.title3.bold()).foregroundStyle(T.cobalt).textSelection(.enabled)
+                    .padding(.horizontal, 14).padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading).background(T.paperHi)
+            }
+        }
+        .onAppear { model.told() }
         if model.unsaved { text(LoginModel.nothing) }
         Button("Continuer") { model.keepOpened() }.buttonStyle(ActStyle(main: true)).padding(.top, T.s2)
         Button("Ce n’est pas mon compte") { model.refuseOpened() }.buttonStyle(ActStyle()).accessibilityHint("Le ferme sur cet iPhone")
@@ -63,64 +108,57 @@ struct LoginSheet: View {
     /// Ce qu'on voulait faire en arrivant ici. L'écran d'où l'on vient le reprend, et le redemande si ça engage (AppRouter.wish).
     private var aim: (title: String, what: String?)? {
         switch router.wish {
-        case .stamp(let cafe): ("Connecte-toi pour tamponner", cafe.shortName)
-        case .favorite(let cafe): ("Connecte-toi pour garder ce café", cafe.shortName)
-        case .exchange(let id): ("Connecte-toi pour échanger", router.shop.shop?.item(id)?.name)
-        case .write: ("Connecte-toi pour écrire", nil)
+        case .stamp(let cafe): ("Connecte-toi\npour\ntamponner", cafe.shortName)
+        case .favorite(let cafe): ("Connecte-toi\npour garder\nce café", cafe.shortName)
+        case .exchange(let id): ("Connecte-toi\npour\néchanger", router.shop.shop?.item(id)?.name)
+        case .write: ("Connecte-toi\npour écrire", nil)
         case nil: nil
         }
     }
 
     @ViewBuilder private var start: some View {
-        if model.confirming != nil {
-            title("C’est bien toi\u{00A0}?")
-            text(model.reason.ask)
-        } else {
-            title(aim?.title ?? "Chaque café, une page de plus")
-            if let what = aim?.what { Text(what).font(.headline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
+        if model.confirming != nil { text(model.reason.ask) } else {
             text(aim != nil ? "Ouvre ou crée ton passeport\u{00A0}: on revient juste après là où tu en étais. Pas de mot de passe à retenir." : "Ouvre ou crée ton passeport\u{00A0}: tamponne tes visites au comptoir, gagne des stickers et des woffees. Pas de mot de passe à retenir.")
         }
         if let error = model.error { Problem(text: error) }
-        Group {
-            VStack(spacing: T.s3) {
-                AppleButton { model.apple() }.frame(height: T.actionH).overlay { if model.doing == .apple { busy(.white, on: .black) } }
-                Button { model.google() } label: {
-                    HStack(spacing: T.s2) { Image("IconGoogle").resizable().frame(width: 20, height: 20).accessibilityHidden(true); Text("Continuer avec Google") }
-                }
-                .buttonStyle(ActStyle()).overlay { if model.doing == .google { busy(T.cobalt, on: T.paperHi) } }
+        VStack(spacing: T.s3) {
+            AppleButton { model.apple() }.frame(height: T.actionH).accessibilityHidden(model.doing == .apple).overlay { if model.doing == .apple { appleBusy } }
+            Button { model.google() } label: {
+                HStack(spacing: T.s2) { Image("IconGoogle").resizable().frame(width: 20, height: 20).accessibilityHidden(true); Text("Continuer avec Google") }
             }
-            .padding(.top, T.s2)
-            HStack(spacing: T.s3) { Hairline(); Text("ou par e-mail").font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(); Hairline() }.accessibilityElement(children: .combine)
-            Field(label: "Adresse e-mail", focused: typing) {
-                TextField("", text: $model.email, prompt: Text("toi@exemple.be").foregroundColor(T.muted))
-                    .textContentType(.emailAddress).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .submitLabel(.send).focused($typing).onSubmit { model.sendCode() }
-            }
-            Button { typing = false; model.sendCode() } label: { waiting("Recevoir un code", .code) }
-                .buttonStyle(ActStyle(main: true)).disabled(model.email.isEmpty)
-            if model.full { Button("Taper le dernier code reçu") { typing = false; model.useLastCode() }.buttonStyle(SmallAct()).disabled(model.doing != nil) }
-            legal
+            .buttonStyle(ActStyle(busy: model.doing == .google))
         }
+        HStack(spacing: T.s3) { Hairline(); Text("ou par e-mail").font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(); Hairline() }.accessibilityElement(children: .combine)
+        Field(label: "Adresse e-mail", focused: typing) {
+            TextField("", text: $model.email, prompt: Text("toi@exemple.be").foregroundColor(T.muted))
+                .textContentType(.emailAddress).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                .submitLabel(.send).focused($typing).onSubmit { model.sendCode() }
+        }
+        Button("Recevoir un code") { typing = false; model.sendCode() }
+            .buttonStyle(ActStyle(main: true, busy: model.doing == .code)).disabled(model.email.isEmpty)
+        if model.full { Button("Taper le dernier code reçu") { typing = false; model.useLastCode() }.buttonStyle(SmallAct()).disabled(model.doing != nil) }
+        legal
     }
 
     private var legal: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("En continuant, tu acceptes nos conditions et notre politique de confidentialité.").font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
-            Button { reading = Page(id: "/fr/conditions/") } label: { NavRow(title: "Conditions") }.buttonStyle(PressStyle())
-            Button { reading = Page(id: "/fr/confidentialite/") } label: { NavRow(title: "Confidentialité") }.buttonStyle(PressStyle())
+            Flow(spacing: T.s5) { page("Conditions", "/fr/conditions/"); page("Confidentialité", "/fr/confidentialite/") }
         }
+    }
+    private func page(_ name: String, _ path: String) -> some View {
+        Button { reading = Page(id: path) } label: { Text(name).font(.subheadline.bold()).underline().foregroundStyle(T.cobalt).frame(minHeight: T.tap) }.buttonStyle(PressStyle())
     }
 
     // MARK: Le code
 
     @ViewBuilder private func code(_ to: String) -> some View {
-        title("Tape ton code")
         text((model.full ? "Tape le dernier code reçu à \(to)." : "Un code à 6 chiffres part vers \(to).") + " Il est valable 10 minutes et ne sert qu’une fois.")
         if let error = model.error { Problem(text: error) }
-        if let notice = model.notice { Label(notice, systemImage: "checkmark").font(.subheadline.bold()).foregroundStyle(T.cobalt) }
-        Field(label: "Code à 6 chiffres", focused: coding) {
+        if let notice = model.notice { Label(notice, kit: .check, size: 18).font(.subheadline.bold()).foregroundStyle(T.cobalt) }
+        Field(label: "Code à 6 chiffres", focused: coding, tall: 72, wrong: model.error != nil) {
             TextField("", text: $model.code)
-                .textContentType(.oneTimeCode).keyboardType(.numberPad).font(.title.bold().monospacedDigit()).multilineTextAlignment(.center)
+                .textContentType(.oneTimeCode).keyboardType(.numberPad).font(.largeTitle.bold().monospacedDigit()).multilineTextAlignment(.center)
                 .focused($coding)
                 .onChange(of: model.code) { typed in
                     let digits = CodeMail.digits(typed)
@@ -128,8 +166,8 @@ struct LoginSheet: View {
                 }
         }
         .task { coding = true }
-        Button { model.verify() } label: { waiting("Valider", .verify) }
-            .buttonStyle(ActStyle(main: true)).disabled(model.code.count < CodeMail.length)
+        Button("Valider") { model.verify() }
+            .buttonStyle(ActStyle(main: true, busy: model.doing == .verify)).disabled(model.code.count < CodeMail.length)
         VStack(alignment: .leading, spacing: T.s3) {
             Text("Rien reçu\u{00A0}? Regarde dans les indésirables, et vérifie l’adresse.").font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
             Flow(spacing: T.s2) {
@@ -141,15 +179,74 @@ struct LoginSheet: View {
             }
         }
     }
-    private static func wait(_ seconds: Int) -> String { seconds < 90 ? "\(seconds) s" : "\((seconds + 59) / 60) min" }
+    private static func wait(_ seconds: Int) -> String { seconds < 90 ? "\(seconds)\u{00A0}s" : "\((seconds + 59) / 60)\u{00A0}min" }
 
     // MARK: Attendre
 
-    private func waiting(_ label: String, _ ask: LoginAsk) -> some View {
-        HStack(spacing: T.s2) { if model.doing == ask { ProgressView().tint(T.cobalt).accessibilityLabel("Un instant") }; Text(label) }
+    /// Par-dessus le bouton d'Apple, dans ses couleurs, le temps de la réponse.
+    private var appleBusy: some View {
+        Capsule().fill(.black).overlay { HStack(spacing: T.s2) { GrainTurn(); Text("Un instant").font(.body.bold()) }.foregroundStyle(.white) }
+            .accessibilityElement(children: .ignore).accessibilityLabel("Un instant")
     }
-    private func busy(_ tint: Color, on color: Color) -> some View { Capsule().fill(color).overlay(ProgressView().tint(tint)).accessibilityElement().accessibilityLabel("Un instant") }
-    private func wait(_ label: String) -> some View { HStack(spacing: T.s3) { ProgressView().tint(T.cobalt); Text(label).font(.body.bold()).foregroundStyle(T.cobalt) }.accessibilityElement(children: .combine).padding(.vertical, T.s4) }
+    private func wait(_ label: String) -> some View { HStack(spacing: T.s3) { GrainTurn(side: 24); Text(label).font(.body.bold()) }.foregroundStyle(T.cobalt).accessibilityElement(children: .combine).padding(.vertical, T.s4) }
+}
+
+/// L'affiche d'une étape : le titre, ce qu'on allait faire, et le grain dans son disque Miel, coupé par le bord et posé sur la déchirure.
+private struct LoginPoster: View {
+    let title: String
+    /// Le café ou l'offre qu'on allait toucher.
+    let note: String?
+    let pose: GrainPose
+    /// L'accueil : sa dernière ligne est courte, le grand disque monte à côté d'elle sans la toucher.
+    let wide: Bool
+    /// Le clavier est levé.
+    let small: Bool
+    let width: CGFloat
+    @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    /// Tout suit la largeur : 43 pour le titre sur 393 pt, moins sur un petit iPhone.
+    private var k: CGFloat { min(1, max(0.7, width / 393)) }
+    private var disc: CGFloat { (wide ? 180 : 148) * k }
+    /// Le papier reste le même d'une étape à l'autre : seuls le titre et le grain changent.
+    private static let edge = TornEdge(.bottom, depth: 10, seed: 7)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.s2) {
+            PosterFit(small ? title.replacingOccurrences(of: "\n", with: " ") : title, tone: .cobalt, cap: small ? 24 : 43 * k, lines: 1...2)
+                .id(title) // une autre étape : le titre se découvre de nouveau
+                .padding(.leading, small ? T.tap + T.s4 : 0)
+                .frame(maxWidth: .infinity, minHeight: small ? T.tap : nil, alignment: .leading)
+            if !small { foot.transition(.asymmetric(insertion: .identity, removal: still ? .identity : .unveil(.top))) }
+        }
+        .padding(.top, small ? T.s4 : 68).padding(.horizontal, T.s4).padding(.bottom, small ? T.s5 : 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background { T.cobalt.clipShape(Self.edge).background { T.crema.padding(.top, T.s5) }.ignoresSafeArea(edges: .top) }
+    }
+    /// Le clavier levé le couvre par le bas ; il revient avec son grain.
+    @ViewBuilder private var foot: some View {
+        if size.isAccessibilitySize { words } else {
+            HStack(alignment: .bottom, spacing: T.s3) {
+                words.padding(.bottom, T.s5)
+                Spacer(minLength: 0)
+                grain.id(pose).unveil(from: .trailing)
+            }
+            .padding(.top, wide ? -disc * 0.25 : 0)
+        }
+    }
+    @ViewBuilder private var words: some View {
+        if let note { Text(note).font(.bowlby(20)).foregroundStyle(T.miel).fixedSize(horizontal: false, vertical: true).padding(.bottom, size.isAccessibilitySize ? T.s4 : 0) }
+    }
+    /// L'écran coupe le disque, jamais le grain : il se tient un peu à gauche du centre.
+    private var grain: some View {
+        GrainView(pose).frame(width: disc * 0.94).offset(x: -disc * 0.08).frame(width: disc, height: disc).background(T.miel, in: Circle())
+            .padding(.trailing, -T.s4 - disc * 0.11).accessibilityHidden(true)
+    }
+}
+
+/// Une feuille de papier : ses coins restent vifs.
+private struct SharpSheet: ViewModifier {
+    func body(content: Content) -> some View { if #available(iOS 16.4, *) { content.presentationCornerRadius(0) } else { content } }
 }
 
 /// Le bouton d'Apple, dessiné et traduit par iOS : ni sa forme, ni ses mots, ni ses couleurs ne nous appartiennent.

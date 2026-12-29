@@ -15,7 +15,7 @@ essai "Coffee Tour, prochain café et progression" 'swiftc -parse-as-library ios
 essai "Explorer et fiche natifs, logique" 'swiftc -parse-as-library ios/App/Shared/Cafes.swift ios/App/Shared/CafeGuide.swift ios/tests/guide-test.swift -o "$T/guide" && "$T/guide" ios/tests/fixtures/cafe-detail.json'
 essai "Navigation V3 et Accueil, logique" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext,Feed}.swift ios/tests/nav-test.swift -o "$T/nav" && "$T/nav"'
 essai "Carte native, logique" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext}.swift ios/tests/carte-test.swift -o "$T/carte" && "$T/carte"'
-essai "Fiche, logique (positions, avis, bon, journal, carte)" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche}.swift ios/tests/fiche-test.swift -o "$T/fiche" && "$T/fiche"'
+essai "Fiche, logique (positions, avis, bon, journal, carte)" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche}.swift ios/App/App/Fiche/HeroHeight.swift ios/tests/fiche-test.swift -o "$T/fiche" && "$T/fiche"'
 essai "Moi et À visiter, logique" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Feed,Me}.swift ios/tests/me-test.swift -o "$T/me" && "$T/me"'
 essai "Compte natif, logique (connexion, réglages, suppression, rappels)" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext,Compte,Rappels}.swift ios/tests/compte-test.swift -o "$T/compte" && "$T/compte"'
 essai "Compte natif, connexion et départ d'un membre avec un faux routeur" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Compte,Rappels}.swift ios/App/App/Account/{LoginModel,Reminders}.swift ios/App/App/NearbyPlugin.swift ios/tests/depart-test.swift -o "$T/depart" && "$T/depart"'
@@ -28,6 +28,9 @@ essai "Écrire, envois avec un faux routeur" 'swiftc -parse-as-library ios/App/S
 essai "Routeur, liens d'un écran natif et retour" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Compte,Rappels}.swift ios/App/App/Shell/Router+Shell.swift ios/tests/routeur-test.swift -o "$T/routeur" && "$T/routeur"'
 essai "Titres d'affiche, coupe et accents" 'swiftc -parse-as-library ios/App/Shared/PosterCut.swift ios/tests/affiche-test.swift -o "$T/affiche" && "$T/affiche"'
 essai "Partage des stickers, logique" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Passport,StickerExport}.swift ios/tests/partage-test.swift -o "$T/partage" && "$T/partage"'
+essai "Livret du Passeport" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Passport,LivretModel}.swift ios/tests/livret-test.swift -o "$T/livret" && "$T/livret"'
+essai "Planche de stickers" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Passport}.swift ios/App/App/Passport/Planche.swift ios/tests/planche-test.swift -o "$T/planche" && "$T/planche"'
+essai "Mise en page du catalogue" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,FeedShape}.swift ios/tests/feedshape-test.swift -o "$T/feedshape" && "$T/feedshape"'
 essai "Barre et grain" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,DesignTokens}.swift ios/tests/dock-test.swift -o "$T/dock" && "$T/dock"'
 fi
 if [ "$MODE" != tests ]; then

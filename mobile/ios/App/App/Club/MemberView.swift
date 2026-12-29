@@ -1,50 +1,141 @@
 import SwiftUI
 
-/// La page publique d'un membre, la mienne comprise : son rang, ses villes, ses stickers, ses cafés confirmés, ses avis. Et l'amitié, pour un membre connecté.
+/// La page publique d'un membre, la mienne comprise : son rang, ses cafés confirmés, ses stickers, ses villes, ses avis. Et l'amitié, pour un membre connecté.
 struct MemberView: View {
     let handle: String
     let active: Bool
     @StateObject private var desk = Desk<ClubMember>(open: true)
     @EnvironmentObject private var router: AppRouter
     @State private var slot: Passport.Slot?
+    @State private var online = true
+
+    private enum Stand { case absent, guest, trouble(Trouble), page(ClubMember?) }
+    private var now: Stand {
+        if desk.absent { return .absent }
+        switch desk.heard.shown {
+        case .ready(let member): return .page(member)
+        case .failed: return .trouble(online ? .silent : .offline)
+        case .guest: return .guest
+        case .waiting: return .page(nil)
+        }
+    }
+    private var tone: Tone { switch now { case .absent, .guest: .praline; case .trouble(let why): why.tone; case .page: .cobalt } }
+    private var floor: Color { if case .page = now { return T.crema } else { return tone.floor } }
 
     var body: some View {
-        PageFrame(title: "Profil", active: active, read: { await desk.follow("/api/members/\(handle)/") }, compact: true) {
-            DeskGate(desk: desk, absent: ("Page introuvable", "Ce profil est privé, ou ce pseudo n’existe pas.")) { member in
-                MemberHead(member: member)
-                MemberFriendship(member: member, model: router.mine)
-                if !member.stickers.isEmpty { MemberStickers(stickers: member.stickers) { slot = $0 } }
-                if !member.visas.isEmpty { MemberVisas(visas: member.visas) }
-                if !member.crowns.isEmpty { MemberCrowns(crowns: member.crowns) }
-                if !member.stamps.isEmpty { MemberStamps(stamps: member.stamps) }
-                if !member.reviews.isEmpty { MemberReviews(reviews: member.reviews) }
-                SiteRow(title: "Voir le classement", icon: "trophy", path: "/fr/classement/")
+        MePaper(title: "Profil", active: active, tone: tone, floor: floor, read: { await desk.follow("/api/members/\(handle)/") }) {
+            switch now {
+            case .absent: SceneState(tone: .praline, title: "Page\nintrouvable", text: "Ce profil est privé, ou ce pseudo n’existe pas.", pose: .locked) { EmptyView() }
+            case .guest:
+                SceneState(tone: .praline, title: "Ton passeport\nt’attend", text: "Connecte-toi pour continuer.", pose: .welcome) {
+                    Button("Me connecter") { Haptic.action(); router.openLogin(.sheet(next: nil), follow: false) }.buttonStyle(ActStyle(main: true))
+                }
+            case .trouble: Unavailable(kept: "Rien n’est perdu.", full: true) { desk.retry() }
+            case .page(let member): MemberHead(handle: member?.handle ?? handle, member: member)
             }
+        } content: {
+            if case .page(let member) = now { MeColumn { if let member { sections(member) } else { MeShape(rows: 4) } } }
         }
+        .onReceive(router.dock.$online) { online = $0 }
         .sheet(item: $slot) { StickerSheet(slot: $0).environmentObject(router) }
     }
+
+    @ViewBuilder private func sections(_ member: ClubMember) -> some View {
+        if desk.heard.late { OfflineBanner(text: "\(Trouble.now.title). Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
+        MemberFriendship(member: member, model: router.mine)
+        if !member.stamps.isEmpty { MemberStamps(stamps: member.stamps, mine: member.friend?.state == .me) }
+        if !member.stickers.isEmpty { MemberStickers(stickers: member.stickers) { slot = $0 } }
+        if !member.visas.isEmpty { MemberVisas(visas: member.visas) }
+        if !member.crowns.isEmpty { MemberCrowns(crowns: member.crowns) }
+        if !member.reviews.isEmpty { MemberReviews(reviews: member.reviews) }
+        SiteRow(title: "Voir le classement", kit: .trophy, path: "/fr/classement/")
+    }
 }
 
+/// Le pseudo en affiche, ses nombres en Miel, et deux stickers de sa planche collés à côté. Le pseudo est là avant la réponse : on le connaît déjà.
 private struct MemberHead: View {
-    let member: ClubMember
+    let handle: String
+    let member: ClubMember?
+    @Environment(\.dynamicTypeSize) private var size
+    private var big: Bool { size.isAccessibilitySize }
+    /// Un pseudo sans tiret prend toute la largeur ; ses stickers restent plus bas, sur la planche.
+    private var pair: [ClubMember.Sticker] { big || HandlePoster.longest(handle, 7) > 9 ? [] : Array((member?.stickers ?? []).filter { $0.art != nil }.prefix(2)) }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: T.s1) {
-            PosterText(text: member.handle, font: .poster).foregroundStyle(T.cobalt).accessibilityAddTraits(.isHeader)
-            Text([member.rank.map { "Rang \($0)" }, plural(member.cafes, "café confirmé", "cafés confirmés"), plural(member.stickerCount, "sticker", "stickers")].compactMap { $0 }.joined(separator: " · "))
-                .font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: T.s4) {
+            HStack(alignment: .top, spacing: T.s2) {
+                HandlePoster(handle: handle, tone: .cobalt, cap: 66, most: 7, slams: true).topTitle().accessibilityAddTraits(.isHeader).frame(maxWidth: .infinity, alignment: .leading)
+                if !pair.isEmpty { stuck }
+            }
+            if let member { tally(member) } else { EmptyLine(width: 220, height: 30, tone: .cobalt).padding(.vertical, T.s2) }
+        }
+        .foregroundStyle(T.crema)
+        .padding(.top, 64).padding(.horizontal, T.s4).padding(.bottom, T.s5 + 10).frame(maxWidth: .infinity, alignment: .leading)
+        .background { T.cobalt.clipShape(TornEdge(.bottom, depth: 10, seed: TornEdge.seed(handle))).ignoresSafeArea(edges: .top) }
+    }
+    /// Un décor : ils se lisent et s'ouvrent dans « Stickers collés ».
+    private var stuck: some View {
+        VStack(spacing: -18) {
+            ForEach(Array(pair.enumerated()), id: \.element.id) { n, s in
+                StickerView(art: s.art, id: s.id, side: n == 0 ? 104 : 82).padding(.leading, n == 0 ? 0 : 32)
+            }
+        }
+        .frame(width: 124).unveil(from: .trailing).allowsHitTesting(false).accessibilityHidden(true)
+    }
+
+    private func tally(_ member: ClubMember) -> some View {
+        Flow(spacing: T.s4) {
+            count("\(member.cafes)", member.cafes == 1 ? "café" : "cafés")
+            if let rank = member.rank { count("\(rank)", "au classement", nth: rank == 1 ? "er" : "e") }
+            count("\(member.stickerCount)", member.stickerCount == 1 ? "sticker" : "stickers")
+            if !member.crowns.isEmpty { AmeArt.tasseCouronnee.image.resizable().scaledToFit().frame(width: 34, height: 34).padding(7).background(T.crema, in: Circle()) }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([member.rank.map { "Rang \($0)" }, plural(member.cafes, "café confirmé", "cafés confirmés"), plural(member.stickerCount, "sticker", "stickers")].compactMap { $0 }.joined(separator: " · "))
+    }
+    /// `nth` : la fin du rang, en plus petit et dans la même encre.
+    private func count(_ n: String, _ what: String, nth: String = "") -> some View {
+        let number = Text(n).font(.custom("BowlbyOne-Regular", fixedSize: 44)), end = Text(nth).font(.custom("BowlbyOne-Regular", fixedSize: 24))
+        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+            (number + end).foregroundColor(T.miel).fixedSize().padding(.vertical, -T.s3)
+            Text(what).font(.body.weight(.semibold))
         }
     }
 }
 
-/// Ses cafés confirmés : les premiers, puis tous à la demande.
+/// Ses cafés confirmés : un cachet par café, sans date (elle ne se partage pas). Les premiers, puis tous à la demande.
 private struct MemberStamps: View {
     let stamps: [ClubMember.Stamp]
+    let mine: Bool
+    @EnvironmentObject private var router: AppRouter
     @State private var all = false
+    @State private var width: CGFloat = 361
+    @Environment(\.dynamicTypeSize) private var size
+
+    private var columns: Int { size.isAccessibilitySize ? 2 : 3 }
+    private var shown: [ClubMember.Stamp] { all || stamps.count <= 7 ? stamps : Array(stamps.prefix(6)) }
+    private var side: CGFloat { max(72, min(112, (width - T.s3 * CGFloat(columns - 1)) / CGFloat(columns) - 4)) }
+
     var body: some View {
-        MeGroup(title: "Tampons", note: "Ses cafés confirmés sur place.") {
-            ForEach(all || stamps.count <= 7 ? stamps : Array(stamps.prefix(5)), id: \.url) { SiteRow(title: $0.name, path: $0.url) }
-            if !all, stamps.count > 7 { Button("Voir les \(stamps.count) cafés") { all = true }.buttonStyle(SmallAct()).padding(.top, T.s3) }
+        VStack(alignment: .leading, spacing: T.s3) {
+            TapedTitle(mine ? "Mes tampons" : "Ses tampons", size: .points(28))
+            Text(mine ? "Tes cafés confirmés sur place." : "Ses cafés confirmés sur place.").font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: T.s3, alignment: .top), count: columns), spacing: T.s4) {
+                ForEach(shown, id: \.url) { stamp in
+                    Button { router.go(stamp.url) } label: { cell(stamp) }.buttonStyle(PressStyle()).accessibilityLabel(stamp.name).accessibilityHint("Ouvre la fiche")
+                }
+            }
+            .background { GeometryReader { g in Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { width = $0 } } }
+            if !all, stamps.count > 7 { Button("Voir les \(stamps.count) cafés") { all = true }.buttonStyle(SmallAct()) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    private func cell(_ stamp: ClubMember.Stamp) -> some View {
+        VStack(spacing: T.s2) {
+            CachetView(id: stamp.url, day: nil, side: side, core: .bean)
+            Text(stamp.name).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, minHeight: T.tap, alignment: .top)
     }
 }
 
@@ -62,23 +153,23 @@ private struct MemberFriendship: View {
                 Button("Me connecter pour l’ajouter") { Haptic.action(); router.openLogin(.sheet(next: nil), follow: false) }.buttonStyle(ActStyle())
             case .me:
                 Text("C’est ta page publique. Envoie-la\u{00A0}: qui l’ouvre avec son compte peut te demander en ami.").font(.body).foregroundStyle(T.cobalt)
-                ShareLink(item: SitePath.url("/fr/membres/\(member.handle)/")) { Label("Partager mon lien", systemImage: "square.and.arrow.up") }.buttonStyle(ActStyle(main: true))
+                ShareLink(item: SitePath.url("/fr/membres/\(member.handle)/")) { Label("Partager mon lien", kit: .share) }.buttonStyle(ActStyle(main: true))
             case .some(.none):
                 Text(member.sees).font(.subheadline).foregroundStyle(T.muted)
-                act("Demander en ami", .request, main: true)
-            case .out: Label("Demande envoyée, en attente", systemImage: "clock").font(.body.bold()).foregroundStyle(T.cobalt)
+                act("Demander en ami", .request, kit: .plus)
+            case .out: Label("Demande envoyée, en attente", kit: .clock).font(.body.bold()).foregroundStyle(T.cobalt)
             case .in:
                 Text("\(member.handle) te demande en ami. \(member.sees)").font(.body).foregroundStyle(T.cobalt)
-                act("Accepter", .accept, main: true)
-                SiteRow(title: "Voir mes demandes", icon: "person.2", path: "/fr/profil/amis/")
-            case .friends: Label("Vous êtes amis", systemImage: "checkmark.circle.fill").font(.body.bold()).foregroundStyle(T.cobalt)
-            case .blocked: SiteRow(title: "Tu as bloqué ce membre", icon: "nosign", detail: "Gérer dans les réglages", path: "/fr/profil/parametres/#bloques")
+                act("Accepter", .accept, kit: .check)
+                SiteRow(title: "Voir mes demandes", kit: .profile, path: "/fr/profil/amis/")
+            case .friends: Label("Vous êtes amis", kit: .checkCircle).font(.body.bold()).foregroundStyle(T.cobalt)
+            case .blocked: SiteRow(title: "Tu as bloqué ce membre", kit: .lock, detail: "Gérer dans les réglages", path: "/fr/profil/parametres/#bloques")
             }
         }
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func act(_ title: String, _ act: FriendAct, main: Bool) -> some View {
+    private func act(_ title: String, _ act: FriendAct, kit: KitIcon.Name) -> some View {
         let id = member.friend?.id ?? "", busy = model.busy.contains(act == .request ? "request" : id)
         return Button {
             Task {
@@ -86,8 +177,8 @@ private struct MemberFriendship: View {
                 router.say(said.text)
                 router.reread() // la page dit elle-même où en est l'amitié
             }
-        } label: { if busy { ProgressView().tint(T.cobalt).accessibilityLabel("Un instant") } else { Text(title) } }
-            .buttonStyle(ActStyle(main: main)).disabled(busy)
+        } label: { Label(title, kit: kit) }
+            .buttonStyle(ActStyle(main: true, busy: busy)).disabled(busy)
     }
 }
 
@@ -129,22 +220,34 @@ private struct MemberVisas: View {
     }
 }
 
+/// Ses stickers, serrés comme sur une feuille. Ceux que le site rend publics, jamais d'autre.
 private struct MemberStickers: View {
     let stickers: [ClubMember.Sticker]
     let open: (Passport.Slot) -> Void
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         MeGroup(title: "Stickers collés") {
-            Rangs(columns: size.isAccessibilitySize ? 2 : 3, gap: T.s2, rowGap: T.s4) {
+            StickerSheetLayout(rowGap: T.s4, gap: T.s2, calm: size.isAccessibilitySize) {
                 ForEach(stickers, id: \.id) { s in
-                    StickerCell(slot: .held(Passport.Sticker(id: s.id, name: s.name, text: s.description, family: s.family, art: s.art, seen: true, awardedOn: nil)), side: 88, open: open)
+                    Button { Haptic.choice(); open(slot(s)) } label: { piece(s) }.buttonStyle(PeelStyle()).accessibilityLabel(s.name).sheetSeed(s.id)
                 }
             }
             .padding(.top, T.s2)
         }
     }
+    private func piece(_ s: ClubMember.Sticker) -> some View {
+        VStack(spacing: T.s1) {
+            StickerView(art: s.art, id: s.id, side: StickerSheetLayout.side(s.id, base: 92))
+            Text(s.name).font(.footnote.weight(.semibold)).foregroundStyle(T.cobalt).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(width: size.isAccessibilitySize ? 158 : 112)
+    }
+    private func slot(_ s: ClubMember.Sticker) -> Passport.Slot {
+        .held(Passport.Sticker(id: s.id, name: s.name, text: s.description, family: s.family, art: s.art, seen: true, awardedOn: nil))
+    }
 }
 
+/// Ses avis : le café, la phrase, le mois.
 private struct MemberReviews: View {
     let reviews: [ClubMember.Review]
     @EnvironmentObject private var router: AppRouter
@@ -153,12 +256,12 @@ private struct MemberReviews: View {
             ForEach(reviews, id: \.id) { r in
                 VStack(alignment: .leading, spacing: T.s1) {
                     Button { router.go(r.cafe.url) } label: {
-                        HStack(spacing: T.s1) { Text(r.cafe.name).font(.body.bold()).multilineTextAlignment(.leading); Image(systemName: "chevron.right").font(.footnote.bold()).accessibilityHidden(true) }
+                        HStack(spacing: T.s1) { Text(r.cafe.name.poster).font(.bowlby(19)).multilineTextAlignment(.leading); KitIcon(.chevronRight, size: 16) }
                             .foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle())
                     }
-                    .buttonStyle(PressStyle()).accessibilityHint("Ouvre la fiche")
+                    .buttonStyle(PressStyle()).accessibilityLabel(r.cafe.name).accessibilityHint("Ouvre la fiche")
+                    Text(r.body).font(.body).lineSpacing(3).foregroundStyle(T.cobalt)
                     Text("Visite vérifiée · \(Jour.month(r.month) ?? r.month)").font(.footnote).foregroundStyle(T.muted)
-                    Text(r.body).font(.body).foregroundStyle(T.cobalt)
                 }
                 .fixedSize(horizontal: false, vertical: true).padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Hairline() }
             }

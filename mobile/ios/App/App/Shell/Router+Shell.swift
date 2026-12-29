@@ -13,6 +13,13 @@ extension AppRouter {
         if nav.tap(tab) == .top { dock.open(); toTop += 1 }
     }
 
+    /// La pastille lâchée sur un autre onglet : elle a déjà dit son arrivée sous le doigt. Lâchée sur le sien, rien ne se dépile.
+    func slide(to tab: AppTab) {
+        guard tab != nav.tab else { return }
+        Perf.mark("onglet \(tab.title)")
+        _ = nav.tap(tab)
+    }
+
     /// Le tampon de la barre : une action, sur place. Sur une fiche, son café ; ailleurs, les cafés à portée ou le choix du café.
     func stampHere() {
         if case .cafe(let route) = StampTarget.resolve(top: path.last, status: { self.cafe($0)?.status }), let cafe = cafe(route) { return stamp(cafe) }

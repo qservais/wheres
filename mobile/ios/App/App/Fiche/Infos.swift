@@ -1,15 +1,21 @@
 import SwiftUI
 
-/// « Infos », dans l'ordre où l'on se pose les questions devant un café : est-ce pour moi (services, ce qu'on y trouve), quand (horaires),
-/// qu'en dit-on (rédaction, membres), où sinon (autres adresses, alentours). Les liens et les crédits ferment la marche.
-/// Une partie sans donnée n'existe pas : une fiche pauvre est courte, jamais trouée.
+/// « Infos », dans l'ordre où l'on se pose les questions devant un café : est-ce pour moi (ce qu'on y trouve), quand (horaires), qu'en dit-on
+/// (rédaction, habitués, avis), où sinon (autres adresses, alentours). Les liens et les crédits ferment la marche.
+/// Une partie sans donnée n'existe pas : une fiche pauvre est courte, jamais trouée. Chaque partie a sa composition ; les aplats vont bord à bord.
 struct FicheInfos: View {
     let cafe: Cafe
     let detail: CafeDetail?
+    let photos: [FichePhoto]
     @ObservedObject var member: CafeMember
     @ObservedObject var store: ExploreStore
-    let width: CGFloat
+    /// Ouvrir la photo de ce rang en grand.
+    let look: (Int) -> Void
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.accessibilityReduceMotion) private var still
+    /// Le texte de la rédaction, un cran au-dessus du texte courant.
+    @ScaledMetric(relativeTo: .body) private var prose: CGFloat = 18
     @State private var allReviews = false
     /// La hauteur des avis montrés : le temps de les relire au retour du site, la suite de la fiche ne bouge pas.
     @State private var reviewsRoom: CGFloat = 0
@@ -19,86 +25,71 @@ struct FicheInfos: View {
     private var closed: Bool { cafe.status == "closed" }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: T.s5) {
+        VStack(alignment: .leading, spacing: T.s6) {
             services
             if !closed { hours }
-            if let text = d?.description, !text.isEmpty {
-                FicheBlock(title: "Le mot de la rédaction") { Text(text).font(.title3).foregroundStyle(T.cobalt).lineSpacing(3).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
-            }
-            if detail != nil { people }
+            voices
             addresses
             around
-            links
-            credits
+            VStack(alignment: .leading, spacing: T.s4) { links; credits }.padding(.horizontal, T.s4)
         }
+        .padding(.top, T.s5)
     }
 
     // MARK: Est-ce pour moi ?
 
-    /// Les attributs en pastilles : une envie que l'app sait filtrer mène à ses cafés, une autre reste une étiquette. Puis ce qu'on y trouve, en une phrase.
+    /// Les services d'abord : une envie que l'app sait filtrer mène à ses cafés. Puis ce qu'on y trouve d'autre, en une phrase.
     @ViewBuilder private var services: some View {
         let items: [(tag: String?, label: String)] = d?.tags?.compactMap { t in (t.label ?? t.tag.flatMap(Envies.label)).map { (t.tag, $0) } }
             ?? (cafe.tags ?? []).compactMap { t in Envies.label(t).map { (t, $0) } }
         let found = d?.found ?? []
-        if !items.isEmpty || !found.isEmpty {
-            VStack(alignment: .leading, spacing: T.s2) {
-                if !items.isEmpty {
-                    Flow(spacing: T.s2) {
-                        ForEach(items, id: \.label) { item in
-                            if let tag = item.tag, Envies.label(tag) != nil {
-                                NavigationLink(value: Screen.list(ListFilter(tag: tag))) { AttrChip(label: item.label).frame(minHeight: T.tap) }
-                                    .buttonStyle(PressStyle()).accessibilityHint("Affiche les cafés de cette envie")
-                            } else {
-                                AttrChip(label: item.label, passive: true).frame(minHeight: T.tap)
-                            }
-                        }
-                    }
-                    .accessibilityElement(children: .contain).accessibilityLabel("Services")
-                }
-                if !found.isEmpty {
-                    (Text("On y trouve ").bold() + Text(found.joined(separator: ", ") + ".")).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
+        if !items.isEmpty || !found.isEmpty { FoundList(items: items, found: found, cited: cited(found)) }
+    }
+    /// Le premier de ces mots que la rédaction emploie aussi.
+    private func cited(_ found: [String]) -> String? {
+        guard let text = d?.description.map(ExploreFilter.fold) else { return nil }
+        let known = Set((d?.tags ?? []).compactMap { $0.label.map(ExploreFilter.fold) }) // déjà dans l'index : pas deux fois
+        return found.map { ($0, ExploreFilter.fold($0)) }.first { !known.contains($0.1) && text.contains($0.1) }?.0
     }
 
     // MARK: Quand ?
 
     private var hours: some View {
-        let now = Clock.now(), today = Heure.weekday(now), days = cafe.specialDays(from: now)
-        return FicheBlock(title: "Horaires", anchor: "horaires") {
+        let now = Clock.now(), today = Heure.jours[Heure.weekday(now)], days = cafe.specialDays(from: now)
+        return VStack(alignment: .leading, spacing: T.s4) {
+            TapedTitle("Horaires", tilt: 1.5).padding(.horizontal, T.s4)
             if !days.isEmpty { // ce qui contredit la semaine habituelle se lit avant elle
                 VStack(alignment: .leading, spacing: T.s2) {
-                    Text("Jours particuliers").font(.headline).accessibilityAddTraits(.isHeader)
-                    ForEach(Array(days.enumerated()), id: \.offset) { _, day in FicheLine(left: day.when.prefix(1).uppercased() + day.when.dropFirst(), right: day.text) }
-                    if let url = days.lazy.compactMap({ OutRow.web($0.source) }).first { source("Voir l’annonce", url).padding(.vertical, -T.s2) }
+                    PosterText(text: "Jours particuliers", font: .fiche(17)).accessibilityAddTraits(.isHeader)
+                    ForEach(Array(days.enumerated()), id: \.offset) { _, day in FicheLine(left: Self.capital(day.when), right: day.text) }
+                    if let url = days.lazy.compactMap({ OutRow.web($0.source) }).first { source("Voir l’annonce", url).padding(.bottom, -T.s2) }
                 }
-                .foregroundStyle(T.cobalt).padding(.leading, T.s3).overlay(alignment: .leading) { Rectangle().fill(T.miel).frame(width: 4) }
+                .foregroundStyle(T.cobalt).padding(.leading, T.s5).padding(.trailing, T.s4).padding(.vertical, T.s3)
+                .background { T.paperHi.torn(.leading, depth: 7, seed: TornEdge.seed(cafe.id)) }
+                .padding(.leading, T.s4)
             }
             if cafe.week.isEmpty {
-                Text("On ne les connaît pas encore. Vérifie auprès du café avant de partir.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+                Text("On ne les connaît pas encore. Vérifie auprès du café avant de partir.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).padding(.horizontal, T.s4)
             } else {
-                VStack(spacing: 10) {
-                    ForEach(cafe.week, id: \.day) { day in
-                        let now = day.day == Heure.jours[today]
-                        FicheLine(left: day.day.prefix(1).uppercased() + day.day.dropFirst() + (now ? " (aujourd’hui)" : ""), right: day.text, strong: now)
-                    }
+                VStack(spacing: 0) {
+                    ForEach(cafe.week, id: \.day) { day in WeekLine(day: Self.capital(day.day), text: day.text, today: day.day == today) }
                 }
-            }
-            if !cafe.week.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     if let on = Self.verified(d, now: now) { Text("Horaires vérifiés le \(on).").font(.footnote).foregroundStyle(T.muted) }
                     if let url = OutRow.web(d?.hoursSource?.url) { source("Voir la source", url) }
                 }
+                .padding(.horizontal, T.s4)
             }
         }
+        .background(alignment: .top) { Color.clear.frame(height: 1).id("horaires") }
     }
+    private static func capital(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
 
     static func verified(_ d: CafeDetail.Body?, now: Date) -> String? { d?.hoursVerifiedAt.flatMap { Heure.date(String($0.prefix(10))) }.map { Heure.day($0, now: now) } }
 
     private func source(_ title: String, _ url: URL) -> some View {
         Link(destination: url) {
-            HStack(spacing: T.s1) { Text(title); Image(systemName: "arrow.up.right").accessibilityHidden(true) }
+            HStack(spacing: T.s1) { Text(title); KitIcon(.arrowUpRight, size: 13, relativeTo: .footnote).accessibilityHidden(true) }
                 .font(.footnote.bold()).foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle())
         }
         .accessibilityLabel("\(title), \(url.host ?? "")")
@@ -106,37 +97,81 @@ struct FicheInfos: View {
 
     // MARK: Qu'en dit-on ?
 
-    /// Avis et habitués. Ni l'un ni l'autre : une seule phrase, pas deux parties vides.
+    /// La rédaction, puis les habitués : deux feuilles qui se touchent, le Miel déchiré par-dessus le Praline.
+    @ViewBuilder private var voices: some View {
+        let text = d?.description ?? "", some = speaks
+        if !text.isEmpty || some {
+            VStack(alignment: .leading, spacing: 0) {
+                if !text.isEmpty { editorial(text) }
+                if some { VStack(alignment: .leading, spacing: T.s6) { people }.padding(.top, text.isEmpty ? 0 : crowned ? -12 : T.s6) }
+            }
+        }
+    }
+    private var hasPeople: Bool { !(d?.reviews?.items ?? []).isEmpty || !(d?.reviews?.liked ?? []).isEmpty || hasCrown }
+    private var hasCrown: Bool { !(d?.regulars?.rows ?? []).isEmpty || d?.regulars?.crown != nil }
+    /// Fermé pour de bon et sans un mot des membres : il n'y a rien à dire.
+    private var speaks: Bool { detail != nil && (hasPeople || !closed) }
+    /// L'aplat de la Couronne ouvre cette partie : portée, ou à prendre.
+    private var crowned: Bool { hasCrown || !hasPeople }
+
+    /// Le mot de la rédaction, sur son aplat Praline. Une troisième photo, s'il y en a une, s'y scotche.
+    private func editorial(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: T.s4) {
+            HStack(alignment: .center, spacing: T.s4) {
+                TapedTitle("Le mot de la\nrédaction", tone: .praline, tilt: -2).frame(maxWidth: .infinity, alignment: .leading)
+                if photos.count > 2, !size.isAccessibilitySize {
+                    Button { look(2) } label: { PrintedPhoto(urls: photos[2].small, key: cafe.slug, ratio: nil).taped(4).frame(width: 112, height: 104).contentShape(Rectangle()) }
+                        .buttonStyle(PressStyle()).accessibilityHidden(true) // la galerie la dit déjà
+                }
+            }
+            Text(text).font(.system(size: prose)).lineSpacing(prose * 0.2).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+        }
+        .padding(.horizontal, T.s4).padding(.vertical, T.s5).frame(maxWidth: .infinity, alignment: .leading)
+        .background(T.praline)
+    }
+
+    /// Habitués et avis. Ni l'un ni l'autre : une couronne à prendre et une phrase, pas deux parties vides.
     @ViewBuilder private var people: some View {
         let items = d?.reviews?.items ?? [], liked = d?.reviews?.liked ?? [], rows = d?.regulars?.rows ?? [], crown = d?.regulars?.crown
         if items.isEmpty, liked.isEmpty, rows.isEmpty, crown == nil {
-            if !closed {
-                FicheBlock(title: "Les avis") {
-                    Text("Pas encore d’avis ni d’habitué ici. La Couronne du comptoir est à prendre.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-                    write
-                }
-            }
+            if !closed { nobody }
         } else {
-            reviews(items, liked)
             if !rows.isEmpty || crown != nil { regulars(crown, rows) }
+            reviews(items, liked)
         }
     }
 
-    private func reviews(_ items: [CafeDetail.Review], _ liked: [CafeDetail.Liked]) -> some View {
-        FicheBlock(title: "Les avis", anchor: "avis") {
-            if !liked.isEmpty {
-                VStack(alignment: .leading, spacing: T.s2) {
-                    Text("Ce que les membres ont aimé").font(.headline).foregroundStyle(T.cobalt)
-                    Flow { ForEach(liked, id: \.tag) { l in AttrChip(label: l.count > 1 ? "\(l.label) · \(l.count)" : l.label, passive: true).accessibilityLabel(l.count > 1 ? "\(l.label), \(l.count) fois" : l.label) } }
-                }
+    private var nobody: some View {
+        VStack(alignment: .leading, spacing: T.s5) {
+            VStack(spacing: 0) {
+                CrownBoard(crown: nil) { who($0, $1, big: true) }
+                Checker(side: 8)
             }
+            SideBySide(alignment: .center) {
+                VStack(alignment: .leading, spacing: T.s4) {
+                    TapedTitle("Les avis", tilt: -2)
+                    Text("Pas encore d’avis ni d’habitué ici.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+                    write
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if !size.isAccessibilitySize { GrainView(.empty).frame(width: 164, height: 164) }
+            }
+            .padding(.horizontal, T.s4)
+        }
+        .background(alignment: .top) { Color.clear.frame(height: 1).id("avis") }
+    }
+
+    private func reviews(_ items: [CafeDetail.Review], _ liked: [CafeDetail.Liked]) -> some View {
+        VStack(alignment: .leading, spacing: T.s4) {
+            TapedTitle("Les avis", tilt: 1.5)
+            if !liked.isEmpty { LikedList(liked: liked) }
             switch Avis.shown(items, signedIn: router.signedIn, readable: member.readable, failed: member.reviewsFailed) {
-            case .waiting: ProgressView().tint(T.cobalt).frame(maxWidth: .infinity, minHeight: max(T.rowH, reviewsRoom), alignment: reviewsRoom > 300 ? .top : .center).accessibilityLabel("Chargement des avis")
+            case .waiting: Waiting(label: "Chargement des avis").frame(height: max(120, reviewsRoom))
             case .unreadable:
                 Text("Les avis n’ont pas pu être chargés.").font(.body).foregroundStyle(T.cobalt)
                 Button("Réessayer") { Task { await member.retry() } }.buttonStyle(ActStyle(main: true))
             case .list(let shown):
-                VStack(alignment: .leading, spacing: T.s3) {
+                VStack(alignment: .leading, spacing: T.s4) {
                     if shown.isEmpty { Text("Pas encore d’avis sur \(cafe.shortName).").font(.body).foregroundStyle(T.cobalt) }
                     ForEach(allReviews ? shown : Array(shown.prefix(3)), id: \.id, content: review)
                     if shown.count > 3, !allReviews { Button("Voir les \(shown.count) avis") { allReviews = true }.buttonStyle(ActStyle()) }
@@ -146,68 +181,72 @@ struct FicheInfos: View {
             }
             write
         }
+        .padding(.horizontal, T.s4).background(alignment: .top) { Color.clear.frame(height: 1).id("avis") }
     }
 
     @ViewBuilder private var write: some View {
         if !closed { Button(member.reviewed ? "Modifier mon avis" : "Donner mon avis") { router.write(.review(spot)) }.buttonStyle(ActStyle()) }
     }
-    private var spot: Spot { Spot(id: cafe.id, name: cafe.shortName)
-    }
+    private var spot: Spot { Spot(id: cafe.id, name: cafe.shortName) }
 
     private func review(_ r: CafeDetail.Review) -> some View {
         VStack(alignment: .leading, spacing: T.s1) {
-            HStack(spacing: T.s2) {
+            HStack(alignment: .top, spacing: T.s2) {
                 VStack(alignment: .leading, spacing: 2) {
-                    who(r.author, r.url)
+                    SideBySide(alignment: .center, gap: T.s2, stacked: T.s1) {
+                        who(r.author, r.url)
+                        MielTag(text: "Visite vérifiée", font: .footnote.bold(), tilt: -2) // le site ne publie que ceux-là
+                    }
+                    .frame(minHeight: T.tap)
                     if let on = r.createdAt.flatMap({ Heure.date(String($0.prefix(10))) }) { Text("Le \(Heure.day(on, now: Clock.now()))").font(.footnote).foregroundStyle(T.muted) }
                 }
                 Spacer(minLength: T.s2)
                 Button { router.write(.about(spot, review: r.id, author: r.author)) } label: { Image(systemName: "ellipsis").font(.body.bold()).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }
-                    .padding(.trailing, -T.s3).accessibilityLabel("Répondre à l’avis de \(r.author), le signaler ou bloquer") // les points s'alignent sur la marge
+                    .buttonStyle(PressStyle()).padding(.trailing, -T.s3).accessibilityLabel("Répondre à l’avis de \(r.author), le signaler ou bloquer") // les points s'alignent sur la marge
             }
             if let body = r.body, !body.isEmpty { Text(body).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
             let tags = (r.tags ?? []).compactMap(\.label)
             if !tags.isEmpty { Text(tags.joined(separator: "\u{00A0}· ")).font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
-            if let reply = r.reply, !reply.isEmpty {
-                VStack(alignment: .leading, spacing: 2) { Text("Réponse du café").font(.footnote.bold()); Text(reply).font(.body) }
-                    .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-                    .padding(.leading, T.s3).overlay(alignment: .leading) { Rectangle().fill(T.miel).frame(width: 4) }.padding(.top, T.s1)
-            }
+            if let reply = r.reply, !reply.isEmpty { answer(reply) }
         }
-        .padding(.bottom, T.s2)
+        .padding(.bottom, T.s4).overlay(alignment: .bottom) { Hairline() }
+    }
+    /// La réponse du café, en retrait sur son aplat : on voit tout de suite que ce n'est plus la même voix.
+    private func answer(_ reply: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) { Text("Réponse du café").font(.footnote.bold()); Text(reply).font(.body) }
+            .foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true)
+            .padding(T.s3).frame(maxWidth: .infinity, alignment: .leading).background(T.cobalt)
+            .padding(.leading, size.isAccessibilitySize ? 0 : 32).padding(.top, T.s2)
     }
 
-    /// Un membre : son profil s'il est public, son nom sinon.
-    @ViewBuilder private func who(_ name: String, _ url: String?) -> some View {
+    /// Un membre : son profil s'il est public, son nom sinon. `big` : la Couronne, en affiche.
+    @ViewBuilder private func who(_ name: String, _ url: String?, big: Bool = false) -> some View {
         if let url = url.flatMap(URL.init(string:)) {
-            Button { router.visit(url) } label: { MoreText(text: name) }
-                .buttonStyle(PressStyle()).padding(.vertical, -T.s2).accessibilityHint("Ouvre son profil")
-        } else { Text(name).font(.body.bold()).foregroundStyle(T.cobalt) }
+            Button { router.visit(url) } label: { if big { CrownName(name: name, leads: true) } else { MoreText(text: name) } }
+                .buttonStyle(PressStyle()).padding(.vertical, big ? 0 : -T.s2).accessibilityHint("Ouvre son profil")
+        } else if big { CrownName(name: name, leads: false) } else { Text(name).font(.body.bold()).foregroundStyle(T.cobalt) }
     }
 
-    private static func days(_ n: Int) -> String { n == 1 ? "1 visite" : "\(n) visites" }
+    static func days(_ n: Int) -> String { n == 1 ? "1 visite" : "\(n) visites" }
 
     private func regulars(_ crown: CafeDetail.Regular?, _ rows: [CafeDetail.Regular]) -> some View {
-        FicheBlock(title: "Les habitués", anchor: "habitues") {
-            if let crown {
-                HStack(spacing: T.s3) {
-                    Image(systemName: "crown.fill").font(.body).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).background(Circle().fill(T.miel)).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 0) { Text("Couronne du comptoir").font(.footnote.weight(.semibold)).foregroundStyle(T.muted); who(crown.handle, crown.url) }
-                    Spacer(minLength: T.s2)
-                    Text(Self.days(crown.days)).font(.body.bold().monospacedDigit()).foregroundStyle(T.cobalt)
+        VStack(alignment: .leading, spacing: T.s3) {
+            CrownBoard(crown: crown) { who($0, $1, big: true) }
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(rows.filter { $0.handle != crown?.handle }, id: \.handle) { r in
+                    HStack(spacing: T.s3) {
+                        Text("\(r.rank ?? 0)").font(.fiche(17)).foregroundStyle(T.cobalt).frame(minWidth: 28, alignment: .leading)
+                        who(r.handle, r.url)
+                        Spacer(minLength: T.s2)
+                        Text(Self.days(r.days)).font(.body.monospacedDigit()).foregroundStyle(T.cobalt)
+                    }
+                    .frame(minHeight: T.tap).overlay(alignment: .bottom) { Hairline() }
                 }
-            } else { Text("La Couronne du comptoir est à prendre.").font(.body).foregroundStyle(T.cobalt) }
-            ForEach(rows.filter { $0.handle != crown?.handle }, id: \.handle) { r in
-                HStack(spacing: T.s3) {
-                    Text("\(r.rank ?? 0)").font(.body.monospacedDigit()).foregroundStyle(T.muted).frame(width: T.tap)
-                    who(r.handle, r.url)
-                    Spacer(minLength: T.s2)
-                    Text(Self.days(r.days)).font(.body.monospacedDigit()).foregroundStyle(T.cobalt)
-                }
-                .frame(minHeight: T.tap)
+                Text("Un jour de visite confirmée sur place = une visite.").font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).padding(.top, T.s2)
             }
-            Text("Un jour de visite confirmée sur place = une visite.").font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, T.s4)
         }
+        .background(alignment: .top) { Color.clear.frame(height: 1).id("habitues") }
     }
 
     // MARK: Où sinon ?
@@ -215,14 +254,15 @@ struct FicheInfos: View {
     @ViewBuilder private var addresses: some View {
         let others = (d?.addresses ?? []).filter { $0.current != true && $0.id != cafe.id }
         if !others.isEmpty {
-            FicheBlock(title: others.count == 1 ? "Son autre adresse" : "Ses autres adresses") {
+            VStack(alignment: .leading, spacing: T.s2) {
+                TapedTitle(others.count == 1 ? "Son autre adresse" : "Ses autres adresses", tilt: 1.5)
                 VStack(spacing: 0) {
                     ForEach(others, id: \.id) { a in
-                        NavigationLink(value: Screen.cafe(CafeRoute(city: a.citySlug, slug: a.slug))) { NavRow(title: a.label, icon: "mappin.and.ellipse", detail: a.detail) }.buttonStyle(PressStyle())
+                        NavigationLink(value: Screen.cafe(CafeRoute(city: a.citySlug, slug: a.slug))) { NavRow(title: a.label, kit: .pin, detail: a.detail) }.buttonStyle(PressStyle())
                     }
                 }
-                .padding(.bottom, -T.s5 - 1) // le filet de la dernière ligne est celui de la partie suivante
             }
+            .padding(.horizontal, T.s4)
         }
     }
 
@@ -230,10 +270,10 @@ struct FicheInfos: View {
     @ViewBuilder private var around: some View {
         let near = listed(d?.nearby) { $0.meters.map(Cafes.label) ?? "" }
         let same = listed(d?.sameSpirit) { $0.common ?? "" }.filter { s in !near.contains { $0.cafe.id == s.cafe.id } }
-        if !near.isEmpty { CafeRail(title: "Juste à côté", cafes: near, width: width).id("alentours") }
-        if !same.isEmpty { CafeRail(title: "Dans le même esprit", cafes: same, width: width) }
+        if !near.isEmpty { NearCollage(cafes: near).background(alignment: .top) { Color.clear.frame(height: 1).id("alentours") } }
+        if !same.isEmpty { SpiritPair(cafes: same) }
     }
-    private func listed(_ all: [CafeDetail.Near]?, place: (CafeDetail.Near) -> String) -> [(cafe: Cafe, place: String)] {
+    private func listed(_ all: [CafeDetail.Near]?, place: (CafeDetail.Near) -> String) -> [Voisin] {
         (all ?? []).compactMap { n in store.cafes.first { $0.id == n.id }.map { ($0, place(n)) } }
     }
 
@@ -241,14 +281,13 @@ struct FicheInfos: View {
 
     private var links: some View {
         VStack(spacing: 0) {
-            Hairline()
-            if let url = OutRow.web(d?.links?.website) { OutRow(title: "Site du café", icon: "globe", url: url) }
-            if let url = OutRow.web(d?.links?.instagram) { OutRow(title: "Instagram", icon: "camera", url: url) }
-            if let url = OutRow.web(d?.links?.facebook) { OutRow(title: "Facebook", icon: "person.2", url: url) }
-            if let phone = d?.links?.phone, let url = URL(string: "tel:" + phone.filter { $0.isNumber || $0 == "+" }) { OutRow(title: "Appeler le \(Phone.label(phone))", icon: "phone", url: url) }
-            Button { router.visit(Site.base.appendingPathComponent("fr/contribuer/").appending(queryItems: [URLQueryItem(name: "cafe", value: cafe.id)])) } label: { NavRow(title: "Signaler une modification", icon: "pencil") }
+            if let url = OutRow.web(d?.links?.website) { OutRow(title: "Site du café", icon: .website, url: url) }
+            if let url = OutRow.web(d?.links?.instagram) { OutRow(title: "Instagram", icon: .instagram, url: url) }
+            if let url = OutRow.web(d?.links?.facebook) { OutRow(title: "Facebook", icon: .facebook, url: url) }
+            if let phone = d?.links?.phone, let url = URL(string: "tel:" + phone.filter { $0.isNumber || $0 == "+" }) { OutRow(title: "Appeler le \(Phone.label(phone))", icon: .phone, url: url) }
+            Button { router.visit(Site.base.appendingPathComponent("fr/contribuer/").appending(queryItems: [URLQueryItem(name: "cafe", value: cafe.id)])) } label: { NavRow(title: "Signaler une modification", kit: .edit) }
                 .buttonStyle(PressStyle())
-            Button { router.visit(cafe.url.appendingPathComponent("revendiquer/")) } label: { NavRow(title: "Tu tiens cet établissement\u{00A0}?", icon: "storefront") }
+            Button { router.visit(cafe.url.appendingPathComponent("revendiquer/")) } label: { NavRow(title: "Tu tiens cet établissement\u{00A0}?", kit: .store) }
                 .buttonStyle(PressStyle())
         }
         .id("liens")
@@ -256,21 +295,97 @@ struct FicheInfos: View {
 
     private var credits: some View {
         VStack(alignment: .leading, spacing: T.s2) {
-            Button { sources.toggle() } label: {
-                HStack { Text("Sources et crédits").font(.subheadline.bold()); Spacer(); Image(systemName: "chevron.down").font(.footnote.bold()).rotationEffect(.degrees(sources ? 180 : 0)).accessibilityHidden(true) }
+            Button { withAnimation(still ? nil : Motion.change) { sources.toggle() } } label: {
+                HStack { Text("Sources et crédits").font(.subheadline.bold()); Spacer(); KitIcon(.chevronDown, size: 16).rotationEffect(.degrees(sources ? 180 : 0)).animation(still ? nil : Motion.change, value: sources).accessibilityHidden(true) }
                     .foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle())
             }
             .buttonStyle(PressStyle()).accessibilityValue(sources ? "Ouvert" : "Fermé")
             if sources {
-                Group {
+                VStack(alignment: .leading, spacing: T.s2) {
                     ForEach(d?.photoCredits ?? [], id: \.self) { Text($0) }
                     Text("Emplacement : © les contributeurs d’OpenStreetMap (ODbL).")
+                    Button { router.visit(Site.base.appendingPathComponent("fr/methode/horaires/")) } label: { MoreText(text: "Comment vérifions-nous les horaires\u{00A0}?", font: .footnote.bold()) }
+                        .buttonStyle(PressStyle())
                 }
-                .font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
-                Button { router.visit(Site.base.appendingPathComponent("fr/methode/horaires/")) } label: { MoreText(text: "Comment vérifions-nous les horaires\u{00A0}?", font: .footnote.bold()) }
-                    .buttonStyle(PressStyle())
+                .font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).transition(.unveil(.top))
             }
         }
-        .padding(.top, -T.s4)
+    }
+}
+
+// MARK: Les pièces
+
+/// Un jour de la semaine. Aujourd'hui passe sur une bande Miel, bord à bord, en affiche.
+private struct WeekLine: View {
+    let day: String, text: String
+    let today: Bool
+    var body: some View {
+        if today {
+            SideBySide(alignment: .firstTextBaseline, stacked: 2) {
+                PosterText(text: "Aujourd’hui", font: .fiche(20, .title3)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
+                PosterText(text: text, font: .fiche(20, .title3)).multilineTextAlignment(.trailing).minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, T.s4).padding(.vertical, T.s2).background(T.miel).padding(.vertical, T.s1)
+            .accessibilityElement(children: .ignore).accessibilityLabel("\(day) (aujourd’hui) : \(FicheLine.spoken(text))")
+        } else {
+            FicheLine(left: day, right: text, quiet: text == "Fermé").padding(.horizontal, T.s4).padding(.vertical, 6)
+        }
+    }
+}
+
+/// La Couronne du comptoir : la tasse couronnée, et le nom de qui la porte, sur un aplat Miel déchiré.
+private struct CrownBoard<Who: View>: View {
+    let crown: CafeDetail.Regular?
+    @ViewBuilder let who: (String, String?) -> Who
+    var body: some View {
+        SideBySide(alignment: .center, gap: T.s4) {
+            AmeArt.tasseCouronnee.image.resizable().scaledToFit().frame(width: crown == nil ? 100 : 78, height: crown == nil ? 104 : 80).accessibilityHidden(true)
+            if let crown {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Couronne du comptoir").font(.subheadline.weight(.semibold)).accessibilityLabel("Les habitués, Couronne du comptoir").accessibilityAddTraits(.isHeader)
+                    who(crown.handle, crown.url)
+                    Text(FicheInfos.days(crown.days)).font(.body.monospacedDigit())
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                PosterText(text: "La Couronne du comptoir est à prendre.", font: .fiche(25, .title2)).minimumScaleFactor(0.7)
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+            }
+        }
+        .foregroundStyle(T.cobalt).padding(.horizontal, T.s4).padding(.top, T.s5 + 6).padding(.bottom, T.s5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background { T.miel.torn(.top, seed: TornEdge.seed(crown?.handle ?? "couronne")) }
+    }
+}
+
+private struct CrownName: View {
+    let name: String, leads: Bool
+    var body: some View {
+        HStack(spacing: T.s2) {
+            Text(name).font(.fiche(31, .title)).lineLimit(1).minimumScaleFactor(0.6)
+            if leads { KitIcon(.chevronRight, size: 18).accessibilityHidden(true) }
+        }
+        .foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle())
+    }
+}
+
+/// Ce que les membres ont aimé : les mots, et combien de fois chacun revient.
+private struct LikedList: View {
+    let liked: [CafeDetail.Liked]
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.s2) {
+            Text("Ce que les membres ont aimé").font(.body.bold())
+            Flow(spacing: T.s3) {
+                ForEach(liked, id: \.tag) { l in
+                    HStack(spacing: 6) {
+                        Text(l.label).font(.body)
+                        if l.count > 1 { Text("\(l.count)").font(.footnote.bold().monospacedDigit()).foregroundStyle(T.crema).padding(.horizontal, 5).frame(minWidth: 24, minHeight: 24).background(T.cobalt) }
+                    }
+                    .accessibilityElement(children: .ignore).accessibilityLabel(l.count > 1 ? "\(l.label), \(l.count) fois" : l.label)
+                }
+            }
+        }
+        .foregroundStyle(T.cobalt)
     }
 }

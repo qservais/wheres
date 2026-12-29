@@ -1,0 +1,240 @@
+import SwiftUI
+
+// Les pages intérieures de l'Accueil : la sélection en photos coupées, les envies au tableau, les quartiers en plaques de rue, le mode d'emploi, la fin.
+
+// MARK: À découvrir
+
+struct HomePicks: View {
+    @ObservedObject var store: ExploreStore
+    let edition: HomeEdition
+    let member: Bool
+    let now: Date
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 34) { // l'écart du catalogue entre deux gabarits
+            TapedTitle(member ? "À découvrir" : "À découvrir\nà \(edition.city)", size: .points(26)).padding(.horizontal, T.s4).padding(.bottom, T.s2 - 34) // la première photo commence sous le papier
+            if let closed = edition.closed {
+                Text(closed).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s4 - 34)
+            }
+            if edition.total == 0 { if store.phase == .failed { failed } else { HomeComing() } } else {
+                ForEach(FeedShape.pages(edition.picks, ratio: \.shape), id: \.id) { CafePage(page: $0, now: now, place: { place($0) }) } // les gabarits du catalogue
+                if !member { // chez un membre, l'action principale le dit déjà plus haut
+                    Button(edition.all) { HomeDoor.catalogue() }.buttonStyle(ActStyle()).padding(.horizontal, T.s4)
+                }
+            }
+        }
+        .padding(.top, T.s6 + T.s3)
+        .frame(maxWidth: 600, alignment: .leading) // sur un très large écran, une photo n'occupe pas tout le mur
+        .frame(maxWidth: .infinity)
+    }
+    private func place(_ cafe: Cafe) -> String {
+        [cafe.quartier, cafe.branch ?? cafe.twinStreet, store.distance(to: cafe)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\u{00A0}· ")
+    }
+    private var failed: some View {
+        StateMessage(title: "La liste n’a pas pu être chargée", text: "Vérifie ta connexion, puis réessaie.", pose: .rain) { RetryButton { Task { await store.refresh() } } }
+    }
+}
+
+/// La liste n'est pas encore là : la place des deux premières photos, vide.
+private struct HomeComing: View {
+    var body: some View {
+        HStack(alignment: .bottom, spacing: T.s4) {
+            slot; slot.frame(width: 104)
+        }
+        .padding(.horizontal, T.s4)
+        .accessibilityElement(children: .ignore).accessibilityLabel("Chargement des cafés")
+    }
+    private var slot: some View { EmptySlot(.rect).aspectRatio(PhotoFrame.portrait, contentMode: .fit) }
+}
+
+// MARK: Selon l'envie
+
+/// Le tableau du comptoir : une envie par ligne, son compte dans une case.
+struct HomeEnvies: View {
+    let envies: [(envie: Envies.Home, count: Int)]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: T.s2) {
+                TapedTitle("Selon l’envie", tone: .cobalt, size: .points(27))
+                VStack(spacing: 0) { ForEach(envies, id: \.envie) { EnvieRow(envie: $0.envie, count: $0.count) } }
+            }
+            .padding(.horizontal, T.s4).padding(.bottom, 34)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background { T.cobalt.padding(.top, 38) } // la couture passe derrière le papier
+            .unveil()
+            Checker()
+        }
+    }
+}
+
+private struct EnvieRow: View {
+    let envie: Envies.Home
+    let count: Int
+    @ScaledMetric(relativeTo: .title2) private var size: CGFloat = 24
+    var body: some View {
+        Button { HomeDoor.list(ListFilter(envie: envie.slug)) } label: {
+            HStack(spacing: T.s3) {
+                PosterFit(envie.title, tone: .cobalt, cap: size, lines: 1...2, slams: false).frame(maxWidth: .infinity, alignment: .leading)
+                Text("\(count)").font(.subheadline.bold().monospacedDigit()).foregroundStyle(T.crema)
+                    .padding(.horizontal, T.s1).frame(minWidth: 40, minHeight: 30).overlay { Rectangle().strokeBorder(T.crema, lineWidth: T.stroke) }
+            }
+            .padding(.vertical, T.s2).frame(minHeight: 66)
+            .overlay(alignment: .bottom) { T.crema.opacity(0.35).frame(height: 1) }
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityElement(children: .ignore).accessibilityLabel("\(envie.title), \(HomeEdition.cafes(count))").accessibilityAddTraits(.isButton)
+        .accessibilityInputLabels([envie.title])
+    }
+}
+
+// MARK: Quartier par quartier
+
+/// Des plaques de rue en émail, sur deux colonnes décalées : le plus fourni d'abord.
+struct HomeQuartiers: View {
+    let quartiers: [HomeEdition.Quartier]
+    let saved: Bool
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.s4) {
+            TapedTitle("Quartier par quartier", tilt: 1.5, size: .points(24))
+            if type.isAccessibilitySize { column(0, of: 1) } else {
+                HStack(alignment: .top, spacing: T.s3) { column(0, of: 2); column(1, of: 2).padding(.top, 28) }
+                    .accessibilityElement(children: .contain)
+            }
+        }
+        .padding(.horizontal, T.s4).padding(.top, T.s6)
+        .frame(maxWidth: 600, alignment: .leading).frame(maxWidth: .infinity)
+    }
+    /// VoiceOver garde l'ordre du compte : une colonne après l'autre le mêlerait.
+    private func column(_ start: Int, of columns: Int) -> some View {
+        let mine = Array(quartiers.enumerated()).filter { $0.offset % columns == start }
+        return VStack(spacing: T.s3) {
+            ForEach(mine, id: \.element.id) { n, quartier in
+                StreetPlate(quartier: quartier, first: n == 0, saved: saved).accessibilitySortPriority(Double(quartiers.count - n))
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+private struct StreetPlate: View {
+    let quartier: HomeEdition.Quartier
+    /// Le plus fourni : en Miel.
+    let first: Bool
+    let saved: Bool
+    @ScaledMetric(relativeTo: .title3) private var size: CGFloat = 20
+
+    var body: some View {
+        let tone: Tone = first ? .miel : .cobalt, count = Opens.among(quartier.count, quartier.open, saved: saved)
+        Button { HomeDoor.list(ListFilter(quartier: quartier.name)) } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                PosterFit(quartier.name.replacingOccurrences(of: " / ", with: "\n"), tone: tone, cap: size, lines: 1...2, slams: false)
+                Text(count).font(.footnote.weight(.semibold)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(tone.ink)
+            .padding(.horizontal, 14).padding(.vertical, T.s4)
+            .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
+            .background { tone.ground.overlay { Rectangle().strokeBorder(tone.ink, lineWidth: T.stroke).padding(5) } }
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityElement(children: .ignore).accessibilityLabel("\(quartier.name), \(count)").accessibilityAddTraits(.isButton)
+        .accessibilityHint("Affiche les cafés du quartier").accessibilityInputLabels([quartier.name])
+    }
+}
+
+// MARK: Comment ça marche
+
+/// Pour l'invité : trois vrais stickers, trois gestes.
+struct HomeSteps: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.s4) {
+            TapedTitle("Comment ça marche", size: .points(21))
+            VStack(spacing: -T.s4) {
+                Step(art: .stickerPepites, side: 142, tilt: -6, title: "Trouve\nun café", text: "Une envie, une rue, un quartier.")
+                Step(art: .stickerTamponne, side: 150, tilt: 5, title: "Passe au\ncomptoir", text: "Tamponne ta visite sur place.", flipped: true)
+                Step(art: .stickerFirstSip, side: 138, tilt: -4, title: "Gagne des\nstickers", text: "Visite après visite.")
+            }
+            .accessibilityElement(children: .contain)
+            Button("Découvrir le passeport") { AppRouter.shared.choose(.passport) }.buttonStyle(ActStyle()).padding(.top, T.s2)
+            Button { AppRouter.shared.nav.push(site: "/fr/methode/") } label: {
+                HStack(alignment: .firstTextBaseline, spacing: T.s2) {
+                    KitIcon(.check, size: 20, relativeTo: .subheadline)
+                    Text("Aucun établissement ne paie pour figurer dans le guide.").font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(T.cobalt).frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading)
+            }
+            .buttonStyle(PressStyle()).accessibilityHint("Ouvre notre méthode")
+        }
+        .padding(.horizontal, T.s4).padding(.top, T.s6)
+        .frame(maxWidth: 600, alignment: .leading).frame(maxWidth: .infinity)
+    }
+
+    private struct Step: View {
+        let art: AmeArt
+        let side: CGFloat, tilt: Double
+        let title: String, text: String
+        var flipped = false
+        @Environment(\.dynamicTypeSize) private var type
+        @ScaledMetric(relativeTo: .title3) private var size: CGFloat = 21
+
+        var body: some View {
+            Group {
+                if type.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: T.s2) { sticker(96, 0); words }.padding(.bottom, T.s6)
+                } else {
+                    HStack(spacing: T.s4) { if flipped { words; sticker(side, tilt) } else { sticker(side, tilt); words } }
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(title.replacingOccurrences(of: "\n", with: " ")). \(text)")
+        }
+        private func sticker(_ side: CGFloat, _ tilt: Double) -> some View {
+            art.image.resizable().scaledToFit().frame(width: side, height: side).rotationEffect(.degrees(tilt))
+        }
+        private var words: some View {
+            VStack(alignment: .leading, spacing: T.s1) {
+                PosterFit(title, cap: size, slams: false)
+                Text(text).font(.subheadline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+// MARK: La fin
+
+/// Dernière page : le grain salue derrière son panneau. La Praline continue sous la barre.
+struct HomeEnd: View {
+    @State private var seen = false
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body: some View {
+        Group {
+            if type.isAccessibilitySize { line.padding(.horizontal, T.s4).padding(.top, 80) } else {
+                ViewThatFits(in: .horizontal) { // sur 320, les mots passent dessous : à côté, ils seraient trop petits pour du Cobalt sur Praline
+                    HStack(alignment: .bottom, spacing: T.s2) { grain; line.frame(minWidth: 150, idealWidth: 150, maxWidth: .infinity, alignment: .leading).padding(.bottom, T.s6) }
+                        .padding(.leading, T.s1).padding(.trailing, T.s4)
+                    VStack(alignment: .leading, spacing: T.s4) { grain; line.padding(.horizontal, T.s3) }.padding(.horizontal, T.s1)
+                }
+            }
+        }
+        .padding(.bottom, T.s5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .top) {
+            T.praline.overlay(alignment: .top) { Rectangle().fill(T.cobalt).frame(height: T.stroke) }.padding(.top, 40).padding(.bottom, -600)
+        }
+        .padding(.top, T.s6)
+        .onSight(0.6) { seen = $0 }
+        .accessibilityElement(children: .ignore).accessibilityLabel("À bientôt\u{00A0}! Le prochain café est peut-être tout près.")
+    }
+    private var line: some View { PosterFit("Le prochain\ncafé est\npeut-être\ntout près.", tone: .praline, cap: type.isAccessibilitySize ? 34 : 22, lines: 1...4, slams: false) }
+    /// Les mots du panneau font partie du dessin : ils gardent sa taille.
+    private var grain: some View {
+        GrainPlayer(.wave, playing: seen).frame(width: 190)
+            .overlay(alignment: .topLeading) {
+                Text("À bientôt\u{00A0}!".poster).font(.custom("BowlbyOne-Regular", fixedSize: 18)).foregroundStyle(T.cobalt).lineLimit(1).minimumScaleFactor(0.8)
+                    .frame(width: 148, height: 24).rotationEffect(.degrees(-1)).offset(x: 22, y: 118)
+            }
+    }
+}

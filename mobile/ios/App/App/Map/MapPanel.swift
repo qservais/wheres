@@ -1,16 +1,21 @@
 import SwiftUI
 
 /// Le panneau de la Carte : trois hauteurs, et une liste qui suffit à tout faire. On le tire par son en-tête, ou en tirant la liste vers le bas
-/// quand elle est en haut. Un aplat à bords nets : le verre reste aux commandes.
-struct MapPanel<Floating: View, Rows: View, Away: View>: View {
+/// quand elle est en haut. Une feuille Crema déchirée du bloc. À mi-hauteur, le café choisi y a sa page (`lead`), qui dépasse sur le plan.
+struct MapPanel<Floating: View, Rows: View, Away: View, Lead: View>: View {
     @Binding var step: PanelStep
     let heights: [Double]
     /// Sans fond de carte, le panneau est l'écran : il ne se tire plus.
     var fixed = false
     /// La Carte est l'écran affiché : sinon la liste, encore lancée, replierait la barre d'une fiche.
     let active: Bool
+    /// Le compte d'ici, imprimé en grand devant ses mots. nil : le titre se suffit (« Aucun café ici », un nom de café).
+    let number: Int?
+    /// Le titre entier, compte compris : c'est lui que VoiceOver dit.
     let title: String
     let detail: String?
+    /// La page du café choisi remplace l'en-tête et la liste.
+    let leading: Bool
     /// Sous le titre « Ailleurs », quand on lit cette partie de la liste.
     let awayDetail: String
     /// Change quand la liste doit repartir du haut.
@@ -23,6 +28,8 @@ struct MapPanel<Floating: View, Rows: View, Away: View>: View {
     @ViewBuilder let rows: Rows
     /// Les cafés hors de la partie découverte.
     @ViewBuilder let away: Away
+    /// La page du café choisi : elle remplit la hauteur du panneau, et dépasse de `MapPanelTop.over` au-dessus.
+    @ViewBuilder let lead: (MapPanelTop) -> Lead
     @GestureState(reset: { _, t in t.animation = UIAccessibility.isReduceMotionEnabled ? nil : Motion.morph }) private var pull = 0.0
     @State private var pulled = false
     /// L'intertitre « Ailleurs » est passé sous l'en-tête : l'en-tête le reprend.
@@ -33,15 +40,34 @@ struct MapPanel<Floating: View, Rows: View, Away: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            floating
-            VStack(spacing: 0) {
-                header.fixedSize(horizontal: false, vertical: true).layoutPriority(1)
-                list
+            floating.padding(.bottom, leading ? MapPanelTop.shift : 6) // la déchirure monte de 10 pt : elle ne mord pas sur « Autour de moi »
+            ZStack(alignment: .bottom) {
+                VStack(spacing: 0) {
+                    header.fixedSize(horizontal: false, vertical: true).layoutPriority(1)
+                        .opacity(leading ? 0 : 1).animation(nil, value: leading) // il reste mesuré : les hauteurs du panneau en dépendent
+                        .allowsHitTesting(!leading).accessibilityHidden(leading)
+                    if leading { Spacer(minLength: 0) } else { list }
+                }
+                .frame(height: height, alignment: .top).clipped()
+                if leading { page.transition(still ? .identity : .unveil(.bottom)) }
             }
-            .frame(height: height, alignment: .top)
-            .background(T.crema).clipped()
-            .overlay(alignment: .top) { Rectangle().fill(T.cobalt).frame(height: T.stroke) }
+            .frame(height: height, alignment: .bottom)
+            .background { T.crema.torn(.top, depth: 9, seed: 41).padding(.top, -10).accessibilityHidden(true) }
         }
+        .animation(still ? nil : Motion.morph, value: leading)
+        .onChange(of: leading) { on in if on { beyond = false } }
+    }
+
+    private var page: some View {
+        ZStack(alignment: .top) { lead(MapPanelTop(step: step, drag: drag, up: { move(to: step.up) }, down: { move(to: step.down) })) }
+            .frame(height: height + MapPanelTop.over, alignment: .top).clipped()
+            .gesture(drag)
+    }
+    private var drag: AnyGesture<DragGesture.Value> {
+        let pan = DragGesture(coordinateSpace: .global)
+            .updating($pull) { v, s, _ in s = v.translation.height }
+            .onEnded { v in move(to: step.dropped(v.predictedEndTranslation.height, heights: heights)) }
+        return AnyGesture(pan)
     }
 
     func move(to next: PanelStep) {
@@ -53,11 +79,8 @@ struct MapPanel<Floating: View, Rows: View, Away: View>: View {
     private var header: some View {
         let elsewhere = beyond && step != .peek, title = elsewhere ? "Ailleurs" : title, detail = elsewhere ? awayDetail : detail
         return VStack(alignment: .leading, spacing: T.s2) {
-            if !fixed { Capsule().fill(T.cobalt).frame(width: 48, height: 5).frame(maxWidth: .infinity) }
-            VStack(alignment: .leading, spacing: 2) {
-                PosterText(text: title, font: .section)
-                if let detail { Text(detail).font(.subheadline.weight(.semibold)) }
-            }
+            if !fixed { PanelHandle().frame(maxWidth: .infinity) }
+            PanelTitle(number: elsewhere ? nil : number, title: title, detail: detail)
             .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1) // l'en-tête seul : au-delà, il ne laisserait pas une rangée sur un petit écran
         }
@@ -66,9 +89,7 @@ struct MapPanel<Floating: View, Rows: View, Away: View>: View {
         .background(GeometryReader { g in Color.clear.onAppear { head = g.size.height }.onChange(of: g.size.height) { head = $0 } })
         .contentShape(Rectangle())
         .onTapGesture { move(to: step == .peek ? .half : step == .half ? .full : .half) }
-        .gesture(DragGesture(coordinateSpace: .global)
-            .updating($pull) { v, s, _ in s = v.translation.height }
-            .onEnded { v in move(to: step.dropped(v.predictedEndTranslation.height, heights: heights)) })
+        .gesture(drag)
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
         .accessibilityLabel([title, detail].compactMap { $0 }.joined(separator: ", ")).accessibilityValue(fixed ? "" : "Panneau \(step.spoken)")
         .accessibilityHint(fixed ? "" : "Balaie vers le haut ou le bas pour changer sa hauteur")
@@ -103,4 +124,37 @@ struct MapPanel<Floating: View, Rows: View, Away: View>: View {
 
     private struct Beyond: PreferenceKey { static var defaultValue: Bool { false }; static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() } }
     private struct Offset: PreferenceKey { static var defaultValue: Double { 0 }; static func reduce(value: inout Double, nextValue: () -> Double) { value += nextValue() } }
+}
+
+/// Ce que la page du café choisi sait du panneau : sa hauteur dite, et de quoi la changer.
+struct MapPanelTop {
+    /// La page commence là, au-dessus du panneau : 24 pt de photo, puis la place du scotch et du coin levé.
+    static let over: CGFloat = photo + 16, photo: CGFloat = 24
+    /// Les crédits et « Autour de moi » montent d'autant : rien ne les couvre.
+    static let shift: CGFloat = photo + 10
+    let step: PanelStep
+    /// Le geste de l'en-tête, pour ce qui se touche aussi dans la page.
+    let drag: AnyGesture<DragGesture.Value>
+    let up, down: () -> Void
+}
+
+/// « 16 », énorme, et « cafés ici » à côté : le nombre tient dans la hauteur des deux lignes, l'en-tête ne grandit pas. En très grand texte, une seule colonne.
+private struct PanelTitle: View {
+    let number: Int?, title: String, detail: String?
+    @Environment(\.dynamicTypeSize) private var type
+    var body: some View {
+        let big = type.isAccessibilitySize ? nil : number.map(String.init)
+        HStack(spacing: T.s3) {
+            if let big { PosterFit(big, cap: 64, lines: 1...1, slams: false).fixedSize() }
+            VStack(alignment: .leading, spacing: 2) {
+                PosterText(text: big.map { String(title.dropFirst($0.count + 1)) } ?? title, font: .lead)
+                if let detail { Text(detail).font(.subheadline.weight(.semibold)) }
+            }
+        }
+    }
+}
+
+/// La poignée : elle dit que la feuille se tire.
+struct PanelHandle: View {
+    var body: some View { Capsule().fill(T.cobalt).frame(width: 48, height: 5) }
 }

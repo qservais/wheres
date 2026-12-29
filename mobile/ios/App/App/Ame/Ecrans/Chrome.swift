@@ -166,7 +166,7 @@ struct TitlePlate: View {
 
     var body: some View {
         Text(text.poster).font(.bar).foregroundStyle(T.crema)
-            .lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 13).frame(minHeight: 34).cutSurface(Rectangle(), fill: T.cobalt)
+            .lineLimit(1).minimumScaleFactor(0.65).padding(.horizontal, 13).frame(minHeight: 34).cutSurface(Rectangle(), fill: T.cobalt)
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .offset(y: shown ? 0 : -60) // plus que sa hauteur et sa marge : entière sous le papier, même sur un iPhone à bouton
             .animation(still ? nil : Motion.change, value: shown)
@@ -177,12 +177,15 @@ struct TitlePlate: View {
 /// Les commandes du haut, dans une seule capsule. Chaque bouton fait 44 et dit son nom.
 struct TopActions<Buttons: View>: View {
     private let buttons: Buttons
+    /// Des boutons conditionnels peuvent tous manquer (invité, mois pas encore lu) : la capsule ne se dessine pas vide.
+    @State private var none = false
     init(@ViewBuilder _ buttons: () -> Buttons) { self.buttons = buttons() }
     var body: some View {
         HStack(spacing: 0) { buttons }.buttonStyle(PressStyle()).foregroundStyle(T.cobalt)
+            .background { GeometryReader { g in Color.clear.onAppear { none = g.size.width < 1 }.onChange(of: g.size.width) { none = $0 < 1 } }.accessibilityHidden(true) }
             .padding(.horizontal, 3).frame(minHeight: T.tap).fixedSize().cutSurface(Capsule())
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            .accessibilityElement(children: .contain)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge).opacity(none ? 0 : 1)
+            .accessibilityElement(children: .contain).accessibilityHidden(none)
     }
 }
 
@@ -381,6 +384,12 @@ private struct Escape: ViewModifier {
 }
 
 /// La rangée suit le grain : elle seule observe la barre, jamais l'écran.
+private struct TopCompactKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// Vrai quand l'écran a déjà son bandeau en haut (la fiche passée sous sa photo) : le retour se range en rond. À poser après `screenTop`.
+    var topCompact: Bool { get { self[TopCompactKey.self] } set { self[TopCompactKey.self] = newValue } }
+}
+
 private struct TopRow<Buttons: View>: View {
     @ObservedObject var dock: Dock
     let back: String?, title: String, plate: TitlePlate.When, past: Bool, go: () -> Void, actions: Buttons
@@ -389,10 +398,11 @@ private struct TopRow<Buttons: View>: View {
     @Environment(\.shellTab) private var tab
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.topCompact) private var compact
 
     private var named: Bool { plate == .always || (plate == .scrolled && past) }
     /// Ronde à côté de la plaque, avec le grain, sur un écran de 320 et en très grand texte.
-    private var round: Bool { named || (tab != nil && dock.collapsed) || size.isAccessibilitySize || UIScreen.main.bounds.width < 340 }
+    private var round: Bool { named || compact || (tab != nil && dock.collapsed) || size.isAccessibilitySize || UIScreen.main.bounds.width < 340 }
     private var bare: Bool { Buttons.self == EmptyView.self }
 
     var body: some View {

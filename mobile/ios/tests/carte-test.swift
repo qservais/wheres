@@ -12,7 +12,7 @@ import Foundation
         return try! JSONDecoder().decode(Cafe.self, from: Data(#"{"id":"\#(slug)","slug":"\#(slug)","name":"\#(slug.uppercased())","status":"open","address":"Rue Test 1","quartier":"Centre","citySlug":"liege","cityName":"Liège","countrySlug":"belgique","lat":\#(lat),"lon":\#(lon),"tags":[],"hours":\#(hours),"url":"https://wheres.coffee/fr/belgique/liege/\#(slug)/"}"#.utf8))
     }
 
-    @MainActor static func main() { cadrage(); panneau(); liste(); sansFond(); fond(); liens(); reprise(); position(); recadrage(); reseau(); toi(); print("carte native : ok") }
+    @MainActor static func main() { cadrage(); panneau(); liste(); sansFond(); fond(); liens(); reprise(); position(); recadrage(); reseau(); toi(); epingles(); print("carte native : ok") }
 
     static func cadrage() {
         // Même échelle que le site : à zoom 13, un degré de longitude fait 512 × 2^13 / 360 points.
@@ -195,5 +195,25 @@ import Foundation
         let court = MapModel(); court.network(up: true); court.backdrop.got(network: true)
         court.network(up: false); court.backdrop.missed(); precondition(!court.backdrop.lost)
         court.network(up: true); precondition(court.reloads == 1 && court.backdrop.misses == 0, "le trou se rebouche au retour du réseau")
+    }
+
+    /// carte-style.json, écrit par scripts/map-style.mjs : les épingles du kit, sans rien changer au fond ni au regroupement.
+    static func epingles() {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../App/App/Map/carte-style.json")
+        let style = try! JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any]
+        let layers = style["layers"] as! [[String: Any]], sources = style["sources"] as! [String: [String: Any]]
+        let ids = layers.map { $0["id"] as! String }
+        precondition(Set(ids).count == ids.count && Set(sources.keys) == ["omt", "cafes"], "deux sources : le fond, et les cafés que l'app remplit : \(sources.keys)")
+        precondition(ids.suffix(3) == ["clusters", "cluster-n", "points"], "les cafés passent au-dessus du fond : \(ids.suffix(4))")
+        precondition(layers.allSatisfy { ($0["source"] as? String).map { sources[$0] != nil } ?? true }, "aucune couche sans source")
+        precondition(sources["cafes"]!["cluster"] as? Bool == true)
+        let pins = layers.last!, layout = pins["layout"] as! [String: Any]
+        precondition(pins["type"] as? String == "symbol" && layout["icon-anchor"] as? String == "bottom", "la pointe sur la coordonnée")
+        precondition(layout["icon-allow-overlap"] as? Bool == true && layout["icon-ignore-placement"] as? Bool == true, "aucun café ne disparaît sous un voisin ou un nom de rue")
+        // Les noms que MapCanvas sait dessiner ; un nombre ne demande aucune police au réseau.
+        let image = layout["icon-image"] as! [Any]
+        precondition(image.first as? String == "case" && image[1] as? [String] == ["get", "visited"] && image[2] as? String == "pin-visited" && image[3] as? String == "pin-unvisited", "\(image)")
+        let number = layers.first { $0["id"] as? String == "cluster-n" }!["layout"] as! [String: Any]
+        precondition(number["text-field"] == nil && number["icon-image"] != nil)
     }
 }

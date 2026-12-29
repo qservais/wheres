@@ -1,8 +1,9 @@
 import MapKit
 import SwiftUI
 
-/// La fiche d'un café, dans l'ordre où l'on décide devant la porte : le lieu en photo, son nom, s'il est ouvert, où il est, y aller ou tamponner,
-/// le bon qu'on peut présenter. Puis trois vues sous un sélecteur qui reste à portée : Infos, Les prix, Journal (App/Fiche/).
+/// La fiche d'un café, l'affiche déchirée sur une photo. L'ordre est celui où l'on décide devant la porte : le lieu, son nom, s'il est ouvert, où il
+/// est, y aller ou tamponner, le bon qu'on peut présenter. Puis trois vues sous des intercalaires qui restent à portée : Infos, Les prix, Journal
+/// (App/Fiche/).
 /// Elle s'affiche tout de suite avec ce que la liste sait ; le détail la complète quand il arrive.
 struct CafeView: View {
     let route: CafeRoute
@@ -25,8 +26,16 @@ struct CafeView: View {
     @State private var scroll = ScrollHandle()
     /// La recherche dans la carte : gardée d'une vue à l'autre.
     @State private var menuQuery = ""
-    /// La photo a quitté le haut de l'écran : la barre prend un fond Crema opaque, et le nom du café.
+    /// La photo a quitté le haut de l'écran : le bandeau Cobalt compact prend sa place, avec le nom du café.
     @State private var pastPhoto = false
+    /// Une photo est ouverte en grand.
+    @State private var looking = false
+    /// Une vue a été choisie depuis l'arrivée : la suivante se découvre au lieu d'être déjà là.
+    @State private var picked = false
+    @State private var frame = HeroMemo()
+    @Namespace private var lens
+    @Environment(\.photoFlight) private var flight
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         Group {
@@ -35,11 +44,11 @@ struct CafeView: View {
             } else if failed {
                 gone
             } else {
-                ProgressView().tint(T.cobalt).frame(maxWidth: .infinity, maxHeight: .infinity)
+                Waiting(label: "Chargement de la fiche").frame(maxHeight: .infinity)
             }
         }
         .background(T.crema.ignoresSafeArea())
-        .navigationBarTitleDisplayMode(.inline)
+        .screenTop(title: store.cafe(route)?.shortName ?? detail?.cafe.shortName ?? "Café", tone: pastPhoto ? .cobalt : nil, plate: .never, room: true, leave: leave).environment(\.topCompact, pastPhoto)
         .task(id: route) {
             detail = store.knownDetail(route)
             while !Task.isCancelled { // un écran resté ouvert : l'état du serveur se relit dès qu'il a deux minutes
@@ -61,8 +70,15 @@ struct CafeView: View {
         }
     }
 
-    /// La hauteur du sélecteur collé sous la barre, marges comprises.
-    @State private var segRoom = T.tap + T.s2 * 2
+
+    /// Avant iOS 18, la photo repart à sa place dans la liste ; ensuite, c'est le zoom du système.
+    private var leave: (() -> Void)? {
+        guard let flight else { return nil }
+        return { flight.back(route) { if router.path.last == .cafe(route) { router.path.removeLast() } else { dismiss() } } }
+    }
+
+    /// La hauteur des intercalaires collés sous le bandeau.
+    @State private var segRoom: CGFloat = 56
 
     private func reload() async {
         guard failed || detail?.isStale(at: Date()) != false else { return }
@@ -74,16 +90,16 @@ struct CafeView: View {
     }
 
     /// Commandes de démonstration du pilote, absentes d'une app publiée : « act:fav » (signet), « act:like » (cœur), « demo:actifs » (cœur et signet actifs à
-    /// l'affichage, sans rien écrire sur le site), « demo:echec » (le message d'échec), « y:600 » (défiler), « act:photo » (Galerie), « cherche:latte » (la carte).
+    /// l'affichage, sans rien écrire sur le site), « demo:echec » (le message d'échec), « y:600 » (défiler), « act:photo » (la photo en grand), « cherche:latte » (la carte).
     private func debug(_ id: String, _ cafe: Cafe) -> Bool {
         #if DEBUG
         if id == "act:fav" { if Debug.mayWrite(id) { member.keep(cafe) }; return true }
         if id == "act:like" { if Debug.mayWrite(id) { member.like(cafe) }; return true }
-        if id == "act:photo" { return true }
+        if id == "act:photo" { return true } // écouté plus bas : il arrive parfois avant la fiche
         if id == "act:bon" { if let bon = member.bon { present(bon) }; return true }
         if id.hasPrefix("y:"), let y = Double(id.dropFirst(2)) { scroll.go(to: y, animated: true); return true }
         if id.hasPrefix("cherche:") { menuQuery = String(id.dropFirst(8)); return true }
-        if id.hasPrefix("photo:"), let n = Int(id.dropFirst(6)) { withAnimation { page = n }; return true }
+        if id.hasPrefix("photo:"), let n = Int(id.dropFirst(6)) { withAnimation(Motion.page) { page = n }; return true }
         if id == "demo:actifs" { member.liked = true; member.likes = (member.likes ?? 0) + 1; member.favorite = true; return true }
         if id == "demo:echec" { router.say("Impossible pour le moment. Réessaie."); return true }
         #endif
@@ -122,11 +138,12 @@ struct CafeView: View {
     private func pick(_ new: FicheTab) {
         guard new != tab else { return }
         let y = positions.change(from: tab, to: new, y: scroll.y, pin: scroll.pin)
-        tab = new
+        picked = true; tab = new
         DispatchQueue.main.async { scroll.go(to: y) }
     }
 
     private func present(_ bon: Bon) { router.visit(bon.count > 1 ? ShopScreen.bons.site : bon.path) }
+    private func look(_ n: Int) { Haptic.choice(); page = n; looking = true }
 
     private var onScreen: Bool { router.shows(route) }
 
@@ -139,51 +156,43 @@ struct CafeView: View {
         return detail.serverStatus
     }
 
-    private var gone: some View {
-        VStack(spacing: 12) {
+    @ViewBuilder private var gone: some View {
+        ScrollView {
             if store.absent.contains(route) {
-                SectionTitle(text: "Fiche introuvable")
-                Text("Ce café n’est plus dans le guide.").foregroundStyle(T.cobalt)
+                StateMessage(title: "Fiche introuvable", text: "Ce café n’est plus dans le guide.", pose: .lookout) { home }
             } else {
-                SectionTitle(text: "La fiche n’a pas pu être chargée")
-                Text("Vérifie ta connexion, puis réessaie.").foregroundStyle(T.cobalt)
-                Button("Réessayer") { Task { await reload() } }.buttonStyle(ActStyle(main: true)).frame(maxWidth: 280)
+                StateMessage(title: "La fiche n’a pas pu être chargée", text: "Vérifie ta connexion, puis réessaie.", pose: .rain) {
+                    Button("Réessayer") { Task { await reload() } }.buttonStyle(ActStyle(main: true))
+                    home
+                }
             }
-            Button(AppRouter.isV3 ? "Revenir à l’accueil" : "Revenir à Explorer") { router.backToExplore() }.buttonStyle(ActStyle()).frame(maxWidth: 280)
         }
-        .multilineTextAlignment(.center).padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.top, T.s4)
     }
+    private var home: some View { Button(AppRouter.isV3 ? "Revenir à l’accueil" : "Revenir à Explorer") { router.backToExplore() }.buttonStyle(ActStyle()) }
+
+    // MARK: La fiche
 
     private func fiche(_ cafe: Cafe, _ d: CafeDetail?) -> some View {
-        let photos = Self.photos(cafe, d)
-        // Sur la barre Cobalt d'une fiche sans photo, là où le système ne dessine pas de rond clair : icônes Crema.
-        let ink = photos.isEmpty && !pastPhoto && !Surface.plain ? T.crema : T.cobalt
-        let closed = cafe.status == "closed", counted = !pastPhoto // à côté du nom, le nombre de cœurs lui prendrait sa place
-        let tabs = FicheTab.available(closed: closed, signedIn: router.signedIn == true)
+        let photos = Self.photos(cafe, d), closed = cafe.status == "closed"
+        // Tant qu'on ne sait pas qui regarde, « Journal » garde sa place : les intercalaires ne bougent plus quand la réponse arrive.
+        let tabs = FicheTab.available(closed: closed, signedIn: router.signedIn != false)
         let on = tabs.contains(tab) ? tab : .infos // déconnecté sur le journal : retour aux infos
         return GeometryReader { screen in
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0, pinnedViews: size.isAccessibilitySize ? [] : .sectionHeaders) {
                         VStack(alignment: .leading, spacing: 0) {
-                            VStack(alignment: .leading, spacing: 0) {
-                                if !photos.isEmpty { Galerie(photos: photos, name: cafe.shortName, page: $page).padding(.top, -screen.safeAreaInsets.top) }
-                                banner(cafe, d, bare: photos.isEmpty)
-                            }
-                            .background(GeometryReader { g in Color.clear.onAppear { scroll.edge = g.size.height }.onChange(of: g.size.height) { scroll.edge = $0 } })
-                            decide(cafe, d, proxy).padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, tabs.count > 1 ? T.s2 : T.s4)
+                            hero(cafe, d, photos, screen)
+                                .background(GeometryReader { g in Color.clear.onAppear { scroll.edge = g.size.height }.onChange(of: g.size.height) { scroll.edge = $0 } })
+                            decide(cafe, d, proxy).padding(.horizontal, T.s4).padding(.top, T.s1).padding(.bottom, T.s5)
                         }
                         .background(GeometryReader { g in Color.clear.onAppear { scroll.pin = g.size.height }.onChange(of: g.size.height) { scroll.pin = $0 } })
                         Section {
-                            view(on, cafe, d, proxy, width: screen.size.width)
-                                .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s6)
-                                .frame(maxWidth: .infinity, minHeight: tabs.count > 1 ? max(0, screen.size.height - segRoom) : nil, alignment: .topLeading) // une vue courte garde le sélecteur en haut
+                            view(on, cafe, d, photos, proxy).id(on).modifier(Unrolled(plays: picked))
+                                .frame(maxWidth: .infinity, minHeight: tabs.count > 1 ? max(0, screen.size.height - segRoom) : nil, alignment: .topLeading) // une vue courte garde les intercalaires en haut
                         } header: {
-                            if tabs.count > 1 {
-                                Seg(label: "Vues de la fiche", items: tabs.map { ($0, $0.label(priced: d?.cafe.menu.map { $0.priced == true } ?? true)) }, on: on, pick: pick)
-                                    .padding(.horizontal, T.s4).padding(.vertical, T.s2).background(T.crema)
-                                    .background(GeometryReader { g in Color.clear.onAppear { segRoom = g.size.height }.onChange(of: g.size.height) { segRoom = $0 } }) // il grandit avec le texte
-                            }
+                            if tabs.count > 1 { strip(tabs, on, priced: d?.cafe.menu.map { $0.priced == true } ?? true) }
                         }
                     }
                     .background(GrainProbe()).background(ScrollProbe(handle: scroll))
@@ -200,160 +209,107 @@ struct CafeView: View {
                 }
             }
         }
-        // Sans photo, le bandeau Cobalt monte jusqu'en haut de l'écran : la barre prend sa couleur.
-        // Dès que la photo a quitté le haut, la barre a un fond Crema opaque jusqu'en haut de l'écran, et le nom du café : rien ne se lit dessous.
-        .toolbarBackground(photos.isEmpty || pastPhoto ? .visible : .hidden, for: .navigationBar)
-        .toolbarBackground(AnyShapeStyle(pastPhoto ? T.crema : photos.isEmpty ? T.cobalt : Color.clear), for: .navigationBar) // rien sur la photo : pas même un voile
+        .overlay(alignment: .top) { compact(cafe) }
+        .fullScreenCover(isPresented: $looking) { Visionneuse(photos: photos, name: cafe.shortName, key: cafe.slug, page: $page).covering().modifier(LensOpen(space: lens, still: still)) }
+        #if DEBUG
+        .onReceive(AppRouter.shared.$anchor) { if $0 == "act:photo", !photos.isEmpty { looking = true } }
+        #endif
         .onAppear { scroll.passed = { pastPhoto = $0 } }
-        .navigationTitle(pastPhoto ? cafe.shortName : "") // sur la photo, un titre ferait poser au système un voile sous la barre
-        .toolbar {
-            // Le cœur et le signet « À visiter » du site, à côté du partage. Fermé pour de bon : le partage seul.
-            if pastPhoto { // sur la photo, pas de titre : le système poserait un voile sous la barre
-                ToolbarItem(placement: .principal) {
-                    // Un nom court tient sur une ligne ; plus long, il se réduit, puis passe à deux lignes. 150 pt : la barre écarte un titre trop large
-                    // de 3 pt, et le compteur de cœurs lui laisse cette place. Les commandes ne grandissent pas.
-                    ViewThatFits(in: .horizontal) {
-                        ForEach([1, 0.85, 0.72], id: \.self) { k in Text(cafe.shortName.poster).font(.barTitle(k)).lineLimit(1) }
-                        Text(cafe.shortName.poster).font(.barTitle(0.85)).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center)
-                    }
-                    .foregroundStyle(T.cobalt).frame(minWidth: 0, maxWidth: 150, minHeight: 34).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(.large).accessibilityHidden(true)
-                }
-            }
-            ToolbarItemGroup(placement: .navigationBarTrailing) {
-                if cafe.status != "closed" {
-                    Button { member.like(cafe) } label: {
-                        HStack(spacing: 4) {
-                            HeartMark(liked: member.liked, ink: ink)
-                            if let likes = member.likes, likes > 0, counted { Text("\(likes)").font(.subheadline.bold().monospacedDigit()).foregroundStyle(ink).contentTransition(.numericText()).animation(still ? nil : Motion.change, value: likes).dynamicTypeSize(.large) }
-                        }
-                        .padding(.horizontal, member.likes ?? 0 > 0 && counted ? 10 : 0).frame(minWidth: Self.barItem, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("J’aime").accessibilityValue(member.likes.map { $0 == 1 ? "1 cœur" : "\($0) cœurs" } ?? "")
-                    .accessibilityAddTraits(member.liked == true ? .isSelected : [])
-                    Button { member.keep(cafe) } label: {
-                        BookmarkMark(kept: member.favorite, ink: ink)
-                            .frame(minWidth: Self.barItem, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("À visiter").accessibilityValue(member.favorite == true ? "Ajouté" : "").accessibilityHint(router.signedIn == false ? "Demande de te connecter" : "")
-                    .accessibilityAddTraits(member.favorite == true ? .isSelected : [])
-                }
-                ShareLink(item: cafe.url) {
-                    Image(systemName: "square.and.arrow.up").dynamicTypeSize(.large).frame(minWidth: Self.barItem, minHeight: T.tap).modifier(BarDisc())
-                }
-                .accessibilityLabel("Partager")
-            }
-        }
-        .toolbarColorScheme(photos.isEmpty && !pastPhoto ? .dark : nil, for: .navigationBar)
         .onAppear { Perf.mark("fiche-ready \(cafe.slug)") }
+    }
+
+    /// La photo commence sous l'heure : elle remonte dans la place que les commandes réservent.
+    private func hero(_ cafe: Cafe, _ d: CafeDetail?, _ photos: [FichePhoto], _ screen: GeometryProxy) -> some View {
+        let clock = max(0, screen.safeAreaInsets.top - HeroHeight.bar), width = screen.size.width
+        let whole = screen.size.height + screen.safeAreaInsets.top + screen.safeAreaInsets.bottom
+        let shape = frame.shape(photos: photos, closed: cafe.status == "closed", bon: member.bon != nil || router.signedIn != false)
+        let name = FicheHero.room(cafe.shortName, width: width - T.s4 * 2)
+        let height = shape.visible(width: width, screen: whole, clock: clock, name: name, huge: size.isAccessibilitySize)
+        return FicheHero(cafe: cafe, detail: d, route: route, photos: photos, height: height, member: member, signedIn: router.signedIn, page: $page, space: lens, settled: frame.settled, look: look)
+            .padding(.top, -HeroHeight.bar)
+            .onDisappear { frame.settled = true }
+    }
+
+    private func strip(_ tabs: [FicheTab], _ on: FicheTab, priced: Bool) -> some View {
+        FicheTabs(items: tabs.map { ($0, $0.label(priced: priced)) }, on: on, pick: pick)
+            .background(GeometryReader { g in Color.clear.onAppear { segRoom = g.size.height }.onChange(of: g.size.height) { segRoom = $0 } }) // ils grandissent avec le texte
+    }
+
+    /// Le bandeau compact descend de sous l'heure quand la photo est passée. Posé dans la place des commandes, au-dessus de ce cadre.
+    private func compact(_ cafe: Cafe) -> some View {
+        CompactBand(cafe: cafe, member: member, signedIn: router.signedIn, dock: router.dock)
+            .modifier(Unveil(p: pastPhoto ? 1 : 0, from: .top))
+            .animation(still ? nil : Motion.change, value: pastPhoto)
+            .allowsHitTesting(pastPhoto).accessibilityHidden(!pastPhoto)
+            .offset(y: -HeroHeight.bar)
     }
 
     /// Avant le détail : la photo de la liste, déjà en mémoire. Elle reste dessous le temps que la grande arrive.
     private static func photos(_ cafe: Cafe, _ d: CafeDetail?) -> [FichePhoto] {
         let first: (url: URL?, others: [URL])? = AppRouter.isV3 ? cafe.photo?.sizes(1080) : (Site.media(cafe.photo?.thumb ?? cafe.photo?.url), [])
+        let known = [first?.url].compactMap { $0 } + (first?.others ?? [])
         let all: [FichePhoto] = (d?.cafe.photos ?? []).enumerated().compactMap { i, p in
-            Site.media(p.large ?? p.url).map { FichePhoto(url: $0, others: i == 0 ? [first?.url].compactMap { $0 } + (first?.others ?? []) : [Site.media(p.thumb)].compactMap { $0 }, full: Site.media(p.url), alt: p.alt.flatMap { $0.isEmpty ? nil : $0 }) }
+            guard let url = Site.media(p.large ?? p.url) else { return nil }
+            let thumb = Site.media(p.thumb), alt = p.alt.flatMap { $0.isEmpty ? nil : $0 }
+            return FichePhoto(url: url, others: i == 0 ? known : [thumb].compactMap { $0 }, full: Site.media(p.url), alt: alt, thumb: thumb, by: FichePhoto.credit(p.author, p.platform))
         }
-        return all.isEmpty ? [first?.url].compactMap { $0 }.map { FichePhoto(url: $0, others: first?.others ?? [], full: Site.media(cafe.photo?.url), alt: cafe.photo?.alt) } : all
+        guard all.isEmpty else { return all }
+        return [first?.url].compactMap { $0 }.map { FichePhoto(url: $0, others: first?.others ?? [], full: Site.media(cafe.photo?.url), alt: cafe.photo?.alt) }
     }
 
-    @ViewBuilder private func view(_ tab: FicheTab, _ cafe: Cafe, _ d: CafeDetail?, _ proxy: ScrollViewProxy, width: CGFloat) -> some View {
+    @ViewBuilder private func view(_ tab: FicheTab, _ cafe: Cafe, _ d: CafeDetail?, _ photos: [FichePhoto], _ proxy: ScrollViewProxy) -> some View {
         switch tab {
         case .infos:
             VStack(alignment: .leading, spacing: T.s5) {
-                FicheInfos(cafe: cafe, detail: d, member: member, store: store, width: width)
+                FicheInfos(cafe: cafe, detail: d, photos: photos, member: member, store: store, look: look)
                 if d == nil, failed { // la fiche tient avec la liste ; on dit qu'il en manque
-                    StateMessage(title: "Il manque la suite", text: "Avis, photos et liens n’ont pas pu être chargés.") { Button("Réessayer") { Task { await reload() } }.buttonStyle(ActStyle()) }
+                    StateMessage(title: "Il manque la suite", text: "Avis, photos et liens n’ont pas pu être chargés.", pose: .rain) { Button("Réessayer") { Task { await reload() } }.buttonStyle(ActStyle()) }
                 }
+                FicheFoot()
             }
-        case .prix: FichePrix(cafe: cafe, detail: d, failed: failed, drinks: Set(member.journal?.passages.compactMap(\.drink) ?? []), query: $menuQuery, jump: { bring($0, proxy) }, retry: { Task { await reload() } })
-        case .journal: FicheJournal(cafe: cafe, member: member)
-        }
-    }
-
-    /// Le verre du système ajoute 28 pt à chaque commande : 32 suffisent à faire 60 pt au doigt, et le nom du café garde sa place au milieu.
-    private static let barItem: CGFloat = Surface.plain ? T.tap : 32
-
-    // MARK: En-tête
-
-    private func banner(_ cafe: Cafe, _ d: CafeDetail?, bare: Bool) -> some View {
-        let sticker = d?.stickerURL
-        return VStack(alignment: .leading, spacing: T.s1) {
-            if !size.isAccessibilitySize { place(cafe, d, ink: T.crema).frame(maxWidth: .infinity, minHeight: sticker == nil ? nil : 30, alignment: .leading).padding(.trailing, sticker == nil ? 0 : 100) } // le nom commence sous le sticker
-            PosterText(text: d?.cafe.shortName ?? cafe.shortName, font: .poster).foregroundStyle(T.crema)
-                .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-            if !size.isAccessibilitySize { marks(d, ink: T.miel) }
-        }
-        .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s3)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(T.cobalt)
-        .overlay(alignment: .topTrailing) {
-            // Sticker du café partenaire : à cheval sur la photo et le bandeau. Décoratif.
-            if let sticker { FicheStickerImage(url: sticker).frame(width: 88, height: 88).offset(x: -T.s4, y: bare ? 0 : -52).accessibilityHidden(true).allowsHitTesting(false) }
-        }
-    }
-
-    /// L'antenne et le quartier. Très grand texte : l'un sous l'autre, chacun sur sa largeur.
-    @ViewBuilder private func place(_ cafe: Cafe, _ d: CafeDetail?, ink: Color) -> some View {
-        let branch = d?.cafe.branch ?? cafe.branch, quartier = cafe.quartier.flatMap { $0.isEmpty ? nil : $0 }
-        let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 6))
-        row {
-            if let branch { Text(quartier == nil || size.isAccessibilitySize ? branch : "\(branch) ·") }
-            if let quartier {
-                // Le quartier mène à ses cafés : une liste poussée sur la pile, d'où l'on revient à cette fiche.
-                NavigationLink(value: Screen.list(ListFilter(quartier: quartier))) {
-                    HStack(spacing: 4) { Text(quartier).multilineTextAlignment(.leading); Image(systemName: "chevron.right").font(.caption.bold()).accessibilityHidden(true) }
-                        .frame(minHeight: T.tap).contentShape(Rectangle()).padding(.vertical, size.isAccessibilitySize ? 0 : -T.s2) // 44 pt au doigt, une ligne à l'œil
-                }
-                .accessibilityLabel("Quartier : \(quartier)").accessibilityHint("Affiche les cafés du quartier")
-            }
-        }
-        .font(.subheadline.weight(.semibold)).foregroundStyle(ink).tint(ink).fixedSize(horizontal: false, vertical: true)
-    }
-    @ViewBuilder private func marks(_ d: CafeDetail?, ink: Color) -> some View {
-        if let marks = d?.cafe.distinctions?.map(\.label), !marks.isEmpty {
-            Text(marks.joined(separator: "\u{00A0}· ")).font(.subheadline.bold()).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true).accessibilityLabel("Distinctions : \(marks.joined(separator: ", "))")
+        case .prix:
+            FichePrix(cafe: cafe, detail: d, failed: failed, drinks: Set(member.journal?.passages.compactMap(\.drink) ?? []), query: $menuQuery, jump: { bring($0, proxy) }, retry: { Task { await reload() } })
+                .padding(.bottom, T.s6)
+        case .journal: FicheJournal(cafe: cafe, member: member).padding(.bottom, T.s6)
         }
     }
 
     // MARK: Décider
 
-    /// Ouvert ou non, où, et ce qu'on fait : tout tient avant le premier défilement.
+    /// Ouvert ou non, où, et ce qu'on fait : tout tient avant le premier défilement. Très grand texte : l'état et les actions d'abord.
     private func decide(_ cafe: Cafe, _ d: CafeDetail?, _ proxy: ScrollViewProxy) -> some View {
-        let closed = cafe.status == "closed"
-        return VStack(alignment: .leading, spacing: T.s2) {
-            VStack(alignment: .leading, spacing: 0) {
-            TimelineView(.everyMinute) { tick in
-                let now = Clock.now(tick.date), status = status(at: now)
-                Button { showHours(proxy) } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: T.s2) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            if let status { OpenLine(status: status, font: .body) }
-                            if !size.isAccessibilitySize { notes(cafe, d, now: now) }
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: T.s2)
-                        if !closed { Image(systemName: "chevron.down").font(.footnote.bold()).foregroundStyle(T.cobalt).accessibilityHidden(true) }
-                    }
-                    .padding(.vertical, T.s1).frame(minHeight: T.tap).contentShape(Rectangle())
+        let closed = cafe.status == "closed", huge = size.isAccessibilitySize
+        return VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                TimelineView(.everyMinute) { tick in
+                    let now = Clock.now(tick.date)
+                    StatusLine(status: status(at: now), closed: closed, notes: under(cafe, d, now: now)) { showHours(proxy) }
                 }
-                .buttonStyle(PressStyle()).allowsHitTesting(!closed) // fermé pour de bon : une ligne à lire, sans la griser
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(([status?.spoken ?? "Horaires"] + under(cafe, d, now: now)).joined(separator: ". ")).accessibilityHint(closed ? "" : "Affiche les horaires")
-                .accessibilityAddTraits(closed ? [] : .isButton)
+                if !huge { place(cafe, d) }
             }
-            if !size.isAccessibilitySize { address(cafe) }
+            if closed { ClosedNote(kept: member.journal?.passages.isEmpty == false) } else { act(cafe) } // fermé pour de bon : ni itinéraire, ni tampon, ni bon
+            if huge {
+                place(cafe, d)
+                PlaceLine(branch: d?.cafe.branch ?? cafe.branch, quartier: cafe.quartier, ink: T.cobalt)
+                let marks = d?.cafe.distinctions?.map(\.label) ?? []
+                if !marks.isEmpty { DistinctionLine(labels: marks, ink: T.cobalt, spoken: "Distinctions : \(marks.joined(separator: ", "))") }
             }
-            if !closed { // fermé pour de bon : ni itinéraire, ni tampon, ni bon
-                actions(cafe).padding(.top, T.s1)
-                if failed { Unsent(retry: reload) }
-                Today(passport: router.passport, cafe: cafe.id, journal: member.journal) { pick(.journal) }
-                TimelineView(.everyMinute) { tick in // passé minuit, un bon expiré s'en va
-                    if let bon = member.bon, bon.valid(on: Heure.key(Clock.now(tick.date))) { present(bon, cafe).transition(.opacity) }
-                }
-            }
-            if size.isAccessibilitySize { notes(cafe, d, now: Clock.now()).accessibilityHidden(true); address(cafe); place(cafe, d, ink: T.cobalt); marks(d, ink: T.cobalt) } // l'état et les actions d'abord
         }
-        .animation(Motion.change, value: member.bon)
+        .animation(still ? nil : Motion.change, value: member.bon)
+    }
+    @ViewBuilder private func act(_ cafe: Cafe) -> some View {
+        FicheActions(opening: router.opening == cafe.id, go: { Self.directions(to: cafe) }, stamp: { router.stamp(cafe) })
+        if failed { UnsentNote(retry: reload) }
+        TodayStamp(passport: router.passport, cafe: cafe.id, journal: member.journal) { pick(.journal) }
+        TimelineView(.everyMinute) { tick in // passé minuit, un bon expiré s'en va
+            if let bon = member.bon, bon.valid(on: Heure.key(Clock.now(tick.date))) { ticket(bon).transition(.unveil(.top)) }
+        }
+    }
+    private func place(_ cafe: Cafe, _ d: CafeDetail?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            AddressLine(cafe: cafe, far: store.distance(to: cafe))
+            TimelineView(.everyMinute) { tick in StatusNotes(notes: under(cafe, d, now: Clock.now(tick.date))) }
+        }
     }
 
     /// Sous l'état : ce qui vient bientôt le contredire, puis d'où il sort et de quand.
@@ -363,52 +319,12 @@ struct CafeView: View {
         return [cafe.comingUp(from: now), cafe.week.isEmpty ? nil : FicheInfos.verified(d?.cafe, now: now).map { "Vérifié le \($0)" }].compactMap { $0 }
     }
 
-    private func notes(_ cafe: Cafe, _ d: CafeDetail?, now: Date) -> some View {
-        ForEach(under(cafe, d, now: now), id: \.self) { Text($0).font(.footnote).foregroundStyle(T.muted).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).padding(.leading, T.s4) }
-    }
-
-    /// Le bon, en petit ticket : ce qu'il offre d'abord, jusqu'à quand, puis le geste.
-    private func present(_ bon: Bon, _ cafe: Cafe) -> some View {
-        let until = [bon.lastDay.flatMap(Heure.date).map { "Jusqu’au \(Heure.day($0, now: Clock.now()))" }, bon.count > 1 ? "\(bon.count) bons ici" : nil].compactMap { $0 }.joined(separator: "\u{00A0}· ")
+    /// Un seul bon : le talon ouvre l'écran du comptoir. Plusieurs : on choisit d'abord.
+    private func ticket(_ bon: Bon) -> some View {
+        let day = bon.lastDay.flatMap(Heure.date).map { "Jusqu’au \(Heure.day($0, now: Clock.now()))" }
+        let until = [day, bon.count > 1 ? "\(bon.count) bons ici" : nil].compactMap { $0 }.joined(separator: "\u{00A0}· ")
         let id: String? = if bon.count == 1, case .bon(let id)? = ShopScreen(site: bon.path) { id } else { nil }
-        return SmallTicket(title: bon.title, detail: until, bon: id) { present(bon) }
-    }
-
-    /// Tamponné aujourd'hui : la fiche s'en souvient, et mène à son journal. Sa propre vue : la fiche n'observe pas le passeport.
-    private struct Today: View {
-        @ObservedObject var passport: PassportModel
-        let cafe: String, journal: Journal?
-        let open: () -> Void
-        var body: some View {
-            TimelineView(.everyMinute) { tick in // elle ne passe pas minuit
-                let now = Clock.now(tick.date)
-                if let trace = passport.trace(cafe, now: now) ?? Stamp.Trace(journal, now: now) { TodayTrace(trace: trace, open: open).transition(.opacity) }
-            }
-        }
-    }
-
-    /// Avant de toucher « Tamponner », pas après avoir tout rempli. Le réseau n'est en cause que si le téléphone n'en a pas.
-    private struct Unsent: View {
-        let retry: () async -> Void
-        @ObservedObject private var dock = AppRouter.shared.dock
-        var body: some View {
-            HStack(spacing: T.s3) {
-                Text(dock.online ? "Le service ne répond pas. Ton tampon risque de ne pas s’enregistrer." : "Tamponner demande du réseau\u{00A0}: rien ne s’enregistre hors ligne.").font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                Button("Réessayer") { Haptic.action(); Task { await retry() } }.buttonStyle(SmallAct())
-            }
-        }
-    }
-
-    private func actions(_ cafe: Cafe) -> some View {
-        let go = Button { Haptic.action(); Self.directions(to: cafe) } label: { Label("Y aller", systemImage: "arrow.triangle.turn.up.right.diamond").fixedSize(horizontal: !size.isAccessibilitySize, vertical: false) }
-            .buttonStyle(ActStyle()).accessibilityHint("Ouvre l’itinéraire dans Plans")
-        let stamp = Button { router.stamp(cafe) } label: {
-                if router.opening == cafe.id { HStack(spacing: T.s2) { ProgressView().tint(T.cobalt); Text("Un instant…") } } else { Label { Text("Tamponner") } icon: { Image("NavStamp").resizable().frame(width: 22, height: 22) }.fixedSize(horizontal: !size.isAccessibilitySize, vertical: false) } // on lit d'abord le passage du jour
-            }
-            .buttonStyle(ActStyle(main: true)).accessibilityHint("Ouvre le tampon de ce café")
-        return Group {
-            if size.isAccessibilitySize { VStack(spacing: 12) { stamp; go } } else { HStack(spacing: 12) { go; stamp } }
-        }
+        return FicheBon(title: bon.title, until: until, bon: id) { present(bon) }
     }
 
     /// Plans, directement : pas de feuille de choix.
@@ -417,26 +333,19 @@ struct CafeView: View {
         item.name = cafe.shortName
         item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
     }
-
-    private func address(_ cafe: Cafe) -> some View {
-        let town = [cafe.postalCode, cafe.cityName].compactMap { $0 }.joined(separator: " "), far = store.distance(to: cafe)
-        return HStack(alignment: .firstTextBaseline, spacing: T.s2) {
-            Text(cafe.address + (town.isEmpty ? "" : ", \(town)")).font(.body).foregroundStyle(T.cobalt).textSelection(.enabled)
-            Spacer(minLength: 0)
-            if let far { Text(far).font(.body.monospacedDigit()).foregroundStyle(T.muted) }
-        }
-        .fixedSize(horizontal: false, vertical: true).padding(.leading, T.s4)
-        .accessibilityElement(children: .ignore).accessibilityLabel(["Adresse : \(cafe.address), \(town)", far.map { "à \($0)" }].compactMap { $0 }.joined(separator: ", "))
-    }
 }
 
-/// Le sticker garde ses proportions et sa transparence, sans fond de remplacement.
-private struct FicheStickerImage: View {
-    let url: URL
-    @State private var image: UIImage?
-    var body: some View {
-        Group { if let image { Image(uiImage: image).resizable().scaledToFit() } else { Color.clear } }
-            .task(id: url) { if let (data, _) = try? await URLSession.shared.data(from: url) { image = UIImage(data: data) } }
+/// Ce que la photo de tête a décidé en arrivant : la page ne bouge plus ensuite, quoi que le détail, le bon ou l'image apportent.
+@MainActor private final class HeroMemo {
+    private var kept: HeroHeight?
+    /// La tête a quitté l'écran une fois : son entrée ne rejoue pas.
+    var settled = false
+    func shape(photos: [FichePhoto], closed: Bool, bon: Bool) -> HeroHeight {
+        if let kept { return kept }
+        let urls = photos.first.map { [$0.url] + $0.others } ?? []
+        let seen = RemoteImage.known(urls).map { $0.size.width / max(1, $0.size.height) }
+        let made = HeroHeight(ratio: seen ?? urls.lazy.compactMap { PhotoShapes.ratio(for: $0) }.first, bare: photos.isEmpty, closed: closed, bon: bon)
+        kept = made
+        return made
     }
 }
-

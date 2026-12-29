@@ -10,31 +10,49 @@ struct QueueView: View {
     init(filter: QueueFilter, active: Bool) { self.active = active; asked = filter; _filter = State(initialValue: filter) }
 
     var body: some View {
-        PageFrame(title: "Gestion", active: active, key: filter.api, read: { await desk.follow(filter.api) }, compact: true) {
+        DeskPage(title: "Gestion", active: active, key: filter.api, read: { await desk.follow(filter.api) }) {
+            QueueHead(queue: desk.absent ? nil : desk.heard.value)
+        } content: {
             DeskGate(desk: desk, absent: ("Page introuvable", "Elle n’existe pas, ou ce compte n’y a pas accès.")) { queue in
                 let late = queue.contributions.filter(\.late), calm = queue.contributions.filter { !$0.late }
-                if queue.total > 0 { SectionTitle(text: plural(queue.total, "proposition", "propositions") + (late.isEmpty || queue.contributions.count < queue.total ? "" : ", \(late.count) en retard")) }
                 QueueFilters(filters: queue.filters, filter: $filter)
                 if !queue.reopen.isEmpty {
-                    MeGroup(title: "À rouvrir", note: "La fermeture est finie, la fiche dit encore « Temporairement fermé ».") {
+                    DeskGroup(title: "À rouvrir", note: "La fermeture est finie, la fiche dit encore « Temporairement fermé ».") {
                         ForEach(queue.reopen, id: \.cafe) { r in
                             let detail = r.until.map { "Fermé jusqu’au \(Jour.full($0))" }
-                            if let id = r.id { SiteRow(title: r.cafe, detail: detail, path: "/fr/profil/gestion/contributions/\(id)/") }
+                            if let id = r.id { SiteRow(title: r.cafe, kit: .door, detail: detail, path: "/fr/profil/gestion/contributions/\(id)/") }
                             else { VStack(alignment: .leading, spacing: 2) { Text(r.cafe).font(.body.bold()); if let detail { Text(detail).font(.subheadline) } }.foregroundStyle(T.cobalt).padding(.vertical, T.s2) }
                         }
                     }
                 }
                 if queue.contributions.isEmpty {
-                    StateMessage(title: filter.isEmpty ? "Rien en attente. Va boire un café." : "Rien avec ces filtres.", text: filter.isEmpty ? "Les nouvelles propositions s’afficheront ici." : "Enlève-les pour voir le reste.", drawing: "Vide") {
+                    StateMessage(title: filter.isEmpty ? "Rien en attente. Va boire un café." : "Rien avec ces filtres.", text: filter.isEmpty ? "Les nouvelles propositions s’afficheront ici." : "Enlève-les pour voir le reste.", pose: filter.isEmpty ? .coffeeBreak : .lookout) {
                         if !filter.isEmpty { Button("Enlever les filtres") { filter = QueueFilter() }.buttonStyle(ActStyle()) }
                     }
+                    .padding(.horizontal, -T.s4)
                 } else {
                     VStack(spacing: 0) { ForEach(late + calm) { QueueRow(item: $0) } } // en retard d'abord : chaque ligne le dit
                 }
-                SiteRow(title: "Historique", icon: "clock.arrow.circlepath", path: "/fr/profil/gestion/historique/")
+                SiteRow(title: "Historique", kit: .history, path: "/fr/profil/gestion/historique/")
             }
         }
         .onChange(of: asked) { filter = $0 }
+    }
+}
+
+/// Ce qui attend, en un chiffre. Rien de compté tant que la file n'est pas lue.
+private struct QueueHead: View {
+    let queue: GestionQueue?
+    var body: some View {
+        if let queue, queue.total > 0 {
+            ShortHead(title: "Gestion", detail: words(queue), side: 132) {
+                PosterFit("\(queue.total)", tone: .praline, cap: 96, lines: 1...1).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing).padding(.bottom, T.s4).accessibilityHidden(true) // la phrase le dit
+            }
+        } else { ShortHead(title: "Gestion") }
+    }
+    private func words(_ queue: GestionQueue) -> String {
+        let late = queue.contributions.filter(\.late).count
+        return plural(queue.total, "proposition", "propositions") + (late == 0 || queue.contributions.count < queue.total ? "" : ", \(late) en retard")
     }
 }
 
@@ -71,13 +89,13 @@ private struct QueueRow: View {
         Button { router.go("/fr/profil/gestion/contributions/\(item.id)/") } label: {
             HStack(spacing: T.s2) {
                 VStack(alignment: .leading, spacing: 2) {
-                    if item.late { Label("En retard", systemImage: "exclamationmark.circle.fill").font(.subheadline.bold()).foregroundStyle(Color(hex: DesignTokens.tomateText)) }
+                    if item.late { Label("En retard", kit: .alert).font(.subheadline.bold()).foregroundStyle(T.tomateText) }
                     Text([item.name, item.city].compactMap { $0 }.joined(separator: ", ")).font(.body.bold())
                     Text("\(item.kindLabel) : \(item.says)").font(.subheadline)
                     Text(([item.statusLabel, Moment.said(item.receivedAt, now: Date())] + marks).joined(separator: " · ")).font(.footnote).foregroundStyle(T.muted)
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right").font(.footnote.bold()).accessibilityHidden(true)
+                KitIcon(.chevronRight, size: 16)
             }
             .foregroundStyle(T.cobalt).padding(.vertical, T.s3).contentShape(Rectangle()).overlay(alignment: .bottom) { Hairline() }
         }
@@ -93,16 +111,16 @@ struct DecisionsView: View {
     @State private var loading = false
     private let api = "/api/gestion/historique/"
     var body: some View {
-        PageFrame(title: "Historique", active: active, read: { await desk.follow(api) }, compact: true) {
+        DeskPage(title: "Historique", active: active, read: { await desk.follow(api) }) { ShortHead(title: "Historique") } content: {
             DeskGate(desk: desk, absent: ("Page introuvable", "Elle n’existe pas, ou ce compte n’y a pas accès.")) { history in
-                if history.decisions.isEmpty { StateMessage(title: "Aucune décision", text: "Elles s’afficheront ici.", drawing: "Vide") { EmptyView() } }
+                if history.decisions.isEmpty { StateMessage(title: "Aucune décision", text: "Elles s’afficheront ici.", pose: .empty) { EmptyView() }.padding(.horizontal, -T.s4) }
                 VStack(spacing: 0) {
                     ForEach(Array(history.decisions.enumerated()), id: \.offset) { _, d in // une proposition revient à chaque décision : pas d'identifiant propre
                         SiteRow(title: d.name, detail: "\(d.action) · \(d.kindLabel)\n\(d.by), \(Moment.said(d.at, now: Date()))", path: "/fr/profil/gestion/contributions/\(d.id)/")
                     }
                 }
                 if let next = history.next {
-                    Button { more(next) } label: { if loading { ProgressView().tint(T.cobalt).accessibilityLabel("Chargement") } else { Text("Voir plus ancien") } }.buttonStyle(ActStyle()).disabled(loading)
+                    Button("Voir plus ancien") { more(next) }.buttonStyle(ActStyle(busy: loading)).disabled(loading).accessibilityLabel(loading ? "Chargement" : "Voir plus ancien")
                 }
             }
         }

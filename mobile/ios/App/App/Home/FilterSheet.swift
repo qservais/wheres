@@ -1,52 +1,162 @@
 import SwiftUI
 
-/// Tous les filtres : un quartier, des envies. Chaque pastille agit tout de suite ; le bouton dit ce qu'on va voir.
+/// Tous les filtres, sur une feuille Cobalt déchirée : le moment, ton passeport, un quartier, des envies. Chaque ligne agit tout de suite et dit ce qu'elle
+/// donnerait ; le bouton dit ce qu'on va voir.
 struct FilterSheet: View {
     @ObservedObject var store: ExploreStore
     @Binding var filter: ExploreFilter
     @EnvironmentObject private var router: AppRouter
+    @ObservedObject private var stickers = QuartierArts.shared
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         let count = filter.apply(to: store.cafes, now: Clock.now()).count
-        ScrollView {
-            VStack(alignment: .leading, spacing: T.s5) {
-                HStack(alignment: .firstTextBaseline) {
-                    SectionTitle(text: "Filtres")
-                    Spacer()
-                    if !filter.isEmpty { Button("Tout effacer") { Haptic.choice(); filter = ExploreFilter() }.buttonStyle(SmallAct()) }
+        VStack(spacing: 0) {
+            head
+            ScrollView {
+                VStack(alignment: .leading, spacing: T.s5) {
+                    group("Moment") { row(Opens.chip(0, saved: saved), on: filter.openNow, with(open: true)) { filter.openNow.toggle() }; tags(["ouvert", "demain"]) }
+                    if router.signedIn == true || filter.tags.contains(Envies.unvisited) { group("Ton passeport") { tags([Envies.unvisited]) } }
+                    if VisitsNeeded.stops(filter, store) { VisitsNeeded(visits: store.visits, filter: $filter).padding(.horizontal, T.s3).background(T.crema) }
+                    quartiers
+                    let envies = Envies.available(in: store.cafes)
+                    if !envies.isEmpty { group("Envies") { tags(envies) } }
                 }
-                group("Moment", [Self.now, "ouvert", "demain"], label: { $0 == Self.now ? Opens.chip(0, saved: store.staleSince != nil) : label($0) }, on: { $0 == Self.now ? filter.openNow : filter.tags.contains($0) }) { if $0 == Self.now { filter.openNow.toggle() } else { flip($0) } }
-                if router.signedIn == true || filter.tags.contains(Envies.unvisited) { group("Ton passeport", [Envies.unvisited], label: label, on: filter.tags.contains, toggle: flip) }
-                if VisitsNeeded.stops(filter, store) { VisitsNeeded(visits: store.visits, filter: $filter) }
-                group("Quartier", ExploreFilter.quartiers(in: store.cafes), label: { $0 }, on: { filter.quartier == $0 }) { filter.quartier = filter.quartier == $0 ? nil : $0 }
-                group("Envies", Envies.available(in: store.cafes), label: { Envies.label($0) ?? $0 }, on: { filter.tags.contains($0) }) { if filter.tags.remove($0) == nil { filter.tags.insert($0) } }
+                .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s6)
             }
-            .padding(.horizontal, T.s4).padding(.top, T.s5).padding(.bottom, T.s6)
         }
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             Button(count == 0 ? "Aucun café" : count == 1 ? "Voir le café" : "Voir les \(count) cafés") { dismiss() }
-                .buttonStyle(ActStyle(main: true)).disabled(count == 0)
-                .padding(.horizontal, T.s4).padding(.vertical, T.s2).background(T.crema)
-                .overlay(alignment: .top) { Hairline() }
+                .buttonStyle(ActStyle(main: true, on: .cobalt)).disabled(count == 0)
+                .padding(.horizontal, T.s4).padding(.top, T.s3).padding(.bottom, T.s2).background(T.cobalt.ignoresSafeArea())
         }
-        .background(T.crema.ignoresSafeArea())
+        .modifier(TornSheet())
         .presentationDetents(size.isAccessibilitySize ? [.large] : [.fraction(0.72), .large])
         .presentationDragIndicator(.visible)
-        .tint(T.cobalt)
+        .tint(T.crema)
+        .task { await QuartierArts.shared.load() }
     }
 
-    private static let now = "Ouverts maintenant"
-    private func label(_ tag: String) -> String { Envies.label(tag) ?? tag }
-    private func flip(_ tag: String) { if filter.tags.remove(tag) == nil { filter.tags.insert(tag) } }
+    private var saved: Bool { store.staleSince != nil }
+    private var head: some View {
+        SideBySide(alignment: .center, stacked: T.s1) {
+            Text("Filtres".poster).font(.custom("BowlbyOne-Regular", size: 34, relativeTo: .title)).lineLimit(1).minimumScaleFactor(0.6)
+                .accessibilityLabel("Filtres").accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if !filter.isEmpty {
+                Button { Haptic.choice(); filter = ExploreFilter() } label: { Text("Tout effacer").font(.subheadline.bold()).underline().frame(minHeight: T.tap).contentShape(Rectangle()) }.buttonStyle(PressStyle())
+            }
+        }
+        .foregroundStyle(T.crema).padding(.horizontal, T.s4).padding(.top, T.s5).frame(minHeight: 80)
+    }
 
-    private func group(_ title: String, _ items: [String], label: @escaping (String) -> String, on: @escaping (String) -> Bool, toggle: @escaping (String) -> Void) -> some View {
-        VStack(alignment: .leading, spacing: T.s3) {
-            Text(title).font(.headline).foregroundStyle(T.cobalt).accessibilityAddTraits(.isHeader)
-            Flow { ForEach(items, id: \.self) { item in FilterChip(label: label(item), on: on(item)) { toggle(item) } } }
+    // MARK: Les lignes
+
+    private func group<Rows: View>(_ title: String, @ViewBuilder rows: () -> Rows) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(T.crema).accessibilityAddTraits(.isHeader)
+            rows()
         }
         .accessibilityElement(children: .contain)
+    }
+    private func tags(_ all: [String]) -> some View {
+        ForEach(all, id: \.self) { tag in
+            row(Envies.label(tag) ?? tag, on: filter.tags.contains(tag), with(tag: tag)) { if filter.tags.remove(tag) == nil { filter.tags.insert(tag) } }
+        }
+    }
+    private func row(_ label: String, on: Bool, _ count: Int?, toggle: @escaping () -> Void) -> some View {
+        CheckLine(label: label, on: on, count: count) { Haptic.choice(); toggle() }
+    }
+
+    /// Ce que la liste donnerait avec ce critère en plus. Sur une liste enregistrée, ou sans les visites qu'il faut, on ne compte pas.
+    private func with(open: Bool = false, tag: String? = nil, quartier: String? = nil) -> Int? {
+        var f = filter
+        if open { f.openNow = true }
+        if let tag { f.tags.insert(tag) }
+        if let quartier { f.quartier = quartier }
+        guard !saved, !store.cafes.isEmpty, store.visits.value != nil || !f.tags.contains(Envies.unvisited) else { return nil }
+        return f.apply(to: store.cafes, now: Clock.now()).count
+    }
+
+    // MARK: Les quartiers
+
+    /// Leurs stickers, dans une rangée qui glisse. Sans dessin connu, ou en très grand texte : une ligne comme les autres.
+    @ViewBuilder private var quartiers: some View {
+        let all = ExploreFilter.quartiers(in: store.cafes), drawn = size.isAccessibilitySize ? [] : all.filter { stickers.art[$0] != nil }
+        if !all.isEmpty {
+            group("Quartier") {
+                if !drawn.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(alignment: .top, spacing: T.s2) { ForEach(drawn, id: \.self) { sticker($0) } }.padding(.horizontal, T.s4).padding(.vertical, T.s2)
+                    }
+                    .padding(.horizontal, -T.s4)
+                }
+                ForEach(all.filter { !drawn.contains($0) }, id: \.self) { name in row(name, on: filter.quartier == name, with(quartier: name)) { pick(name) } }
+            }
+        }
+    }
+    private func pick(_ name: String) { filter.quartier = filter.quartier == name ? nil : name }
+    private func sticker(_ name: String) -> some View {
+        let on = filter.quartier == name
+        return Button { Haptic.choice(); pick(name) } label: {
+            VStack(spacing: T.s2) {
+                StickerView(art: stickers.art[name], id: name, side: 78).frame(width: 104, height: 92)
+                    .overlay { if on { Scribble(.circle, width: 104, tone: .crema, delay: 0) } }
+                HStack(alignment: .firstTextBaseline, spacing: T.s1) {
+                    if on { KitIcon(.check, size: 14, relativeTo: .footnote).foregroundStyle(T.miel) }
+                    Text(name).font(.footnote.weight(on ? .bold : .semibold)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(T.crema)
+            }
+            .frame(width: 112).contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityElement(children: .ignore).accessibilityLabel(name).accessibilityValue(with(quartier: name).map(HomeEdition.cafes) ?? "")
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+/// Un critère : la case, son nom en affiche, ce qu'il donnerait.
+private struct CheckLine: View {
+    let label: String
+    let on: Bool
+    let count: Int?
+    let toggle: () -> Void
+    @ScaledMetric(relativeTo: .title3) private var side: CGFloat = 26
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    var body: some View {
+        Button(action: toggle) {
+            HStack(spacing: T.s3) {
+                box
+                Text(label.poster).font(.custom("BowlbyOne-Regular", size: 20, relativeTo: .title3)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let count { Text("\(count)").font(.body.weight(.semibold).monospacedDigit()) }
+            }
+            .foregroundStyle(T.crema).padding(.vertical, T.s2).frame(minHeight: 55).contentShape(Rectangle())
+            .overlay(alignment: .bottom) { T.crema.opacity(0.35).frame(height: 1) }
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityValue(count.map(HomeEdition.cafes) ?? "")
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton).accessibilityInputLabels([label])
+    }
+    private var box: some View {
+        Rectangle().fill(on ? T.miel : .clear).overlay { Rectangle().strokeBorder(on ? T.miel : T.crema, lineWidth: T.stroke) }
+            .overlay { if on { KitIcon(.check, size: 18, relativeTo: .title3).foregroundStyle(T.cobalt).transition(still ? .identity : .unveil(.leading)) } } // la coche se trace
+            .frame(width: min(side, 44), height: min(side, 44))
+            .animation(still ? nil : Motion.change, value: on)
+    }
+}
+
+/// La feuille du système, sans ses coins ronds : du Cobalt au bord déchiré. Avant iOS 16.4, le même aplat, dans la feuille d'origine.
+private struct TornSheet: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 16.4, *) {
+            content.background { T.cobalt.torn(.top, depth: 12).ignoresSafeArea(edges: .bottom) }.presentationBackground(.clear).presentationCornerRadius(0)
+        } else {
+            content.background(T.cobalt.ignoresSafeArea())
+        }
     }
 }
 

@@ -1,5 +1,5 @@
-// La fiche complète : avis lisibles, bon, journal, carte, position par vue. Sans simulateur. Depuis mobile/ :
-// swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche}.swift ios/tests/fiche-test.swift -o /tmp/fiche && /tmp/fiche
+// La fiche complète : avis lisibles, bon, journal, carte, position par vue, hauteur de la photo. Sans simulateur. Depuis mobile/ :
+// swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche}.swift ios/App/App/Fiche/HeroHeight.swift ios/tests/fiche-test.swift -o /tmp/fiche && /tmp/fiche
 import Foundation
 
 @main struct Check {
@@ -11,7 +11,7 @@ import Foundation
 
     @MainActor static func main() async {
         let now = at("2026-12-28T09:00:00Z") // lundi
-        detail(now); scroll(); avis(); relire(); await attente(); await lecture(); bon(); journal(now); carte()
+        detail(now); scroll(); avis(); relire(); await attente(); await lecture(); bon(); journal(now); carte(); hero()
         print("fiche : tout est bon")
     }
 
@@ -42,6 +42,35 @@ import Foundation
         precondition(said.specialDays(from: now).count == 1 && said.specialDays(from: now)[0].text.contains("–"), "le café l'a dit : son annonce seule")
         precondition(feast.merged(with: body("")).specialDays(from: now).count == 2, "détail sans exceptions (contrat plus ancien) : la liste")
         precondition(Heure.day(at("2026-12-20T12:00:00Z"), now: now) == "20 décembre" && Heure.day(at("2025-03-01T12:00:00Z"), now: now) == "1er mars 2025")
+    }
+
+    /// La photo de tête : son format et l'écran la décident, et ce qui se décide reste au-dessus de la barre.
+    static func hero() {
+        let tall = { (shape: HeroHeight, width: CGFloat, screen: CGFloat, name: CGFloat) in shape.visible(width: width, screen: screen, clock: 59, name: name) }
+        let up = HeroHeight(ratio: 0.75), square = HeroHeight(ratio: 1.1), wide = HeroHeight(ratio: 1.5)
+        precondition(tall(up, 393, 852, 77) == 307 && tall(square, 393, 852, 77) == 271 && tall(wide, 393, 852, 77) == 233, "debout, presque carrée, couchée")
+        precondition(tall(HeroHeight(), 393, 852, 77) == 307, "format inconnu : comme une photo debout, et elle n'en change pas ensuite")
+        precondition(tall(HeroHeight(bare: true), 393, 852, 77) == 231 && tall(HeroHeight(bare: true, closed: true), 393, 852, 77) == 241, "sans photo ; fermé pour de bon")
+        precondition(tall(up, 375, 812, 77) < 307 && tall(up, 440, 956, 77) > 307, "elle suit la largeur de l'écran")
+        for shape in [up, square, wide] {
+            for name in [77, 120, 126] as [CGFloat] { precondition(tall(shape, 393, 852, name) == tall(shape, 393, 852, 77), "sans bon, le nom ne lui prend rien") }
+            var held = shape
+            held.bon = true
+            precondition(tall(held, 393, 852, 77) == tall(shape, 393, 852, 77), "un bon, un nom d'une ligne : rien ne change")
+            precondition(tall(held, 393, 852, 126) == min(tall(shape, 393, 852, 126), 339 - 59), "un bon, un nom de plusieurs lignes : la photo rend ce qui manque")
+            precondition(tall(held, 393, 852, 300) == 240 - 59, "jamais sous 240")
+            for (width, screen) in [(375, 812), (393, 852), (440, 956)] as [(CGFloat, CGFloat)] {
+                for name in [77, 126] as [CGFloat] {
+                    let seam = 59 + tall(held, width, screen, name) - HeroHeight.tear
+                    let band = HeroHeight.tear + 46 + name + HeroHeight.foot, decide: CGFloat = 4 + 44 + 2 + 22 + 10 + 55 // l'état, l'adresse, les deux actions
+                    precondition(seam + band + decide < screen - 82 - 34, "les deux actions tiennent au-dessus de la barre, à \(width)")
+                    precondition(seam + band + decide + 2 + 18 + 10 + 73 <= screen - HeroHeight.dock + 1, "la note et le bon aussi, à \(width)")
+                }
+            }
+        }
+        precondition(up.visible(width: 375, screen: 667, clock: 20, name: 77) < 280, "un petit écran : elle se tasse")
+        precondition(up.visible(width: 393, screen: 852, clock: 59, name: 300, huge: true) == 176, "très grand texte : le nom et l'ouverture passent devant")
+        precondition(up.visible(width: 852, screen: 393, clock: 0, name: 77) <= 197, "couché : jamais plus de la moitié")
     }
 
     static func scroll() {

@@ -27,7 +27,7 @@ Navigation de la V3 et composition d'Accueil :
 ```sh
 swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext,Feed}.swift ios/tests/nav-test.swift -o /tmp/nav && /tmp/nav
 # la fiche : position de chaque vue, avis d'un membre bloqué, bon valable ici, journal et sa suite, carte
-swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche}.swift ios/tests/fiche-test.swift -o /tmp/fiche && /tmp/fiche
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche}.swift ios/App/App/Fiche/HeroHeight.swift ios/tests/fiche-test.swift -o /tmp/fiche && /tmp/fiche
 ```
 
 Attendu : `navigation V3 : ok`. Piles par onglet, onglet retouché, liens dans l'app, parent d'un lien direct, page du site qui bouge seule, retour de connexion, reprise après un arrêt, rangement des cafés, fin de page et grain.
@@ -77,6 +77,19 @@ swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Pa
 ```
 
 Attendu : `passeport natif : ok`, puis `modèle du passeport : ok` (le vrai `PassportModel` avec un faux routeur : relecture hors de son onglet, « vu » renvoyé, demande perdue). Lecture des réponses, quartiers et prochain sticker, demande d'un sticker mérité (réponse perdue, 429, trois essais), révélation une seule fois, journal par mois et par tranche, bilans, dates, cachet identique à celui du site (`src/lib/visit-stamps.ts`).
+La refonte artistique (titres, barre, catalogue, livret, planche, partage) :
+
+```sh
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Passport,LivretModel}.swift ios/tests/livret-test.swift -o /tmp/livret && /tmp/livret
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Passport}.swift ios/App/App/Passport/Planche.swift ios/tests/planche-test.swift -o /tmp/planche && /tmp/planche
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,FeedShape}.swift ios/tests/feedshape-test.swift -o /tmp/feedshape && /tmp/feedshape
+swiftc -parse-as-library ios/App/Shared/PosterCut.swift ios/tests/affiche-test.swift -o /tmp/affiche && /tmp/affiche
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,DesignTokens}.swift ios/tests/dock-test.swift -o /tmp/dock && /tmp/dock
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Passport,StickerExport}.swift ios/tests/partage-test.swift -o /tmp/partage && /tmp/partage
+```
+
+Sur un Mac, `mobile/scripts/controle-ios.sh tests` les lance tous.
+
 La Boutique et les bons :
 
 ```sh
@@ -178,7 +191,7 @@ En Debug : `-WCCam <lat>,<lon>,<zoom>` impose le premier cadrage (comparer au si
 -wc.v3.resume 0 -WCOpen "https://wheres.coffee/fr/carte/?tag=inconnu"  # carte native sans ce filtre, avec un message
 ```
 
-Le style ne se retouche que dans `src/lib/map-style.ts`, puis `node scripts/map-style.mjs`. `tests/unit/map-style.test.ts` échoue si les deux divergent. MapLibre Native est lié au projet Xcode, pas à `CapApp-SPM` que `npx cap sync` réécrit.
+Le fond et les regroupements se retouchent dans `src/lib/map-style.ts`, les épingles de l'app dans `scripts/map-style.mjs`, puis `node scripts/map-style.mjs`. `tests/unit/map-style.test.ts` échoue si les deux divergent. MapLibre Native est lié au projet Xcode, pas à `CapApp-SPM` que `npx cap sync` réécrit.
 
 ### Le Passeport : les adresses
 

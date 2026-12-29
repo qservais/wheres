@@ -1,0 +1,74 @@
+import Foundation
+
+// La mise en page des cafés : personne de perdu ni de doublé, l'ordre gardé, des cadres et des largeurs bornés.
+
+@main enum FeedShapeTest {
+    static func cafe(_ n: Int, photo: Bool = true) -> Cafe {
+        let image = photo ? #","photo":{"url":"/media/cafes/\#(n)/1.webp"}"# : ""
+        let json = #"{"id":"c\#(n)","status":"published","slug":"cafe-\#(n)","name":"Café \#(n)","address":"Rue \#(n)","lat":50.6,"lon":5.5,"citySlug":"liege","countrySlug":"belgique"\#(image)}"#
+        return try! JSONDecoder().decode(Cafe.self, from: Data(json.utf8))
+    }
+
+    static func main() {
+        let shapes: [[CGFloat]] = [[0.75], [1.5], [0.75, 1.5], [1.5, 0.75, 0.75], [0.8, 0.8, 1.34, 1.34, 1.34]]
+        for shape in shapes {
+            for count in 0...12 {
+                let cafes = (0..<count).map { cafe($0) }, ratio = { (c: Cafe) -> CGFloat in shape[Int(c.id.dropFirst())! % shape.count] }
+                for cover in [true, false] {
+                    for right in [true, false] {
+                        let pages = FeedShape.pages(cafes, cover: cover, right: right, ratio: ratio)
+                        precondition(pages.flatMap(\.cafes).map(\.id) == cafes.map(\.id), "personne de perdu, l'ordre gardé")
+                        precondition(pages.allSatisfy { (1...2).contains($0.cafes.count) }, "deux par gabarit au plus")
+                        precondition(Set(pages.map(\.id)).count == pages.count, "un repère par gabarit")
+                        precondition(pages.enumerated().allSatisfy { $1.right == (right != ($0 % 2 == 1)) }, "le poids change de bord à chaque gabarit")
+                        var before = false
+                        for (n, page) in pages.enumerated() {
+                            var lying = false
+                            switch page.block {
+                            case .cover: precondition(cover && n == 0)
+                            case .solo: precondition(n == pages.count - 1, "un café seul ne vient qu'à la fin")
+                            case .landscape: lying = true; precondition(!before || n == pages.count - 1, "pas de pile de photos couchées")
+                            case .duo(_, _, let bigFirst): precondition(bigFirst != page.right)
+                            }
+                            before = lying
+                            for width: CGFloat in [320, 375, 393, 430] {
+                                let pieces = FeedShape.pieces(page, width: width)
+                                precondition(pieces.count == page.cafes.count && pieces.map(\.share).reduce(0, +) < 0.98, "rien ne se chevauche")
+                                precondition(pieces.allSatisfy { $0.share * width >= 0.3 * width - 0.01 && $0.drop >= 0 }, "le petit fait 30 % de l'écran au moins")
+                                precondition(pieces.count < 2 || pieces[0].right != pieces[1].right)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // La couverture prend le suivant en petit ; seule, elle est plus grande.
+        let two = FeedShape.pages([cafe(1), cafe(2)], ratio: { _ in 0.8 })
+        precondition(two.count == 1 && FeedShape.pieces(two[0], width: 393).map(\.share) == [0.667, 0.3])
+        precondition(FeedShape.pieces(FeedShape.pages([cafe(1)], ratio: { _ in 0.8 })[0], width: 393).map(\.share) == [0.763])
+        precondition(FeedShape.blocks([cafe(1), cafe(2), cafe(3)], ratio: { _ in 0.8 }).count == 2)
+
+        // Le cadre, toujours borné.
+        for place in [FeedShape.Place.cover, .wide, .pair] {
+            for ratio: CGFloat in [-1, 0, .nan, .infinity, 0.1, 0.56, 0.75, 1, 1.34, 3] {
+                let framed = FeedShape.frame(ratio, in: place)
+                precondition(framed >= 0.72 && framed <= 1.34)
+            }
+        }
+        precondition(FeedShape.frame(3, in: .pair) == 1.05 && FeedShape.frame(3, in: .cover) == 1.2 && FeedShape.frame(.nan, in: .wide) == 0.8)
+
+        // La découpe : stable, et les trois servent.
+        precondition(FeedShape.cut("grain-liege") == FeedShape.cut("grain-liege") && (0..<30).allSatisfy { (0..<3).contains(FeedShape.cut("cafe-\($0)")) })
+        precondition(Set((0..<30).map { FeedShape.cut("cafe-\($0)") }).count == 3)
+
+        // La sélection : avec photo d'abord, paire, huit au plus.
+        for count in 0...14 {
+            let cafes = (0..<count).map { cafe($0, photo: $0 % 3 != 0) }, picks = FeedShape.picks(cafes)
+            precondition(picks.count <= 8 && picks.count % 2 == 0 && picks.count >= min(8, count - 1) && Set(picks.map(\.id)).count == picks.count)
+            let bare = picks.firstIndex { $0.photo == nil } ?? picks.count
+            precondition(picks[bare...].allSatisfy { $0.photo == nil }, "sans photo : à la fin")
+        }
+        print("feedshape : ok")
+    }
+}

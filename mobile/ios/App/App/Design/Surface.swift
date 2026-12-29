@@ -24,10 +24,3 @@ enum Surface {
         return true
     }()
 }
-
-/// Le rond Crema d'un bouton de la barre du système posé sur une photo, là où elle n'en dessine pas.
-struct BarDisc: ViewModifier {
-    func body(content: Content) -> some View {
-        if Surface.plain { content.background(Capsule().fill(T.crema)) } else { content }
-    }
-}

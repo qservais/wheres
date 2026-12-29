@@ -78,6 +78,7 @@ private struct IdentityForm: View {
     @State private var handle: String
     @State private var name: String
     @FocusState private var typing: Line?
+    @Environment(\.dynamicTypeSize) private var size
     private enum Line { case handle, name }
     private static let key = "identite"
     static let title = "Pseudo et nom"
@@ -98,15 +99,13 @@ private struct IdentityForm: View {
     var body: some View {
         MePage(screen: .identity, title: Self.title, parts: [.settings]) { MeData(part: .settings, value: settings, guest: "", model: model) { _ in lines } }
             .onChange(of: [handle, name]) { _ in model.rewrote(Self.key) }
-            .actionFooter {
-                Button(action: save) { HStack(spacing: T.s2) { if model.busy.contains(Self.key) { ProgressView().tint(T.cobalt).accessibilityLabel("Un instant") }; Text("Enregistrer") } }
-                    .buttonStyle(ActStyle(main: true)).disabled(fields.isEmpty || model.busy.contains(Self.key))
-            }
+            .actionFooter([DockAction(title: "Enregistrer", main: true, busy: model.busy.contains(Self.key), enabled: !fields.isEmpty, act: save)])
     }
     private var lines: some View {
         VStack(alignment: .leading, spacing: T.s5) {
+            signature
             VStack(alignment: .leading, spacing: T.s2) {
-                Field(label: "Pseudo", focused: typing == .handle) {
+                Field(label: "Pseudo", focused: typing == .handle, wrong: wrong(.handle)) {
                     TextField("", text: $handle, prompt: Text("ex. lea-cafe").foregroundColor(T.muted))
                         .textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.asciiCapable)
                         .focused($typing, equals: .handle).submitLabel(.next).onSubmit { typing = .name }
@@ -115,7 +114,7 @@ private struct IdentityForm: View {
                 hint("3 à 24 caractères\u{00A0}: minuscules, chiffres, tirets. Il apparaît sur ta page membre et tes avis si ton profil est public, et au classement si tu y participes. Un pseudo n’est pas anonyme par nature.")
             }
             VStack(alignment: .leading, spacing: T.s2) {
-                Field(label: "Nom public", focused: typing == .name) {
+                Field(label: "Nom public", focused: typing == .name, wrong: wrong(.name)) {
                     TextField("", text: $name, prompt: Text("Ta signature").foregroundColor(T.muted))
                         .textContentType(.nickname).focused($typing, equals: .name).submitLabel(.done)
                         .onChange(of: name) { if $0.count > 40 { name = String($0.prefix(40)) } }
@@ -126,6 +125,19 @@ private struct IdentityForm: View {
             problem(nil)
         }
     }
+    /// Ce qu'on tape, déjà imprimé : l'étiquette du passeport, et le pseudo dessous. Un aperçu, donc muet : VoiceOver lit les champs.
+    @ViewBuilder private var signature: some View {
+        let shown = typed.name.isEmpty ? typed.handle : typed.name
+        if !shown.isEmpty, !size.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: T.s2) {
+                NameTag(shown, size: 28).rotationEffect(.degrees(-2), anchor: .leading)
+                if !typed.name.isEmpty, !typed.handle.isEmpty { Text(typed.handle).font(.subheadline.bold()).foregroundStyle(T.muted).padding(.leading, T.s4) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
+        }
+    }
+    /// Le champ que le site a refusé, quand sa phrase le dit.
+    private func wrong(_ field: IdentityField) -> Bool { model.refused[Self.key].flatMap(IdentityField.init(refusal:)) == field }
     @ViewBuilder private func problem(_ field: IdentityField?) -> some View { if let said = model.refused[Self.key], IdentityField(refusal: said) == field { Problem(text: said) } }
     private func hint(_ text: String) -> some View { Text(text).font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
     private func save() {
@@ -145,7 +157,7 @@ struct BlockedView: View {
     var body: some View {
         MePage(screen: .blocked, title: "Membres bloqués", parts: [.settings]) {
             MeData(part: .settings, value: model.reglages, guest: "Connecte-toi pour retrouver les membres que tu as bloqués.", model: model) { r in
-                if r.blocked.isEmpty { StateMessage(title: "Personne n’est bloqué", text: "Un membre se bloque depuis un de ses avis ou une demande d’ami.") { EmptyView() }.padding(.vertical, T.s4) } else {
+                if r.blocked.isEmpty { StateMessage(title: "Personne n’est bloqué", text: "Un membre se bloque depuis un de ses avis ou une demande d’ami.", pose: .approved) { EmptyView() }.padding(.horizontal, -T.s4).padding(.vertical, T.s4) } else {
                     MeGroup(note: "Tu ne vois plus leurs avis. Ils ne sont pas prévenus.") { ForEach(r.blocked) { row($0) } }
                 }
             }
@@ -175,7 +187,7 @@ struct RemindersView: View {
     @Environment(\.scenePhase) private var phase
     @State private var notices = ""
     var body: some View {
-        MePage(screen: .reminders, title: "Rappels et alertes") {
+        MePage(screen: .reminders, title: "Rappels et alertes", pose: .message) {
             if reminders.on == nil { Text("Le service ne répond pas encore. Les interrupteurs s’allument dès qu’il est là.").font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
             MeGroup(title: "Le café, à l’heure") {
                 row(.weekend, "Rappel du week-end", "Le samedi à 10\u{202F}h, pour te donner envie d’un nouveau café. Rien d’autre.")
@@ -193,8 +205,8 @@ struct RemindersView: View {
                 }
             }
             MeGroup(title: "Autorisation d’iOS", note: "Refusée, elle l’emporte sur les interrupteurs de l’app.") {
-                Button { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) } } label: { NavRow(title: "Notifications", icon: "bell", value: notices) }.buttonStyle(PressStyle()).accessibilityHint("Ouvre Réglages d’iOS")
-                Button { Haptic.action(); Task { router.say(await reminders.test()) } } label: { NavRow(title: "Tester mes notifications", icon: "bell.badge", detail: "Une vraie notification, dans dix secondes") }.buttonStyle(PressStyle())
+                Button { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) } } label: { NavRow(title: "Notifications", kit: .bell, value: notices) }.buttonStyle(PressStyle()).accessibilityHint("Ouvre Réglages d’iOS")
+                Button { Haptic.action(); Task { router.say(await reminders.test()) } } label: { NavRow(title: "Tester mes notifications", kit: .bell, detail: "Une vraie notification, dans dix secondes") }.buttonStyle(PressStyle())
             }
         }
         .task(id: phase) { if phase == .active { notices = await SettingsView.notices() } } // au retour de Réglages d'iOS aussi
@@ -235,31 +247,35 @@ struct EraseView: View {
         Text("Ton compte est supprimé. " + text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
         MeGroup(title: "Dans l’app Réglages") {
             ForEach(Array(["Touche ton nom, en haut.", "Touche «\u{00A0}Se connecter avec Apple\u{00A0}».", "Choisis Where’s Coffee, touche «\u{00A0}Supprimer\u{00A0}», puis suis les étapes à l’écran."].enumerated()), id: \.offset) { i, step in
-                Text("\(i + 1). \(step)").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).padding(.vertical, T.s2)
+                HStack(alignment: .firstTextBaseline, spacing: T.s3) {
+                    Text("\(i + 1)").font(.custom("BowlbyOne-Regular", size: 24, relativeTo: .title2)).frame(minWidth: 28, alignment: .leading)
+                    Text(step).font(.body).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .foregroundStyle(T.cobalt).padding(.vertical, T.s2).overlay(alignment: .bottom) { Hairline() }
+                .accessibilityElement(children: .ignore).accessibilityLabel("\(i + 1). \(step)")
             }
         }
-        Button { reading = true } label: { NavRow(title: "L’explication d’Apple", icon: "questionmark.circle", detail: "support.apple.com") }.buttonStyle(PressStyle())
+        Button { reading = true } label: { NavRow(title: "L’explication d’Apple", kit: .info, detail: "support.apple.com") }.buttonStyle(PressStyle())
         Button("Terminé") { router.nav.path = [] }.buttonStyle(ActStyle(main: true))
     }
 
     @ViewBuilder private var page: some View {
             if router.signedIn == false, let problem { Problem(text: problem) } // la session a fini pendant le geste : ce qu'on en sait reste à l'écran
-            if router.signedIn == false { StateMessage(title: "Aucun compte ouvert", text: "Connecte-toi au compte que tu veux supprimer.") { Button("Me connecter") { Haptic.action(); router.signIn(from: .erase) }.buttonStyle(ActStyle(main: true)) }.padding(.vertical, T.s4) } else { content }
+            if router.signedIn == false { StateMessage(title: "Aucun compte ouvert", text: "Connecte-toi au compte que tu veux supprimer.", pose: .locked) { Button("Me connecter") { Haptic.action(); router.signIn(from: .erase) }.buttonStyle(ActStyle(main: true)) }.padding(.horizontal, -T.s4).padding(.vertical, T.s4) } else { content }
     }
 
     @ViewBuilder private var content: some View {
         MeGroup(title: "Ce qui disparaît") {
             ForEach(["Ton passeport, tes tampons et tes stickers", "Tes visites, avec leurs notes et leurs photos", "Tes woffees et ton pseudo"], id: \.self) { line in
-                Label { Text(line).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "xmark").accessibilityHidden(true) }.font(.body).foregroundStyle(T.cobalt).padding(.vertical, T.s2)
+                Label { Text(line).fixedSize(horizontal: false, vertical: true) } icon: { KitIcon(.close, size: 18).foregroundStyle(T.tomateText) }.font(.body).foregroundStyle(T.cobalt).padding(.vertical, T.s2)
             }
             Text("Pas de retour en arrière, même en nous écrivant.").font(.body.bold()).foregroundStyle(T.cobalt).padding(.top, T.s2).fixedSize(horizontal: false, vertical: true)
         }
-        Button { router.exportData() } label: { NavRow(title: "Exporter mes données d’abord", icon: "square.and.arrow.down", detail: "Un fichier avec tes visites, avis, favoris et woffees") }.buttonStyle(PressStyle())
+        Button { router.exportData() } label: { NavRow(title: "Exporter mes données d’abord", kit: .package, detail: "Un fichier avec tes visites, avis, favoris et woffees") }.buttonStyle(PressStyle())
         Toggle(isOn: $understood) { Text("Je comprends que mon passeport, mes visites et mes photos seront effacés définitivement.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
             .tint(T.cobalt).disabled(working).frame(minHeight: T.tap)
         if let problem { Problem(text: problem) }
-        Button(action: check) { HStack(spacing: T.s2) { if working { ProgressView().tint(T.cobalt).accessibilityLabel("Un instant") }; Text("Supprimer définitivement") } }
-            .buttonStyle(DangerStyle()).disabled(!understood || working)
+        Button("Supprimer définitivement", action: check).buttonStyle(DangerStyle(busy: working)).disabled(!understood || working)
     }
 
     /// La connexion d'abord, si elle a plus d'un jour : la question d'iOS vient en dernier, et vaut pour de bon.

@@ -1,0 +1,84 @@
+import Foundation
+
+/// La mise en page des cafés, sans interface : qui va avec qui, de quel côté, dans quel cadre. L'ordre reçu ne change jamais, VoiceOver le suit.
+/// Le rythme d'un magazine : une couverture et son petit voisin, une photo couchée, des duos inégaux, un dernier café seul de l'autre côté.
+enum FeedShape {
+    enum Block {
+        /// Le premier café d'un quartier, et le suivant en petit s'il y en a un.
+        case cover([Cafe])
+        /// Une photo couchée, presque toute la largeur.
+        case landscape(Cafe)
+        /// Deux cafés de taille inégale. `bigFirst` : le grand est à gauche.
+        case duo(Cafe, Cafe, bigFirst: Bool)
+        /// Il en reste un.
+        case solo(Cafe)
+
+        var cafes: [Cafe] {
+            switch self {
+            case .cover(let all): all
+            case .landscape(let cafe), .solo(let cafe): [cafe]
+            case .duo(let a, let b, _): [a, b]
+            }
+        }
+    }
+
+    /// Un gabarit posé : `right`, sa pièce la plus lourde est au bord droit. D'un gabarit au suivant, elle change de bord.
+    struct Page {
+        let block: Block, right: Bool
+        var cafes: [Cafe] { block.cafes }
+        /// Le café qui ouvre le gabarit : son repère dans la liste.
+        var id: String { cafes.first?.id ?? "" }
+    }
+
+    /// À partir de là, une photo est couchée et prend sa ligne.
+    static let lying: CGFloat = 1.1
+
+    /// `ratio` : le format de la photo d'un café, ou son cadre par défaut. `cover` : la suite s'ouvre sur une couverture ; `right` : elle est à droite.
+    static func pages(_ cafes: [Cafe], cover: Bool = true, right: Bool = false, ratio: (Cafe) -> CGFloat) -> [Page] {
+        var out: [Page] = [], side = right, i = 0
+        func put(_ block: Block) { out.append(Page(block: block, right: side)); side.toggle(); i += block.cafes.count }
+        if cover, !cafes.isEmpty { put(.cover(Array(cafes.prefix(2)))) }
+        while i < cafes.count {
+            let cafe = cafes[i], next = i + 1 < cafes.count ? cafes[i + 1] : nil
+            if ratio(cafe) >= lying, next == nil || !lay(out.last) { put(.landscape(cafe)) } // deux photos couchées de suite feraient une pile
+            else if let next { put(.duo(cafe, next, bigFirst: !side)) } else { put(.solo(cafe)) }
+        }
+        return out
+    }
+    private static func lay(_ page: Page?) -> Bool { if case .landscape = page?.block { return true } else { return false } }
+
+    static func blocks(_ cafes: [Cafe], ratio: (Cafe) -> CGFloat) -> [Block] { pages(cafes, ratio: ratio).map(\.block) }
+
+    /// Laquelle des trois découpes : la somme des caractères, comme le site. Un café garde la sienne d'un lancement à l'autre.
+    static func cut(_ slug: String) -> Int { slug.utf16.reduce(0) { $0 + Int($1) } % 3 }
+
+    /// Le cadre d'une photo dans un gabarit. Une couverture trop plate laisserait son texte à cheval sur la fin de l'aplat ; un duo, deux hauteurs sans rapport.
+    enum Place { case cover, wide, pair }
+    static func frame(_ ratio: CGFloat, in place: Place) -> CGFloat {
+        let known = ratio.isFinite && ratio > 0 ? ratio : 0.8
+        let most: CGFloat = switch place { case .cover: 1.2; case .wide: 1.34; case .pair: 1.05 }
+        return min(max(known, 0.72), most)
+    }
+
+    /// La part de l'écran que prend chaque pièce, de gauche à droite pour un duo, et ce dont elle descend. Un écran de 320 resserre l'écart d'un duo.
+    struct Piece: Equatable { let share: CGFloat, right: Bool, drop: CGFloat }
+    static func pieces(_ page: Page, width: CGFloat) -> [Piece] {
+        switch page.block {
+        case .cover(let all):
+            if all.count < 2 { return [Piece(share: 0.763, right: page.right, drop: 0)] }
+            return [Piece(share: 0.667, right: page.right, drop: 0), Piece(share: 0.3, right: !page.right, drop: 120)]
+        case .landscape: return [Piece(share: 0.766, right: page.right, drop: 0)]
+        case .solo: return [Piece(share: 0.6, right: page.right, drop: 0)]
+        case .duo(let a, _, let bigFirst):
+            let tight = width < 340, big: CGFloat = tight ? 0.5 : 0.535, small: CGFloat = tight ? 0.46 : 0.425
+            let second = CGFloat([22, 48, 34][cut(a.slug)]) // jamais la même marche d'un duo à l'autre
+            return [Piece(share: bigFirst ? big : small, right: false, drop: bigFirst ? 0 : second), Piece(share: bigFirst ? small : big, right: true, drop: bigFirst ? second : 0)]
+        }
+    }
+
+    /// La sélection « À découvrir », comme le site (homePicks) : ceux qui ont une photo d'abord, huit au plus, un nombre pair.
+    static func picks(_ cafes: [Cafe]) -> [Cafe] {
+        let shown = cafes.filter { $0.photo != nil } + cafes.filter { $0.photo == nil }, n = min(8, shown.count)
+        return Array(shown.prefix(n - n % 2))
+    }
+}

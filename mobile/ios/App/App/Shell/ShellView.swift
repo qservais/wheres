@@ -10,7 +10,11 @@ struct ShellView: View {
     @ObservedObject private var router = AppRouter.shared
     @State private var rows = RowTracker()
     @State private var restored = false
+    /// La zone de l'indicateur d'accueil, lue une fois : interrogée pendant le rendu, la fenêtre fige la barre. D'ici là, celle de presque tous les iPhone.
+    @State private var floor: CGFloat = 34
     @Environment(\.scenePhase) private var phase
+
+    /// Cette coquille a la barre qui dessine les actions d'un écran : ils les lui envoient (actionFooter).
 
     #if DEBUG
     static func asked(_ key: String) -> CGFloat { UserDefaults.standard.object(forKey: key) == nil ? .infinity : UserDefaults.standard.double(forKey: key) }
@@ -22,11 +26,13 @@ struct ShellView: View {
                 if router.opened.contains(tab) {
                     let on = tab == router.nav.tab
                     TabStack(tab: tab, path: $router.nav[tab], rows: rows)
+                        .animation(nil, value: on) // l'écran change dans l'image du toucher ; seule la pastille voyage
                         .opacity(on ? 1 : 0).allowsHitTesting(on).accessibilityHidden(!on) // sans zIndex : il ôtait à VoiceOver les boutons de la barre du haut
                 }
             }
         }
-        .overlay(alignment: .bottom) { DockBar(router: router, dock: router.dock, tab: router.nav.tab, cafe: router.path.last?.cafe.flatMap(router.cafe)?.shortName) }
+        .overlay(alignment: .bottom) { DockBar(router: router, dock: router.dock, tab: router.nav.tab, cafe: router.path.last?.cafe.flatMap(router.cafe)?.shortName, floor: floor) }
+        .environment(\.dockFloor, floor)
         .overlay { RevealLayer(model: router.passport, active: router.nav.tab == .passport && router.nav.page == nil && router.sheet == nil) }
         #if DEBUG
         .frame(maxWidth: Self.asked("WCWidth"), maxHeight: Self.asked("WCHeight")).frame(maxHeight: .infinity, alignment: .top) // un écran plus petit que celui du simulateur
@@ -34,18 +40,20 @@ struct ShellView: View {
         .tint(T.cobalt)
         .modifier(CounterCover(model: router.shop, router: router))
         .sheet(item: $router.sheet, onDismiss: { router.uncovered(Covers.sheet) }) { sheet in
-            Group {
-                switch sheet {
-                case .stamp(let cafe, let day, _): StampSheet(cafe: cafe, before: day)
-                case .nearby(let near): NearbySheet(near: near)
-                case .choose: CafePicker(store: router.store)
-                case .filters: FilterSheet(store: router.store, filter: $router.filter)
-                case .exchange(let id): ExchangeSheet(id: id, model: router.shop)
-                case .login(let turn): LoginSheet(model: router.login, turn: turn)
-                case .write(let what): WriteSheet(what: what, model: router.write)
+            ZStack {
+                Group {
+                    switch sheet {
+                    case .stamp(let cafe, let day, _): StampSheet(cafe: cafe, before: day)
+                    case .nearby(let near): NearbySheet(near: near)
+                    case .choose: CafePicker(store: router.store)
+                    case .filters: FilterSheet(store: router.store, filter: $router.filter)
+                    case .exchange(let id): ExchangeSheet(id: id, model: router.shop)
+                    case .login(let turn): LoginSheet(model: router.login, turn: turn)
+                    case .write(let what): WriteSheet(what: what, model: router.write)
+                    }
                 }
+                .id(sheet.what).transition(.relay)
             }
-            .id(sheet.what).transition(.opacity)
             .animation(Motion.change, value: sheet.what)
             .onChange(of: sheet.what) { _ in UIAccessibility.post(notification: .screenChanged, argument: nil) }
             .environmentObject(router)
@@ -62,6 +70,8 @@ struct ShellView: View {
         .onAppear {
             guard !restored else { return }
             restored = true
+            let bottom = Dock.safeBottom
+            if bottom != floor { floor = bottom }
             rows.restore = router.restore()
             router.watchNetwork()
             AppRouter.dropExport()
@@ -90,6 +100,20 @@ struct ShellView: View {
 extension ShellView {
     /// Le clavier emporte l'action de l'écran ; la place de la barre part d'abord, en moitié moins de temps : elle ne monte pas trop haut pour redescendre.
     fileprivate static func pace(_ note: Notification) -> Animation { .linear(duration: (note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? DesignTokens.tChange) / 2) }
+}
+
+/// Une feuille qui en remplace une autre à la même place : la nouvelle monte, d'un bord net, sur ce qui reste de l'ancienne. Jamais un trou entre les deux.
+private struct Relay: ViewModifier {
+    let p: Double
+    let from: Edge
+    @Environment(\.accessibilityReduceMotion) private var still
+    func body(content: Content) -> some View { content.modifier(Unveil(p: still ? 1 : p, from: from, bleed: 60)).opacity(still ? p : 1) } // `bleed` : jusque sous l'indicateur d'accueil
+}
+private extension AnyTransition {
+    static var relay: AnyTransition {
+        .asymmetric(insertion: .modifier(active: Relay(p: 0, from: .bottom), identity: Relay(p: 1, from: .bottom)),
+                    removal: .modifier(active: Relay(p: 0, from: .top), identity: Relay(p: 1, from: .top)))
+    }
 }
 
 /// « Pas encore visités » suit le passeport : relu à chaque changement, oublié avec le membre. Sa propre vue : la coquille n'observe pas le passeport.
@@ -125,7 +149,7 @@ private struct TabStack: View {
                 switch screen {
                 case .cafe(let route): CafeView(route: route, member: router.member(route), store: router.store).id(route).modifier(DockRoom(dock: router.dock)).modifier(PhotoZoom(id: route)) // un autre café : un autre écran
                 case .list(let list): ListScreen(list: list, store: router.store).modifier(DockRoom(dock: router.dock))
-                case .catalogue: ListScreen(list: ListFilter(), store: router.store).modifier(DockRoom(dock: router.dock)) // en attendant l'écran du catalogue
+                case .catalogue: catalogue.modifier(DockRoom(dock: router.dock))
                 case .passport(let screen): PassportDestination(screen: screen, active: router.nav.tab == tab && path.last == .passport(screen), model: router.passport).modifier(DockRoom(dock: router.dock))
                 case .web(let page): UnknownPage(path: router.nav.address(page)).modifier(DockRoom(dock: router.dock))
                 case .me(let screen): MeDestination(screen: screen, model: router.mine, store: router.store).modifier(DockRoom(dock: router.dock))
@@ -134,121 +158,145 @@ private struct TabStack: View {
                 }
             }
         }
+        .photoFlights() // avant iOS 18, la photo voyage par-dessus la pile (Ame/Photo.swift)
         .environment(\.photoSpace, photos).environment(\.shellTab, tab)
+    }
+
+    /// Tous les cafés, avec la recherche, les filtres et la place où on les a laissés.
+    private var catalogue: some View {
+        let shown = path.last == .catalogue
+        return CatalogueView(store: router.store, filter: $router.filter, rows: rows, active: router.nav.tab == tab && shown, toTop: router.toTop, anchor: shown ? router.anchor : nil)
     }
 }
 
 /// La place de la barre, toujours la même, repliée ou non : rien ne bouge quand elle change, et rien ne finit dessous. Posée dans chaque écran natif :
-/// autour de la pile, elle ne descend pas jusqu'aux écrans. Pendant une saisie la barre s'efface, et l'action de l'écran se pose sur le clavier.
-/// Une page du site reçoit la sienne par `--shell-bottom`.
+/// autour de la pile, elle ne descend pas jusqu'aux écrans. Des actions empilées, en très grand texte, l'agrandissent d'autant. Pendant une saisie la
+/// barre s'efface : il ne reste que la place des actions, posées sur le clavier. Une page du site reçoit la sienne par `--shell-bottom`.
 private struct DockRoom: ViewModifier {
     @ObservedObject var dock: Dock
+    @ObservedObject private var lift = DockLift.shared
+    @Environment(\.shellTab) private var tab
+    @Environment(\.dockFloor) private var floor
+    init(dock: Dock) { self.dock = dock }
+
+    private var height: CGFloat {
+        let extra = tab.flatMap { lift.extra[$0] } ?? 0
+        guard dock.lifted else { return DockMetrics(screen: 393, home: floor > 0).room(safeBottom: floor) + extra }
+        let acting = tab.map { !dock.actions(for: $0).isEmpty } ?? false
+        return acting ? DockMetrics.height + extra + T.s2 + DesignTokens.dockAir : 0
+    }
     func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: dock.lifted ? 0 : DesignTokens.dockRoom).allowsHitTesting(false).accessibilityHidden(true) }
+        content.safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: height).allowsHitTesting(false).accessibilityHidden(true) }
     }
 }
+extension EnvironmentValues { @Entry fileprivate var dockFloor: CGFloat = 34 }
 
-/// Le haut d'une racine : à gauche ce qui situe (ville, recherche, solde), à droite À visiter et Moi.
+/// Le haut du Passeport : son nom, et à droite une seule capsule découpée, avec le solde, À visiter et Moi. Le livret passe dessous, sous un bord net.
+/// Les trois autres racines composent leur haut elles-mêmes (`screenTop`, CarteView).
 private struct RootBar: ViewModifier {
     let tab: AppTab
-    @Environment(\.accessibilityReduceMotion) private var still
     @EnvironmentObject private var router: AppRouter
+    /// La largeur de la capsule : le titre s'arrête avant.
+    @State private var taken: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var still
 
     func body(content: Content) -> some View {
-        // La Carte passe sous la barre d'état : sa recherche, le signet et l'avatar flottent (CarteView).
-        if tab == .map { content.navigationTitle(tab.title).toolbar(.hidden, for: .navigationBar) } else { bar(content) }
+        if tab == .passport { dressed(content) } else { content.navigationTitle(tab.title).toolbar(.hidden, for: .navigationBar) }
     }
-
-    private func bar(_ content: Content) -> some View {
+    private func dressed(_ content: Content) -> some View {
         content
-            .navigationTitle(tab.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(T.crema, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } // le titre est déjà à gauche
-                leading
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    // Un seul élément : séparés, le système replie signet et avatar dans « … » dès que le solde grandit sur un petit écran.
-                    HStack(spacing: Surface.plain ? T.s1 : 0) {
-                        if tab == .passport || tab == .shop, let woffees = router.woffees { Balance(woffees: woffees, tab: tab, active: router.nav.tab == tab && (tab == .shop || router.sheet == nil), passport: router.passport) }
-                        RootActions()
-                    }
-                    .buttonStyle(PressStyle()).fixedSize()
-                }
-            }
+            .safeAreaInset(edge: .top, spacing: 0) { name }
+            .modifier(CleanTop())
+            .overlay(alignment: .topTrailing) { commands }
+            .overlay(alignment: .top) { StatusPaper() }
+            .navigationTitle(tab.title).navigationBarTitleDisplayMode(.inline).toolbar(.hidden, for: .navigationBar)
     }
-
-    /// Le titre, toujours à gauche et aligné sur le contenu, sur les quatre racines : il ne bouge ni d'un onglet à l'autre, ni à la connexion.
-    @ToolbarContentBuilder private var leading: some ToolbarContent {
-        // shortcut: une seule ville dans le guide ; ce titre devient un choix le jour où une deuxième ouvre.
-        if #available(iOS 26.0, *) { ToolbarItem(placement: .navigationBarLeading) { heading }.sharedBackgroundVisibility(.hidden) } else { ToolbarItem(placement: .navigationBarLeading) { heading } }
+    private var name: some View {
+        Text(tab.title.poster).font(.section).foregroundStyle(T.cobalt).lineLimit(1).minimumScaleFactor(0.5)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1).accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, minHeight: 60, maxHeight: 60, alignment: .leading)
+            .padding(.leading, T.s4).padding(.trailing, taken + T.s4 + T.s3).background(T.crema)
     }
-    /// Affichage agrandi d'un petit iPhone (320 points) : à sa taille, « Passeport » pousserait le solde, le signet et l'avatar dans « … ».
-    private static let narrow: Bool = {
-        #if DEBUG
-        min(ShellView.asked("WCWidth"), UIScreen.main.bounds.width) < 340
-        #else
-        UIScreen.main.bounds.width < 340
-        #endif
-    }()
-    private var heading: some View { Text((tab == .home ? router.store.cafes.first?.cityName ?? "Liège" : tab.title).poster).font(Self.narrow ? .barTitle : .section).foregroundStyle(T.cobalt).fixedSize().accessibilityAddTraits(.isHeader) }
-
+    private var commands: some View {
+        TopActions {
+            if let woffees = router.woffees { Balance(woffees: woffees, active: router.nav.tab == .passport && router.sheet == nil, passport: router.passport).transition(still ? .identity : .unveil(.trailing)) }
+            RootActions()
+        }
+        .animation(still ? nil : Motion.morph, value: router.woffees == nil)
+        .background { GeometryReader { g in Color.clear.onAppear { taken = g.size.width }.onChange(of: g.size.width) { taken = $0 } }.accessibilityHidden(true) }
+        .padding(.top, T.s2).padding(.trailing, T.s4)
+        .accessibilitySortPriority(1) // lue avant la page, comme la barre du système
+    }
+}
+/// iOS 26 floute le haut de ce qui défile : ici, le papier coupe net.
+private struct CleanTop: ViewModifier {
+    func body(content: Content) -> some View { if #available(iOS 26.0, *) { content.scrollEdgeEffectHidden(true, for: .top) } else { content } }
 }
 
 /// Le solde. Il compte d'un montant à l'autre quand il change vraiment, sous les yeux : gagné ailleurs, il part de ce qu'on avait vu ici.
-private struct Balance: View {
+struct Balance: View {
     let woffees: Int
-    let tab: AppTab
     let active: Bool
     @ObservedObject var passport: PassportModel
     @State private var seen: Int?
     @EnvironmentObject private var router: AppRouter
     @Environment(\.accessibilityReduceMotion) private var still
-    /// Rien par-dessus : ni feuille, ni sticker en train de se coller. Le solde change quand on le voit. À la Boutique, il suit l'échange dès la
-    /// réponse, même derrière sa feuille : les deux disent le même nombre.
+    /// Rien par-dessus : ni feuille, ni sticker en train de se coller. Le solde change quand on le voit.
     private var clear: Bool { active && !passport.revealing && passport.reveal.queue.isEmpty }
 
     var body: some View {
-        Button { if tab == .shop { router.open(.woffees) } else { router.choose(.shop) } } label: {
-            HStack(spacing: T.s1) { Image("NavBean").resizable().frame(width: 18, height: 18); Text("\(seen ?? woffees)").font(.subheadline.bold().monospacedDigit()).contentTransition(still ? .opacity : .numericText()) }
-                .foregroundStyle(T.cobalt).padding(.horizontal, T.s1).frame(minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
+        Button { router.choose(.shop) } label: {
+            HStack(spacing: T.s1) { KitIcon(.bean, size: 18, relativeTo: .subheadline); Text("\(seen ?? woffees)").font(.subheadline.bold().monospacedDigit()).contentTransition(still ? .identity : .numericText()) }
+                .foregroundStyle(T.cobalt).padding(.leading, 9).padding(.trailing, T.s1).frame(minWidth: T.tap, minHeight: T.tap).contentShape(Rectangle())
         }
-        .accessibilityLabel(Releve.said(woffees)).accessibilityHint(tab == .shop ? "Ouvre ton portefeuille" : "Ouvre la Boutique")
+        .accessibilityLabel(Releve.said(woffees)).accessibilityHint("Ouvre la Boutique")
         .onAppear { if clear { seen = woffees } }
-        .onChange(of: [clear ? 1 : 0, woffees]) { now in if now[0] == 1 { withAnimation(Motion.morph) { seen = now[1] } } } // `now` : la fermeture garde les anciennes valeurs
+        .onChange(of: [clear ? 1 : 0, woffees]) { now in if now[0] == 1 { withAnimation(still ? nil : Motion.morph) { seen = now[1] } } } // `now` : la fermeture garde les anciennes valeurs
     }
 }
 
-/// À visiter et Moi, les mêmes sur les quatre racines.
+/// À visiter et Moi, les mêmes sur les quatre racines. À poser dans une capsule (TopActions).
 struct RootActions: View {
     @EnvironmentObject private var router: AppRouter
     var body: some View {
-        HStack(spacing: Surface.plain ? T.s1 : 0) {
-            Button { router.open(.toVisit) } label: { BarIcon("IconBookmark").frame(minWidth: T.tap) }
+        HStack(spacing: 0) {
+            Button { router.open(.toVisit) } label: { KitIcon(.bookmark, size: 24).dynamicTypeSize(.large).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }
                 .accessibilityLabel("À visiter")
-            Button { router.open(.me) } label: { avatar.frame(minWidth: T.tap) }
+            Button { router.open(.me) } label: { MeBadge(signedIn: router.signedIn, initial: router.initial, dock: router.dock).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }
                 .accessibilityLabel("Moi")
         }
-        .buttonStyle(PressStyle()).fixedSize().dynamicTypeSize(...DynamicTypeSize.xxLarge) // la barre du système plafonne le texte ; la Carte, qui n'en a pas, coupait l'initiale
-    }
-
-    /// L'initiale du membre dès que le site la donne, sinon une silhouette.
-    @ViewBuilder private var avatar: some View {
-        if let initial = router.initial {
-            Text(initial).font(.subheadline.bold()).foregroundStyle(T.crema).frame(width: 28, height: 28).background(Circle().fill(T.cobalt))
-                .frame(minWidth: Surface.plain ? T.tap : 32, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
-        } else { // une silhouette : dessinée seule, la casquette se lisait comme une cloche
-            Image(systemName: "person.crop.circle").resizable().scaledToFit().frame(width: 25, height: 25).foregroundStyle(T.cobalt).frame(minWidth: Surface.plain ? T.tap : 32, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle())
-        }
+        .foregroundStyle(T.cobalt).buttonStyle(PressStyle()).fixedSize().dynamicTypeSize(...DynamicTypeSize.xxLarge) // au-delà, l'initiale sortirait de son disque
     }
 }
 
-/// Un pictogramme du site dans la barre du haut : 44 pt, rond Crema avant iOS 26.
-struct BarIcon: View {
-    let name: String
-    init(_ name: String) { self.name = name }
-    var body: some View { Image(name).resizable().frame(width: 24, height: 24).foregroundStyle(T.cobalt).frame(minWidth: Surface.plain ? T.tap : 32, minHeight: T.tap).modifier(BarDisc()).contentShape(Rectangle()) } // le verre du système ajoute sa marge
+/// L'initiale du membre, ou la silhouette d'un invité. Tant que le site n'a pas dit qui est là, ni l'une ni l'autre : le grain attend dans le disque.
+/// Un membre ne se voit jamais invité, même un instant.
+private struct MeBadge: View {
+    let signedIn: Bool?
+    let initial: String?
+    @ObservedObject var dock: Dock
+    /// Personne ne répond : le grain s'arrête, il ne tourne pas sans fin.
+    @State private var tired = false
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    var body: some View {
+        ZStack {
+            if signedIn == false { KitIcon(.profile, size: 26).dynamicTypeSize(.large).transition(arrival) } else {
+                Circle().fill(T.cobalt).transition(arrival)
+                if let initial { Text(initial).font(.subheadline.bold()).transition(arrival) } else { waiting.dynamicTypeSize(.large).transition(arrival) }
+            }
+        }
+        .foregroundStyle(signedIn == false ? T.cobalt : T.crema)
+        .frame(width: 28, height: 28)
+        .animation(still ? nil : Motion.change, value: initial).animation(still ? nil : Motion.change, value: signedIn)
+        .task(id: initial == nil && signedIn != false) {
+            tired = false
+            try? await Task.sleep(nanoseconds: 12_000_000_000)
+            if !Task.isCancelled { tired = true }
+        }
+    }
+    private var arrival: AnyTransition { still ? .identity : .unveil() }
+    @ViewBuilder private var waiting: some View { if tired || !dock.online { KitIcon(.bean, size: 16) } else { GrainTurn(side: 16) } }
 }
 
 // MARK: Photo vers fiche
@@ -273,6 +321,6 @@ struct PhotoZoom: ViewModifier {
     @Environment(\.photoSpace) private var space
     @Environment(\.accessibilityReduceMotion) private var still
     func body(content: Content) -> some View {
-        if #available(iOS 18.0, *), let space, !still { content.navigationTransition(.zoom(sourceID: id, in: space)) } else { content }
+        if #available(iOS 18.0, *), let space, !still { content.environment(\.zoomedIn, true).navigationTransition(.zoom(sourceID: id, in: space)) } else { content }
     }
 }
