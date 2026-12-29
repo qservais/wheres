@@ -223,6 +223,8 @@ xcrun simctl spawn "$UDID" log stream --style compact --predicate 'subsystem == 
 TOUR=0; PID=
 jouer() { # étapes, puis arguments de l'app. Le pilote note chaque étape au journal ; la dernière, inconnue de lui, ne fait que dire qu'il a fini.
   local etapes=$1; shift
+  # WC_LENT=3 : toutes les attentes triplées, pour un Mac chargé où l'app met une minute à s'ouvrir
+  [ -z "${WC_LENT:-}" ] || etapes=$(printf '%s' "$etapes" | python3 -c 'import re, sys; k = float(sys.argv[1]); print(re.sub(r"wait:(\d+)", lambda m: "wait:%d" % (int(m[1]) * k), sys.stdin.read()), end="")' "$WC_LENT")
   TOUR=$((TOUR + 1))
   xcrun simctl terminate "$UDID" $APP >/dev/null 2>&1
   PID=$(xcrun simctl launch "$UDID" $APP -wc.v3.resume 0 -WCAPIBase "$BASE" -WCStampBase "$BASE" -WCScript "$etapes;recette-$TOUR-finie" "$@" ${PLUS[@]+"${PLUS[@]}"} | awk '{print $NF}')
