@@ -219,8 +219,9 @@ struct VisitFit: Equatable {
     /// plus large permis à une photo debout (PhotoShapes), et ne le dépasse que si l'écran manque de hauteur.
     init(_ sheet: CGSize, around: CGFloat? = nil) {
         let low = sheet.height < 700
-        width = max(220, min(420, sheet.width - T.s4 * 2))
-        photo = around.map { min(width / 1.34, max(96, sheet.height - $0)) } ?? min(196, max(104, sheet.height - 560))
+        let wide = max(220, min(420, sheet.width - T.s4 * 2))
+        width = wide
+        photo = around.map { min(wide / 1.34, max(96, sheet.height - $0)) } ?? min(196, max(104, sheet.height - 560))
         place = CGSize(width: min(276, width - 40), height: low ? 128 : 140)
         stamp = min(352, width - 9, (place.height + (low ? 44 : 68)) / CachetView.ratio) // l'empreinte déborde de sa place
         small = min(252, width - 70)
