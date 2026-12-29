@@ -112,6 +112,10 @@ enum FeedShape {
         return out
     }
 
+    /// Une seule mention par café à la une, sous le titre de la rubrique : sa distinction (« Nouveau ! ») s'il en a une, sinon « pas encore visité ».
+    /// « À découvrir » dit déjà qu'il reste à voir ; qu'il vient d'entrer au guide apprend quelque chose de plus. `marked` : sa photo porte une étiquette.
+    static func unvisitedNote(_ cafe: Cafe, marked: Bool) -> Bool { !marked && cafe.unvisited == true }
+
     /// La part de la largeur que prend la photo de la une, contre le bord gauche ; le reste est à son nom. Un écran court la resserre :
     /// la photo, le nom et l'état tiennent alors au-dessus de la barre.
     static func lead(short: Bool) -> CGFloat { short ? 0.42 : 0.52 }

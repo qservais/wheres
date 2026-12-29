@@ -87,6 +87,20 @@ import Foundation
         precondition(HeroHeight().focus(width: 393, visible: 296) > 0.5, "format inconnu : comme une photo debout")
         precondition(square.focus(width: 393, visible: 271) == 0.5 && wide.focus(width: 393, visible: 233) == 0.5 && HeroHeight(bare: true).focus(width: 393, visible: 231) == 0.5, "carrée, couchée, dessin : centrées")
         precondition(up.focus(width: 393, visible: 600) == 0.5 && up.focus(width: 0, visible: 0) == 0.5, "rien à couper, ou rien à mesurer")
+        // Sans point focal, le décalage reste léger et ne coupe jamais plus de 29 % du haut, quels que soient la photo debout et l'écran.
+        for ratio in stride(from: CGFloat(0.5), through: 0.94, by: 0.04) {
+            for (w, h) in [(CGFloat(320), CGFloat(568)), (375, 667), (393, 852), (430, 932), (744, 1133)] {
+                let shape = HeroHeight(ratio: ratio), seen = shape.visible(width: w, screen: h, clock: 59, name: 92), at = shape.focus(width: w, visible: seen)
+                let whole = w / ratio, top = max(0, whole - seen) * at / whole
+                precondition((0.5...2 / 3).contains(at), "centrée ou un peu plus bas, jamais plus haut (\(ratio), \(w) : \(at))")
+                precondition(at == 0.5 || top <= 0.29 + 0.0001, "elle ne descend que si le haut coupé reste sous 29 % (\(ratio), \(w) : \(top))")
+            }
+        }
+        // Le point focal du guide décide toujours, quel que soit le format, et se borne à la photo. Un dessin de repli n'en a pas.
+        precondition(HeroHeight(ratio: 0.75, focal: 0.2).focus(width: 393, visible: window) == 0.2, "une enseigne tout en haut : la fenêtre monte")
+        precondition(HeroHeight(ratio: 1.5, focal: 0.85).focus(width: 393, visible: 233) == 0.85 && HeroHeight(ratio: 0.75, focal: 0.5).focus(width: 393, visible: window) == 0.5)
+        precondition(HeroHeight(ratio: 0.75, focal: 1.4).focus(width: 393, visible: window) == 1 && HeroHeight(ratio: 0.75, focal: -1).focus(width: 393, visible: window) == 0)
+        precondition(HeroHeight(bare: true, focal: 0.9).focus(width: 393, visible: 231) == 0.5 && HeroHeight(ratio: 0.75, focal: .nan).focus(width: 393, visible: window) == cut)
         // Les intercalaires : entiers au-dessus du tampon, ou sous le premier écran. 627 de place et 102 de réserve : un iPhone de 852.
         precondition(HeroHeight.fold(block: 560, strip: 56, room: 627, below: 102) == nil, "sans bon : ils tiennent, rien ne bouge")
         precondition(HeroHeight.fold(block: 577, strip: 56, room: 627, below: 102) == nil, "ils mordent de 6 sur la réserve, loin du tampon")

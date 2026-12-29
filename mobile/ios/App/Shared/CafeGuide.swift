@@ -746,45 +746,34 @@ struct Fold: Equatable {
 
 }
 
-/// Les cotes de la barre selon l'écran, en points : `metrics()` et `drawDock()` de la maquette (dock.js), sans interface. Les abscisses partent du
-/// milieu de la barre ; les ordonnées, du milieu d'une capsule de 60, vers le bas. Le pied de la capsule ne bouge jamais, quel que soit le dessin.
+/// Les cotes de la barre selon l'écran, en points, sans interface. Les abscisses partent du milieu de la barre ; les ordonnées, du milieu de la
+/// capsule ouverte, vers le bas. Le pied de la capsule ne bouge jamais.
+///
+/// Le dessin (décision du 29/12/2026) : quatre mots en Cobalt sur le papier, une petite pastille Cobalt autour du seul picto de l'onglet ouvert, le
+/// tampon Miel au milieu. Autour du tampon, les cases gardent la marge qu'elles ont au bout de la capsule : d'un picto au bord, d'un picto au tampon,
+/// la même distance.
 struct DockMetrics: Equatable {
-    static let side: CGFloat = 12, height: CGFloat = 60, inset: CGFloat = 6, gap: CGFloat = 4, pill: CGFloat = 48, grain: CGFloat = 48, rise: CGFloat = 10, sole: CGFloat = 3, cut: CGFloat = 3
-    /// Trois dessins de la même barre, pour les comparer (`-WCBarre`, DockBar.style). A : la pastille porte le picto et le mot. B : elle n'entoure que
-    /// le picto, les quatre mots restent en Cobalt sur le papier. C : pas de mot, une capsule plus basse, de la même largeur, la pastille est déjà un grain.
-    enum Style: String, Equatable, CaseIterable { case a = "A", b = "B", c = "C" }
-    let style: Style
+    static let side: CGFloat = 12, height: CGFloat = 60, inset: CGFloat = 6, gap: CGFloat = 6, grain: CGFloat = 48, rise: CGFloat = 10, sole: CGFloat = 3, cut: CGFloat = 3
+    /// La pastille posée sur un onglet : elle n'entoure que le picto, 3 points au-dessus et dessous. Son milieu, et celui des pictos, est `lift` au-dessus
+    /// de celui de la capsule : son sommet reste à `inset` du bord.
+    static let lift: CGFloat = 9
+    /// `width` : la largeur de la capsule, et celle que prennent les actions d'un écran de décision.
     let width, stamp, cell, foot: CGFloat
-    /// La largeur que prennent les actions d'un écran de décision : celle de la barre.
-    let wide: CGFloat
-    /// La hauteur de la capsule ouverte.
-    let tall: CGFloat
-    /// La pastille posée sur un onglet, et ce dont son milieu est au-dessus de celui de la capsule.
-    let rest: CGSize, lift: CGFloat
-    /// Ce dont le milieu du tampon est au-dessus de celui de la capsule ouverte.
-    let up: CGFloat
+    /// La pastille au repos. Sur un écran de 320, elle ne déborde pas de sa case.
+    var rest: CGSize { CGSize(width: min(cell, 46), height: 30) }
 
     /// `home` : l'iPhone a un indicateur d'accueil.
-    init(screen: CGFloat, home: Bool, style: Style = .a) {
-        self.style = style
-        wide = max(0, min(416, screen - Self.side * 2))
+    init(screen: CGFloat, home: Bool) {
+        width = max(0, min(416, screen - Self.side * 2))
         stamp = screen < 340 ? 48 : 56
-        width = wide // les trois dessins tiennent à 12 des côtés : plus courte, C changeait de gabarit entre la barre et les actions
         cell = max(0, (width - Self.inset * 2 - stamp - Self.gap * 2) / 4)
         foot = home ? 22 : 12
-        switch style {
-        case .a: tall = Self.height; rest = CGSize(width: cell, height: Self.pill); lift = 0; up = Self.rise
-        case .b: tall = Self.height; rest = CGSize(width: min(cell, 46), height: 30); lift = 9; up = Self.rise
-        case .c: tall = 52; rest = CGSize(width: 40, height: 40); lift = 0; up = Self.rise + 1 // 6 sous sa semelle, comme la pastille dans la capsule
-        }
     }
     /// La réserve en fin de page, au-dessus de la zone sûre. Constante : le repli n'y change rien.
     func room(safeBottom: CGFloat) -> CGFloat { max(0, foot + Self.height + 20 - safeBottom) }
-    /// Le milieu du tampon au repos, au-dessus du milieu d'une capsule de 60.
-    var peak: CGFloat { up - (Self.height - tall) / 2 }
     /// Du bord bas de l'écran au sommet de la barre ouverte : le haut du tampon, marge de vinyle comprise. Ce qui tient au-dessus se lit en entier.
     /// La réserve de fin de page (`room`) passe toujours plus haut : un écran composé dans sa zone sûre ne met rien sous le tampon.
-    var crest: CGFloat { foot + Self.height / 2 + peak + stamp / 2 + Self.cut }
+    var crest: CGFloat { foot + Self.height / 2 + Self.rise + stamp / 2 + Self.cut }
 
     /// Le milieu d'une place : 0 Accueil, 1 Carte, 2 sous le tampon, 3 Passeport, 4 Boutique. Entre deux places, en ligne droite.
     func x(slot: Double) -> CGFloat {
@@ -806,7 +795,7 @@ struct DockMetrics: Equatable {
 
     /// Une image du trajet.
     struct Pose: Equatable {
-        /// La capsule, et ce dont son milieu est sous celui d'une capsule de 60 : le grain garde le même sol.
+        /// La capsule, et ce dont son milieu est sous celui de la capsule ouverte : le grain garde le même sol.
         var bar: CGSize, sink: CGFloat
         /// La pastille : son milieu, sa taille, et l'angle du grain, en radians. Il roule sans glisser.
         var pillX: CGFloat, pillY: CGFloat = 0, pill: CGSize, roll: Double
@@ -817,12 +806,12 @@ struct DockMetrics: Equatable {
     func pose(_ fold: Fold, slot: Double, press: Double = 0) -> Pose {
         let k = CGFloat(fold.close), dive = CGFloat(fold.dive), press = CGFloat(press), pull = Self.pull(slot), mid = x(slot: slot) * (1 - k)
         let to = { (a: CGFloat, b: CGFloat) in a + (b - a) * k }
-        let high = to(tall, Self.grain), sink = (Self.height - high) / 2
+        let high = to(Self.height, Self.grain), sink = (Self.height - high) / 2
         return Pose(bar: CGSize(width: to(width, Self.grain), height: high), sink: sink,
-                    // Elle rejoint le milieu avec les pictos qui se recentrent, puis grandit jusqu'au grain.
-                    pillX: mid, pillY: -lift * CGFloat(1 - fold.drop),
+                    // Elle descend au milieu avec les pictos qui se recentrent, sans changer de taille, puis grandit jusqu'au grain.
+                    pillX: mid, pillY: -Self.lift * CGFloat(1 - fold.drop),
                     pill: CGSize(width: to(rest.width * (1 + pull), Self.grain), height: to(rest.height, Self.grain) * (1 - pull / 3)), roll: Double(mid / (Self.grain / 2)),
-                    stamp: 1 - (1 - (Self.grain - 4) / stamp) * dive, stampY: sink - up * (1 - dive) + 2 * press, sole: Self.sole * (1 - dive) * (1 - press * 0.67))
+                    stamp: 1 - (1 - (Self.grain - 4) / stamp) * dive, stampY: sink - Self.rise * (1 - dive) + 2 * press, sole: Self.sole * (1 - dive) * (1 - press * 0.67))
     }
 }
 

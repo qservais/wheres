@@ -53,7 +53,7 @@ struct ShellView: View {
         }
         .overlay(alignment: .bottom) { DockBar(router: router, dock: router.dock, tab: router.nav.tab, cafe: router.path.last?.cafe.flatMap(router.cafe)?.shortName, floor: floor) }
         .environment(\.dockFloor, floor)
-        .environment(\.dockCrest, DockMetrics(screen: Self.width, home: floor > 0, style: DockBar.style).crest)
+        .environment(\.dockCrest, DockMetrics(screen: Self.width, home: floor > 0).crest)
         .overlay { RevealLayer(model: router.passport, active: router.nav.tab == .passport && router.nav.page == nil && router.sheet == nil) }
         #if DEBUG
         .frame(maxWidth: Self.asked("WCWidth"), maxHeight: Self.asked("WCHeight")).frame(maxHeight: .infinity, alignment: .top) // un écran plus petit que celui du simulateur

@@ -13,16 +13,19 @@ struct NavPicto: View {
     let playing: Bool
     let count: Int
     let size: CGFloat
+    /// Encre claire sur fond sombre (le picto de l'onglet ouvert, Crema dans sa pastille Cobalt) : un trait clair paraît plus gras que le même en
+    /// sombre. Il s'affine de 7 %, sur le même tracé, pour se lire de la graisse de ses trois voisins.
+    let reversed: Bool
     @Environment(\.accessibilityReduceMotion) private var still
     /// Un tour entier par geste : à tout nombre rond, c'est le dessin d'origine.
     @State private var turn = 0.0
     @State private var over = Date.distantPast
     private static let beat = 0.38
 
-    init(_ kind: Kind, playing: Bool = false, count: Int = 0, size: CGFloat = 24) { self.kind = kind; self.playing = playing; self.count = count; self.size = size }
+    init(_ kind: Kind, playing: Bool = false, count: Int = 0, size: CGFloat = 24, reversed: Bool = false) { self.kind = kind; self.playing = playing; self.count = count; self.size = size; self.reversed = reversed }
 
     var body: some View {
-        NavDrawing(kind: kind, turn: turn).frame(width: size, height: size).accessibilityHidden(true)
+        NavDrawing(kind: kind, turn: turn, fine: reversed ? 0.93 : 1).frame(width: size, height: size).accessibilityHidden(true)
             .onChange(of: playing) { if $0 { play() } }
             .onChange(of: count) { _ in play() }
     }
@@ -39,9 +42,11 @@ struct NavPicto: View {
 private struct NavDrawing: View, Animatable {
     let kind: NavPicto.Kind
     var turn: Double
+    /// Ce qu'il reste de la graisse du kit (`NavPicto.reversed`).
+    var fine: CGFloat = 1
     var animatableData: Double { get { turn } set { turn = newValue } }
     var body: some View {
-        let parts = NavInk.parts(kind, at: turn - turn.rounded(.down))
+        let parts = NavInk.parts(kind, at: turn - turn.rounded(.down)).map { $0.thinned(fine) }
         ZStack { ForEach(parts.indices, id: \.self) { parts[$0] } }
             .compositingGroup() // d'un seul tenant : dans un fondu, les traits qui se croisent ne se voient pas deux fois
     }
@@ -54,6 +59,7 @@ private struct NavTrace: Shape {
     let line: Path
     var weight: CGFloat = 1.65
     var move = CGAffineTransform.identity
+    func thinned(_ k: CGFloat) -> NavTrace { NavTrace(line: line, weight: weight * k, move: move) }
     func path(in rect: CGRect) -> Path {
         let k = min(rect.width, rect.height) / 24
         let drawn = line.applying(move.concatenating(CGAffineTransform(scaleX: k, y: k)).concatenating(CGAffineTransform(translationX: rect.minX, y: rect.minY)))

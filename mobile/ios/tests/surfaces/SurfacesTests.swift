@@ -104,10 +104,17 @@ import XCTest
     /// L'appui long sur l'icône.
     func testRaccourcis() {
         rentrer()
-        let icone = accueil.icons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", "Where's", "Where’s")).firstMatch
-        guard icone.waitForExistence(timeout: 5) else { arbre(accueil, "icones"); return XCTFail("l'icône n'est pas sur l'écran d'accueil") }
+        // Nos widgets portent le même nom que l'app : on tourne les pages jusqu'à son icône. Après la dernière vient la bibliothèque d'apps, où elle est aussi.
+        var icone = notreIcone()
+        for _ in 0..<Self.pages where icone == nil { tourner(); icone = notreIcone() }
+        guard let icone else { arbre(accueil, "icones"); return XCTFail("l'icône de l'app n'est sur aucune page : seuls nos widgets portent son nom") }
         presser(icone, 1.4); pause(1.2); capture()
-        XCUIDevice.shared.press(.home)
+        // Le menu de l'icône, pas celui d'un widget : les trois titres d'Info.plist (UIApplicationShortcutItems), dans l'ordre déclaré ou l'inverse.
+        let menu = accueil.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["Je suis sur place", "Passeport", "Carte"])).allElementsBoundByIndex.filter { visible($0) }
+        if Set(menu.map(\.label)).count < 3 { arbre(accueil, "menu") }
+        XCTAssertEqual(Set(menu.map(\.label)).count, 3, "les trois raccourcis ne sont pas au menu : \(menu.map(\.label))")
+        XCTAssertNil(attendre(["Remove Widget", "Supprimer le widget", "Edit Widget", "Modifier le widget"], dans: [accueil], 0.5), "c'est le menu d'un widget")
+        rentrer()
     }
 
     /// La vraie feuille d'iOS : un café, un sticker obtenu, WhatsApp, puis Photos. Membre du faux site (SITE=actif).
@@ -212,6 +219,10 @@ import XCTest
             .allElementsBoundByIndex.filter { $0.frame.width > 110 && visible($0) }
             .sorted { ($0.frame.minY.rounded(), $0.frame.minX) < ($1.frame.minY.rounded(), $1.frame.minX) }
             .reduce(into: []) { gardes, e in if !gardes.contains(where: { $0.frame.contains(CGPoint(x: e.frame.midX, y: e.frame.midY)) }) { gardes.append(e) } } // un bouton dans un widget déjà compté
+    }
+    /// L'icône de l'app sur la page visible, jamais un widget : même nom, mais de la taille d'une icône (60 pt environ, un petit widget en fait 150) et à peu près carrée.
+    private func notreIcone() -> XCUIElement? {
+        accueil.icons.matching(NSPredicate(format: Self.nous)).allElementsBoundByIndex.first { visible($0) && $0.frame.width < 110 && $0.frame.height < 110 }
     }
     private static let pages = 6
     private func tourner() { glisser(0.8) }

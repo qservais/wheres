@@ -75,13 +75,14 @@ struct HomePicks: View {
 }
 
 /// La une : la photo coupée contre le bord gauche, le papier « À découvrir » à cheval sur son bord droit, puis le nom en étiquette, qui la mord aussi,
-/// l'état et le quartier. Toute la pièce est le bouton. « pas encore visité » ne s'écrit que si le journal du membre le dit.
+/// l'état et le quartier. Toute la pièce est le bouton. « pas encore visité » ne s'écrit que si le journal du membre le dit, et jamais à côté d'une
+/// étiquette (« Nouveau ! ») : une seule mention par café, sous le titre de la rubrique (FeedShape.unvisitedNote).
 private struct HomeLead: View {
     let cafe: Cafe
     let status: OpenStatus
     let place: String
     private var mark: PhotoMark? { PhotoMark.first(of: cafe.badges) }
-    private var fresh: Bool { cafe.unvisited == true }
+    private var fresh: Bool { FeedShape.unvisitedNote(cafe, marked: mark != nil) }
     /// Ce que l'étiquette du nom et le papier du titre prennent sur la photo, par son bord droit. Le papier a ainsi la place de ses deux mots sur une
     /// ligne, du plus petit écran au plus grand.
     private static let bite: CGFloat = 22, tape: CGFloat = 36

@@ -12,6 +12,9 @@ struct HeroHeight: Equatable {
     var closed = false
     /// Un bon à présenter prend sa part de l'écran. Il arrive souvent après la photo : vrai dès qu'il peut y en avoir un.
     var bon = false
+    /// Le point focal de la première photo, de 0 (son haut) à 1 (son bas) : la donnée du guide (`focal`, src/domain/cafes.ts). nil : le guide n'en a
+    /// pas posé, ou le contrat ne le donne pas (docs/api-mobile.md ne l'expose pas encore) ; on ne le devine jamais.
+    var focal: CGFloat?
 
     /// Ce que les commandes du haut réservent sous l'heure (`screenTop`) : la photo passe dessous, elles flottent sur elle.
     static let bar: CGFloat = 64
@@ -49,17 +52,21 @@ struct HeroHeight: Equatable {
         return max(120, (tall - clock).rounded())
     }
 
-    /// La ligne de l'enseigne sur une façade photographiée debout, du haut de la photo : le rez-de-chaussée en occupe les deux tiers bas.
+    /// Ce qu'une photo debout peut perdre par le haut, en part de sa hauteur : l'enseigne d'une façade est sous cette ligne, le rez-de-chaussée dessous.
     private static let sign: CGFloat = 0.29
-    /// Où tombe la première photo dans sa fenêtre, de 0 (son haut) à 1 (son bas). Une photo debout perd son haut et son bas dans une fenêtre couchée :
-    /// centrée, elle garde les étages et scie ce qui est posé sur le trottoir. La fenêtre descend donc vers la rue, sans jamais passer la ligne de
-    /// l'enseigne, et jamais au-delà des deux tiers. Une fenêtre trop basse pour montrer les deux reste centrée. Le reste (carrée, couchée, dessin) aussi.
+    /// Le plus bas que la fenêtre descend sans point focal : deux tiers, un décalage léger (38 pt sur une photo de 524 à 393 de large).
+    private static let lowest: CGFloat = 2 / 3
+    /// Règle : le point focal du guide décide toujours ; sans lui, seule une photo debout descend, d'un sixième au plus, et jamais en coupant plus de 29 % de son haut.
+    /// Rend où tombe la première photo dans sa fenêtre, de 0 (son haut) à 1 (son bas), comme `object-position` sur le site. Centrée, une photo debout
+    /// garde les étages et scie ce qui est posé sur le trottoir : la fenêtre descend donc vers la rue. Une fenêtre trop basse pour garder à la fois
+    /// l'enseigne et la rue reste centrée : rien ne dit lequel des deux est le sujet. Le reste (carrée, couchée, dessin) aussi.
     func focus(width: CGFloat, visible: CGFloat) -> CGFloat {
+        if let focal, !bare, focal.isFinite { return min(1, max(0, focal)) }
         let shape = ratio ?? 0.8
         guard !bare, shape < 0.95, width > 0, visible > 0 else { return 0.5 }
         let share = visible * shape / width // la part de la photo qu'on voit
         guard share < 1 else { return 0.5 }
-        return min(2 / 3, max(0.5, Self.sign / (1 - share)))
+        return min(Self.lowest, max(0.5, Self.sign / (1 - share)))
     }
 
     /// Les intercalaires au premier écran : entiers au-dessus du tampon de la barre, ou pas du tout. `block` : la photo, le nom et ce qui se décide ;

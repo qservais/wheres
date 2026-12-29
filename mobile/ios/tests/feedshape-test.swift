@@ -106,6 +106,10 @@ import Foundation
             let cafes = (0..<count).map { fresh($0, unvisited: $0 % 2 == 0) }
             precondition(Set(front(cafes, open: ["c4", "c6"])) == Set(cafes.map(\.id)) && front(cafes, open: ["c4", "c6"]).count == count)
         }
+        // Une seule mention à la une : l'étiquette de la photo d'abord, « pas encore visité » sinon, et rien sans journal lu.
+        precondition(!FeedShape.unvisitedNote(fresh(0, new: true, unvisited: true), marked: true), "« Nouveau ! » suffit")
+        precondition(FeedShape.unvisitedNote(fresh(0, unvisited: true), marked: false), "sans étiquette : « pas encore visité »")
+        precondition(!FeedShape.unvisitedNote(fresh(0, unvisited: false), marked: false) && !FeedShape.unvisitedNote(fresh(0), marked: false), "visité, ou journal pas lu : rien")
         // Sa photo : plus d'un tiers de l'écran, et la place d'un nom à côté, même sur un écran court.
         for short in [true, false] { precondition((0.4...0.56).contains(FeedShape.lead(short: short))) }
         precondition(FeedShape.lead(short: true) < FeedShape.lead(short: false))

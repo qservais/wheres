@@ -46,10 +46,8 @@ liste-quartier|actif|wait:3000;push:q=Centre;wait:2500
 catalogue|actif|wait:3000;open:$S/explore/;wait:2500
 catalogue-resultats|actif|wait:3000;open:$S/explore/;wait:1500;query:mug;wait:2000
 barre-grain|actif|wait:3500;defiler:600;replier;wait:1500
-barre-b|actif|wait:3500;tab:Passeport;wait:2500|-WCBarre B
-barre-c|actif|wait:3500;tab:Passeport;wait:2500|-WCBarre C
-barre-grain-b|actif|wait:3500;defiler:600;replier;wait:1500|-WCBarre B
-barre-grain-c|actif|wait:3500;defiler:600;replier;wait:1500|-WCBarre C
+barre-passeport|actif|wait:3500;tab:Passeport;wait:4000
+barre-petit|actif|wait:3500;tab:Passeport;wait:4000|-WCWidth 375 -WCHeight 647
 fiche|actif|wait:3000;pushcafe:{fiche};wait:4000
 fiche-bon|actif|wait:3000;pushcafe:{bon};wait:4000
 fiche-horaires|actif|wait:3000;pushcafe:{fiche};wait:3500;scroll:horaires;wait:1500
