@@ -228,6 +228,12 @@ class Site(BaseHTTPRequestHandler):
             print(method, self.path.split("?")[0], "horsligne", flush=True)
         return scenario() == "horsligne"
 
+    def copains(self, url, mine):
+        """`copains`, `copainsneuf` : la phrase des amis sur la première tranche du journal d'un café, d'où que vienne la réponse."""
+        if url.path == "/api/me/journal/" and scenario() in ("copains", "copainsneuf") and "cafeId=" in url.query and "apres=" not in url.query and isinstance(mine[1], dict) and mine[1].get("signedIn"):
+            return (mine[0], {**mine[1], "friendsHere": "lea et 2 amis ont un tampon ici."}, *mine[2:])
+        return mine
+
     def do_GET(self):
         if reel and self.met("GET"):
             return
@@ -248,11 +254,10 @@ class Site(BaseHTTPRequestHandler):
             return self.reply(503, {}) if scenario() in ("panne", "indispo") else self.reply(401, {}) if scenario() == "invite" else self.reply(200, [{"providerId": "apple", "accountId": "000000.essai"}] if scenario() == "apple" else [])
         mine = reel and reel.get(url.path, url.query, scenario())
         if mine:
-            if url.path == "/api/me/journal/" and scenario() in ("copains", "copainsneuf") and "cafeId=" in url.query and "apres=" not in url.query and mine[1].get("signedIn"):
-                mine = (mine[0], {**mine[1], "friendsHere": "lea et 2 amis ont un tampon ici."}, *mine[2:])  # les vrais cafés aussi
-            return self.reply(*mine)
+            return self.reply(*self.copains(url, mine))
         mine = faux_club.get(url.path, url.query, scenario(), {"friends": friends, "incoming": incoming, "outgoing": outgoing}) or faux_ecrire.get(url.path, url.query, scenario()) or faux_passeport.get(url.path, url.query, scenario())
         if mine:
+            mine = self.copains(url, mine)
             return self.reply(*mine[:1], reel.me("document", mine[1]) if reel and url.path == "/api/me/document/" and mine[1].get("signedIn") else mine[1], *mine[2:])
         if url.path == "/api/favorites/" and scenario() == "favoris":
             return self.reply(503, {"error": "indisponible"})
