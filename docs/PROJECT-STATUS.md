@@ -28,7 +28,6 @@ Relevé le 25/12/2026. Ce fichier donne l'essentiel ; l'état à la minute vient
 - **Stockage** : le développement et la production partagent le même espace de photos.
 - **Guide** : quelques cafés sans horaires ou sans photo ; des fiches restent à vérifier.
 - **Gestion** : la page existe, mais l'accès administrateur n'est pas encore ouvert en production.
-- **Documents datés** : `mobile/README.md` dit que rien ne se compile sur le Mac et que les builds partent de GitHub. Corrigé par la PR 80.
 
 ## Décisions attendues
 

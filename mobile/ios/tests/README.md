@@ -112,7 +112,7 @@ Attendu : `Boutique : ok`, `modèle de la Boutique : ok`, puis `fausse boutique 
 | `App/Home/` | Accueil et les listes |
 | `App/Map/`, `Shared/MapContext.swift` | La Carte : écran, panneau, MapLibre ; ses calculs, purs et testés |
 | `App/Me/`, `Shared/Me.swift` | Moi et ses écrans, À visiter, Aide ; `MeModel` lit et écrit pour tous, en mémoire seulement |
-| `App/Passport/`, `Shared/Passport.swift` | Le Passeport : racine, journal, planche, bilans, révélation ; ses règles, pures et testées. `PassagePiece.swift` sert aussi hors du Passeport : `PassageRow(passage:cafe:open:edit:photo:)`, un passage écrit partout pareil (`cafe` nil sur la fiche du café), et `TodayTrace(trace:open:)`, la trace du jour, à nourrir de `router.passport.trace(cafe.id, now:)` (nil : ne rien poser) |
+| `App/Passport/`, `Shared/Passport.swift` | Le Passeport : racine, journal, planche, bilans, révélation ; ses règles, pures et testées. `CarnetEntry.swift` : un passage du journal. La trace du jour d'un café se lit par `router.passport.trace(…)` |
 | `App/Shop/`, `Shared/Shop.swift` | Boutique, échange, Mes bons, bon à présenter ; `ShopModel` lit et écrit, en mémoire seulement |
 | `App/Club/`, `App/Reading/`, `App/Manage/`, `Shared/Club.swift`, `Shared/Manage.swift` | Membres, classement, villes, textes, espace gérant, revendication, Gestion ; `Desk` (`ClubKit.swift`) lit et envoie pour chaque écran, en mémoire seulement |
 | `App/Write/`, `Shared/Ecrire.swift` | Écrire : corriger un passage, avis, propositions, visites passées, document, autre ville ; brouillons en mémoire, envoi, photo ; règles pures et testées |
