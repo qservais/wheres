@@ -69,11 +69,11 @@ struct Shop: Decodable, Equatable {
         }
     }
 
-    /// « 24 janvier 2027 », « 1er mars »
+    /// « 24 janvier 2027 », « 1er mars » : le jour ne quitte jamais son mois.
     static func day(_ key: String, now: Date) -> String {
         guard let date = Heure.date(key) else { return key }
-        let said = Heure.day(date, now: now)
-        return said.hasPrefix("1 ") ? "1er" + said.dropFirst() : said
+        let part = Heure.day(date, now: now).split(maxSplits: 1, whereSeparator: \.isWhitespace)
+        return (part[0] == "1" ? "1er" : part[0]) + "\u{00A0}" + part[1]
     }
     func usable(on today: String) -> [Bon] { bons.filter { $0.usable(on: today) } }
     /// Celui que la Boutique montre d'abord : le premier qui expire. À égalité, l'ordre du site.
@@ -126,14 +126,23 @@ extension Shop.State: Decodable {
     init(from decoder: Decoder) throws { self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown }
 }
 
+extension Shop.Place {
+    private static let ways: Set = ["rue", "place", "quai", "avenue", "boulevard", "chaussée", "impasse", "passage", "square", "allée", "galerie", "cour", "esplanade", "route", "en"]
+    /// L'adresse au milieu d'une phrase : « rue Saint-Gilles 12 », jamais coupée après son trait d'union.
+    var inline: String {
+        let way = address.prefix { $0 != " " }.lowercased()
+        return (Self.ways.contains(way) ? way + address.dropFirst(way.count) : address).replacingOccurrences(of: "-", with: "\u{2011}")
+    }
+}
+
 extension Shop.Offer {
     /// Les conditions, dans les mots du site (OfferCard.astro).
     func conditions(now: Date) -> [String] {
         func days(_ n: Int) -> String { n == 1 ? "1 jour" : "\(n) jours" }
-        return [description, "Un bon sert une seule fois, chez \(cafe.name), \(cafe.address).",
+        return [description, "Un bon sert une seule fois, chez \(cafe.name), \(cafe.inline).",
                 validityDays.map { "Il sert \(days($0)) après l’échange. Passé ce délai, les woffees ne sont pas rendus." },
                 validityDays == nil ? lastDay.map { "Valable jusqu’au \(Shop.day($0, now: now))." } : lastDay.map { "En vente jusqu’au \(Shop.day($0, now: now))." },
-                once ? "Une seule fois par membre." : cooldownDays.map { "Un bon à la fois, puis un nouveau \(days($0)) après l’échange." }].compactMap { $0 }
+                once ? "Une seule fois par membre." : cooldownDays.map { "Un seul bon à la fois. \(days($0)) après l’échange, tu pourras en reprendre un." }].compactMap { $0 }
     }
 }
 

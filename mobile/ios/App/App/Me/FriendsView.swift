@@ -251,7 +251,7 @@ struct ContributionsView: View {
             }
         } head: { mine in
             if let mine, mine.contributions.isEmpty { empty } else {
-                Affiche(tone: .miel, title: "Mes contributions", pose: .message, top: 76, side: 96, cap: 50) { Text("Toi seul vois cette page.").font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true) }.topTitle()
+                Affiche(tone: .miel, title: "Mes\ncontributions", pose: .message, top: 76, side: 96, cap: 50) { Text("Toi seul vois cette page.").font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true).frame(minHeight: 64, alignment: .top) }.topTitle()
             }
         } content: { mine in
             if let mine {

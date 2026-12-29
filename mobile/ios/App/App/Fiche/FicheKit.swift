@@ -143,11 +143,13 @@ struct FicheLine: View {
     var mark = false
     /// La valeur dit une absence (« Fermé »).
     var quiet = false
+    /// La valeur dit une fermeture à ne pas manquer.
+    var alert = false
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         SideBySide(alignment: .firstTextBaseline, stacked: 2) {
             Text(left).fontWeight(size.isAccessibilitySize ? .bold : .regular).frame(maxWidth: .infinity, alignment: .leading)
-            Text(right).fontWeight(mark ? .bold : .regular).foregroundStyle(quiet ? T.muted : T.cobalt).multilineTextAlignment(size.isAccessibilitySize ? .leading : .trailing)
+            Text(right).fontWeight(mark || alert ? .bold : .regular).foregroundStyle(alert ? T.tomateText : quiet ? T.muted : T.cobalt).multilineTextAlignment(size.isAccessibilitySize ? .leading : .trailing)
         }
         .font(.body.monospacedDigit()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .ignore).accessibilityLabel("\(left) : \(Self.spoken(right))")

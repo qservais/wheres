@@ -11,6 +11,8 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
     let cafe: Cafe
     let place: VisitCard.Place
     @ObservedObject var passport: PassportModel
+    /// Ce que le serveur ou la position ont répondu, sous le billet. En très grand texte, la page y va d'elle-même : sinon l'échec resterait hors de vue.
+    let news: String?
     /// Avant la réponse : le titre et « Fermer », puis, sous le billet, ce qui n'a pas sa place en bas en très grand texte.
     @ViewBuilder let head: Head
     @ViewBuilder let under: Under
@@ -85,7 +87,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
                             .allowsHitTesting(ticket == nil).accessibilityHidden(ticket != nil).transition(.identity)
                     }
                     card(fit).padding(.top, laid ? 30 : 0)
-                    if ticket == nil { under.padding(.top, T.s5) }
+                    if ticket == nil { under.padding(.top, T.s5).id("dessous") }
                     if settled, let ticket { after(ticket).padding(.top, T.s5).transition(.unveil(.top)) }
                 }
                 .padding(.horizontal, T.s4).padding(.bottom, T.s5).frame(maxWidth: .infinity).id("haut")
@@ -94,6 +96,10 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
             .simultaneousGesture(TapGesture().onEnded { finish() }) // pas sur le bas : son bouton quitte la scène, il ne la finit pas
             // Défilée pour lire, sur un petit écran ou en très grand texte : le coup se voit, puis le ticket s'ouvre sur son titre.
             .onChange(of: ticket?.visitId) { id in if id != nil { withAnimation(still ? nil : Motion.sheetOut) { reader.scrollTo("place", anchor: .center) } } }
+            .onChange(of: news) { now in
+                guard size.isAccessibilitySize, ticket == nil else { return }
+                withAnimation(still ? nil : Motion.change) { reader.scrollTo(now == nil ? "place" : "dessous", anchor: now == nil ? .center : .top) }
+            }
             .onChange(of: laid) { now in if now { withAnimation(still ? nil : InkTime.pace(Motion.land)) { reader.scrollTo("haut", anchor: .top) } } }
             .onChange(of: open) { now in
                 guard now else { return }

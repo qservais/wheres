@@ -31,8 +31,14 @@ import Foundation
             try! JSONDecoder().decode(Cafe.self, from: Data(#"{"id":"a","status":"published","slug":"a","name":"A","address":"Rue","lat":50,"lon":5,"citySlug":"liege","countrySlug":"belgique","exceptions":[\#(exceptions)]}"#.utf8))
         }
         let c = cafe(#"{"date":"2026-12-28","closed":true,"opens":null,"closes":null,"source":"https://s.example"},{"date":"2027-01-01","closed":true,"opens":null,"closes":null,"note":"Nouvel An"}"#)
-        precondition(c.comingUp(from: now) == "Aujourd’hui\u{00A0}: Fermé" && c.specialDays(from: now).first?.source == "https://s.example")
-        precondition(c.comingUp(from: at("2026-12-29T09:00:00Z")) == "Vendredi 1er janvier\u{00A0}: Fermé\u{00A0}· Nouvel An")
+        precondition(c.comingUp(from: now) == "Aujourd’hui\u{00A0}: fermé" && c.specialDays(from: now).first?.source == "https://s.example")
+        precondition(c.comingUp(from: at("2026-12-29T09:00:00Z")) == "Vendredi 1er janvier\u{00A0}: fermé\u{00A0}· Nouvel An")
+        // Un jour relevé aux heures de la semaine ne change rien : il ne cache pas la fermeture d'après.
+        let feasts = Cafe(id: "a", status: "published", slug: "a", name: "A", address: "Rue", lat: 50, lon: 5, citySlug: "liege", countrySlug: "belgique",
+                          hours: [.init(weekday: 3, opens: "08:00", closes: "12:00"), .init(weekday: 3, opens: "13:00", closes: "18:00")],
+                          exceptions: [.init(date: "2026-12-31", closed: false, opens: "13:00", closes: "18:00"), .init(date: "2026-12-31", closed: false, opens: "08:00", closes: "12:00"), .init(date: "2027-01-01", closed: true, opens: nil, closes: nil)])
+        precondition(feasts.specialDays(from: now, changed: true).map(\.when) == ["vendredi 1er janvier"] && feasts.specialDays(from: now).count == 3)
+        precondition(feasts.comingUp(from: now) == "Vendredi 1er janvier\u{00A0}: fermé")
         precondition(cafe(#"{"date":"2027-01-12","closed":true,"opens":null,"closes":null}"#).comingUp(from: now) == nil, "au-delà de deux semaines : dans les horaires, pas sous l'état")
         precondition(cafe("").comingUp(from: now) == nil)
         // La liste connaît les fériés sans annonce, le détail non : la fiche les garde, sauf si le détail dit ce jour-là.

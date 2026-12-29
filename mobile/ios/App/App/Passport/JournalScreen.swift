@@ -179,7 +179,7 @@ struct JournalScreen: View {
         MemberGate(heard: model.heard, waiting: "Chargement de tes cafés", retry: retry) { _ in
             if let c = model.choices {
                 if c.cafes.isEmpty { StateMessage(title: "Aucun café pour l’instant", text: "Ton passeport attend son premier tampon.", pose: .coffeeBreak) { EmptyView() } } else {
-                    FilterChip(label: "Les plus visités d’abord", on: model.filter.often) { model.filter.often.toggle() }
+                    order
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(c.album(often: model.filter.often)) { a in
                             AlbumEntry(album: a, photo: router.cafe(a.place.route)?.photo, open: { router.go(a.place.path) }, passages: { model.filter = JournalFilter(cafe: a.id) })
@@ -189,6 +189,15 @@ struct JournalScreen: View {
             } else { Waiting(label: "Chargement de tes cafés").frame(height: 160) }
         }
     }
+    /// Le tri en cours se lit sur la pastille. En très grand texte, elle tient sur sa ligne.
+    private var order: some View {
+        let often = model.filter.often
+        return Menu {
+            ForEach([false, true], id: \.self) { way in MenuPick(title: Self.order(way), on: way == often) { model.filter.often = way } }
+        } label: { MenuChip(label: Self.order(often), on: false).minimumScaleFactor(0.7).dynamicTypeSize(...DynamicTypeSize.accessibility1) }
+            .accessibilityLabel("Tri").accessibilityValue(Self.order(often))
+    }
+    private static func order(_ often: Bool) -> String { often ? "Les plus visités" : "Derniers passages" }
 }
 
 private extension Passport.Place { var route: CafeRoute { CafeRoute(city: city, slug: slug) } }

@@ -37,7 +37,7 @@ struct MemberView: View {
             if case .page(let member) = now { MeColumn { if let member { sections(member) } else { MeShape(rows: 4) } } }
         }
         .onReceive(router.dock.$online) { online = $0 }
-        .sheet(item: $slot) { StickerSheet(slot: $0).environmentObject(router) }
+        .stickerPage($slot, router)
     }
 
     @ViewBuilder private func sections(_ member: ClubMember) -> some View {
@@ -58,13 +58,17 @@ private struct MemberHead: View {
     let member: ClubMember?
     @Environment(\.dynamicTypeSize) private var size
     private var big: Bool { size.isAccessibilitySize }
+    private var alone: Bool { big || HandlePoster.longest(handle, 7) > 9 }
     /// Un pseudo sans tiret prend toute la largeur, comme celui qui n'a qu'un ou deux stickers : ils sont déjà en grand plus bas.
-    private var pair: [ClubMember.Sticker] { big || HandlePoster.longest(handle, 7) > 9 ? [] : (member?.stickers.count ?? 0) > 2 ? Array((member?.stickers ?? []).filter { $0.art != nil }.prefix(2)) : [] }
+    private var pair: [ClubMember.Sticker] { alone ? [] : (member?.stickers.count ?? 0) > 2 ? Array((member?.stickers ?? []).filter { $0.art != nil }.prefix(2)) : [] }
+
+    /// Sans sticker à côté, le pseudo prend la largeur ; tant qu'on ne sait pas, il garde leur place.
+    private var cap: CGFloat { pair.isEmpty && (alone || member != nil) ? 104 : 66 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.s4) {
             HStack(alignment: .top, spacing: T.s2) {
-                HandlePoster(handle: handle, tone: .cobalt, cap: 66, most: 7, slams: true).topTitle().accessibilityAddTraits(.isHeader).frame(maxWidth: .infinity, alignment: .leading)
+                HandlePoster(handle: handle, tone: .cobalt, cap: cap, most: 7, slams: true).topTitle().accessibilityAddTraits(.isHeader).frame(maxWidth: .infinity, alignment: .leading)
                 if !pair.isEmpty { stuck }
             }
             if let member { tally(member) } else { EmptyLine(width: 220, height: 30, tone: .cobalt).padding(.vertical, T.s2) }

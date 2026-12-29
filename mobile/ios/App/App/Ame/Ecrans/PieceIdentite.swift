@@ -26,12 +26,12 @@ struct IdentityPage: View {
         VStack(alignment: .leading, spacing: T.s3) {
             head
             SideBySide(gap: 14, stacked: T.s3) { portrait; facts }
+                .overlay { if !blank, type <= .xLarge { GeometryReader { g in if g.size.width >= 308 { seal } } } } // plus étroit ou plus grand, il couvrirait la date
             reading
         }
         .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s4)
         .frame(maxWidth: .infinity, minHeight: tall ? nil : 248, alignment: .topLeading)
         .foregroundStyle(T.cobalt).background(T.paperHi)
-        .overlay { if !blank, type <= .xLarge { GeometryReader { g in if g.size.width >= 340 { seal } } } } // plus étroit ou plus grand, il couvrirait la date
         .background { Rectangle().fill(T.espresso.opacity(0.2)).offset(x: 2, y: 4) } // l'ombre du papier, à plat
         .rotationEffect(.degrees(tall ? 0 : -1.4))
         .accessibilityElement(children: .ignore).accessibilityLabel(spoken)
@@ -101,13 +101,12 @@ struct IdentityPage: View {
         }
     }
 
-    /// Le cachet de membre du kit, en une encre.
+    /// Le cachet de membre du kit, en une encre. Calé sur le portrait : il s'arrête au-dessus des lignes de lecture, quelle que soit la hauteur de la page.
     private var seal: some View {
         Image(decorative: "Identity-member").resizable().scaledToFit().frame(width: 88).foregroundStyle(T.cobalt)
-            .rotationEffect(.degrees(12)).padding(.trailing, T.s2).padding(.bottom, mrz.isEmpty ? T.s3 : long ? 62 : 52)
+            .rotationEffect(.degrees(12)).offset(x: T.s2, y: 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).allowsHitTesting(false)
     }
-    private var long: Bool { Self.cut(name).contains("\n") || (name.count > 11 && name.contains(" ")) }
 
     private var spoken: String {
         blank ? "Passeport café, vierge" : ["Passeport café", name, since.map { "membre depuis \($0.lowercased())" }, number.map { "numéro \($0)" }].compactMap { $0 }.joined(separator: ", ")

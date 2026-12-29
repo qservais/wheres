@@ -13,13 +13,20 @@ struct PassportView: View {
         // La largeur vient d'ici, à chaque passe : gardée dans un état, elle pouvait rester à celle d'une mise en page de passage.
         GeometryReader { g in pages(max(280, g.size.width - T.s3 * 2)) }
             .background(floor.ignoresSafeArea())
-            .sheet(item: $open) { StickerSheet(slot: $0).environmentObject(router) }
+            .stickerPage($open, router)
             .onAppear { model.shown() }
             .onReceive(router.dock.$online) { online = $0 }
             .onChange(of: model.life) { _ in LivretMemory.opened = false } // le prochain membre ouvrira le sien
     }
     /// L'aplat d'une panne descend jusqu'en bas.
-    private var floor: Color { if case .failed = model.heard.shown { (online ? Trouble.silent : .offline).tone.floor } else { T.crema } }
+    private var floor: Color { if case .failed = model.heard.shown { trouble.tone.floor } else { T.crema } }
+
+    private var trouble: Trouble { online ? .silent : .offline }
+    /// Rien à lire : la scène entière. Le bouton dit déjà de réessayer, la phrase rassure ; sans réseau, elle dit aussi quoi faire.
+    private var failed: some View {
+        SceneState(tone: trouble.tone, title: trouble.poster, text: PassportLate.kept + (online ? "" : " " + trouble.text), pose: trouble.pose) { RetryButton(main: true, act: model.retry) }
+            .environment(\.actTone, online ? .crema : .cobalt)
+    }
 
     private func pages(_ wide: CGFloat) -> some View {
         ScrollViewReader { proxy in
@@ -27,9 +34,9 @@ struct PassportView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     switch model.heard.shown {
                     case .waiting: LivretShape(wide: wide)
-                    // Rien à lire : la scène entière, bord à bord. Son aplat commence sous le nom de l'écran.
-                    case .failed: Unavailable(full: true, retry: model.retry).padding(.horizontal, -T.s3).padding(.top, -T.s2 - 40)
-                    default: MemberGate(heard: model.heard, waiting: "Chargement de ton passeport", retry: model.retry) { page($0, wide) }
+                    // Bord à bord. Son aplat commence sous le nom de l'écran.
+                    case .failed: failed.padding(.horizontal, -T.s3).padding(.top, -T.s2 - 40)
+                    default: MemberGate(heard: model.heard, waiting: "Chargement de ton passeport", offline: !online, retry: model.retry) { page($0, wide) }
                     }
                 }
                 .padding(.horizontal, T.s3).padding(.top, T.s2).frame(maxWidth: .infinity, alignment: .leading)

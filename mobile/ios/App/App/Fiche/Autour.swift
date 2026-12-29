@@ -79,7 +79,7 @@ struct SpiritPair: View {
         VStack(alignment: .leading, spacing: T.s5) {
             TapedTitle("Dans le même esprit", tilt: 1.5)
             ForEach(Array(cafes.prefix(all ? cafes.count : 2).enumerated()), id: \.element.cafe.id) { i, next in row(next, mirrored: i % 2 == 1) }
-            if cafes.count > 2, !all { Button("Voir la suite") { all = true }.buttonStyle(ActStyle()) }
+            if cafes.count > 2, !all { Button(cafes.count == 3 ? "Voir l’autre café" : "Voir les \(cafes.count - 2) autres cafés") { all = true }.buttonStyle(ActStyle()) }
         }
         .padding(.horizontal, T.s4)
     }
@@ -126,7 +126,7 @@ struct FicheFoot: View {
     }
     private var card: some View {
         GrainView(.welcome).frame(width: 140, height: 140)
-            .overlay { Text("À bientôt\u{00A0}!".poster).font(.custom("BowlbyOne-Regular", fixedSize: 13)).foregroundStyle(T.cobalt).rotationEffect(.degrees(-2)).offset(y: 38) } // sur la pancarte du grain
+            .overlay { Text("À bientôt\u{00A0}!".poster).font(.custom("BowlbyOne-Regular", fixedSize: 13)).foregroundStyle(T.cobalt).rotationEffect(.degrees(-2)).offset(y: 23) } // sur la pancarte du grain
             .padding(7).background(T.crema).rotationEffect(.degrees(size.isAccessibilitySize ? 0 : -3))
     }
 }

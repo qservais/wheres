@@ -5,6 +5,8 @@ import SwiftUI
 
 struct StickerDetail: View {
     let slot: Passport.Slot
+    /// En plein écran (`stickerPage`) : l'aplat monte jusque sous l'heure.
+    var whole = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -20,10 +22,19 @@ struct StickerDetail: View {
             }
             .modifier(CalmBounce())
         }
-        .background { StickerGround(won: slot.isHeld).ignoresSafeArea() }
+        .overlay(alignment: .top) { if whole { StatusPaper(tone: slot.isHeld ? .cobalt : .crema) } }
         .overlay(alignment: .topTrailing) { CloseCut { dismiss() }.padding(T.s4) }
+        .pullsDown()
+        .background { StickerGround(won: slot.isHeld).ignoresSafeArea() }
         .presentationDetents([.large]).presentationDragIndicator(.hidden).modifier(SquareSheet())
         .environment(\.shellTab, nil).tint(T.cobalt).covering()
+    }
+}
+
+extension View {
+    /// Un sticker sorti de la planche, en plein écran.
+    func stickerPage(_ slot: Binding<Passport.Slot?>, _ router: AppRouter) -> some View {
+        fullScreenCover(item: slot) { StickerDetail(slot: $0, whole: true).environmentObject(router) }
     }
 }
 
@@ -102,7 +113,7 @@ private struct PeelableSticker: View {
 
     var body: some View {
         let peel = min(1, max(0, -(pull.width + pull.height) / (side * 1.1)))
-        LiftedSticker(art: art, id: id, side: side, rest: 0.3, peel: peel)
+        LiftedSticker(art: art, id: id, side: side, rest: 0.12, peel: peel)
             .rotation3DEffect(.degrees(lean(pull.width)), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
             .rotation3DEffect(.degrees(-lean(pull.height)), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
             .contentShape(Rectangle())
@@ -119,8 +130,8 @@ private struct PeelableSticker: View {
 /// Un sticker collé dont le coin bas droit rebique. À l'arrivée il se pose, une fois. Un décor : son nom se lit à côté.
 struct LiftedSticker: View {
     let art: String?, id: String, side: CGFloat
-    /// Le coin au repos, puis ce que le doigt y ajoute, de 0 à 1.
-    var rest = 0.35, peel = 0.0
+    /// Le coin au repos, assez petit pour ne cacher aucune lettre, puis ce que le doigt y ajoute, de 0 à 1.
+    var rest = 0.18, peel = 0.0
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var cut: DieCut?
     @State private var posed = false

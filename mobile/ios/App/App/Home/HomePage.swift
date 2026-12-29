@@ -110,7 +110,7 @@ struct HomePage: View {
     }
 }
 
-/// La liste vient du téléphone : un papier net, le grain qui patiente, et la phrase entière.
+/// La liste vient du téléphone, ou le passeport manque : un papier net, le grain qui patiente, et la phrase entière.
 struct HomeNote: View {
     let text: String
     @Environment(\.dynamicTypeSize) private var type

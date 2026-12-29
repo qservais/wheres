@@ -50,7 +50,7 @@ struct FicheJournal: View {
             PosterFit(journal.total == 1 ? "1 passage" : "\(journal.total) passages", tone: .praline, budget: 70, lines: 1...1, slams: false)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, T.s2)
             if let last = journal.last(now: now) { Text(last) }
-            if !journal.drinks.isEmpty {
+            if journal.total > 2, !journal.drinks.isEmpty { // un ou deux passages : les lignes dessous le disent déjà
                 Text(journal.drinks.map { $0.count == 1 ? $0.name : "\($0.name) × \($0.count)" }.joined(separator: ", "))
                     .accessibilityLabel("Boissons notées\u{00A0}: " + journal.drinks.map { "\($0.name), \($0.count) fois" }.joined(separator: ", "))
             }

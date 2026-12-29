@@ -27,10 +27,12 @@ struct StickerReveal: View {
     var body: some View {
         GeometryReader { g in
             VStack(spacing: 0) {
-                ScrollView {
-                    Group { if let one { single(one, g.size) } else { several(g.size) } }
-                        .padding(.horizontal, 28).padding(.top, big ? T.s5 : max(T.s4, g.size.height * 0.05)).padding(.bottom, T.s4)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                GeometryReader { seen in
+                    ScrollView {
+                        Group { if let one { single(one, g.size) } else { several(g.size) } }
+                            .padding(.horizontal, 28).padding(.top, big ? T.s5 : max(T.s4, g.size.height * 0.05)).padding(.bottom, T.s4)
+                            .frame(maxWidth: .infinity, minHeight: big ? nil : seen.size.height, alignment: .topLeading) // le grain se tient sur le bouton
+                    }
                 }
                 Button("Continuer", action: onContinue).buttonStyle(ActStyle(main: true, on: .praline))
                     .accessibilityHint(one == nil ? "Referme les stickers" : "Referme le sticker")
@@ -38,6 +40,7 @@ struct StickerReveal: View {
             }
         }
         .background { ground.ignoresSafeArea() }
+        .preference(key: RevealUp.self, value: true)
         .contentShape(Rectangle()).simultaneousGesture(TapGesture().onEnded { if !landed { rushed = true } })
         .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { if landed { onContinue() } else { rushed = true } }
@@ -60,6 +63,7 @@ struct StickerReveal: View {
             }
             .modifier(Shown(on: landed))
             .overlay { Color.clear.accessibilityElement().accessibilityLabel(told(s)).accessibilityAddTraits(.isHeader) }
+            Spacer(minLength: T.s3)
             HStack(alignment: .bottom, spacing: T.s2) {
                 VStack(alignment: .leading, spacing: T.s2) {
                     if !s.text.isEmpty { Text(s.text).font(.body).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true) }
@@ -68,7 +72,6 @@ struct StickerReveal: View {
                 .frame(maxWidth: .infinity, alignment: .leading).modifier(Shown(on: landed))
                 mascot(140)
             }
-            .padding(.top, T.s3)
         }
         .foregroundStyle(ink)
     }
@@ -88,6 +91,7 @@ struct StickerReveal: View {
             hand("Collés\u{00A0}!").accessibilityHidden(true)
             PosterFit("\(stickers.count) stickers", tone: .praline, cap: 52, lines: 1...2, ink: title, slams: false)
             if big { column.padding(.top, T.s3) } else if stickers.count > 3 { sheet } else { group(room) }
+            if !big { Spacer(minLength: 0) }
             HStack(alignment: .bottom, spacing: T.s2) {
                 VStack(alignment: .leading, spacing: 0) {
                     // Leurs noms : un dessin qui n'est pas venu reste nommé. En très grand texte, chacun a déjà le sien.
@@ -164,6 +168,12 @@ struct StickerReveal: View {
                 .allowsHitTesting(on).accessibilityHidden(!on)
         }
     }
+}
+
+/// Un sticker se révèle : l'écran dessous retire ce qu'il pose sous l'heure.
+struct RevealUp: PreferenceKey {
+    static var defaultValue: Bool { false }
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
 /// Un aplat plein écran, ou une bande de travers : le même bord net que `.unveil`, qui compte aussi ce qui dépasse du cadre. Sans cela, la zone de

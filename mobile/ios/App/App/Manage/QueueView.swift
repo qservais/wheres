@@ -43,16 +43,20 @@ struct QueueView: View {
 /// Ce qui attend, en un chiffre. Rien de compté tant que la file n'est pas lue.
 private struct QueueHead: View {
     let queue: GestionQueue?
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         if let queue, queue.total > 0 {
-            ShortHead(title: "Gestion", detail: words(queue), side: 132) {
-                PosterFit("\(queue.total)", tone: .praline, cap: 96, lines: 1...1).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing).padding(.bottom, T.s4).padding(.trailing, 14).accessibilityHidden(true) // la phrase le dit ; la tête mord sur la marge, un chiffre n'y va pas
+            let count = words(queue), said = "\(queue.total) \(count)" // en très grand texte la tête n'a pas de chiffre : la phrase le dit
+            ShortHead(title: "Gestion", detail: size.isAccessibilitySize ? said : count, side: 132) {
+                PosterFit("\(queue.total)", tone: .praline, cap: 96, lines: 1...1).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing).padding(.bottom, T.s4).padding(.trailing, 14) // la tête mord sur la marge, un chiffre n'y va pas
             }
+            .accessibilityElement(children: .ignore).accessibilityLabel("Gestion, \(said)").accessibilityAddTraits(.isHeader)
         } else { ShortHead(title: "Gestion") }
     }
+    /// Ce que compte le chiffre, sans le répéter.
     private func words(_ queue: GestionQueue) -> String {
         let late = queue.contributions.filter(\.late).count
-        return plural(queue.total, "proposition", "propositions") + (late == 0 || queue.contributions.count < queue.total ? "" : ", \(late)\u{00A0}en retard")
+        return (queue.total < 2 ? "proposition" : "propositions") + (late == 0 || queue.contributions.count < queue.total ? "" : queue.total < 2 ? " en retard" : ", dont \(late)\u{00A0}en retard")
     }
 }
 

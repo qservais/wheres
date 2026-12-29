@@ -99,7 +99,7 @@ struct CafePiece: View {
         } else {
             VStack(alignment: .leading, spacing: 2) {
                 OpenLine(status: status, font: role == .small || role == .neighbour ? .footnote : .subheadline, stacked: true)
-                if !place.isEmpty { Text(place).font(.footnote).foregroundStyle(T.muted).multilineTextAlignment(.leading) }
+                if !place.isEmpty { WhereLine(place: place).font(.footnote).foregroundStyle(T.muted).multilineTextAlignment(.leading) }
             }
             .fixedSize(horizontal: false, vertical: true)
         }

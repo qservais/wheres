@@ -50,7 +50,7 @@ struct VisitCard: View {
                 PosterFit(cafe.shortName, cap: 36, lines: 1...2, slams: false)
                 Text(line).font(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                     .id(line).transition(.nextStep).padding(.top, T.s2) // l'ancienne est déjà partie : jamais deux textes l'un sur l'autre
-                slot.padding(.top, laid ? T.s4 : 22).padding(.bottom, laid ? T.s5 : 26)
+                slot.padding(.top, T.s4).padding(.bottom, laid ? T.s5 : 18)
                 if laid, let ticket, ticket.woffees == 0, !details(ticket).isEmpty { VisitDetail(lines: details(ticket), open: open).padding(.bottom, T.s2) }
             }
             .padding(.horizontal, 20).padding(.top, T.s4)
@@ -139,7 +139,7 @@ struct VisitCard: View {
     @ViewBuilder private var page: some View {
         if let t = ticket {
             // Déjà là avant l'envoi, il garde sa taille et glisse à sa place : seul un nouveau cachet tombe en grand.
-            if inks { Color.clear.transition(.identity) } else { CachetView(id: t.visitId, day: day, side: fit.stamp).fixedSize().scaleEffect(laid ? 1 : fit.small / fit.stamp).transition(.identity) }
+            if inks { Color.clear.transition(.identity) } else { CachetView(id: t.visitId, day: day, side: fit.stamp).fixedSize().scaleEffect(laid ? 1 : resting / fit.stamp).transition(.identity) }
         } else {
             ZStack {
                 StampCorners(pinch: busy ? 1 : 0).stroke(T.cobalt, style: StrokeStyle(lineWidth: 2.5, lineCap: .butt, lineJoin: .miter)).accessibilityHidden(true)
@@ -149,13 +149,15 @@ struct VisitCard: View {
             .transition(.unveil(.bottom))
         }
     }
+    /// Le cachet déjà pris tient entre les équerres ; en très grand texte, la place grandit avec lui.
+    private var resting: CGFloat { big ? fit.small : fit.kept }
     private var busy: Bool { if case .busy = place { true } else { false } }
     @ViewBuilder private var waiting: some View {
         switch place {
         case .empty: hand("ton tampon ici", 24).accessibilityHidden(true) // l'action le dit
         case .busy(let text): hand(text, 20)
         case .noted: SideBySide(alignment: .center, gap: T.s2) { KitIcon(.visitDeclared, size: 24); Text("Visite notée aujourd’hui").font(.body.bold()).fixedSize(horizontal: false, vertical: true) }.dynamicTypeSize(...most).accessibilityElement(children: .combine)
-        case .stamped(let id?, let day): CachetView(id: id, day: day, side: fit.small)
+        case .stamped(let id?, let day): CachetView(id: id, day: day, side: resting)
         case .stamped(nil, _): hand("Tamponné aujourd’hui", 22)
         }
     }
@@ -211,16 +213,18 @@ struct Tall: ViewModifier {
 
 /// Les mesures du billet, d'après la feuille. Sur un petit iPhone, la photo et la place se resserrent ; le bouton garde sa place.
 struct VisitFit: Equatable {
-    let width, photo, stamp, small, full: CGFloat
+    let width, photo, stamp, small, full, kept: CGFloat
     let place: CGSize
-    /// `around` : tout ce qui n'est pas la photo, une fois mesuré. Un message de plus en bas la réduit, au lieu de couper le billet.
+    /// `around` : tout ce qui n'est pas la photo, une fois mesuré. Un message de plus en bas la réduit, au lieu de couper le billet. Elle vise le cadre le
+    /// plus large permis à une photo debout (PhotoShapes), et ne le dépasse que si l'écran manque de hauteur.
     init(_ sheet: CGSize, around: CGFloat? = nil) {
         let low = sheet.height < 700
         width = max(220, min(420, sheet.width - T.s4 * 2))
-        photo = around.map { min(244, max(96, sheet.height - $0)) } ?? min(196, max(104, sheet.height - 560))
-        place = CGSize(width: min(276, width - 40), height: low ? 128 : 164)
-        stamp = min(352, width - 9, (place.height + 44) / CachetView.ratio)
+        photo = around.map { min(width / 1.34, max(96, sheet.height - $0)) } ?? min(196, max(104, sheet.height - 560))
+        place = CGSize(width: min(276, width - 40), height: low ? 128 : 140)
+        stamp = min(352, width - 9, (place.height + (low ? 44 : 68)) / CachetView.ratio) // l'empreinte déborde de sa place
         small = min(252, width - 70)
+        kept = min(small, (place.height - 12) / CachetView.ratio)
         full = low ? small : min(stamp, width - 40, 300)
     }
 }

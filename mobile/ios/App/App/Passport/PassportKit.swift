@@ -45,23 +45,24 @@ struct CachetView: View {
 
     var body: some View {
         let c = Cachet(id)
-        inked(CachetPrint(frame: c.frame, ink: c.ink.color, day: day, core: core, wet: wet))
+        inked { CachetPrint(frame: c.frame, ink: c.ink.color, day: day, core: core, part: $0, wet: wet) }
             .frame(width: side, height: side * Self.ratio)
             .overlay {
                 if core == .bean { Image("NavBean").renderingMode(.template).resizable().frame(width: side * 88 / 360, height: side * 88 / 360).foregroundStyle(c.ink.color) }
             }
-            .rotationEffect(.degrees(c.tilt)).brightness(-0.08 * wet).opacity(pale ? 0.66 : 0.92 + 0.08 * wet) // l'encre laisse voir le papier
+            .rotationEffect(.degrees(c.tilt)).brightness(-0.08 * wet).opacity(pale ? 0.85 : 0.92 + 0.08 * wet) // l'encre laisse voir le papier
             .accessibilityHidden(true)
     }
-    /// Un tampon presque à sec laisse en plus des plages vides, toujours les mêmes pour ce passage.
-    @ViewBuilder private func inked(_ print: CachetPrint) -> some View {
-        if pale { print.mask { InkMask(ink: Encre(id, pale: true)) } } else { print }
+    /// Un tampon presque à sec laisse en plus des plages vides dans son cadre, toujours les mêmes pour ce passage. La date reste entière : elle se lit.
+    @ViewBuilder private func inked(_ print: (CachetPrint.Part) -> CachetPrint) -> some View {
+        if pale { ZStack { print(.plate).mask { InkMask(ink: Encre(id, pale: true)) }; print(.words) } } else { print(.whole) }
     }
 }
 
 /// L'empreinte, dans le repère de la matrice : le cadre, les mots, puis les points que le papier a gardés, effacés partout.
 private struct CachetPrint: View, Animatable {
-    let frame: Cachet.Frame, ink: Color, day: String?, core: CachetView.Core
+    enum Part { case whole, plate, words }
+    let frame: Cachet.Frame, ink: Color, day: String?, core: CachetView.Core, part: Part
     /// L'encre sèche peu à peu : la bavure se retire avec elle.
     var wet: Double
     var animatableData: Double { get { wet } set { wet = newValue } }
@@ -70,18 +71,17 @@ private struct CachetPrint: View, Animatable {
         Canvas { ctx, size in
             let whole = CGRect(x: 0, y: 0, width: 360, height: 212)
             ctx.scaleBy(x: size.width / 360, y: size.width / 360)
-            var plate = ctx.resolve(Image("Cachet-\(frame)").renderingMode(.template))
-            plate.shading = .color(ink)
-            if wet > 0 { // l'encre bave un rien au bord
-                var bleed = ctx
-                bleed.opacity = 0.35 * wet
-                for d in [CGSize(width: -1.4, height: 0.8), CGSize(width: 1.4, height: -0.8)] { bleed.draw(plate, in: whole.offsetBy(dx: d.width, dy: d.height)) }
+            if part != .words {
+                var plate = ctx.resolve(Image("Cachet-\(frame)").renderingMode(.template))
+                plate.shading = .color(ink)
+                if wet > 0 { // l'encre bave un rien au bord
+                    var bleed = ctx
+                    bleed.opacity = 0.35 * wet
+                    for d in [CGSize(width: -1.4, height: 0.8), CGSize(width: 1.4, height: -0.8)] { bleed.draw(plate, in: whole.offsetBy(dx: d.width, dy: d.height)) }
+                }
+                ctx.draw(plate, in: whole)
             }
-            ctx.draw(plate, in: whole)
-            switch core {
-            case .date: size.width < 90 ? short(ctx) : full(ctx)
-            case .bean, .blank: break // le grain se pose au-dessus : dans le Canvas, il sortait presque blanc
-            }
+            if part != .plate, core == .date { size.width < 90 ? short(ctx) : full(ctx) } // le grain se pose au-dessus : dans le Canvas, il sortait presque blanc
             ctx.blendMode = .destinationOut
             ctx.draw(ctx.resolve(Image("Usure-\(frame)").renderingMode(.template)), in: whole)
         }
@@ -230,13 +230,21 @@ struct InkBar: View {
     }
 }
 
-/// Le détail d'un sticker (StickerDetail.swift), sous le nom que ses appelants connaissent.
-typealias StickerSheet = StickerDetail
+/// Le passeport gardé en mémoire, quand la lecture suivante rate : la cause vraie, et de quand il date.
+enum PassportLate {
+    @MainActor static func text(_ read: Date?) -> String {
+        "\(Trouble.now.title). " + (read.map { "Ton passeport, lu \(Jour.read(Clock.now($0), now: Clock.now()))." } ?? "Ton passeport, à sa dernière lecture.")
+    }
+    /// Ce qui rassure quand rien n'a pu être lu.
+    static let kept = "Tes tampons et tes stickers sont toujours à toi."
+}
 
 /// Un écran du membre, selon ce que le site a répondu : attente, invité, panne, contenu (et le dire s'il date).
 struct MemberGate<Value: Equatable, Content: View>: View {
     let heard: Heard<Value>
     let waiting: String
+    /// Le réseau est coupé, sans qu'une lecture ait encore raté : ce qu'on montre date déjà.
+    var offline = false
     let retry: () -> Void
     @ViewBuilder let content: (Value) -> Content
     var body: some View {
@@ -244,9 +252,9 @@ struct MemberGate<Value: Equatable, Content: View>: View {
         case .waiting: Waiting(label: waiting).frame(height: 320)
         case .guest: GuestPassport()
         case .failed:
-            Unavailable(retry: retry).padding(.top, T.s6)
+            Unavailable(kept: PassportLate.kept, retry: retry).padding(.top, T.s6)
         case .ready(let value):
-            if heard.late { OfflineBanner(text: "Le site ne répond pas\u{00A0}: voici ton passeport à la dernière lecture.").padding(.bottom, T.s4) }
+            if heard.late || offline { OfflineBanner(text: PassportLate.text(heard.readAt)).padding(.bottom, T.s4) }
             content(value)
         }
     }

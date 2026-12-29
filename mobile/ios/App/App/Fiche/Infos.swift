@@ -55,14 +55,18 @@ struct FicheInfos: View {
     // MARK: Quand ?
 
     private var hours: some View {
-        let now = Clock.now(), today = Heure.jours[Heure.weekday(now)], days = cafe.specialDays(from: now)
+        let now = Clock.now(), today = Heure.jours[Heure.weekday(now)]
+        let all = cafe.specialDays(from: now), days = cafe.specialDays(from: now, changed: true)
         return VStack(alignment: .leading, spacing: T.s4) {
             TapedTitle("Horaires", tilt: 1.5).padding(.horizontal, T.s4)
-            if !days.isEmpty { // ce qui contredit la semaine habituelle se lit avant elle
+            if !all.isEmpty { // ce qui contredit la semaine habituelle se lit avant elle
                 VStack(alignment: .leading, spacing: T.s2) {
                     PosterText(text: "Jours particuliers", font: .fiche(17)).accessibilityAddTraits(.isHeader)
-                    ForEach(Array(days.enumerated()), id: \.offset) { _, day in FicheLine(left: Self.capital(day.when), right: day.text) }
-                    if let url = days.lazy.compactMap({ OutRow.web($0.source) }).first { source("Voir l’annonce", url).padding(.bottom, -T.s2) }
+                    ForEach(Array(days.enumerated()), id: \.offset) { _, day in FicheLine(left: Self.capital(day.when), right: day.text, alert: day.text.hasPrefix("Fermé")) }
+                    if days.count < all.count { // relevés, et comme d'habitude : une phrase suffit
+                        Text(days.isEmpty ? "Jours de fête\u{00A0}: heures habituelles." : "Les autres jours de fête\u{00A0}: heures habituelles.").font(.body).fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let url = (days + all).lazy.compactMap({ OutRow.web($0.source) }).first { source("Voir l’annonce", url).padding(.bottom, -T.s2) }
                 }
                 .foregroundStyle(T.cobalt).padding(.leading, T.s5).padding(.trailing, T.s4).padding(.vertical, T.s3)
                 .background { T.paperHi.torn(.leading, depth: 7, seed: TornEdge.seed(cafe.id)) }
@@ -378,15 +382,16 @@ private struct CrownName: View {
     let name: String, leads: Bool
     var body: some View {
         HStack(spacing: T.s2) {
-            Text(name).font(.fiche(31, .title)).lineLimit(1).minimumScaleFactor(0.6)
+            HandlePoster(handle: name, tone: .miel, cap: 31, most: 7)
             if leads { KitIcon(.chevronRight, size: 18).accessibilityHidden(true) }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1) // déjà en affiche : au-delà, un long pseudo finirait en points de suspension
-        .foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle())
+        .foregroundStyle(T.cobalt).padding(.vertical, T.s1).frame(minHeight: T.tap).contentShape(Rectangle())
+        .accessibilityElement(children: .ignore).accessibilityLabel(name) // le pseudo exact, sans la coupe de l'affiche
     }
 }
 
-/// Ce que les membres ont aimé : les mots, et combien de fois chacun revient.
+/// Ce que les membres ont aimé : les mots en affiche, comme les services, et combien de fois chacun revient.
 private struct LikedList: View {
     let liked: [CafeDetail.Liked]
     var body: some View {
@@ -394,9 +399,9 @@ private struct LikedList: View {
             Text("Ce que les membres ont aimé").font(.body.bold())
             Flow(spacing: T.s3) {
                 ForEach(liked, id: \.tag) { l in
-                    HStack(spacing: 6) {
-                        Text(l.label).font(.body)
-                        if l.count > 1 { Text("\(l.count)").font(.footnote.bold().monospacedDigit()).foregroundStyle(T.crema).padding(.horizontal, 5).frame(minWidth: 24, minHeight: 24).background(T.cobalt) }
+                    HStack(spacing: T.s2) {
+                        PosterText(text: l.label, font: .fiche(21, .title3)).multilineTextAlignment(.leading)
+                        if l.count > 1 { Text("\(l.count)").font(.fiche(15, .subheadline)).foregroundStyle(T.crema).padding(.horizontal, 6).frame(minWidth: 28, minHeight: 28).background(T.cobalt) }
                     }
                     .accessibilityElement(children: .ignore).accessibilityLabel(l.count > 1 ? "\(l.label), \(l.count) fois" : l.label)
                 }

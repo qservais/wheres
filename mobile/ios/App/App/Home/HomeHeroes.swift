@@ -166,27 +166,41 @@ struct MemberHero: View {
     let note: String?
     let lit: Bool
     let now: Date
+    /// Douze secondes d'attente : une lecture d'avance ratée se tait (PassportModel.load), ici on le dit.
+    @State private var silent = false
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.dynamicTypeSize) private var type
 
+    private var waiting: Bool { passport.heard.shown == .waiting }
+    /// Une note à la fois : celle de la liste, sinon celle du passeport qui manque ou qui date.
+    private var said: String? {
+        note ?? (passport.heard.late || passport.heard.shown == .failed || waiting && silent ? "Ton passeport ne répond pas. Tes cafés sont toujours là." : nil)
+    }
+
     var body: some View {
         let big = type.isAccessibilitySize // l'action passe alors avant les nouvelles : après elles, elle serait deux écrans plus bas
-        let read = passport.heard.value, city = read?.active?.name ?? edition.city
+        let read = passport.heard.value, city = read?.active?.name ?? edition.city, said = self.said
         VStack(alignment: .leading, spacing: 0) {
             MemberCount(tally: HomeTally(passport.heard), city: city, total: edition.total, lit: lit)
             VStack(alignment: .leading, spacing: 0) {
                 HomeSearch().padding(.top, -MemberCount.under) // à cheval sur la couture
-                if let note { HomeNote(text: note).padding(.top, T.s4).transition(.unveil(.top)) }
+                if let said { HomeNote(text: said).padding(.top, T.s4).transition(.unveil(.top)) }
                 if big { door.padding(.top, T.s4) }
-                if let next = read?.next?.text { Text(next).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).padding(.top, T.s4) }
+                if let next = read?.next { Text(next.goal.phrase(next.text)).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).padding(.top, T.s4) }
                 if let last = read?.recent.first { LastVisit(visit: last, photo: photo(of: last), now: now).padding(.top, T.s4) }
                 if !big { door.padding(.top, T.s5) }
             }
             .padding(.horizontal, T.s4)
-            .animation(still ? nil : Motion.change, value: note)
+            .animation(still ? nil : Motion.change, value: said)
+        }
+        .task(id: waiting) {
+            guard waiting else { silent = false; return }
+            do { try await Task.sleep(nanoseconds: 12_000_000_000) } catch { return }
+            silent = true
         }
     }
-    private var door: some View { HomeMain(title: edition.door(edition.all)) }
+    /// Sans compte du membre, l'aplat dit déjà combien de cafés a le guide : le bouton ne le répète pas.
+    private var door: some View { HomeMain(title: edition.door(HomeTally(passport.heard) == .bare ? "Explorer \(edition.city)" : edition.all)) }
     private func photo(of visit: Passport.Visit) -> Cafe.Photo? { store.cafes.first { $0.id == visit.place.id }?.photo }
 }
 

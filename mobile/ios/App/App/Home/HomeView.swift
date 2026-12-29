@@ -109,7 +109,7 @@ struct ListScreen: View {
             .modifier(GrainScroll(active: router.path.last == .list(list)))
         }
         .background(T.crema.ignoresSafeArea())
-        .screenTop(title: list.title.isEmpty ? "Les cafés" : list.title, tone: tone)
+        .screenTop(title: list.title.isEmpty ? "Les cafés" : list.title, tone: tone) { RootActions() }
         .task { if list.quartier != nil { await QuartierArts.shared.load() } }
     }
 

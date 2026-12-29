@@ -14,20 +14,26 @@ import Foundation
         #"{"id":"\#(id)","offerId":"O","title":"Un filtre offert","state":"\#(state)","counter":false,"lastDay":\#(lastDay),"usedOn":\#(used),"url":"/fr/passport/portefeuille/#bon-\#(id)",\#(cafe)\#(more)}"#
     }
 
-    static func main() async { lecture(); vitrine(); coupons(); codes(); cles(); refus(); await perdues(); print("Boutique : ok") }
+    static func main() async { lecture(); adresses(); vitrine(); coupons(); codes(); cles(); refus(); await perdues(); print("Boutique : ok") }
 
     static func lecture() {
         let shop: Shop = read(#"{"signedIn":true,"woffees":370,"rules":[{"woffees":30,"label":"Visite"}],"rulesNote":"n","bons":[\#(bon("A", "active", lastDay: "\"2026-12-28\"")),\#(bon("B", "used", used: "\"2026-12-24\"")),\#(bon("C", "expired", lastDay: "\"2026-12-01\""))],"sections":[{"id":"serie","title":"Série du mois","intro":"i","items":[{"id":"S","name":"Turbo","line":null,"price":300,"art":null,"requires":"Doppio","state":"locked","missing":0},{"id":"N","name":"Neuf","line":"l","price":1,"art":"/a.png","requires":null,"state":"un_etat_de_demain","missing":0}]}],"offers":[\#(offer("available")),\#(offer("later", #""lastDay":null,"validityDays":1,"cooldownDays":1,"once":false,"againOn":"2027-01-15","missing":0,"bons":[],"sticker":null"#)),\#(offer("missing", #""lastDay":"2027-02-01","validityDays":null,"cooldownDays":null,"once":true,"againOn":null,"missing":230,"bons":[],"sticker":{"name":"Chez Personne","art":"/s.png","owned":false}"#)),\#(offer("held")),\#(offer("once_done")),\#(offer("sold_out")),\#(offer("guest"))]}"#)
         precondition(shop.usable(on: "2026-12-28").map(\.id) == ["A"] && shop.usable(on: "2026-12-29").isEmpty, "le dernier jour est compris ; passé minuit, le bon n'est plus à utiliser")
-        precondition(shop.bons.map { $0.said(now: now) } == ["Jusqu’au 28 décembre", "Utilisé le 24 décembre", "Expiré le 1er décembre"], "\(shop.bons.map { $0.said(now: now) })")
+        precondition(shop.bons.map { $0.said(now: now) } == ["Jusqu’au 28\u{00A0}décembre", "Utilisé le 24\u{00A0}décembre", "Expiré le 1er\u{00A0}décembre"], "\(shop.bons.map { $0.said(now: now) })")
         func why(_ id: String) -> String? { shop.item(id)!.why(now: now) }
         precondition(why("O-available") == nil && why("O-guest") == nil, "échangeable, ou il suffit de se connecter")
-        precondition(why("O-later") == "Disponible à nouveau le 15 janvier 2027" && why("O-missing") == "Il te manque 230 woffees")
+        precondition(why("O-later") == "Disponible à nouveau le 15\u{00A0}janvier 2027" && why("O-missing") == "Il te manque 230 woffees")
         precondition(why("O-held") == "Tu as déjà un bon à utiliser pour cette offre." && why("O-once_done") == "Tu as déjà pris cette offre." && why("O-sold_out") == "Stock épuisé")
         precondition(why("S") == "Obtiens d’abord Doppio." && shop.item("N")!.state == .unknown && why("N") != nil, "un état inconnu n'ouvre jamais un échange")
         guard case .offer(let short)? = shop.item("O-later"), case .offer(let once)? = shop.item("O-missing") else { preconditionFailure() }
-        precondition(short.conditions(now: now) == ["Un bon sert une seule fois, chez Café Exemple, Rue de l’Exemple 1.", "Il sert 1 jour après l’échange. Passé ce délai, les woffees ne sont pas rendus.", "Un bon à la fois, puis un nouveau 1 jour après l’échange."], "\(short.conditions(now: now))")
-        precondition(once.conditions(now: now).suffix(2) == ["Valable jusqu’au 1er février 2027.", "Une seule fois par membre."])
+        precondition(short.conditions(now: now) == ["Un bon sert une seule fois, chez Café Exemple, rue de l’Exemple 1.", "Il sert 1 jour après l’échange. Passé ce délai, les woffees ne sont pas rendus.", "Un seul bon à la fois. 1 jour après l’échange, tu pourras en reprendre un."], "\(short.conditions(now: now))")
+        precondition(once.conditions(now: now).suffix(2) == ["Valable jusqu’au 1er\u{00A0}février 2027.", "Une seule fois par membre."])
+    }
+
+    /// Dans une phrase, la voie perd sa capitale, un nom propre la garde, et un trait d'union ne se coupe pas.
+    static func adresses() {
+        func inline(_ address: String) -> String { let p: Shop.Place = read(#"{"id":"C","slug":"essai","name":"n","address":"\#(address)","citySlug":"liege"}"#); return p.inline }
+        precondition(inline("Rue Saint-Exemple 12") == "rue Saint\u{2011}Exemple 12" && inline("Exemplestraat 3") == "Exemplestraat 3" && inline("Placette 1") == "Placette 1" && inline("") == "")
     }
 
     /// Un seul bon en tête, le premier qui expire ; et l'ordre de la série : ce qu'on peut s'offrir d'abord.
@@ -48,9 +54,9 @@ import Foundation
             let o: Shop.Offer = read(offer(state, #""lastDay":\#(day),"validityDays":30,"cooldownDays":30,"once":false,"againOn":"2027-01-15","missing":230,"bons":[],"sticker":null"#))
             return Shop.note(o, now: now)
         }
-        precondition(note("available") == nil && note("guest") == nil && note("available", "\"2027-02-01\"") == "Jusqu’au 1er février 2027")
+        precondition(note("available") == nil && note("guest") == nil && note("available", "\"2027-02-01\"") == "Jusqu’au 1er\u{00A0}février 2027")
         let end = "\"2027-02-01\""
-        precondition(["held", "once_done", "sold_out", "missing", "later"].map { note($0, end) } == ["Bon à utiliser", "Déjà pris", "Stock épuisé", "Il te manque 230 woffees", "Disponible à nouveau le 15 janvier 2027"])
+        precondition(["held", "once_done", "sold_out", "missing", "later"].map { note($0, end) } == ["Bon à utiliser", "Déjà pris", "Stock épuisé", "Il te manque 230 woffees", "Disponible à nouveau le 15\u{00A0}janvier 2027"])
         precondition(note("demain") != nil, "un état inconnu se dit bloqué")
     }
 

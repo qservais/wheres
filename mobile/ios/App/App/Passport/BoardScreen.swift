@@ -7,6 +7,7 @@ struct BoardScreen: View {
     @ObservedObject var model: PassportModel
     @State private var view: BoardView
     @State private var open: Passport.Slot?
+    @State private var online = true
     @EnvironmentObject private var router: AppRouter
     @Environment(\.accessibilityReduceMotion) private var still
 
@@ -32,14 +33,15 @@ struct BoardScreen: View {
         }
         .background { (blank ? T.miel : T.cobalt).ignoresSafeArea() }
         .screenTop(title: "Ma planche", tone: blank ? .miel : .cobalt) { if album != nil, !blank { BoardFilter(view: view, pick: show) } }
-        .sheet(item: $open) { StickerDetail(slot: $0).environmentObject(router) }
+        .stickerPage($open, router)
+        .onReceive(router.dock.$online) { online = $0 }
         .onAppear { model.load() } // ouverte par un lien, hors de l'onglet Passeport
     }
 
     private func page(_ album: PlancheAlbum?, wide: CGFloat) -> some View {
         let leaf = min(430, max(0, wide - 2 * T.s2 - 2 * T.s3)) // ce que la feuille laisse aux stickers
         return VStack(spacing: 0) {
-            BoardHead(wide: wide, count: model.heard.passport?.stickerCount ?? 0, newest: album?.newest, blank: album?.blank == true, late: model.heard.late).zIndex(1)
+            BoardHead(wide: wide, count: model.heard.passport?.stickerCount ?? 0, newest: album?.newest, blank: album?.blank == true, late: model.heard.late || !online && album != nil).zIndex(1)
             if let album { BoardSheet(album: album, view: album.blank ? .all : view, leaf: leaf) { open = $0 } } else { waiting(leaf) }
         }
         .padding(.bottom, T.s6)
@@ -115,7 +117,7 @@ private struct BoardHead: View {
     var body: some View {
         VStack(alignment: .leading, spacing: T.s4) {
             PosterFit("Ma\nplanche", tone: blank ? .miel : .cobalt, cap: cap, lines: 2...2).topTitle()
-            if late { OfflineBanner(text: "Le site ne répond pas\u{00A0}: voici ton passeport à la dernière lecture.") }
+            if late { OfflineBanner(text: PassportLate.text(router.passport.heard.readAt)) }
             if blank { start } else if let newest { total(newest) }
         }
         .padding(.horizontal, T.s4).padding(.top, 64 + T.s2).padding(.bottom, blank ? T.s5 : T.s6).frame(maxWidth: .infinity, alignment: .leading)
@@ -332,14 +334,12 @@ private struct Perforation: View {
 /// Le bas de la feuille. Le jeton Mystère est toujours le même : ni compte, ni indice, ni réponse au doigt.
 private struct BoardEnd: View {
     let ground: Color, open: Bool, view: BoardView, cut: Bool
+    private var idle: Bool { view != .held && !open }
     var body: some View {
         VStack(spacing: 0) {
-            if cut { Perforation(ground: ground) }
+            if cut, idle || view == .all { Perforation(ground: ground) } // rien dessous : la feuille s'arrête à sa dernière famille
             VStack(spacing: T.s4) {
-                if view != .held {
-                    if !open { Text("Aucun objectif en cours.").font(.body.weight(.semibold)) }
-                    Text("Chaque café compte une fois.").font(.footnote)
-                }
+                if idle { Text("Aucun objectif en cours.").font(.body.weight(.semibold)) }
                 if view == .all { Image("Mystere").resizable().scaledToFit().frame(width: 92, height: 92).padding(.top, T.s2).accessibilityElement().accessibilityLabel("Mystère").accessibilityAddTraits(.isImage) }
             }
             .foregroundStyle(T.cobalt).multilineTextAlignment(.center).padding(.horizontal, T.s4)

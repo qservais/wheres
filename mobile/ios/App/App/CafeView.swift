@@ -82,7 +82,7 @@ struct CafeView: View {
 
     private func reload() async {
         guard failed || detail?.isStale(at: Date()) != false else { return }
-        if let fresh = await store.detail(route) { detail = fresh; failed = false } else if !Task.isCancelled { failed = true }
+        if let fresh = await store.detail(route) { detail = fresh; failed = false; SansPrix.note(fresh.cafe.id, priced: Self.priced(fresh)) } else if !Task.isCancelled { failed = true }
         checked = true
         await store.refreshIfOld() // les horaires affichés viennent de la liste : jamais plus de cinq minutes de retard
         // Le site répond qu'il ne connaît pas ce café (404, pas une panne) et la liste non plus. V2 : c'était une autre page du site. V3 : la fiche le dit.
@@ -200,7 +200,7 @@ struct CafeView: View {
                             view(on, cafe, d, photos, proxy).id(on).modifier(Unrolled(plays: picked))
                                 .frame(maxWidth: .infinity, minHeight: tabs.count > 1 ? max(0, screen.size.height - segRoom) : nil, alignment: .topLeading) // une vue courte garde les intercalaires en haut
                         } header: {
-                            if tabs.count > 1 { strip(tabs, on, priced: d?.cafe.menu.map { $0.priced == true } ?? true) }
+                            if tabs.count > 1 { strip(tabs, on, priced: d.map { Self.priced($0) } ?? !SansPrix.has(cafe.id)) }
                         }
                     }
                     .background(GrainProbe()).background(ScrollProbe(handle: scroll))
@@ -238,6 +238,7 @@ struct CafeView: View {
             .onDisappear { frame.settled = true }
     }
 
+    private static func priced(_ d: CafeDetail) -> Bool { d.cafe.menu.map { $0.priced == true } ?? true }
     private func strip(_ tabs: [FicheTab], _ on: FicheTab, priced: Bool) -> some View {
         FicheTabs(items: tabs.map { ($0, $0.label(priced: priced)) }, on: on, pick: pick)
             .background(GeometryReader { g in Color.clear.onAppear { segRoom = g.size.height }.onChange(of: g.size.height) { segRoom = $0 } }) // ils grandissent avec le texte
@@ -317,37 +318,24 @@ struct CafeView: View {
             if let bon = member.bon, bon.valid(on: Heure.key(Clock.now(tick.date))) { ticket(bon).padding(.top, Self.gap).transition(.unveil(.top)) }
         }
     }
+    /// Les notes précisent l'état : elles se lisent avant l'adresse.
     private func place(_ cafe: Cafe, _ d: CafeDetail?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            AddressLine(cafe: cafe, far: store.distance(to: cafe))
             TimelineView(.everyMinute) { tick in StatusNotes(notes: under(cafe, d, now: Clock.now(tick.date))) }
+            AddressLine(cafe: cafe, far: store.distance(to: cafe))
         }
     }
 
     /// Sous l'état : ce qui vient bientôt le contredire, puis d'où il sort et de quand.
     private func under(_ cafe: Cafe, _ d: CafeDetail?, now: Date) -> [String] {
         guard cafe.status != "closed" else { return [] }
-        if failed, let saved = store.lastSuccess { return [Self.news(cafe, now), (Trouble.now == .offline ? "Hors ligne\u{00A0}: horaires" : "Horaires") + " enregistrés le \(ExploreView.stamp(saved))"].compactMap { $0 } }
-        return [Self.news(cafe, now), cafe.week.isEmpty ? nil : FicheInfos.verified(d?.cafe, now: now).map { "Vérifié le \($0)" }].compactMap { $0 }
-    }
-
-    /// Le prochain jour qui change vraiment quelque chose : un jour relevé aux heures habituelles cacherait la fermeture d'après. La partie Horaires les dit tous.
-    private static func news(_ cafe: Cafe, _ now: Date) -> String? {
-        let usual = Dictionary(cafe.week.map { ($0.day, $0.text) }, uniquingKeysWith: { a, _ in a }) // vide : semaine inconnue, rien n'est habituel
-        let changed = Dictionary(grouping: cafe.exceptions ?? [], by: \.date).filter { date, slots in
-            guard let day = Heure.date(date), !slots.contains(where: { $0.closed || $0.unconfirmed == true || $0.note?.isEmpty == false }) else { return true }
-            let text = slots.sorted { ($0.opens ?? "") < ($1.opens ?? "") }
-                .map { e in "\(e.opens.flatMap(Heure.minutes).map(Heure.label) ?? "?")–\(e.closes.flatMap(Heure.minutes).map(Heure.label) ?? "?")" }.joined(separator: ", ")
-            return usual[Heure.jours[Heure.weekday(day)]] != text
-        }
-        let kept = Cafe(id: cafe.id, status: cafe.status, slug: cafe.slug, name: cafe.name, address: cafe.address, lat: cafe.lat, lon: cafe.lon, citySlug: cafe.citySlug,
-                        countrySlug: cafe.countrySlug, hours: cafe.hours, exceptions: cafe.exceptions?.filter { changed[$0.date] != nil })
-        return kept.comingUp(from: now)
+        if failed, let saved = store.lastSuccess { return [cafe.comingUp(from: now), (Trouble.now == .offline ? "Hors ligne\u{00A0}: horaires" : "Horaires") + " enregistrés le \(ExploreView.stamp(saved))"].compactMap { $0 } }
+        return [cafe.comingUp(from: now), cafe.week.isEmpty ? nil : FicheInfos.verified(d?.cafe, now: now).map { "Horaires vérifiés le \($0)" }].compactMap { $0 }
     }
 
     /// Un seul bon : le talon ouvre l'écran du comptoir. Plusieurs : on choisit d'abord.
     private func ticket(_ bon: Bon) -> some View {
-        let day = bon.lastDay.flatMap(Heure.date).map { "Jusqu’au \(Heure.day($0, now: Clock.now()))" }
+        let day = bon.lastDay.flatMap { key in Heure.date(key).map { _ in "Jusqu’au \(Shop.day(key, now: Clock.now()))" } }
         let until = [day, bon.count > 1 ? "\(bon.count) bons ici" : nil].compactMap { $0 }.joined(separator: "\u{00A0}· ")
         let id: String? = if bon.count == 1, case .bon(let id)? = ShopScreen(site: bon.path) { id } else { nil }
         return FicheBon(title: bon.title, until: until, bon: id) { present(bon) }
@@ -358,6 +346,18 @@ struct CafeView: View {
         let item = MKMapItem(placemark: MKPlacemark(coordinate: cafe.coordinate))
         item.name = cafe.shortName
         item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
+    }
+}
+
+/// Les cafés dont la dernière carte lue n'avait aucun prix : leur intercalaire dit « Au menu » avant même le détail, donc aussi hors ligne.
+private enum SansPrix {
+    private static let key = "wc.fiche.sansPrix"
+    private static var ids: [String] { UserDefaults.standard.stringArray(forKey: key) ?? [] }
+    static func has(_ id: String) -> Bool { ids.contains(id) }
+    static func note(_ id: String, priced: Bool) {
+        let known = ids
+        guard known.contains(id) == priced else { return }
+        UserDefaults.standard.set(priced ? known.filter { $0 != id } : known + [id], forKey: key)
     }
 }
 

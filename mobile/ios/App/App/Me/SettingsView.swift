@@ -154,7 +154,7 @@ struct HelpView: View {
 
     var body: some View {
         MePage(screen: .help, title: "Aide et infos", pose: .orient) {
-            MeGroup(title: "Aide") {
+            MeGroup(title: "Le guide") {
                 MeLink(title: "Notre méthode", kit: .verified, detail: "Comment on choisit et vérifie les cafés", to: .site("/fr/methode/"))
                 MeLink(title: "Proposer un café ou une correction", kit: .edit, to: .site("/fr/contribuer/"))
                 Link(destination: URL(string: "mailto:contact@wheres.coffee")!) { NavRow(title: "Nous écrire", kit: .email, detail: "contact@wheres.coffee") }.buttonStyle(PressStyle())

@@ -48,8 +48,7 @@ struct DocumentScreen: View {
                     if size.isAccessibilitySize {
                         VStack(spacing: T.s4) { DocumentCover(document: d); DocumentPage(document: d) }.background(alignment: .top) { bandeau } // très grand texte : les pages se suivent
                     } else {
-                        BookView(pages: [Self.leaf], selection: $at, label: "Document", ratio: 0.6, name: { _ in "Mon identité" }) { DocumentCover(document: d) } page: { _ in DocumentPage(document: d) }
-                            .environment(\.leafTotal, false) // un seul feuillet : « Page 1 sur 1 » ne dit rien
+                        BookView(pages: [Self.leaf], selection: $at, label: "Document", ratio: 0.6, single: "Feuillet d’identité") { DocumentCover(document: d) } page: { _ in DocumentPage(document: d) }
                             .background(alignment: .top) { bandeau }
                             .task { await unfold() }
                     }
@@ -247,7 +246,7 @@ struct CityScreen: View {
         }
         // La largeur se prend sur l'écran, pas sur le livret : il en dépend, et se mesurer lui-même le ferait grandir sans fin.
         .background { GeometryReader { g in Color.clear.onAppear { wide = g.size.width - 2 * T.s4 }.onChange(of: g.size.width) { wide = $0 - 2 * T.s4 } } }
-        .sheet(item: $open) { StickerSheet(slot: $0) }
+        .stickerPage($open, .shared)
         .onAppear { model.load() }
     }
 

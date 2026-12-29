@@ -156,7 +156,7 @@ enum StickerBlade {
 @MainActor enum StickerPress {
     private static let kept: NSCache<NSString, DieCut> = { let c = NSCache<NSString, DieCut>(); c.totalCostLimit = 64 << 20; return c }()
     private static func pixels(_ side: CGFloat) -> Int { min(560, max(48, Int((side * 3).rounded()))) }
-    private static func isPrivate(_ art: String?) -> Bool { art?.hasPrefix("/api/") == true }
+    static func isPrivate(_ art: String?) -> Bool { art?.hasPrefix("/api/") == true }
     static func key(_ art: String?, _ side: CGFloat, _ finish: StickerBlade.Finish) -> String {
         let end = switch finish {
         case .sticker: ""
@@ -180,10 +180,17 @@ enum StickerBlade {
         else if let url = Site.media(art) { drawn = await RemoteImage.load(url, side: side) }
         let n = pixels(side), source = drawn?.cgImage ?? token(n)
         guard !Task.isCancelled, let source else { return nil }
+        await take(); defer { leave() }
+        guard !Task.isCancelled else { return nil }
         let made = await Task.detached(priority: .userInitiated) { StickerBlade.cut(source, pixels: n, finish: finish) }.value
         if let made, !isPrivate(art), drawn != nil || art == nil { kept.setObject(made, forKey: key(art, side, finish) as NSString, cost: (made.image.cgImage?.bytesPerRow ?? 0) * (made.image.cgImage?.height ?? 0)) }
         return made
     }
+
+    /// Trois découpes à la fois, dans l'ordre d'arrivée : une feuille entière lancée d'un coup ferait attendre les stickers qu'on regarde.
+    private static var busy = 0, line: [CheckedContinuation<Void, Never>] = []
+    private static func take() async { if busy < 3 { busy += 1 } else { await withCheckedContinuation { line.append($0) } } }
+    private static func leave() { if line.isEmpty { busy -= 1 } else { line.removeFirst().resume() } } // sa place passe au suivant
 
     private static func token(_ n: Int) -> CGImage? {
         let side = CGFloat(n), format = UIGraphicsImageRendererFormat()
@@ -229,7 +236,7 @@ struct StickerView: View {
 
     var body: some View {
         let gauge = StickerGauge(art, side), up = peeled ? 1.0 : 0
-        ZStack { if let cut { StickerPrint(cut: cut, side: gauge.side).modifier(PeelModifier(lift: up, fold: up / 2, cut: cut, steep: 20)).offset(gauge.offset) } }
+        ZStack { if let cut { StickerPrint(cut: cut, side: gauge.side).modifier(PeelModifier(lift: up, fold: up / 2, cut: cut, steep: 20)).offset(gauge.offset) } else if art != nil, !StickerPress.isPrivate(art) { EmptySlot(.round).frame(width: side * 0.9, height: side * 0.9) } }
             .frame(width: gauge.size.width, height: gauge.size.height)
             .rotationEffect(.degrees(tilted ? StickerGauge.tilt(id) : 0))
             .contentShape(Rectangle())
@@ -309,7 +316,7 @@ struct StickerSlot: View {
 
     var body: some View {
         let gauge = StickerGauge(art, side), finish = finish(gauge.side)
-        ZStack { if let cut = cut ?? StickerPress.known(art, side: gauge.side, finish: finish) { StickerPrint(cut: cut, side: gauge.side).offset(gauge.offset) } }
+        ZStack { if let cut = cut ?? StickerPress.known(art, side: gauge.side, finish: finish) { StickerPrint(cut: cut, side: gauge.side).offset(gauge.offset) } else if style == .oneInk { EmptySlot(.round).frame(width: side * 0.9, height: side * 0.9) } }
             .frame(width: gauge.size.width, height: gauge.size.height)
             .rotationEffect(.degrees(style == .hollow ? StickerGauge.tilt(id) : 0))
             .contentShape(Rectangle())

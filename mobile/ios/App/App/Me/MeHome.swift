@@ -33,7 +33,7 @@ struct MeHome: View {
     private func publicPage(_ page: String) -> some View {
         TopActions {
             Button { router.visit(page) } label: { Text(size > .xLarge ? "Ma page" : "Ma page publique").font(.subheadline.bold()).padding(.horizontal, T.s3).frame(minHeight: T.tap).contentShape(Rectangle()) }
-                .accessibilityLabel("Ma page publique")
+                .accessibilityLabel("Ma page publique").accessibilityShowsLargeContentViewer { Text("Ma page publique") }
         }
         .padding(.top, T.s2).padding(.trailing, T.s4).accessibilitySortPriority(1)
     }
@@ -269,7 +269,7 @@ struct WalletView: View {
     private var active: Bool { router.path.last == .me(.woffees) }
 
     var body: some View {
-        MeStage(screen: .woffees, title: "Mon portefeuille", value: model.releve, tone: .miel, plate: .always, guestTone: .miel, model: model) {
+        MeStage(screen: .woffees, title: "Mon portefeuille", value: model.releve, tone: .miel, guestTone: .miel, model: model) {
             SceneState(tone: .miel, title: "Ton passeport\nt’attend", text: "Connecte-toi pour retrouver tes woffees et tes bons.", pose: .coffeeBreak) {
                 Button("Me connecter") { Haptic.action(); router.signIn(from: .woffees) }.buttonStyle(ActStyle(main: true))
             }
@@ -307,28 +307,30 @@ struct WalletView: View {
     }
 }
 
-/// Le solde remplit la tête : c'est lui qu'on vient voir. Le nom de l'écran est sur la plaque.
+/// Le nom de l'écran, puis le solde : c'est lui le géant.
 private struct WalletHead: View {
     let woffees: Int?
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        HStack(alignment: .bottom, spacing: T.s2) {
-            VStack(alignment: .leading, spacing: T.s2) {
-                if let woffees {
-                    // Très grand texte : le même nombre qu'à la Boutique ; à 48, il se lisait moins que « woffees »
-                    if size.isAccessibilitySize { BigCount(n: Double(woffees), size: BigCount.size(for: woffees)).foregroundStyle(T.espresso).padding(.top, T.s2) }
-                    else { PosterFit(Releve.figure(woffees), tone: .miel, cap: 116, lines: 1...1, ink: T.espresso) }
-                    Text(abs(woffees) <= 1 ? "woffee" : "woffees").font(.title3.bold()).foregroundStyle(T.espresso)
-                } else { EmptyLine(width: 150, height: 84, tone: .miel); EmptyLine(width: 90, tone: .miel).padding(.top, T.s3) }
-            }
-            .padding(.bottom, T.s5)
-            Spacer(minLength: 0)
-            if !size.isAccessibilitySize { GrainView(.coffeeBreak).frame(width: 128).padding(.bottom, -T.s4) }
+        VStack(alignment: .leading, spacing: T.s2) {
+            PosterFit("Mon portefeuille", tone: .miel, cap: size.isAccessibilitySize ? 48 : 34, lines: 1...1, slams: false)
+            HStack(alignment: .bottom, spacing: T.s2) { amount; Spacer(minLength: 0); if !size.isAccessibilitySize { GrainView(.coffeeBreak).frame(width: 128).padding(.bottom, -T.s4) } }
         }
         .padding(.top, 72).padding(.horizontal, T.s4).padding(.bottom, 10).frame(maxWidth: .infinity, alignment: .leading)
         .background { T.miel.clipShape(TornEdge(.bottom, depth: 10, seed: TornEdge.seed("portefeuille"))).ignoresSafeArea(edges: .top) }
-        .accessibilityElement(children: .ignore).accessibilityLabel(woffees.map(Releve.said) ?? "Chargement").accessibilityAddTraits(.isHeader)
+        .accessibilityElement(children: .ignore).accessibilityLabel("Mon portefeuille, \(woffees.map(Releve.said) ?? "chargement")").accessibilityAddTraits(.isHeader)
         .topTitle()
+    }
+    private var amount: some View {
+        VStack(alignment: .leading, spacing: T.s2) {
+            if let woffees {
+                // Très grand texte : le même nombre qu'à la Boutique ; à 48, il se lisait moins que « woffees »
+                if size.isAccessibilitySize { BigCount(n: Double(woffees), size: BigCount.size(for: woffees)).foregroundStyle(T.espresso).padding(.top, T.s2) }
+                else { PosterFit(Releve.figure(woffees), tone: .miel, cap: 96, lines: 1...1, ink: T.espresso) }
+                Text(abs(woffees) <= 1 ? "woffee" : "woffees").font(.title3.bold()).foregroundStyle(T.espresso)
+            } else { EmptyLine(width: 150, height: 84, tone: .miel); EmptyLine(width: 90, tone: .miel).padding(.top, T.s3) }
+        }
+        .padding(.bottom, T.s5)
     }
 }
 

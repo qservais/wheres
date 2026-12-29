@@ -15,7 +15,7 @@ import Foundation
     static func ok(_ b: [String: Any]) -> SiteAnswer { SiteAnswer(status: 200, body: b) }
 
     static func main() {
-        lecture(); etats(); demande(); revelation(); encre(); pages(); journal(); adresses(); dates(); bilans()
+        lecture(); prochain(); etats(); demande(); revelation(); encre(); pages(); journal(); adresses(); dates(); bilans()
         print("passeport natif : ok")
     }
 
@@ -28,6 +28,17 @@ import Foundation
         precondition(Passport(["signedIn": false]) == nil && Passport(["error": "indisponible"]) == nil)
     }
 
+    /// Le prochain sticker : la même phrase à l'Accueil et au Passeport.
+    static func prochain() {
+        func said(_ id: String, _ name: String, _ now: Int, _ target: Int, _ text: String) -> String { Passport.Goal(id: id, name: name, text: "", family: "ville", art: nil, current: now, target: target, href: nil).phrase(text) }
+        let site = "Encore 7 pour Liège · Carnet complet."
+        precondition(said("carnet-complet:liege", "Carnet complet", 1, 8, site) == "Encore 7\u{00A0}quartiers à finir pour le sticker Carnet complet.", "des quartiers, pas des cafés")
+        precondition(said("carnet-complet:liege", "Carnet complet", 7, 8, "Plus qu’un pas pour Liège · Carnet complet.") == "Plus qu’un quartier à finir pour le sticker Carnet complet.")
+        precondition(said("legend:liege", "Local Legend", 12, 19, "Encore 7 pour Liège · Local Legend.") == "Encore 7 pour Local Legend, à\u{00A0}Liège.", "le point médian ne reste pas seul")
+        let or = "Plus que 7 cafés à Liège pour décrocher le sticker Or\u{00A0}!"
+        precondition(said("or:liege", "Or", 12, 19, or) == or && said("x", "X", 1, 2, "Encore 1 pour · .") == "Encore 1 pour · .", "une phrase déjà claire ne change pas")
+    }
+
     static func etats() {
         var s = Heard<Passport>()
         s.hear(SiteAnswer(status: 503, body: ["error": "indisponible"]), Passport.init); precondition(s.shown == .failed, "une panne n'est pas un invité")
@@ -37,6 +48,16 @@ import Foundation
         s.retrying(); precondition(s.value != nil)
         s.hear(ok(["signedIn": false]), Passport.init); precondition(s.shown == .guest && !s.late, "seul un 200 le dit")
         s.hear(nil, Passport.init); precondition(s.shown == .guest, "un silence ne change pas un invité en panne")
+        // La date de lecture : celle de la dernière réussite, jamais celle d'une panne.
+        let lu = ISO8601DateFormatter().date(from: "2026-12-28T10:00:00Z")!
+        var d = Heard<Passport>()
+        d.hear(nil, at: lu, Passport.init); precondition(d.readAt == nil)
+        d.hear(ok(body()), at: lu, Passport.init); d.hear(nil, at: lu.addingTimeInterval(3600), Passport.init)
+        precondition(d.late && d.readAt == lu, "une panne ne rajeunit pas ce qu'on montre")
+        d.hear(ok(body()), at: lu.addingTimeInterval(7200), Passport.init); precondition(!d.late && d.readAt == lu.addingTimeInterval(7200))
+        d.hear(ok(["signedIn": false]), at: lu, Passport.init); precondition(d.readAt == nil)
+        precondition(Jour.read(lu, now: lu.addingTimeInterval(60)) == "aujourd’hui à\u{00A0}\(Heure.label(660))" && Jour.read(lu, now: lu.addingTimeInterval(13 * 3600)) == "hier à\u{00A0}\(Heure.label(660))", "le jour change à minuit, à Bruxelles")
+        precondition(Jour.read(lu, now: lu.addingTimeInterval(3 * 86400)) == "le 28 décembre à\u{00A0}\(Heure.label(660))" && Jour.read(lu, now: lu.addingTimeInterval(9 * 86400)).hasPrefix("le 28 décembre 2026"))
     }
 
     static func demande() {

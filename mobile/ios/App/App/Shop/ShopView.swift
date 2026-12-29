@@ -112,7 +112,7 @@ private struct ShopHead: View {
     }
     private var welcome: some View {
         VStack(alignment: .leading, spacing: T.s3) {
-            Text("Tes visites rapportent des woffees. Connecte\u{2011}toi pour les échanger.").font(.body.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+            Text("Tes visites rapportent des woffees, les points de la maison. Connecte\u{2011}toi pour les échanger.").font(.body.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
             Button("Me connecter") { Haptic.action(); router.signIn() }.buttonStyle(ActStyle(main: true, on: .miel))
         }
     }
@@ -374,7 +374,7 @@ private struct Coupon: View {
                 Text(offer.price < 2 ? "woffee" : "woffees").font(.subheadline.weight(.semibold))
             }
             if ready { TicketKey(look: .cobalt) { Text("Échanger").lineLimit(1).minimumScaleFactor(0.65) } }
-            else if let why { Text(why).font(.footnote.weight(.semibold)).fixedSize(horizontal: false, vertical: true) }
+            else if let why { Text(size > .xLarge ? why.replacingOccurrences(of: "\u{00A0}", with: " ") : why).font(.footnote.weight(.semibold)).fixedSize(horizontal: false, vertical: true) }
         }
         .multilineTextAlignment(big ? .leading : .center).frame(width: big ? nil : 98).frame(maxWidth: big ? .infinity : nil, maxHeight: .infinity, alignment: big ? .leading : .center)
     }

@@ -74,6 +74,11 @@ import Foundation
 
     static func retour() {
         precondition(texte("Trouve ton\nprochain\ncafé préféré.", nil) == ["TROUVE TON", "PROCHAIN", "CAFÉ PRÉFÉRÉ."], "la coupe écrite est gardée")
+        // Deux noms de même rang : une seule taille, celle du plus long. Sinon, chacun la sienne.
+        let rang = { (saut: String) in PosterCut.lines("Pierreuse\(saut)Sainte-Marguerite", width: 140, budget: nil, cap: 20, measure: measure) }
+        let pairs = rang(String(PosterCut.peer)), libres = rang("\n")
+        precondition(pairs.map(\.text) == ["PIERREUSE", "SAINTE-MARGUERITE"] && pairs[0].size == pairs[1].size && pairs[1].size == libres[1].size && libres[0].size > libres[1].size)
+        precondition(PosterCut.spoken("Pierreuse\(PosterCut.peer)Sainte-Marguerite") == "Pierreuse Sainte-Marguerite")
         precondition(PosterCut.spoken("Noé-\nfictif") == "Noé-fictif" && PosterCut.spoken("Une page\nde plus.") == "Une page de plus.")
     }
 

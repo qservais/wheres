@@ -122,7 +122,7 @@ struct LoginSheet: View {
         if model.confirming != nil { text(model.reason.ask) } else if !size.isAccessibilitySize { pitch } // très grand texte : il remplissait la feuille, il passe après les boutons
         if let error = model.error { Problem(text: error) }
         VStack(spacing: T.s3) {
-            AppleButton { model.apple() }.frame(height: T.actionH).accessibilityHidden(model.doing == .apple).overlay { if model.doing == .apple { appleBusy } }
+            AppleButton(height: appleH) { model.apple() }.frame(height: appleH).accessibilityHidden(model.doing == .apple).overlay { if model.doing == .apple { appleBusy } }
             Button { model.google() } label: {
                 HStack(spacing: T.s2) { Image("IconGoogle").resizable().frame(width: 20, height: 20).accessibilityHidden(true); Text("Continuer avec Google") }
             }
@@ -140,18 +140,30 @@ struct LoginSheet: View {
         if model.confirming == nil, size.isAccessibilitySize { pitch }
         legal
     }
+    /// Le libellé d'Apple suit la hauteur de son bouton, pas la taille du texte.
+    private var appleH: CGFloat { size.isAccessibilitySize ? 76 : T.actionH }
     private var pitch: some View {
-        text(aim != nil ? "Ouvre ou crée ton passeport\u{00A0}: on revient juste après là où tu en étais. Pas de mot de passe à retenir." : "Ouvre ou crée ton passeport\u{00A0}: tamponne tes visites au comptoir, gagne des stickers et des woffees. Pas de mot de passe à retenir.")
+        text(aim != nil ? "Ouvre ou crée ton passeport\u{00A0}: on revient juste après là où tu en étais. Pas de mot de passe à retenir." : "Ouvre ou crée ton passeport\u{00A0}: gagne des stickers et des woffees, les points de la maison. Pas de mot de passe à retenir.")
     }
 
+    /// Une phrase, ses deux liens dedans. VoiceOver la lit d'un trait, puis chaque lien.
     private var legal: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("En continuant, tu acceptes nos conditions et notre politique de confidentialité.").font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
-            Flow(spacing: T.s5) { page("Conditions", "/fr/conditions/"); page("Confidentialité", "/fr/confidentialite/") }
+        Flow(spacing: T.s1) {
+            words("En continuant, tu acceptes nos", said: "En continuant, tu acceptes nos conditions et notre politique de confidentialité.")
+            page("conditions", "/fr/conditions/")
+            words("et notre politique de")
+            page("confidentialité", end: ".", "/fr/confidentialite/")
         }
+        .font(.footnote).foregroundStyle(T.muted).accessibilityElement(children: .contain)
     }
-    private func page(_ name: String, _ path: String) -> some View {
-        Button { reading = Page(id: path) } label: { Text(name).font(.subheadline.bold()).underline().foregroundStyle(T.cobalt).frame(minHeight: T.tap) }.buttonStyle(PressStyle())
+    /// Un mot par vue, pour passer à la ligne avec les liens. `said` : la phrase entière, portée par le premier.
+    private func words(_ text: String, said: String? = nil) -> some View {
+        ForEach(Array(text.split(separator: " ").enumerated()), id: \.offset) { n, word in Text(word).accessibilityLabel(said ?? "").accessibilityHidden(n > 0 || said == nil) }
+    }
+    /// Le doigt a 13 pt de plus au-dessus et en dessous, sans écarter les lignes.
+    private func page(_ name: String, end: String = "", _ path: String) -> some View {
+        Button { reading = Page(id: path) } label: { (Text(name).bold().underline().foregroundColor(T.cobalt) + Text(end)).padding(.vertical, 13) }
+            .buttonStyle(PressStyle()).padding(.vertical, -13).accessibilityLabel(name.capitalized)
     }
 
     // MARK: Le code
@@ -201,7 +213,7 @@ private struct LoginPoster: View {
     /// Le café ou l'offre qu'on allait toucher.
     let note: String?
     let pose: GrainPose
-    /// L'accueil : sa dernière ligne est courte, le grand disque monte à côté d'elle sans la toucher.
+    /// L'accueil : ses deux dernières lignes sont courtes, le disque monte à côté d'elles sans les toucher. La feuille tient ainsi jusqu'à sa mention légale.
     let wide: Bool
     /// Le clavier est levé.
     let small: Bool
@@ -211,7 +223,7 @@ private struct LoginPoster: View {
 
     /// Tout suit la largeur : 43 pour le titre sur 393 pt, moins sur un petit iPhone.
     private var k: CGFloat { min(1, max(0.7, width / 393)) }
-    private var disc: CGFloat { (wide ? 156 : 148) * k }
+    private var disc: CGFloat { (wide ? 132 : 120) * k }
     /// Le papier reste le même d'une étape à l'autre : seuls le titre et le grain changent.
     private static let edge = TornEdge(.bottom, depth: 10, seed: 7)
 
@@ -235,7 +247,7 @@ private struct LoginPoster: View {
                 Spacer(minLength: 0)
                 grain.id(pose).unveil(from: .trailing)
             }
-            .padding(.top, wide ? -disc * 0.25 : 0)
+            .padding(.top, wide ? -disc * 0.6 : 0)
         }
     }
     @ViewBuilder private var words: some View {
@@ -255,15 +267,16 @@ private struct SharpSheet: ViewModifier {
 
 /// Le bouton d'Apple, dessiné et traduit par iOS : ni sa forme, ni ses mots, ni ses couleurs ne nous appartiennent.
 private struct AppleButton: UIViewRepresentable {
-    let action: () -> Void
+    let height: CGFloat, action: () -> Void
+    init(height: CGFloat, action: @escaping () -> Void) { self.height = height; self.action = action }
     func makeCoordinator() -> Target { Target(action) }
     func makeUIView(context: Context) -> ASAuthorizationAppleIDButton {
         let button = ASAuthorizationAppleIDButton(type: .continue, style: .black)
-        button.cornerRadius = T.actionH / 2
+        button.cornerRadius = height / 2
         button.addTarget(context.coordinator, action: #selector(Target.tap), for: .touchUpInside)
         return button
     }
-    func updateUIView(_ button: ASAuthorizationAppleIDButton, context: Context) { context.coordinator.action = action }
+    func updateUIView(_ button: ASAuthorizationAppleIDButton, context: Context) { context.coordinator.action = action; button.cornerRadius = height / 2 }
     final class Target: NSObject {
         var action: () -> Void
         init(_ action: @escaping () -> Void) { self.action = action }

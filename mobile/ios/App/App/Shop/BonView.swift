@@ -91,7 +91,7 @@ struct BonView: View {
     }
 
     private var present: some View {
-        Button("Présenter") { Haptic.action(); model.counter = .init(id: id, forgets: false) }.buttonStyle(ActStyle(main: true)).accessibilityHint("Affiche le code en grand, pour le comptoir")
+        Button("Présenter") { Haptic.action(); model.counter = .init(id: id, forgets: false) }.buttonStyle(ActStyle(main: true, on: size.isAccessibilitySize ? .miel : .crema)).accessibilityHint("Affiche le code en grand, pour le comptoir")
     }
 
     /// Le ranger n'est pas le présenter : avec un code comptoir, personne d'autre que le membre ne dit au site qu'il a servi.

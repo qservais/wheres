@@ -87,7 +87,6 @@ struct MePaper<Head: View, Content: View>: View {
     var low = false
     /// Le fond sous la page : le Cobalt d'une scène va jusqu'en bas.
     var floor = T.crema
-    var plate = TitlePlate.When.scrolled
     let read: () async -> Void
     @ViewBuilder let head: Head
     @ViewBuilder let content: Content
@@ -104,7 +103,7 @@ struct MePaper<Head: View, Content: View>: View {
         .task(id: [active, router.signedIn, router.rereads, key] as [AnyHashable]) { if active { await read() } }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in if active { router.reread() } }
         .background(floor.ignoresSafeArea())
-        .screenTop(title: title, tone: tone, plate: plate)
+        .screenTop(title: title, tone: tone)
         .modifier(LowPaper(on: low))
     }
 }
@@ -176,7 +175,6 @@ struct MeStage<Value, Guest: View, Head: View, Content: View>: View {
     let title: String
     let value: Value?
     let tone: Tone
-    var plate = TitlePlate.When.scrolled
     /// L'aplat de la scène de l'invité.
     var guestTone = Tone.praline
     @ObservedObject var model: MeModel
@@ -196,7 +194,7 @@ struct MeStage<Value, Guest: View, Head: View, Content: View>: View {
     private var floor: Color { if case .page = now { return T.crema } else { return ground.floor } }
 
     var body: some View {
-        MePaper(title: title, active: router.path.last == .me(screen), tone: ground, floor: floor, plate: plate, read: { await router.mine.follow([screen]) }) {
+        MePaper(title: title, active: router.path.last == .me(screen), tone: ground, floor: floor, read: { await router.mine.follow([screen]) }) {
             switch now {
             case .guest: guest
             case .trouble: Unavailable(kept: "Rien n’est perdu.", full: true) { model.retry([screen]) }

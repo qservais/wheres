@@ -14,7 +14,7 @@ private enum Digits {
     }
     static let above: CGFloat = 0.28, below: CGFloat = 0.38
     /// Le « 1 » part en retrait : il revient sur la marge.
-    static func start(_ value: String, _ size: CGFloat) -> CGFloat { value.hasPrefix("1") ? -0.06 * size : 0 }
+    static func start(_ value: String, _ size: CGFloat) -> CGFloat { value.hasPrefix("1") ? -0.1 * size : 0 }
 }
 
 // MARK: Mon mois
@@ -58,7 +58,6 @@ struct MonthScreen: View {
             if let m = told {
                 turn(.chevronLeft, "Mois précédent", m.previous)
                 turn(.chevronRight, "Mois suivant", m.next)
-                if let text = m.shareText { Partager(texte: Share.item(text), .bilan("Mon mois en cafés")) { KitIcon(.share, size: 22).frame(width: T.tap, height: T.tap) }.accessibilityLabel("Partager mon mois") }
             }
         }
         .task(id: Key(month: month, round: passport.round, life: passport.life)) { model.sync(router, "/api/me/month/" + (month.map { "?m=\($0)" } ?? ""), round: passport.round, life: passport.life, MonthRecap.init) }
@@ -140,11 +139,29 @@ private struct MonthSheet: View {
     private func habit(_ l: MonthRecap.Line, first: Bool) -> some View {
         VStack(alignment: .leading, spacing: T.s1) {
             Text(l.title).font(.subheadline).foregroundStyle(T.muted)
-            CarnetName(l.name, size: first ? 32 : 24)
-            if first, !big { Scribble(.underline, width: 150) }
+            if first, !big { Underlined { CarnetName(l.name, size: 32); GeometryReader { g in Scribble(.underline, width: g.size.width) } } }
+            else { CarnetName(l.name, size: first ? 32 : 24) }
             if let note = l.note { Text(note).font(.subheadline).fixedSize(horizontal: false, vertical: true).padding(.top, 2) }
         }
         .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+    }
+}
+
+/// Un nom, puis son trait de feutre : le nom se compose d'abord, dans la largeur de la feuille, et le trait prend la sienne.
+private struct Underlined: Layout {
+    /// La hauteur du trait, en part de sa largeur (`Scribble`).
+    private static let rise: CGFloat = 18 / 200
+    private func room(_ proposal: ProposedViewSize, _ subviews: Subviews) -> CGSize { subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) ?? .zero }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let name = room(proposal, subviews)
+        return CGSize(width: name.width, height: name.height + T.s1 + name.width * Self.rise)
+    }
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        let name = room(proposal, subviews)
+        subviews[0].place(at: b.origin, anchor: .topLeading, proposal: ProposedViewSize(width: proposal.width, height: nil))
+        subviews[1].place(at: CGPoint(x: b.minX, y: b.minY + name.height + T.s1), anchor: .topLeading, proposal: ProposedViewSize(width: name.width, height: name.width * Self.rise))
     }
 }
 
@@ -163,10 +180,12 @@ struct YearScreen: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var spoken
     @Environment(\.accessibilityReduceMotion) private var still
     private struct Key: Equatable { let round: Int, life: Int }
-    fileprivate static let stale = "Le site ne répond pas\u{00A0}: voici ton passeport à la dernière lecture."
+    /// Hors ligne : de quand date le bilan lui-même, pas le passeport.
+    private var late: String? { model.heard.late ? PassportLate.text(model.heard.readAt) : nil }
 
     /// En très grand texte, ou lues par VoiceOver, les affiches se suivent simplement : rien n'est coupé à la hauteur de l'écran.
     private var plain: Bool { size.isAccessibilitySize || spoken }
+    private var title: String { story.map { "Mon année \($0.year)" } ?? "Mon année en cafés" }
     private var story: YearRecap? { model.heard.value.flatMap { $0.pages.isEmpty ? nil : $0 } }
 
     var body: some View {
@@ -175,12 +194,12 @@ struct YearScreen: View {
             if let story, !plain { paged(story, posters) } else { flowing(posters) }
         }
         .background((posters.isEmpty ? T.crema : posters[now].tone.ground).ignoresSafeArea()) // tirée au-delà du bord, l'affiche garde son aplat
-        .screenTop(title: "Mon année en cafés", tone: posters.isEmpty || plain ? .crema : posters[now].tone, plate: story == nil || plain ? .scrolled : .never) {
+        .screenTop(title: title, tone: posters.isEmpty || plain ? .crema : posters[now].tone, plate: story == nil || plain ? .scrolled : .never) {
             if !posters.isEmpty, !plain {
                 Text("\(now + 1) sur \(posters.count)").font(.subheadline.bold()).monospacedDigit().padding(.horizontal, T.s3).accessibilityLabel("Affiche \(now + 1) sur \(posters.count)")
             }
         }
-        .sheet(item: $open) { StickerSheet(slot: $0).environmentObject(router) }
+        .stickerPage($open, router)
         .task(id: Key(round: passport.round, life: passport.life)) { model.sync(router, "/api/me/year/", round: passport.round, life: passport.life, YearRecap.init) }
     }
 
@@ -217,7 +236,7 @@ struct YearScreen: View {
     }
     @ViewBuilder private func poster(_ p: YearPoster, _ y: YearRecap, _ posters: [YearPoster], _ room: YearRoom) -> some View {
         if let page = p.page {
-            YearPage(page: page, tone: p.tone, room: room, late: model.heard.late && p == posters.first) {
+            YearPage(page: page, tone: p.tone, room: room, year: p == posters.first ? y.year : nil, late: p == posters.first ? late : nil) {
                 guard let i = posters.firstIndex(of: p), i + 1 < posters.count else { return }
                 Haptic.choice()
                 withAnimation(still ? nil : Motion.flat) { at = posters[i + 1].id }
@@ -234,9 +253,9 @@ struct YearScreen: View {
     private func flowing(_ posters: [YearPoster]) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                TapedTitle("Mon année en cafés", size: .lead).topTitle().padding(.horizontal, T.s4).padding(.top, 64).padding(.bottom, T.s5)
+                TapedTitle(title, size: .lead).topTitle().padding(.horizontal, T.s4).padding(.top, 64).padding(.bottom, T.s5)
                 if let story {
-                    if model.heard.late { OfflineBanner(text: Self.stale).padding(.horizontal, T.s4).padding(.bottom, T.s4) }
+                    if let late { OfflineBanner(text: late).padding(.horizontal, T.s4).padding(.bottom, T.s4) }
                     ForEach(posters) { p in
                         if let page = p.page { YearLines(page: page, tone: p.tone) }
                         else { YearEnd(year: story, tone: p.tone) { open = $0 }.padding(.vertical, T.s6).background(p.tone.ground) }
@@ -294,15 +313,18 @@ private struct YearPage: View {
     let page: YearRecap.Page
     let tone: Tone
     let room: YearRoom
+    /// La première dit de quelle année on parle. La mascotte cède la hauteur.
+    let year: Int?
     /// La première dit que le site ne répond pas.
-    let late: Bool
+    let late: String?
     let next: () -> Void
     @State private var near = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: T.s2) {
-                if late { OfflineBanner(text: YearScreen.stale) }
+                if let late { OfflineBanner(text: late) }
+                if let year { Text(verbatim: "Mon année \(year)").font(Annotation.font(20, relativeTo: .title3)).foregroundStyle(tone.figure) }
                 PosterFit(page.title, tone: tone, cap: 50, lines: 1...2, slams: false)
                 if let value = page.value { YearCount(value: value, ink: tone.figure, size: points(value), when: near) }
                 else if let name = page.name { PosterFit(name, tone: tone, cap: 84, lines: 1...3, ink: tone.figure).padding(.top, T.s2) }
@@ -423,6 +445,7 @@ private struct Share: View {
     static func item(_ text: String) -> String { "\(text)\n\(Site.base.absoluteString)" }
     var body: some View {
         VStack(spacing: T.s2) {
+            Text(verbatim: "«\u{00A0}\(text)\u{00A0}»").font(.body.weight(.semibold)).foregroundStyle(tone.ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Text("Seul ce texte part, avec l’adresse du site\(without).").font(.footnote).foregroundStyle(tone == .crema ? T.muted : tone.ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Partager(texte: Self.item(text), .bilan(apercu)) { Label(title, kit: .share) }.buttonStyle(ActStyle(main: tone != .miel))
         }

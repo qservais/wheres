@@ -99,7 +99,7 @@ struct FilterSheet: View {
     }
     private func pick(_ name: String) { filter.quartier = filter.quartier == name ? nil : name }
     private func sticker(_ name: String) -> some View {
-        let on = filter.quartier == name
+        let on = filter.quartier == name, count = with(quartier: name)
         return Button { Haptic.choice(); pick(name) } label: {
             VStack(spacing: T.s2) {
                 StickerView(art: stickers.art[name], id: name, side: 78).frame(width: 104, height: 92)
@@ -109,11 +109,12 @@ struct FilterSheet: View {
                     Text(name).font(.footnote.weight(on ? .bold : .semibold)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 }
                 .foregroundStyle(T.crema)
+                if let count { Text("\(count)").font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(T.crema).padding(.top, -T.s1) } // le même compte que les lignes
             }
             .frame(width: 112).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
-        .accessibilityElement(children: .ignore).accessibilityLabel(name).accessibilityValue(with(quartier: name).map(HomeEdition.cafes) ?? "")
+        .accessibilityElement(children: .ignore).accessibilityLabel(name).accessibilityValue(count.map(HomeEdition.cafes) ?? "")
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 }

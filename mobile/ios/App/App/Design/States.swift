@@ -56,7 +56,7 @@ struct Unavailable<Action: View>: View {
         self.cause = cause; self.kept = kept; self.full = full; self.action = action()
     }
     var body: some View {
-        let why = cause ?? .now, text = [kept, why.text].compactMap { $0 }.joined(separator: " ")
+        let why = cause ?? .now, text = [kept, why == .silent && kept != nil ? nil : why.text].compactMap { $0 }.joined(separator: " ") // « Réessaie dans un moment » au-dessus de « Réessayer » : ce qui reste vrai suffit
         SceneState(tone: why.tone, title: full ? why.poster : why.title, text: text, pose: why.pose, compact: !full) { action }
             .environment(\.actTone, full && why == .offline ? .cobalt : .crema)
     }

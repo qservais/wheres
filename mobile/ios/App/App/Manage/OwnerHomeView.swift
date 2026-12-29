@@ -137,14 +137,14 @@ struct VoucherCheck: View {
     private func fail(_ text: String) { problem = text; announce(text) }
 }
 
-/// Vide, elle montre des points : un code d'exemple se prenait pour un code tapé. En très grand : il se relit d'un coup d'œil entre deux personnes, par-dessus un comptoir.
+/// Vide, elle montre des traits à remplir : un code d'exemple, puis des points, se prenaient pour un code tapé. En très grand : il se relit d'un coup d'œil entre deux personnes, par-dessus un comptoir.
 private struct CodeLine: View {
     @Binding var code: String
     var focused: FocusState<Bool>.Binding
     @ScaledMetric(relativeTo: .title) private var side: CGFloat = 38
     var body: some View {
         PaperBox(label: "Code", focused: focused.wrappedValue, named: false) {
-            TextField("", text: $code, prompt: Text("••••-••••").foregroundColor(T.muted))
+            TextField("", text: $code, prompt: Text("____-____").font(.system(size: min(side, 50), weight: .regular, design: .monospaced)).foregroundColor(T.cobalt.opacity(0.45)))
                 .font(.system(size: min(side, 50), weight: .bold, design: .monospaced)).minimumScaleFactor(0.6)
                 .textInputAutocapitalization(.characters).autocorrectionDisabled().keyboardType(.asciiCapable).focused(focused).submitLabel(.done)
                 .frame(minHeight: DesignTokens.actionH)

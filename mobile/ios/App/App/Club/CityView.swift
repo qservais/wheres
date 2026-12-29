@@ -9,7 +9,7 @@ struct CityView: View {
     @State private var seen: Set<String>?
 
     var body: some View {
-        GuidePage(title: shelf.value?.name ?? "Guide", active: active, tone: shelf.value == nil || CityHead.mapped(city) ? .crema : .cobalt, read: { await shelf.load("api/cities/\(city).json") }) {
+        GuidePage(title: shelf.value?.name ?? "Guide", active: active, tone: shelf.value == nil ? .crema : .cobalt, read: { await shelf.load("api/cities/\(city).json") }) {
             if let guide = shelf.value { CityHead(guide: guide, done: seen.map(guide.visited)) } else { GuideName(text: "Guide") }
         } content: {
             ShelfGate(shelf: shelf) { guide in
@@ -106,32 +106,30 @@ private struct Visited: ViewModifier {
     }
 }
 
-/// La tête d'une ville. Liège a son plan illustré, sous l'heure ; une ville sans plan, un aplat Cobalt et son timbre. Le nom est scotché à cheval sur le bas.
+/// La tête d'une ville. Un aplat Cobalt sous l'heure et les commandes, puis le plan illustré de Liège, ou le timbre d'une ville sans plan. Le nom est scotché à cheval sur le bas.
 private struct CityHead: View {
     let guide: CityGuide
     let done: Int?
     @Environment(\.dynamicTypeSize) private var size
     /// Les fichiers du kit portent le nom anglais de la ville (src/lib/city-stamps.ts) ; le guide ne donne que le sien.
     private static let english = ["bruxelles": "brussels", "anvers": "antwerp", "gand": "ghent", "louvain": "leuven", "aix-la-chapelle": "aachen"]
-    static func mapped(_ slug: String) -> Bool { slug == "liege" }
+    private var mapped: Bool { guide.slug == "liege" }
 
     private var big: Bool { size.isAccessibilitySize }
-    /// En très grand texte, le nom ne couvre plus le bas du plan : on le coupe au-dessus des repères du sud, et la suite remonte d'autant.
-    private var cut: CGFloat { big ? 56 : 0 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if Self.mapped(guide.slug) {
-                Color.clear.frame(height: 292 - cut).background(alignment: .bottom) { CityPlan(cut: cut).frame(height: CityPlan.tall - cut) } // il dépasse sous l'heure, et garde sa taille quand on défile
-            } else {
-                stamp.frame(maxWidth: .infinity).padding(.top, 64).padding(.bottom, big ? T.s4 : 64).background { T.cobalt.ignoresSafeArea(edges: .top) }
+            Group {
+                if mapped { CityPlan(south: big ? 268 : 300) } // en très grand texte, le nom ne couvre plus le bas du plan : on le coupe au-dessus des repères du sud
+                else { stamp.frame(maxWidth: .infinity).padding(.bottom, big ? T.s4 : 64) }
             }
+            .padding(.top, 64).background { T.cobalt.ignoresSafeArea(edges: .top) }
             T.cobalt.frame(height: T.stroke)
             TapedTitle(guide.name, size: .points(points)).topTitle().padding(.horizontal, T.s4).padding(.top, big ? T.s3 : -12 - points)
         }
     }
     /// Le nom est le géant de l'écran. Liège est court : il tient en 70 dès 350 points de large.
-    private var points: CGFloat { size > .xLarge ? 40 : Self.mapped(guide.slug) && UIScreen.main.bounds.width >= 350 ? 70 : 54 }
+    private var points: CGFloat { size > .xLarge ? 40 : mapped && UIScreen.main.bounds.width >= 350 ? 70 : 54 }
     private var stamp: some View {
         StickerArt(path: "/brand/city-stamps/png/\(Self.english[guide.slug] ?? guide.slug).png", side: big ? 132 : 200).rotationEffect(.degrees(big ? 0 : -3)).accessibilityHidden(true)
     }
@@ -139,22 +137,18 @@ private struct CityHead: View {
 
 /// Le plan de Liège, prêt hors du fil principal, découvert d'un bord net quand il arrive.
 private struct CityPlan: View {
-    /// Ce qu'on retire en bas ; le haut ne bouge pas.
-    var cut: CGFloat = 0
+    /// Jusqu'où il se voit, en points du dessin. Les repères du sud passent sous l'étiquette du nom, pas sous son scotch.
+    let south: CGFloat
     @State private var plan: UIImage?
     @State private var shown = 0.0
     @Environment(\.accessibilityReduceMotion) private var still
-    /// Ce qui se voit : la ligne d'échelle, en bas du dessin, est coupée, et aucun nom de quartier ne l'est à droite. Les repères du sud passent sous
-    /// l'étiquette du nom, pas sous son scotch.
-    static let tall: CGFloat = 324
-    private static let map = CGSize(width: 497, height: 402.6), east: CGFloat = 49, south: CGFloat = 78.6
+    /// Ce qu'on retire à gauche (son cadre) et à droite : aucun nom de quartier n'est coupé, à aucune largeur.
+    private static let map = CGSize(width: 497, height: 402.6), west: CGFloat = 3, east: CGFloat = 35
+    private let k = UIScreen.main.bounds.width / (Self.map.width - Self.west - Self.east)
 
     var body: some View {
-        GeometryReader { g in
-            let k = max(1, g.size.width / (Self.map.width - Self.east))
-            T.paperLo.overlay(alignment: .bottomTrailing) {
-                if let plan { Image(uiImage: plan).resizable().frame(width: Self.map.width * k, height: Self.map.height * k).modifier(Unveil(p: shown)).offset(x: Self.east * k, y: Self.south * k + cut) }
-            }
+        T.paperLo.frame(height: south * k).overlay(alignment: .topLeading) {
+            if let plan { Image(uiImage: plan).resizable().frame(width: Self.map.width * k, height: Self.map.height * k).modifier(Unveil(p: shown)).offset(x: -Self.west * k) }
         }
         .clipped().accessibilityHidden(true)
         .task {

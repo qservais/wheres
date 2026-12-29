@@ -13,6 +13,7 @@ struct BookView<Page: Identifiable, Cover: View, Content: View>: View {
     private let label: String
     private let ratio: CGFloat
     private let name: (Page) -> String?
+    private let single: String?
     private let cover: Cover
     private let content: (Page) -> Content
 
@@ -29,9 +30,10 @@ struct BookView<Page: Identifiable, Cover: View, Content: View>: View {
     ///   - label: ce que VoiceOver dit du repère de page.
     ///   - ratio: largeur sur hauteur du livret.
     ///   - name: le nom d'une page, dit par VoiceOver après son numéro.
-    init(pages: [Page], selection: Binding<Page.ID?>, label: String = "Passeport", ratio: CGFloat = 0.785, name: @escaping (Page) -> String? = { _ in nil },
+    ///   - single: le nom du feuillet d'un livret qui n'en a qu'un. Le pied l'écrit à la place du numéro, sans chevron : l'écran offre lui-même de revenir à la couverture.
+    init(pages: [Page], selection: Binding<Page.ID?>, label: String = "Passeport", ratio: CGFloat = 0.785, name: @escaping (Page) -> String? = { _ in nil }, single: String? = nil,
          @ViewBuilder cover: () -> Cover, @ViewBuilder page: @escaping (Page) -> Content) {
-        self.pages = pages; self.label = label; self.ratio = ratio; self.name = name; self.cover = cover(); content = page
+        self.pages = pages; self.label = label; self.ratio = ratio; self.name = name; self.single = single; self.cover = cover(); content = page
         _selection = selection
         let first = Cover.self == EmptyView.self ? 1 : 0, open = selection.wrappedValue.flatMap { id in pages.firstIndex { $0.id == id } }.map { $0 + 1 } ?? first
         _fold = State(initialValue: Fold(a: open, b: open + 1))
@@ -75,7 +77,7 @@ struct BookView<Page: Identifiable, Cover: View, Content: View>: View {
                     .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityHint("Ouvre le livret").accessibilityAction { step(1) }
                     .modifier(turn)
             } else if pages.indices.contains(i - 1) {
-                content(pages[i - 1]).environment(\.leafPlace, LeafPlace(at: i, of: last, back: i > first))
+                content(pages[i - 1]).environment(\.leafPlace, LeafPlace(at: i, of: last, back: i > first && single == nil, name: single))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .overlay { Cast(p: i == fold.b && !still ? fold.p : 1, sweep: fold.a == 0 ? Turning.cover : Turning.page).fill(T.espresso.opacity(0.16)).allowsHitTesting(false).accessibilityHidden(true) }
                     .accessibilityElement(children: .contain)
@@ -102,7 +104,7 @@ struct BookView<Page: Identifiable, Cover: View, Content: View>: View {
     /// Le repère : les commandes ne tournent pas avec la page, elles restent sous le doigt et sous VoiceOver. Leur dessin est celui du pied de page.
     private var mark: some View {
         HStack(spacing: 0) {
-            corner(now == 1 ? "Fermer le livret" : "Page précédente", on: now > first) { step(-1) }
+            corner(now == 1 ? "Fermer le livret" : "Page précédente", on: now > first && single == nil) { step(-1) }
             Color.clear.frame(maxWidth: .infinity).frame(height: T.tap).allowsHitTesting(false)
                 .accessibilityElement().accessibilityLabel(label).accessibilityValue(spoken(now))
                 .accessibilityAdjustableAction { way in
@@ -125,7 +127,7 @@ struct BookView<Page: Identifiable, Cover: View, Content: View>: View {
     }
     private func spoken(_ i: Int) -> String {
         guard pages.indices.contains(i - 1) else { return "Couverture" }
-        return [LeafPlace.says(i, of: last, total: total), name(pages[i - 1])].compactMap { $0 }.joined(separator: ", ")
+        return [single ?? LeafPlace.says(i, of: last, total: total), name(pages[i - 1])].compactMap { $0 }.joined(separator: ", ")
     }
 
     // MARK: Le mouvement
@@ -294,7 +296,7 @@ struct PageFace<Content: View>: View {
     private func foot(_ p: LeafPlace) -> some View {
         HStack(spacing: 0) {
             KitIcon(.chevronLeft, size: 18).foregroundStyle(ink).frame(width: T.tap, height: T.tap).opacity(p.back ? 1 : 0)
-            Text(LeafPlace.says(p.at, of: p.of, total: total)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity)
+            Text(p.name ?? LeafPlace.says(p.at, of: p.of, total: total)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity)
             KitIcon(.chevronRight, size: 18).foregroundStyle(corner == T.cobalt ? T.crema : T.cobalt).offset(x: 6, y: 6).frame(width: T.tap, height: T.tap)
                 .background(alignment: .bottomTrailing) { DogEar().fill(corner).frame(width: 54, height: 54) }.opacity(p.at < p.of ? 1 : 0)
         }
@@ -305,7 +307,7 @@ struct PageFace<Content: View>: View {
 
 /// La place d'une page dans son livret, dite par lui à `PageFace`.
 struct LeafPlace: Equatable {
-    let at: Int, of: Int, back: Bool
+    let at: Int, of: Int, back: Bool, name: String?
     static func says(_ at: Int, of last: Int, total: Bool) -> String { total && last > 1 ? "Page \(at) sur \(last)" : "Page \(at)" }
 }
 private struct LeafTotalKey: EnvironmentKey { static let defaultValue = true }

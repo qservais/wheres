@@ -135,21 +135,12 @@ struct NextSticker: View {
         Button { open(.toWin(goal)) } label: {
             line {
                 StickerSlot(art: goal.art, id: goal.id, side: side).frame(width: side, height: side)
-                Text(Self.phrase(text))
+                Text(goal.phrase(text))
                     .font(.body.weight(.heavy)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(T.cobalt).frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading)
         }
         .buttonStyle(PressStyle()).accessibilityElement(children: .combine)
-    }
-    /// Le site écrit « Encore 7 pour Liège · Carnet complet. » : le point médian restait seul en bout de ligne. On dit « pour Carnet complet, à Liège. »
-    private static func phrase(_ text: String) -> String {
-        guard let pour = text.range(of: " pour "), let dot = text.range(of: "·", range: pour.upperBound..<text.endIndex) else { return text }
-        let city = text[pour.upperBound..<dot.lowerBound].trimmingCharacters(in: .whitespaces)
-        var name = text[dot.upperBound...].trimmingCharacters(in: .whitespaces)
-        if name.hasSuffix(".") { name.removeLast() }
-        guard !city.isEmpty, !name.isEmpty else { return text }
-        return "\(text[..<pour.upperBound])\(name), à\u{00A0}\(city)."
     }
 }
 
@@ -295,7 +286,7 @@ struct SemainePage: View {
         PageFace(tone: T.miel, corner: T.cobalt, inset: false) {
             VStack(alignment: .leading, spacing: T.s2) {
                 SectionTitle(text: "Cette semaine")
-                if let streak { Serie(streak: streak, tall: quest == nil ? 158 : quest?.done == false ? 104 : 150) }
+                if let streak { Serie(streak: streak, tall: quest == nil ? 158 : quest?.done == false ? 92 : 128) }
                 Spacer(minLength: 0)
                 if let quest { Quete(quest: quest) }
             }
@@ -359,8 +350,9 @@ private struct Quete: View {
         VStack(alignment: .leading, spacing: T.s2) {
             HStack(spacing: T.s3) {
                 VStack(alignment: .leading, spacing: T.s1) {
+                    Text("Quête de la semaine").font(.footnote.weight(.semibold)).fixedSize(horizontal: false, vertical: true) // sous « Semaine validée », le billet reste une chose à faire
                     Text(quest.label).font(.subheadline.weight(.heavy)).fixedSize(horizontal: false, vertical: true)
-                    Text(big || quest.done ? sentence : "Une visite confirmée sur place avant dimanche soir.").font(.footnote).fixedSize(horizontal: false, vertical: true) // la prime est sur le talon
+                    Text(big || quest.done ? sentence : "Sur place, avant dimanche soir.").font(.footnote).fixedSize(horizontal: false, vertical: true) // la prime est sur le talon
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if !big { talon }

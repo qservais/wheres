@@ -141,11 +141,24 @@ extension Cafe {
         }
     }
 
+    /// Les jours relevés aux heures habituelles : ouverts, confirmés, sans note. Semaine inconnue : rien n'est habituel.
+    private var usualDates: Set<String> {
+        let usual = Dictionary(week.map { ($0.day, $0.text) }, uniquingKeysWith: { a, _ in a })
+        return Set(Dictionary(grouping: exceptions ?? [], by: \.date).filter { date, slots in
+            guard let day = Heure.date(date), !slots.contains(where: { $0.closed || $0.unconfirmed == true || $0.note?.isEmpty == false }) else { return false }
+            let text = slots.sorted { ($0.opens ?? "") < ($1.opens ?? "") }
+                .map { e in "\(e.opens.flatMap(Heure.minutes).map(Heure.label) ?? "?")–\(e.closes.flatMap(Heure.minutes).map(Heure.label) ?? "?")" }.joined(separator: ", ")
+            return usual[Heure.jours[Heure.weekday(day)]] == text
+        }.keys)
+    }
+
     /// Jours particuliers à venir : jours fermés qui se suivent réunis (« du 25 au 31 décembre »), comme groupClosed (src/lib/hours.ts).
-    func specialDays(from now: Date) -> [(when: String, text: String, first: String, source: String?)] {
+    /// `changed` : seulement ceux qui changent quelque chose à la semaine.
+    func specialDays(from now: Date, changed: Bool = false) -> [(when: String, text: String, first: String, source: String?)] {
         let today = Heure.key(now)
         var out: [(first: String, last: String, text: String, source: String?)] = []
-        for e in (exceptions ?? []).filter({ $0.date >= today }).sorted(by: { $0.date < $1.date }) {
+        let usual = changed ? usualDates : []
+        for e in (exceptions ?? []).filter({ $0.date >= today && !usual.contains($0.date) }).sorted(by: { $0.date < $1.date }) {
             var text = "Horaires à confirmer"
             if e.unconfirmed == true { text = "Jour férié\u{00A0}: horaires à confirmer" }
             else if e.closed { text = "Fermé" }
@@ -167,11 +180,13 @@ extension Cafe {
         }
     }
 
-    /// Le prochain jour particulier, s'il tombe dans les deux semaines : « Jeudi 1er janvier : Fermé ». Il accompagne la ligne d'ouverture.
+    /// Le prochain jour qui change vraiment quelque chose, s'il tombe dans les deux semaines : « Jeudi 1er janvier : fermé ». Il accompagne la ligne
+    /// d'ouverture. Un jour relevé aux heures habituelles cacherait la fermeture d'après.
     func comingUp(from now: Date) -> String? {
-        guard let next = specialDays(from: now).first, let limit = Self.calendar.date(byAdding: .day, value: 14, to: now), next.first <= Heure.key(limit) else { return nil }
+        guard let next = specialDays(from: now, changed: true).first, let limit = Self.calendar.date(byAdding: .day, value: 14, to: now), next.first <= Heure.key(limit) else { return nil }
         let when = next.first == Heure.key(now) && !next.when.hasPrefix("du ") ? "aujourd’hui" : next.when
-        return "\(when.prefix(1).uppercased())\(when.dropFirst())\u{00A0}: \(next.text.replacingOccurrences(of: "Jour férié\u{00A0}: ", with: "").replacingOccurrences(of: "–", with: "\u{2060}–\u{2060}"))" // ni « : » ni « · » en tête de ligne, et l'horaire d'un seul tenant
+        let text = next.text.replacingOccurrences(of: "Jour férié\u{00A0}: ", with: "")
+        return "\(when.prefix(1).uppercased())\(when.dropFirst())\u{00A0}: \(text.prefix(1).lowercased())\(text.dropFirst().replacingOccurrences(of: "–", with: "\u{2060}–\u{2060}"))" // ni « : » ni « · » en tête de ligne, et l'horaire d'un seul tenant
     }
 }
 

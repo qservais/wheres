@@ -143,7 +143,7 @@ private struct StreetPlate: View {
         let tone: Tone = first ? .miel : .cobalt, count = Opens.among(quartier.count, quartier.open, saved: saved)
         Button { HomeDoor.list(ListFilter(quartier: quartier.name)) } label: {
             VStack(alignment: .leading, spacing: 9) {
-                PosterFit(quartier.name.replacingOccurrences(of: " / ", with: "\n"), tone: tone, cap: wide ? size * 1.6 : size, lines: 1...2, slams: false)
+                PosterFit(quartier.name.replacingOccurrences(of: " / ", with: wide ? "\n" : String(PosterCut.peer)), tone: tone, cap: wide ? size * 1.6 : size, lines: 1...2, slams: false)
                 Text(count).font(.footnote.weight(.semibold)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(tone.ink)

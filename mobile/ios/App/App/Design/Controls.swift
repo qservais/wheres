@@ -3,7 +3,8 @@ import SwiftUI
 // Les commandes : pilules, 44 pt au moins, l'état se lit au remplissage et se dit à VoiceOver, jamais par la couleur seule.
 
 /// `.act` et `.act act-main` : une pilule de 54 pt. Principale : Miel, filet et semelle ; elle s'enfonce, et une seule par vue. Secondaire : papier
-/// clair et filet, à plat. `danger` : Tomate foncé, après un avertissement écrit. `on` : l'aplat dessous ; sur le Cobalt, le trait passe en Espresso.
+/// clair et filet, à plat. `danger` : Tomate foncé, après un avertissement écrit. `on` : l'aplat dessous ; sur le Cobalt, le trait passe en Espresso ; sur le Miel, la
+/// principale est en papier clair, sinon elle s'y fondrait.
 /// `busy` : elle reste enfoncée et dit « Un instant ». L'appelant garde son `.disabled` : un style n'arrête pas VoiceOver.
 struct ActStyle: ButtonStyle {
     var main = false
@@ -11,14 +12,14 @@ struct ActStyle: ButtonStyle {
     var on: Tone = .crema
     var danger = false
     func makeBody(configuration: Configuration) -> some View {
-        ActFace(label: configuration.label, pressed: configuration.isPressed, main: main, busy: busy, danger: danger, ink: on == .cobalt ? T.espresso : T.cobalt)
+        ActFace(label: configuration.label, pressed: configuration.isPressed, main: main, busy: busy, danger: danger, face: on == .miel ? T.paperHi : T.miel, ink: on == .cobalt ? T.espresso : T.cobalt)
     }
 }
 
 private struct ActFace<Name: View>: View {
     let label: Name
     let pressed, main, busy, danger: Bool
-    let ink: Color
+    let face, ink: Color
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var still
@@ -35,7 +36,7 @@ private struct ActFace<Name: View>: View {
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: height / 2, style: .circular) } // une pilule ; sur plusieurs lignes, les lettres gardent leur coin
 
     /// Inactif : le papier pas encore imprimé, opaque. Une transparence virait au kaki sur le Cobalt.
-    private var fill: Color { off && (main || danger) ? T.paperLo : danger ? T.tomateText : main ? T.miel : seated ? .clear : T.paperHi }
+    private var fill: Color { off && (main || danger) ? T.paperLo : danger ? T.tomateText : main ? face : seated ? .clear : T.paperHi }
     private var words: Color { off ? T.muted : danger ? T.paperHi : T.cobalt }
     private var edge: Color { off ? T.muted : danger ? T.tomateText : ink }
     private var stroke: CGFloat { seated ? (main ? T.stroke : 0) : T.strokeBold }
@@ -453,7 +454,7 @@ struct SearchField: View {
     }
 }
 
-/// « Ouvert jusqu’à 18 h », « Fermé Rouvre demain à 8 h 30 », « Horaires à confirmer », « Horaire enregistré ouvert jusqu’à 18 h » : le texte dit
+/// « Ouvert jusqu’à 18 h », « Fermé · Rouvre demain à 8 h 30 », « Horaires à confirmer », « Horaire enregistré ouvert jusqu’à 18 h » : le texte dit
 /// l'état, le signe l'accompagne par sa forme d'abord : disque plein, ouvert ; à moitié plein, ferme bientôt ; barré, fermé ; anneau, à confirmer ;
 /// horloge, enregistré hors ligne. Cobalt et Tomate sur le papier, Miel et Crema sur le Cobalt.
 struct OpenLine: View {
@@ -465,7 +466,11 @@ struct OpenLine: View {
     var onCobalt = false
     @ScaledMetric(relativeTo: .subheadline) private var sign: CGFloat = 11
 
-    private func words(_ between: String) -> Text { Text(status.lead).bold() + Text(status.rest.map { between + $0 } ?? "") }
+    /// « Ouvert jusqu’à 18 h » se lit d'un trait. « Rouvre à 8 h », « Ferme dans 12 min » sont une autre phrase : un point les sépare.
+    private func words(_ space: String) -> Text {
+        let between = status.rest?.first?.isUppercase == true ? "\u{00A0}· " : space
+        return Text(status.lead).bold() + Text(status.rest.map { between + $0 } ?? "")
+    }
     private var mark: (name: String, color: Color) {
         if status.saved { return ("clock", onCobalt ? T.crema : T.cobalt) }
         switch status.state {
@@ -496,7 +501,7 @@ struct MenuChip: View {
     var body: some View {
         HStack(spacing: 6) { Text(label).lineLimit(1); KitIcon(.chevronDown, size: 16, relativeTo: .subheadline) }
             .font(.subheadline.weight(.semibold)).foregroundStyle(on ? T.crema : T.cobalt)
-            .padding(.horizontal, T.s4).frame(minHeight: T.tap)
+            .padding(.horizontal, T.s3).frame(minHeight: T.tap)
             .background(Capsule().fill(on ? T.cobalt : T.paperHi)).overlay(Capsule().strokeBorder(T.cobalt, lineWidth: T.stroke)).contentShape(Capsule())
     }
 }

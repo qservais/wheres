@@ -378,6 +378,15 @@ extension Cafe {
     @MainActor var twinStreet: String? { branch == nil && AppRouter.shared.store.twins.contains(id) ? address : nil }
 }
 
+/// Quartier, rue et distance. Trop longs pour une ligne, ils passent à la ligne à la place du point : il ne reste jamais seul. « Saint-Paul » ne se coupe pas.
+struct WhereLine: View {
+    let place: String
+    var body: some View {
+        let said = place.replacingOccurrences(of: "-", with: "\u{2011}")
+        ViewThatFits(in: .horizontal) { Text(said).lineLimit(1); Text(said.replacingOccurrences(of: "\u{00A0}· ", with: "\n")) }
+    }
+}
+
 /// Un café sur une ligne : sa photo coupée, son nom en affiche, son état, sa place. La même partout où l'on choisit dans une liste.
 struct CafeRow: View {
     let cafe: Cafe
@@ -393,10 +402,11 @@ struct CafeRow: View {
     var large = false
     @Environment(\.dynamicTypeSize) private var size
 
-    /// Deux cafés du même nom : leur rue les distingue mieux que le quartier.
+    /// Deux cafés du même nom : leur rue les distingue mieux que le quartier. « rue des Carmes » en tête de ligne prend sa capitale.
     private var place: String {
         let twin = street ? nil : cafe.twinStreet, home = street ? cafe.address : large && (twin ?? cafe.branch) != nil ? nil : cafe.quartier
-        return [cafe.branch, home, twin, distance].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\u{00A0}· ")
+        let said = [cafe.branch, home, twin, distance].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\u{00A0}· ")
+        return said.prefix(1).uppercased() + said.dropFirst()
     }
 
     var body: some View {
@@ -407,10 +417,7 @@ struct CafeRow: View {
                 if size.isAccessibilitySize { PosterFit(cafe.shortName, slams: false) } // sur deux lignes, la police laisserait un trou entre elles
                 else { Text(cafe.shortName.poster).font(.custom("BowlbyOne-Regular", size: large ? 21 : 17, relativeTo: large ? .title3 : .headline)).foregroundStyle(T.cobalt) }
                 OpenLine(status: status, stacked: size.isAccessibilitySize)
-                if !place.isEmpty { // le point ne reste pas seul en bout de ligne
-                    let said = place.replacingOccurrences(of: "-", with: "\u{2011}")
-                    ViewThatFits(in: .horizontal) { Text(said).lineLimit(1); Text(said.replacingOccurrences(of: "\u{00A0}· ", with: "\n")) }.font(.subheadline).foregroundStyle(T.muted)
-                } // « Saint-Paul » ne se coupe pas
+                if !place.isEmpty { WhereLine(place: place).font(.subheadline).foregroundStyle(T.muted) }
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             if after { photo }

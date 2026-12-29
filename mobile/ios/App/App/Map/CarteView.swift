@@ -305,6 +305,7 @@ private struct ChosenPage: View {
                 PosterFit(name, cap: cap, budget: budget, slams: false).padding(.trailing, T.tap - T.s2)
                 facts
             }
+            .frame(maxWidth: .infinity, alignment: .leading) // la croix tient à la marge, quel que soit le nom
             .accessibilityElement(children: .ignore).accessibilityAddTraits([.isHeader, .isSelected])
             .accessibilityLabel([name, place.replacingOccurrences(of: "\u{00A0}· ", with: ", "), status.spoken].filter { !$0.isEmpty }.joined(separator: ", "))
             .accessibilityValue("Panneau \(panel.step.spoken)").accessibilityHint("Balaie vers le haut ou le bas pour changer sa hauteur")

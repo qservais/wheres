@@ -9,6 +9,8 @@ struct StampSheet: View {
     let cafe: Cafe
     /// Le passage du jour lu sur le site juste avant d'ouvrir : déjà noté, la feuille ne propose que « Confirmer sur place ».
     let before: Stamp.Day
+    /// En plein écran (ShellView) : le Cobalt monte jusque sous l'heure.
+    var whole = false
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var size
@@ -26,6 +28,8 @@ struct StampSheet: View {
     @State private var sentOn = ""
     @State private var refused = false
     @State private var picking = false
+    /// L'aplat d'un sticker qui se révèle couvre toute la page, heure comprise.
+    @State private var revealed = false
 
     private var confirmOnly: Bool { noted || before.confirmed == false }
 
@@ -44,7 +48,9 @@ struct StampSheet: View {
     private var told: String? { flow.busy && !again ? nil : message }
 
     var body: some View {
-        StampMoment(ticket: ticket, cafe: cafe, place: place, passport: router.passport) { head } under: { below } foot: { foot }
+        StampMoment(ticket: ticket, cafe: cafe, place: place, passport: router.passport, news: told) { head } under: { below } foot: { foot }
+        .onPreferenceChange(RevealUp.self) { revealed = $0 }
+        .overlay(alignment: .top) { if whole, !revealed { StatusPaper(tone: .cobalt) } }
         .overlay(alignment: .topTrailing) { // hors du défilement : « Fermer » reste au même endroit, même en très grand texte
             if ticket == nil { CloseCut { dismiss() }.disabled(flow.busy).opacity(flow.busy ? 0.4 : 1).padding(.top, 18).padding(.trailing, T.s4).transition(.unveil(.top)) }
         }
@@ -52,6 +58,7 @@ struct StampSheet: View {
         #if DEBUG
         .frame(maxWidth: ShellView.asked("WCWidth"), maxHeight: ShellView.asked("WCHeight")).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top) // le même petit écran que la coque
         #endif
+        .pullsDown(locked: flow.busy)
         .modifier(FlatSheet(paper: T.cobalt))
         .presentationDetents([.large]) // une seule taille, de l'ouverture au ticket rangé
         .presentationDragIndicator(.hidden) // sa teinte n'est pas à nous ; « Fermer » et le geste restent

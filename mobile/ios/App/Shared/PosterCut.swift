@@ -11,13 +11,20 @@ enum PosterCut {
     /// D'une ligne à la suivante, au moins : le jour entre deux lignes calées, et l'interligne d'une ligne qui porte un accent.
     static let gap: CGFloat = 9, step: CGFloat = 1.2
 
+    /// Le retour à la ligne entre deux noms de même rang (« Pierreuse », « Sainte-Marguerite ») : calés, ils prennent la taille du plus petit.
+    static let peer: Character = "\u{2028}"
+
     // MARK: Le titre calé
 
     /// Chaque ligne prend toute la largeur, sous `cap`. La coupe retenue est la plus encrée, sans ligne trop courte. `budget` : la hauteur à ne pas dépasser.
     static func lines(_ text: String, width: CGFloat, budget: CGFloat?, cap: CGFloat, lines count: ClosedRange<Int> = 1...3, measure: (String) -> CGFloat) -> [Line] {
         let rows = words(text), all = rows.flatMap { $0 }
         guard width > 0, cap > 0, !all.isEmpty else { return [] }
-        if rows.count > 1 { return fit(rows.map { $0.joined(separator: " ") }, width, budget, cap, measure).lines }
+        if rows.count > 1 {
+            let made = fit(rows.map { $0.joined(separator: " ") }, width, budget, cap, measure).lines
+            guard text.contains(peer), let least = made.map(\.size).min() else { return made }
+            return made.map { ($0.text, least) }
+        }
         let most = min(all.count, max(1, count.upperBound)), least = min(most, max(1, count.lowerBound))
         var best: (lines: [Line], score: CGFloat) = ([], -1)
         for n in least...most {
@@ -113,8 +120,8 @@ enum PosterCut {
     /// Les mots en capitales, par ligne écrite. Un signe seul ne passe jamais à la ligne.
     static func words(_ text: String) -> [[String]] {
         let bound = ["?", "!", ":", ";", "»"].reduce(text.uppercased(with: Locale(identifier: "fr"))) { $0.replacingOccurrences(of: " \($1)", with: "\u{00A0}\($1)") }
-        return bound.replacingOccurrences(of: "« ", with: "«\u{00A0}").split(separator: "\n").map { $0.split(separator: " ").map(String.init) }.filter { !$0.isEmpty }
+        return bound.replacingOccurrences(of: "« ", with: "«\u{00A0}").split { $0 == "\n" || $0 == peer }.map { $0.split(separator: " ").map(String.init) }.filter { !$0.isEmpty }
     }
     /// Ce que VoiceOver lit : la phrase, sans la coupe. Un nom coupé après son trait d'union se recolle.
-    static func spoken(_ text: String) -> String { text.replacingOccurrences(of: "-\n", with: "-").replacingOccurrences(of: "\n", with: " ") }
+    static func spoken(_ text: String) -> String { text.replacingOccurrences(of: "-\n", with: "-").replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: String(peer), with: " ") }
 }

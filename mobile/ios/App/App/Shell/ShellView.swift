@@ -10,6 +10,9 @@ struct ShellView: View {
     @ObservedObject private var router = AppRouter.shared
     @State private var rows = RowTracker()
     @State private var restored = false
+    /// Le tampon demandé d'emblée prend tout l'écran. Choisi dans « Où es-tu ? », il garde la feuille déjà ouverte : son contenu change sur place.
+    /// Décidé à l'ouverture, et jusqu'à la suivante : une présentation ne se change pas en l'autre.
+    @State private var whole = false
     /// La zone de l'indicateur d'accueil, lue une fois : interrogée pendant le rendu, la fenêtre fige la barre. D'ici là, celle de presque tous les iPhone.
     @State private var floor: CGFloat = 34
     @Environment(\.scenePhase) private var phase
@@ -39,26 +42,12 @@ struct ShellView: View {
         #endif
         .tint(T.cobalt)
         .modifier(CounterCover(model: router.shop, router: router))
-        .sheet(item: $router.sheet, onDismiss: { router.uncovered(Covers.sheet) }) { sheet in
-            ZStack {
-                Group {
-                    switch sheet {
-                    case .stamp(let cafe, let day, _): StampSheet(cafe: cafe, before: day)
-                    case .nearby(let near): NearbySheet(near: near)
-                    case .choose: CafePicker(store: router.store)
-                    case .filters: FilterSheet(store: router.store, filter: $router.filter)
-                    case .exchange(let id): ExchangeSheet(id: id, model: router.shop)
-                    case .login(let turn): LoginSheet(model: router.login, turn: turn)
-                    case .write(let what): WriteSheet(what: what, model: router.write)
-                    }
-                }
-                .id(sheet.what).transition(.relay)
-            }
-            .animation(Motion.change, value: sheet.what)
-            .onChange(of: sheet.what) { _ in UIAccessibility.post(notification: .screenChanged, argument: nil) }
-            .environmentObject(router)
-            .onAppear { router.covers.opened(Covers.sheet) }
+        .onReceive(router.$sheet) { next in // avant que `router.sheet` change : seule une ouverture décide
+            guard router.sheet == nil, let next else { return }
+            if case .stamp = next { whole = true } else { whole = false }
         }
+        .fullScreenCover(item: shown(whole: true), onDismiss: { router.uncovered(Covers.sheet) }) { page($0, whole: true) }
+        .sheet(item: shown(whole: false), onDismiss: { router.uncovered(Covers.sheet) }) { page($0, whole: false) }
         .environmentObject(router)
         #if DEBUG
         .overlay { if UserDefaults.standard.bool(forKey: "WCKit") { KitGallery() } }
@@ -98,6 +87,31 @@ struct ShellView: View {
 }
 
 extension ShellView {
+    /// La feuille du routeur, pour celle des deux présentations qui la montre.
+    private func shown(whole mine: Bool) -> Binding<AppRouter.Sheet?> {
+        Binding(get: { whole == mine ? router.sheet : nil }, set: { if whole == mine { router.sheet = $0 } })
+    }
+    private func page(_ sheet: AppRouter.Sheet, whole: Bool) -> some View {
+        ZStack {
+            Group {
+                switch sheet {
+                case .stamp(let cafe, let day, _): StampSheet(cafe: cafe, before: day, whole: whole)
+                case .nearby(let near): NearbySheet(near: near)
+                case .choose: CafePicker(store: router.store)
+                case .filters: FilterSheet(store: router.store, filter: $router.filter)
+                case .exchange(let id): ExchangeSheet(id: id, model: router.shop)
+                case .login(let turn): LoginSheet(model: router.login, turn: turn)
+                case .write(let what): WriteSheet(what: what, model: router.write)
+                }
+            }
+            .id(sheet.what).transition(.relay)
+        }
+        .animation(Motion.change, value: sheet.what)
+        .onChange(of: sheet.what) { _ in UIAccessibility.post(notification: .screenChanged, argument: nil) }
+        .environmentObject(router)
+        .onAppear { router.covers.opened(Covers.sheet) }
+    }
+
     /// Le clavier emporte l'action de l'écran ; la place de la barre part d'abord, en moitié moins de temps : elle ne monte pas trop haut pour redescendre.
     fileprivate static func pace(_ note: Notification) -> Animation { .linear(duration: (note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? DesignTokens.tChange) / 2) }
 }
@@ -113,6 +127,101 @@ private extension AnyTransition {
     static var relay: AnyTransition {
         .asymmetric(insertion: .modifier(active: Relay(p: 0, from: .bottom), identity: Relay(p: 1, from: .bottom)),
                     removal: .modifier(active: Relay(p: 0, from: .top), identity: Relay(p: 1, from: .top)))
+    }
+}
+
+// MARK: Un plein écran qui se ferme comme une feuille
+
+extension View {
+    /// Tirée vers le bas depuis le haut de la page, ou par le geste d'échappement de VoiceOver, elle se ferme. `locked` : rien ne la ferme.
+    /// Présentée en feuille, elle garde le geste du système. À poser avant l'aplat, qui ne bouge pas : sous un plein écran, iOS ne garde rien à montrer.
+    func pullsDown(locked: Bool = false) -> some View { modifier(PullDown(locked: locked)) }
+}
+private struct PullDown: ViewModifier {
+    let locked: Bool
+    @State private var pull: CGFloat = 0
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var still
+    func body(content: Content) -> some View {
+        content.offset(y: pull)
+            .background { PullProbe(locked: locked, pulled: pulled).accessibilityHidden(true) }
+            .accessibilityAction(.escape) { if !locked { dismiss() } }
+    }
+    /// De combien, puis la vitesse quand le doigt se lève. Les seuils de la photo en grand (Galerie.swift).
+    private func pulled(_ y: CGFloat, _ speed: CGFloat?) {
+        guard let speed else { pull = max(0, y); return }
+        if !locked, speed > 900 || y > 120 && speed >= 0 { dismiss() } else { withAnimation(still ? nil : Motion.morph) { pull = 0 } }
+    }
+}
+/// Le geste est posé sur la page présentée, pas dans SwiftUI : lui seul sait si ce qui défile sous le doigt est tout en haut, et passer après.
+private struct PullProbe: UIViewRepresentable {
+    let locked: Bool
+    let pulled: (CGFloat, CGFloat?) -> Void
+    func makeUIView(context: Context) -> Probe { Probe() }
+    func updateUIView(_ view: Probe, context: Context) { view.locked = locked; view.pulled = pulled }
+    static func dismantleUIView(_ view: Probe, coordinator: ()) { view.hold(nil) }
+
+    final class Probe: UIView, UIGestureRecognizerDelegate {
+        var locked = false
+        var pulled: (CGFloat, CGFloat?) -> Void = { _, _ in }
+        private let tug = UIPanGestureRecognizer()
+        private weak var page: UIViewController?
+        private weak var roll: UIScrollView?
+
+        init() {
+            super.init(frame: .zero)
+            isUserInteractionEnabled = false
+            tug.maximumNumberOfTouches = 1
+            tug.delegate = self
+            tug.addTarget(self, action: #selector(tugged))
+        }
+        required init?(coder: NSCoder) { nil }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { return hold(nil) }
+            var host = sequence(first: self as UIResponder, next: { $0.next }).first { $0 is UIViewController } as? UIViewController
+            while let up = host?.parent { host = up }
+            hold(host)
+        }
+        func hold(_ host: UIViewController?) {
+            guard host !== page || host == nil else { return }
+            tug.view?.removeGestureRecognizer(tug)
+            page = host
+            host?.view.addGestureRecognizer(tug)
+        }
+
+        /// Franchement vers le bas, et rien à remonter sous le doigt.
+        override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+            guard gesture === tug else { return super.gestureRecognizerShouldBegin(gesture) }
+            guard !locked, let page, let view = page.view, page.presentingViewController != nil, !page.isBeingDismissed, !(page.presentationController is UISheetPresentationController) else { return false }
+            let speed = tug.velocity(in: view)
+            guard speed.y > 0, speed.y > abs(speed.x) * 1.5 else { return false }
+            roll = nil
+            var under = view.hitTest(tug.location(in: view), with: nil)
+            while let v = under { // une rangée couchée (les boissons du ticket) est toujours en haut : c'est la page autour d'elle qui décide
+                if let found = v as? UIScrollView {
+                    guard found.contentOffset.y <= 1 - found.adjustedContentInset.top else { return false }
+                    roll = found
+                }
+                under = v.superview
+            }
+            return true
+        }
+        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { other.view is UIScrollView }
+
+        @objc private func tugged() {
+            let y = tug.translation(in: tug.view).y
+            switch tug.state {
+            case .began:
+                if let pan = roll?.panGestureRecognizer { pan.isEnabled = false; pan.isEnabled = true } // la page suit le doigt, son contenu ne rebondit pas en plus
+                pulled(y, nil)
+            case .changed: pulled(y, nil)
+            case .ended: pulled(y, tug.velocity(in: tug.view).y)
+            case .cancelled, .failed: pulled(0, 0)
+            default: break
+            }
+        }
     }
 }
 
@@ -261,9 +370,9 @@ struct RootActions: View {
     var body: some View {
         HStack(spacing: 0) {
             Button { router.open(.toVisit) } label: { KitIcon(.bookmark, size: 24).dynamicTypeSize(.large).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }
-                .accessibilityLabel("À visiter")
+                .accessibilityLabel("À visiter").accessibilityShowsLargeContentViewer { Label("À visiter", kit: .bookmark) }
             Button { router.open(.me) } label: { MeBadge(signedIn: router.signedIn, initial: router.initial, dock: router.dock).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }
-                .accessibilityLabel("Moi")
+                .accessibilityLabel("Moi").accessibilityShowsLargeContentViewer { Label("Moi", kit: .profile) }
         }
         .foregroundStyle(T.cobalt).buttonStyle(PressStyle()).fixedSize().dynamicTypeSize(...DynamicTypeSize.xxLarge) // au-delà, l'initiale sortirait de son disque
     }
