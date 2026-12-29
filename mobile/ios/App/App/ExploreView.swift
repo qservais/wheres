@@ -276,7 +276,7 @@ struct ExploreView: View {
     /// « 27 décembre à 14 h 05 »
     static func stamp(_ date: Date) -> String {
         let c = Cafe.calendar.dateComponents([.hour, .minute], from: date)
-        return "\(Heure.long(date).drop { $0 != " " }.dropFirst()) à \(Heure.label(c.hour! * 60 + c.minute!))"
+        return "\(Heure.long(date).drop { $0 != " " }.dropFirst()) à\u{00A0}\(Heure.label(c.hour! * 60 + c.minute!))"
     }
 
     @ViewBuilder private var starting: some View {

@@ -56,7 +56,7 @@ struct NearbyEntry: TimelineEntry {
     /// Sous le nom : l'adresse, ou le sticker que ce café compléterait. Sans café : ce qui manque, ou l'invitation à ouvrir la carte.
     var detail: String {
         if let spot {
-            if case .plusQuUn(let goal) = message { return "Le dernier pour «\u{00A0}\(goal)\u{00A0}»" }
+            if case .plusQuUn(let goal) = message { return "Dernier pour «\u{00A0}\(goal)\u{00A0}»" }
             return spot.address
         }
         switch (manque, message) {

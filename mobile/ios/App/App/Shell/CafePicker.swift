@@ -24,8 +24,8 @@ struct CafePicker: View {
         .scrollDismissesKeyboard(.immediately)
         .overlay(alignment: .topTrailing) { CloseDisc { dismiss() }.padding(.top, T.s4).padding(.trailing, T.s4) }
         .background(T.crema.ignoresSafeArea())
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .overlay(alignment: .top) { SheetHandle().padding(.top, T.s2) }
+        .presentationDetents([.large]).presentationDragIndicator(.hidden).squareSheet()
         .tint(T.cobalt)
     }
 

@@ -109,7 +109,7 @@ struct BonView: View {
         Task {
             guard let out = await model.use(id) else { return }
             if out == .guest { return router.learned(signedIn: false) }
-            note = out == .done ? "C’est noté. Ton bon est rangé dans « Utilisés ou expirés »." : out.saidOfUse
+            note = out == .done ? "C’est noté. Ton bon est rangé dans «\u{00A0}Utilisés ou expirés\u{00A0}»." : out.saidOfUse
             if let note { UIAccessibility.post(notification: .announcement, argument: note) }
         }
     }
@@ -233,5 +233,5 @@ struct CounterView: View {
 
 private struct BonUntil: View {
     let bon: Shop.Bon, now: Date
-    var body: some View { Text(bon.lastDay.map { "Valable jusqu’au \(Shop.day($0, now: now)) compris" } ?? "Sans date limite") }
+    var body: some View { Text(bon.lastDay.map { Shop.until($0, now: now, long: true) } ?? "Sans date limite") }
 }

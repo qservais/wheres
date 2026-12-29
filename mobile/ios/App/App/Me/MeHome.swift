@@ -73,17 +73,17 @@ struct MeHome: View {
                 PosterFit(n == 1 ? "Une demande d’ami" : "\(n) demandes d’amis", tone: .miel, cap: size.isAccessibilitySize ? 48 : 28, slams: false).frame(maxWidth: .infinity, alignment: .leading)
                 KitIcon(.arrowRight, size: 24)
             }
-            .foregroundStyle(T.cobalt).padding(.horizontal, T.s4).padding(.bottom, T.s3).frame(minHeight: T.rowH).background(T.miel)
+            .foregroundStyle(T.cobalt).padding(.horizontal, T.s4).padding(.vertical, T.s2).frame(minHeight: T.rowH).background(T.miel)
             .overlay(alignment: .top) { T.cobalt.frame(height: T.strokeBold) } // une autre porte que la bande du passeport, sur le même Miel
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .ignore).accessibilityLabel(n == 1 ? "Une demande d’ami t’attend" : "\(n) demandes d’amis t’attendent").accessibilityAddTraits(.isButton)
     }
     private func answered(_ c: Contributions.Item) -> some View {
-        let said = c.message?.title ?? "\(c.name) : \(c.statusLabel.prefix(1).lowercased())\(c.statusLabel.dropFirst())"
+        let said = c.message?.title ?? "\(c.name)\u{00A0}: \(c.statusLabel.prefix(1).lowercased())\(c.statusLabel.dropFirst())"
         return Button { router.open(.contributions) } label: {
             HStack(spacing: T.s3) {
-                KitIcon(.review)
+                KitIcon(.review).frame(minWidth: DesignTokens.iconRow)
                 Text(said).font(.body.bold()).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 KitIcon(.chevronRight, size: 16)
             }
@@ -331,7 +331,7 @@ private struct WalletHead: View {
     let woffees: Int?
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        VStack(alignment: .leading, spacing: T.s2) {
+        VStack(alignment: .leading, spacing: T.s4) {
             PosterFit("Mon portefeuille", tone: .miel, cap: size.isAccessibilitySize ? 48 : 34, lines: 1...1, slams: false)
             HStack(alignment: .bottom, spacing: T.s2) { amount; Spacer(minLength: 0); if !size.isAccessibilitySize { GrainView(.coffeeBreak).frame(width: 128).padding(.bottom, -T.s4) } }
         }

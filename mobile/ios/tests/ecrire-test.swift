@@ -13,7 +13,7 @@ import ImageIO
         precondition(v(401, [:]) == .guest && v(404, ["text": "Visite introuvable"]) == .gone && v(0, [:]) == .offline && v(-1, [:]) == .cancelled)
         precondition(v(422, ["error": "date", "message": "Date pas changée."]) == .refused("Date pas changée.") && v(422, ["error": "Les liens ne sont pas acceptés."]) == .refused("Les liens ne sont pas acceptés."))
         precondition(v(422, ["text": "Note trop longue"]) == .refused("Note trop longue") && v(422, ["error": "generic"]) == .refused("Le site a refusé cet envoi.") && v(403, ["text": "<p>a b</p>"]) == .refused("Le site a refusé cet envoi."), "jamais un code ni du HTML")
-        precondition(Verdict(SiteAnswer(status: 429, body: ["text": "Trop de requêtes"], retryAfter: 42)) == .refused("Trop d’envois. Réessaie dans 42 s."))
+        precondition(Verdict(SiteAnswer(status: 429, body: ["text": "Trop de requêtes"], retryAfter: 42)) == .refused("Trop d’envois. Réessaie dans 42\u{00A0}s."))
     }
 
     static func liens() {

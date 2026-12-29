@@ -123,8 +123,7 @@ extension PassportModel {
         while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
         let sheet = UIActivityViewController(activityItems: [StickerItem(file: file, title: sticker.publicName)], applicationActivities: nil)
         sheet.completionWithItemsHandler = { action, done, _, _ in if done || action == nil { Self.drop() } } // une action annulée laisse la feuille ouverte
-        top.present(sheet, animated: true)
-        guard sheet.presentingViewController != nil else { drop(); return false }
+        top.present(sheet, animated: true) // iOS pose la feuille un instant plus tard : la chercher ici ferait croire à un échec
         shown = sheet
         return true
     }

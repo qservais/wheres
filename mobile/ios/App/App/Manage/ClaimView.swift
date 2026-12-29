@@ -35,7 +35,7 @@ struct ClaimView: View {
             if id == nil {
                 if store.phase == .failed { Unavailable { Task { await store.refresh() } }.padding(.horizontal, -T.s4) } else if !store.cafes.isEmpty { Unavailable(cause: .gone) { EmptyView() }.padding(.horizontal, -T.s4) } else { FormWaiting() }
             } else {
-                DeskGate(desk: desk, guest: "Connecte-toi pour revendiquer ta fiche. C’est gratuit.", absent: ("Fiche introuvable", "Ce café n’est plus sur Where’s Coffee?.")) { state in
+                DeskGate(desk: desk, guest: "Connecte-toi pour revendiquer ta fiche. C’est gratuit.", absent: ("Fiche introuvable", "Ce café n’est plus dans le guide.")) { state in
                     switch state.state {
                     case .manager:
                         SectionTitle(text: "Tu gères \(state.cafe.name)")
@@ -77,7 +77,7 @@ struct ClaimView: View {
     @ViewBuilder private func form(_ state: ClaimState) -> some View {
         VStack(alignment: .leading, spacing: T.s2) {
             SectionTitle(text: "Tu tiens \(state.cafe.name)\u{00A0}?")
-            Text("L’espace propriétaire est gratuit. Tu y tiens à jour tes horaires, tes coordonnées et tes photos, et tu réponds aux avis.").font(.body)
+            Text("L’espace gérant est gratuit. Tu y tiens à jour tes horaires, tes coordonnées et tes photos, et tu réponds aux avis.").font(.body)
         }
         .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
         DeskField(label: "Ton rôle", hint: "Gérant, propriétaire", text: field(\.role), limit: 80)
@@ -91,7 +91,7 @@ struct ClaimView: View {
             VStack(alignment: .leading, spacing: T.s3) {
                 if loading { GrainTurn(side: 26).foregroundStyle(T.cobalt).accessibilityElement().accessibilityLabel("Lecture de la photo") }
                 if let paper {
-                    Label(paperName, kit: .checkCircle).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityLabel("Document choisi : \(paperName)")
+                    Label(paperName, kit: .checkCircle).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityLabel("Document choisi\u{00A0}: \(paperName)")
                     if paper.type.hasPrefix("image/") { Thumb(data: paper.data, whole: 200, label: "Aperçu du document") }
                 }
                 Flow(spacing: T.s2) {

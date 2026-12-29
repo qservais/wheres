@@ -15,7 +15,7 @@ private struct FocalImage: View {
     var body: some View {
         GeometryReader { g in
             let r = PhotoCrop.rect(image: image.size, in: g.size, focus: CGPoint(x: focus.x, y: focus.y))
-            Image(uiImage: image).resizable().frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
+            Image(uiImage: image).resizable().antialiased(true).frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
         }
     }
 }

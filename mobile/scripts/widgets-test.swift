@@ -37,6 +37,8 @@ import Foundation
         }
         precondition(last.line == "Plus qu’un café pour « Outremeuse »")
         precondition(next(#"{"name":"3 villes","left":1,"cafe":false}"#).line == "Encore 1 pour « 3 villes »")
+        precondition(next(#"{"name":"Centre","left":2,"cafe":true}"#).line == "Encore 2 cafés pour « Centre »")
+        precondition(next(#"{"name":"Centre","left":2}"#).line == "Encore 2 pour « Centre »", "unité inconnue : on ne la devine pas")
 
         precondition(now("12:00", []) == "Explorer -")
         precondition(now("12:00", [cafe("x", north: 0, "", "", hours: "[]")]) == "Explorer -", "horaires inconnus")
@@ -48,7 +50,7 @@ import Foundation
         for entry in line("05:00") where entry.spot != nil { precondition(day.contains { $0.shortName == entry.spot!.name && $0.isOpen(at: entry.date) }, "jamais un café fermé") }
 
         // Le café et ce qui s'écrit dessous.
-        precondition(line("15:00", nil, last)[0].detail == "Le dernier pour «\u{00A0}Outremeuse\u{00A0}»")
+        precondition(line("15:00", nil, last)[0].detail == "Dernier pour «\u{00A0}Outremeuse\u{00A0}»")
         precondition(line("12:00")[0].detail == "rue a 1")
         precondition(line("15:00", nil, last)[0].mention == "Plus qu’un café !" && line("18:30", nil, last)[0].mention == nil)
         precondition(line("15:00")[0].mention == nil && line("09:00", nil, last)[0].mention == nil, "seulement quand ce café complète un sticker")

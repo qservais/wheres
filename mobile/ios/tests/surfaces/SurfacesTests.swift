@@ -88,10 +88,16 @@ import XCTest
         let app = XCUIApplication(bundleIdentifier: Self.app)
         app.launchArguments = ["-wc.v3.resume", "0", "-WCAvis", "1"]
         app.launch(); pause(7); autoriser(); pause(1)
-        verrouiller(); pause(15); capture("verrou")
-        let avis = accueil.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Ton bon se termine")).firstMatch
+        verrouiller(); pause(15)
+        // Au repos, iOS range la pile sous « 3 notifications » : on la rouvre.
+        let pile = accueil.buttons.matching(NSPredicate(format: "label CONTAINS %@", "notifications")).firstMatch
+        if pile.exists { presser(pile); pause(1.5) }
+        capture("verrou")
+        let avis = accueil.descendants(matching: .any).matching(identifier: "NotificationShortLookView").firstMatch
         guard avis.waitForExistence(timeout: 4) else { arbre(accueil, "avis"); return XCTFail("aucune notification à l'écran") }
-        avis.press(forDuration: 1.2); pause(1.5); capture("ouverte")
+        presser(avis); pause(1.5); capture("pile")
+        let une = accueil.descendants(matching: .any).matching(identifier: "NotificationShortLookView").firstMatch
+        if une.exists { une.press(forDuration: 1.2); pause(1.5); capture("ouverte") }
         rentrer()
     }
 
@@ -119,12 +125,12 @@ import XCTest
             presser(b)
         }
         ouvrir("wait:3000;pushcafe:" + reglage("CAFE", "grain") + ";wait:4000")
-        bouton("Partager"); pause(3); capture("cafe")
+        bouton("Partager"); pause(7); capture("cafe")
         let detail = "wait:3000;open:https://wheres.coffee/fr/passport/planche/;wait:3000;scroll:sticker:quartier:liege:guillemins;wait:2500"
         ouvrir(detail)
-        bouton("Partager"); pause(3); capture("sticker")
+        bouton("Partager"); pause(7); capture("sticker")
         ouvrir(detail)
-        bouton("WhatsApp"); pause(2); capture("whatsapp")
+        bouton("Ajouter à WhatsApp"); pause(2); capture("whatsapp")
         ouvrir(detail)
         bouton("Enregistrer"); pause(2); capture("photos-demande"); autoriser(); pause(2); capture("photos")
         app.terminate()

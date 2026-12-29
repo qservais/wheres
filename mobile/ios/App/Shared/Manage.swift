@@ -21,7 +21,7 @@ struct Fault: Equatable {
 struct SpecialDay: Equatable {
     var day: String, closed: Bool?, slot = Slot(), note = ""
     init(day: String) { self.day = day }
-    var problem: String? { closed == nil ? "Ouvert ou fermé ce jour-là ?" : closed == false ? Slot.problem([slot]) : nil }
+    var problem: String? { closed == nil ? "Ouvert ou fermé ce jour-là\u{00A0}?" : closed == false ? Slot.problem([slot]) : nil }
     var fields: FormFields {
         [("section", "exception"), ("date", day)] + (closed == true ? [("closed", "on")] : [("opens", Slot.field(slot.opens)), ("closes", Slot.field(slot.closes))]) + (note.isEmpty ? [] : [("note", note)])
     }
@@ -78,7 +78,7 @@ struct OwnerCafe: Decodable, Equatable {
     var week: Week { Week(hours) }
 }
 extension OwnerCafe {
-    static func moved(_ news: [String]) -> String { "La fiche a changé depuis que tu l’as ouverte : \(news.joined(separator: ", ")). Rien n’est parti. Ferme, relis la fiche, puis recommence." }
+    static func moved(_ news: [String]) -> String { "La fiche a changé depuis que tu l’as ouverte\u{00A0}: \(news.joined(separator: ", ")). Rien n’est parti. Ferme, relis la fiche, puis recommence." }
 }
 extension OwnerCafe.Special { var said: String { (closed ? "Fermé" : Slot(opens, closes)?.said ?? "Horaires à confirmer") + (note.flatMap { $0.isEmpty ? nil : ", \($0)" } ?? "") } }
 
@@ -92,9 +92,9 @@ struct Week: Equatable {
     /// Le premier jour à revoir. Le site n'accepte que deux créneaux par jour : au-delà, l'app n'envoie rien plutôt que d'en perdre un.
     var faulty: (day: Int, why: String)? {
         for (d, slots) in days.enumerated() {
-            guard let slots else { return (d, "Il manque \(Heure.jours[d]) : donne ses horaires, ou « Fermé ».") }
-            if slots.count > 2 { return (d, "\(Heure.jours[d].capitalized) a plus de deux créneaux : garde-en deux.") }
-            if let p = Slot.problem(slots) { return (d, "\(Heure.jours[d].capitalized) : \(p.prefix(1).lowercased())\(p.dropFirst())") }
+            guard let slots else { return (d, "Il manque \(Heure.jours[d])\u{00A0}: donne ses horaires, ou «\u{00A0}Fermé\u{00A0}».") }
+            if slots.count > 2 { return (d, "\(Heure.jours[d].capitalized) a plus de deux créneaux\u{00A0}: garde-en deux.") }
+            if let p = Slot.problem(slots) { return (d, "\(Heure.jours[d].capitalized)\u{00A0}: \(p.prefix(1).lowercased())\(p.dropFirst())") }
         }
         return nil
     }
@@ -326,11 +326,11 @@ struct Correction: Equatable {
             if let d = unknown.min() { return "Donne les horaires de \(Heure.jours[d])." }
             for d in days.keys.sorted() {
                 if days[d]!.count > 2 { return "\(Heure.jours[d].capitalized) a plus de deux créneaux." }
-                if let p = Slot.problem(days[d]!) { return "\(Heure.jours[d].capitalized) : \(p.prefix(1).lowercased())\(p.dropFirst())" }
+                if let p = Slot.problem(days[d]!) { return "\(Heure.jours[d].capitalized)\u{00A0}: \(p.prefix(1).lowercased())\(p.dropFirst())" }
             }
         case "exception":
             if Heure.date(date) == nil { return "Choisis la date." }
-            if closed == nil { return "Ouvert ou fermé ce jour-là ?" }
+            if closed == nil { return "Ouvert ou fermé ce jour-là\u{00A0}?" }
             if closed == false { return Slot.problem([slot]) }
         case "closure":
             if state.isEmpty { return "Choisis ce qui se passe." }

@@ -145,7 +145,7 @@ private struct Leader: View {
             Digit(n: row.rank, size: big ? 120 : 178, ink: T.espresso).unveil() // il monte, une fois
             VStack(alignment: .leading, spacing: T.s2) {
                 HandlePoster(handle: name, tone: .miel, cap: big ? 48 : 27, ink: T.espresso, most: 7)
-                Text(plural(row.cafes, "café", "cafés")).font(.bowlby(20))
+                (Text("\(row.cafes)").font(.bowlby(24)) + Text(row.cafes == 1 ? " café" : " cafés").font(.subheadline.weight(.semibold)))
                 Text(row.detail).font(.subheadline)
             }
             .fixedSize(horizontal: false, vertical: true).padding(.top, big ? 0 : 6).padding(.trailing, cup)

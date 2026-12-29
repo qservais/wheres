@@ -124,7 +124,7 @@ private struct PlancheObjet: View {
     private var side: CGFloat { size.isAccessibilitySize ? 110 : min(88, wide / 2) }
     private var glued: some View { ForEach(stickers) { s in StickerView(art: s.art, id: s.id, side: side) } }
     private var holes: some View {
-        HStack(spacing: T.s1) { ForEach(0..<3, id: \.self) { _ in EmptySlot(.round, tone: .miel).frame(maxWidth: 46, maxHeight: 46).aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity) } }.padding(.top, T.s1)
+        HStack(spacing: T.s1) { ForEach(0..<3, id: \.self) { _ in EmptySlot(.round, tone: .praline).frame(maxWidth: 46, maxHeight: 46).aspectRatio(1, contentMode: .fit).frame(maxWidth: .infinity) } }.padding(.top, T.s1)
     }
 }
 
@@ -174,7 +174,7 @@ private struct PochetteRow<Sign: View>: View {
                     if let detail { Text(detail).font(.footnote.weight(.semibold)) }
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                if !size.isAccessibilitySize { KitIcon(.chevronRight, size: 18).foregroundStyle(T.cobalt) } // très grand texte : la largeur va aux mots
+                if !size.isAccessibilitySize { KitIcon(.chevronRight, size: 16).foregroundStyle(T.cobalt) } // très grand texte : la largeur va aux mots
             }
             .foregroundStyle(T.espresso).padding(.vertical, T.s2).frame(minHeight: 66)
             .overlay(alignment: .bottom) { if !last { T.cobalt.frame(height: T.stroke) } }

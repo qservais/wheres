@@ -69,7 +69,7 @@ private enum OwnerForm: Identifiable {
 private struct OwnerPending: View {
     let pending: OwnerCafe.Pending
     private var lines: [String] {
-        [pending.name.map { "Nouveau nom : \($0)" }, pending.address.map { "Nouvelle adresse : \($0)" }, pending.photos > 0 ? plural(pending.photos, "photo", "photos") : nil].compactMap { $0 }
+        [pending.name.map { "Nouveau nom\u{00A0}: \($0)" }, pending.address.map { "Nouvelle adresse\u{00A0}: \($0)" }, pending.photos > 0 ? plural(pending.photos, "photo", "photos") : nil].compactMap { $0 }
     }
     var body: some View {
         if !lines.isEmpty { DeskGroup(title: "En cours de vérification") { ForEach(lines, id: \.self) { Label($0, kit: .clock).font(.body).foregroundStyle(T.cobalt).padding(.vertical, T.s2).fixedSize(horizontal: false, vertical: true) } } }
@@ -88,7 +88,7 @@ private struct WeekLines: View {
                     Text(Heure.jours[d].capitalized).font(.body.weight(changed ? .bold : .regular)).frame(maxWidth: .infinity, alignment: .leading)
                     VStack(alignment: .trailing, spacing: 2) {
                         Text(week.days[d].map(Slot.said) ?? "Pas rempli").font(.body.weight(changed ? .bold : .regular).monospacedDigit())
-                        if changed, let was = old?.days[d] { Text("Avant : \(Slot.said(was))").font(.footnote).foregroundStyle(T.muted) }
+                        if changed, let was = old?.days[d] { Text("Avant\u{00A0}: \(Slot.said(was))").font(.footnote).foregroundStyle(T.muted) }
                     }
                     .multilineTextAlignment(.trailing)
                 }
@@ -145,7 +145,7 @@ private struct OwnerReviews: View {
             if none { Text("Aucun avis.").font(.body).foregroundStyle(T.muted) }
             ForEach(reviews) { r in
                 VStack(alignment: .leading, spacing: T.s2) {
-                    Text("« \(r.body) »").font(r.reply == nil ? .title3.weight(.semibold) : .body) // sa voix d'abord, en grand tant qu'elle attend
+                    Text("«\u{00A0}\(r.body)\u{00A0}»").font(r.reply == nil ? .title3.weight(.semibold) : .body) // sa voix d'abord, en grand tant qu'elle attend
                     Text(r.author).font(.subheadline.bold()).foregroundStyle(T.muted)
                     if let said = r.reply { Text("Ta réponse").font(.footnote.bold()).foregroundStyle(T.muted); Text(said).font(.body) } else { Button("Répondre") { reply(r) }.buttonStyle(SmallAct()).padding(.top, T.s1).accessibilityLabel("Répondre à \(r.author)") }
                 }
@@ -305,7 +305,7 @@ private struct ReplyForm: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         FormSheet(title: "Répondre", detail: review.author, button: "Publier la réponse", busy: desk.sending, dirty: !text.isEmpty, fault: $fault, filled: text, send: { if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { fault = Fault("Écris ta réponse.", at: "Ta réponse") } else { fault = nil; asking = true } }) {
-            Text("« \(review.body) »").font(.title3.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+            Text("«\u{00A0}\(review.body)\u{00A0}»").font(.title3.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
             TextArea(label: "Ta réponse", text: $text, limit: 500)
         }
         .alert("Publier ta réponse\u{00A0}?", isPresented: $asking) {

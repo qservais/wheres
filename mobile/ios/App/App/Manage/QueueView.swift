@@ -17,7 +17,7 @@ struct QueueView: View {
                 let late = queue.contributions.filter(\.late), calm = queue.contributions.filter { !$0.late }
                 QueueFilters(filters: queue.filters, filter: $filter)
                 if !queue.reopen.isEmpty {
-                    DeskGroup(title: "À rouvrir", note: "La fermeture est finie, la fiche dit encore « Temporairement fermé ».") {
+                    DeskGroup(title: "À rouvrir", note: "La fermeture est finie, la fiche dit encore «\u{00A0}Temporairement fermé\u{00A0}».") {
                         ForEach(queue.reopen, id: \.cafe) { r in
                             let detail = r.until.map { "Fermé jusqu’au \(Jour.full($0))" }
                             if let id = r.id { SiteRow(title: r.cafe, kit: .door, detail: detail, path: "/fr/profil/gestion/contributions/\(id)/") }

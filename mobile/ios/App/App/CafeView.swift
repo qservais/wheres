@@ -173,7 +173,7 @@ struct CafeView: View {
             if store.absent.contains(route) {
                 StateMessage(title: "Fiche introuvable", text: "Ce café n’est plus dans le guide.", pose: .lookout) { home }
             } else {
-                StateMessage(title: "La fiche n’a pas pu être chargée", text: "Vérifie ta connexion, puis réessaie.", pose: .rain) {
+                StateMessage(title: "La fiche n’a pas pu être chargée", text: Trouble.now.text, pose: Trouble.now.pose) {
                     Button("Réessayer") { Task { await reload() } }.buttonStyle(ActStyle(main: true))
                     home
                 }
@@ -275,7 +275,7 @@ struct CafeView: View {
             VStack(alignment: .leading, spacing: T.s5) {
                 FicheInfos(cafe: cafe, detail: d, photos: photos, member: member, store: store, look: look)
                 if d == nil, failed { // la fiche tient avec la liste ; on dit qu'il en manque
-                    StateMessage(title: "Il manque la suite", text: "Avis, photos et liens n’ont pas pu être chargés.", pose: .rain) { Button("Réessayer") { Task { await reload() } }.buttonStyle(ActStyle()) }
+                    StateMessage(title: "Il manque la suite", text: "Avis, photos et liens n’ont pas pu être chargés.", pose: Trouble.now.pose) { Button("Réessayer") { Task { await reload() } }.buttonStyle(ActStyle()) }
                 }
                 FicheFoot()
             }
@@ -338,7 +338,7 @@ struct CafeView: View {
 
     /// Un seul bon : le talon ouvre l'écran du comptoir. Plusieurs : on choisit d'abord.
     private func ticket(_ bon: Bon) -> some View {
-        let day = bon.lastDay.flatMap { key in Heure.date(key).map { _ in "Jusqu’au \(Shop.day(key, now: Clock.now()))" } }
+        let day = bon.lastDay.flatMap { key in Heure.date(key).map { _ in Shop.until(key, now: Clock.now()) } }
         let until = [day, bon.count > 1 ? "\(bon.count) bons ici" : nil].compactMap { $0 }.joined(separator: "\u{00A0}· ")
         let id: String? = if bon.count == 1, case .bon(let id)? = ShopScreen(site: bon.path) { id } else { nil }
         return FicheBon(title: bon.title, until: until, bon: id) { present(bon) }

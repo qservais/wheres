@@ -144,7 +144,7 @@ final class ShopModel: ObservableObject {
         case .offer(let o): Got(bon: key, sticker: o.sticker.flatMap { $0.owned ? nil : (o.id, $0.name, $0.art) })
         }
         if router.sheet?.id != AppRouter.Sheet.exchange(item.id).id { // la feuille s'est fermée avant la réponse
-            router.say(outcome == .done ? (key == nil ? "\(item.name) a rejoint ta collection." : "Ton bon est prêt. Il t’attend dans « Mes bons ».") : outcome.said ?? "Reconnecte-toi pour continuer.")
+            router.say(outcome == .done ? (key == nil ? "\(item.name) a rejoint ta collection." : "Ton bon est prêt. Il t’attend dans «\u{00A0}Mes bons\u{00A0}».") : outcome.said ?? "Reconnecte-toi pour continuer.")
             if outcome == .guest { return nil } // la connexion surgirait sur un autre écran
         }
         return (outcome, got)

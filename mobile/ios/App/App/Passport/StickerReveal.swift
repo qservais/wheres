@@ -32,13 +32,13 @@ struct StickerReveal: View {
                 GeometryReader { seen in
                     ScrollView {
                         Group { if let one { single(one, g.size) } else { several(g.size) } }
-                            .padding(.horizontal, 28).padding(.top, big ? T.s5 : max(T.s4, g.size.height * 0.05)).padding(.bottom, T.s4)
+                            .padding(.horizontal, T.s5).padding(.top, big ? T.s5 : max(T.s4, g.size.height * 0.05)).padding(.bottom, T.s4)
                             .frame(maxWidth: .infinity, minHeight: big ? nil : seen.size.height, alignment: .topLeading) // le grain se tient sur le bouton
                     }
                 }
                 Button("Continuer", action: onContinue).buttonStyle(ActStyle(main: true, on: .praline))
                     .accessibilityHint(one == nil ? "Referme les stickers" : "Referme le sticker")
-                    .modifier(Shown(on: landed)).padding(.horizontal, 18).padding(.top, T.s2).padding(.bottom, T.s3)
+                    .modifier(Shown(on: landed)).padding(.horizontal, T.s5).padding(.top, T.s2).padding(.bottom, T.s3)
             }
         }
         .background { ground.ignoresSafeArea() }
@@ -69,14 +69,16 @@ struct StickerReveal: View {
             Spacer(minLength: T.s3)
             HStack(alignment: .bottom, spacing: T.s2) {
                 VStack { board }.frame(maxWidth: .infinity, alignment: .leading).modifier(Shown(on: landed))
-                mascot(140)
+                mascot(Self.short(room) ? 84 : 140)
             }
         }
         .foregroundStyle(ink)
     }
+    /// Un petit écran : le dessin et la mascotte cèdent, pour que « Voir ma planche » reste au-dessus du bouton.
+    private static func short(_ room: CGSize) -> Bool { room.height < 700 }
     /// La chose énorme de l'écran : presque toute la largeur, sans jamais en sortir, quelle que soit sa silhouette.
     private func huge(_ s: Passport.Sticker, _ room: CGSize) -> CGFloat {
-        let want = min(350, room.height * 0.44), wide = StickerGauge(s.art, want).size.width
+        let want = min(350, room.height * (Self.short(room) ? 0.34 : 0.44)), wide = StickerGauge(s.art, want).size.width
         return want * min(1, max(180, room.width - 40) / max(1, wide))
     }
     private func told(_ s: Passport.Sticker) -> String {
@@ -98,7 +100,7 @@ struct StickerReveal: View {
                     board
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).modifier(Shown(on: landed))
-                mascot(120)
+                mascot(Self.short(room) ? 84 : 120)
             }
             .padding(.top, T.s3)
         }
@@ -120,7 +122,7 @@ struct StickerReveal: View {
                 down(one.0, one.1.side * k, delay: Double(n) * StickDown.gap).position(x: wide * one.1.x, y: tall * one.1.y)
             }
         }
-        .frame(width: wide, height: tall).padding(.horizontal, -10)
+        .frame(width: wide, height: tall).padding(.horizontal, -6)
     }
     private var sheet: some View {
         StickerSheetLayout(rowGap: T.s3, gap: T.s1) {

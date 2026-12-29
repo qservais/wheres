@@ -52,7 +52,7 @@ struct StampSheet: View {
         .onPreferenceChange(RevealUp.self) { revealed = $0 }
         .overlay(alignment: .top) { if whole, !revealed { StatusPaper(tone: .cobalt) } }
         .overlay(alignment: .topTrailing) { // hors du défilement : « Fermer » reste au même endroit, même en très grand texte
-            if ticket == nil { CloseCut { dismiss() }.disabled(flow.busy).opacity(flow.busy ? 0.4 : 1).padding(.top, 18).padding(.trailing, T.s4).transition(.unveil(.top)) }
+            if ticket == nil { CloseCut { dismiss() }.disabled(flow.busy).padding(.top, 18).padding(.trailing, T.s4).transition(.unveil(.top)) }
         }
         .animation(Motion.sheetOut, value: ticket == nil)
         #if DEBUG
@@ -336,9 +336,10 @@ private struct DayPage: View {
             Button("Choisir ce jour") { dismiss() }.buttonStyle(ActStyle(main: true))
         }
         .padding(.horizontal, T.s4).padding(.top, T.s5).padding(.bottom, T.s3)
+        .overlay(alignment: .top) { SheetHandle().padding(.top, T.s2) }
         .modifier(FlatSheet(paper: T.crema))
         .presentationDetents(size.isAccessibilitySize ? [.large] : [.height(530)])
-        .presentationDragIndicator(.visible).tint(T.cobalt)
+        .presentationDragIndicator(.hidden).tint(T.cobalt)
     }
     private var calendar: some View {
         let picked = Binding { day ?? Date() } set: { day = $0 }
@@ -428,8 +429,8 @@ struct NearbySheet: View {
         }
         .overlay(alignment: .topTrailing) { CloseCut { dismiss() }.padding(.top, T.s4).padding(.trailing, T.s4) }
         .background(T.crema.ignoresSafeArea())
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .overlay(alignment: .top) { SheetHandle().padding(.top, T.s2) }
+        .presentationDetents([.large]).presentationDragIndicator(.hidden).squareSheet()
         .tint(T.cobalt)
     }
     private func row(_ cafe: Cafe, _ meters: Double) -> some View {

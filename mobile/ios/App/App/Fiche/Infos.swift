@@ -320,8 +320,8 @@ struct FicheInfos: View {
             if sources {
                 VStack(alignment: .leading, spacing: T.s2) {
                     ForEach(d?.photoCredits ?? [], id: \.self) { Text($0) }
-                    Text("Emplacement : © les contributeurs d’OpenStreetMap (ODbL).")
-                    Button { router.visit(Site.base.appendingPathComponent("fr/methode/horaires/")) } label: { MoreText(text: "Comment vérifions-nous les horaires\u{00A0}?", font: .footnote.bold()) }
+                    Text("Emplacement\u{00A0}: © les contributeurs d’OpenStreetMap (ODbL).")
+                    Button { router.visit(Site.base.appendingPathComponent("fr/methode/horaires/")) } label: { MoreText(text: "Comment on vérifie les horaires", font: .footnote.bold()) }
                         .buttonStyle(PressStyle())
                 }
                 .font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).transition(.unveil(.top))
@@ -361,9 +361,9 @@ private struct CrownBoard<Who: View>: View {
             AmeArt.tasseCouronnee.image.resizable().scaledToFit().frame(width: crown == nil ? 100 : 78, height: crown == nil ? 104 : 80).accessibilityHidden(true)
             if let crown {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Couronne du comptoir").font(.subheadline.weight(.semibold)).accessibilityLabel("Les habitués, Couronne du comptoir").accessibilityAddTraits(.isHeader)
+                    Text("Couronne du comptoir").font(.subheadline.weight(.semibold)).dynamicTypeSize(...DynamicTypeSize.accessibility2).accessibilityLabel("Les habitués, Couronne du comptoir").accessibilityAddTraits(.isHeader)
                     who(crown.handle, crown.url)
-                    Text(FicheInfos.days(crown.days)).font(.body.monospacedDigit())
+                    Text(FicheInfos.days(crown.days)).font(.body.monospacedDigit()).dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
@@ -385,9 +385,10 @@ private struct WholeName: ViewModifier {
 
 private struct CrownName: View {
     let name: String, leads: Bool
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         HStack(spacing: T.s2) {
-            HandlePoster(handle: name, tone: .miel, cap: 31) // coupé après un tiret seulement au-delà de douze signes : avant, il se réduit
+            HandlePoster(handle: name, tone: .miel, cap: size.isAccessibilitySize ? 48 : 31) // coupé après un tiret seulement au-delà de douze signes : avant, il se réduit
             if leads { KitIcon(.chevronRight, size: 18).accessibilityHidden(true) }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1) // déjà en affiche : au-delà, un long pseudo finirait en points de suspension

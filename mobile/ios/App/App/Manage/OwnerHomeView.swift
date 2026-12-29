@@ -74,7 +74,7 @@ private struct OwnedCafes: View {
     private func address(_ cafe: OwnerHome.Cafe) -> some View {
         HStack(spacing: T.s3) {
             Text(cafe.address).font(.subheadline).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            KitIcon(.chevronRight, size: 20)
+            KitIcon(.chevronRight, size: 16)
         }
         .foregroundStyle(T.cobalt)
     }
@@ -126,9 +126,9 @@ struct VoucherCheck: View {
             switch sent {
             case .done where body["title"] is String:
                 code = ""; lost = nil; let place = cafes.count > 1 ? cafes.first { $0.id == body["cafeId"] as? String }.map { " chez \($0.name)" } ?? "" : ""
-                good = "Code valide\(place) : « \(body["title"] as? String ?? "") ». Tu peux servir l’offre."
+                good = "Code valide\(place)\u{00A0}: «\u{00A0}\(body["title"] as? String ?? "")\u{00A0}». Tu peux servir l’offre."
                 Haptic.success(); announce(good!)
-            case .refused(let text): fail(lost == code && text.contains("déjà utilisé") ? "\(text) C’est sans doute ton premier envoi, resté sans réponse, qui l’a validé : regarde avec ton client avant de refuser l’offre." : text)
+            case .refused(let text): fail(lost == code && text.contains("déjà utilisé") ? "\(text) C’est sans doute ton premier envoi, resté sans réponse, qui l’a validé\u{00A0}: regarde avec ton client avant de refuser l’offre." : text)
             case .signIn: break
             default: lost = code; fail("Le service ne répond pas. Ce bon est peut-être déjà validé\u{00A0}: essaie encore, tu sauras s’il a servi.")
             }

@@ -27,7 +27,8 @@ struct GuestHero: View {
                 kind.frame(maxWidth: 210, minHeight: 52, alignment: .topLeading).padding(.top, 11).padding(.trailing, 102) // les commandes sont à droite, sur 320 aussi
             }
             PosterFit("Trouve ton\nprochain\ncafé préféré.", slams: false).slam(when: lit, em: 60).padding(.top, big ? 72 : T.s2) // en très grand texte, sous les commandes
-            ViewThatFits(in: .horizontal) { stroke(300); stroke(250) } // sur 320, un trait de 300 élargirait toute la page
+            if big { stroke(240) } // sous « préféré. », seul sur sa ligne
+            else { ViewThatFits(in: .horizontal) { stroke(300); stroke(250) } } // sur 320, un trait de 300 élargirait toute la page
             Text(lede).font(.body).fixedSize(horizontal: false, vertical: true).padding(.top, T.s3).padding(.bottom, T.s4)
             actions
             if big { kind.padding(.top, T.s5) } // le titre et l'action d'abord : au-dessus, ces quatre lignes les chassaient de l'écran
@@ -181,17 +182,17 @@ struct MemberHero: View {
     }
 
     var body: some View {
-        let big = type.isAccessibilitySize // l'action passe alors avant les nouvelles : après elles, elle serait deux écrans plus bas
+        let first = type.isAccessibilitySize || ShellView.short // l'action passe alors avant les nouvelles : après elles, elle serait sous la barre
         let read = passport.heard.value, city = read?.active?.name ?? edition.city, said = self.said
         VStack(alignment: .leading, spacing: 0) {
             MemberCount(tally: HomeTally(passport.heard), city: city, total: edition.total, lit: lit)
             VStack(alignment: .leading, spacing: 0) {
                 HomeSearch().padding(.top, -MemberCount.under) // à cheval sur la couture
                 if let said { HomeNote(text: said).padding(.top, T.s4).transition(.unveil(.top)) }
-                if big { door.padding(.top, T.s4) }
+                if first { door.padding(.top, T.s4) }
                 if let next = read?.next { Text(next.goal.phrase(next.text)).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).padding(.top, T.s4) }
                 if let last = read?.recent.first { LastVisit(visit: last, photo: photo(of: last), now: now).padding(.top, T.s4) }
-                if !big { door.padding(.top, T.s5) }
+                if !first { door.padding(.top, T.s5) }
             }
             .padding(.horizontal, T.s4)
             .animation(still ? nil : Motion.change, value: said)
@@ -307,7 +308,7 @@ private struct LastVisit: View {
                     PosterFit(place.shortName, cap: name, lines: 1...2, slams: false)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if !big { KitIcon(.chevronRight, size: 24).foregroundStyle(T.cobalt) }
+                if !big { KitIcon(.chevronRight, size: 16).foregroundStyle(T.cobalt) }
             }
             .frame(minHeight: T.tap).contentShape(Rectangle())
         }

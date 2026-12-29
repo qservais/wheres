@@ -11,7 +11,7 @@ struct FicheJournal: View {
         if let journal = member.journal {
             if journal.passages.isEmpty { empty } else { full(journal) }
         } else if member.journalFailed {
-            SceneState(tone: .praline, title: "Ton journal n’a pas pu être chargé", text: "Rien n’est perdu. Vérifie ta connexion, puis réessaie.", pose: .rain, top: T.s5) {
+            SceneState(tone: .praline, title: "Ton journal n’a pas pu être chargé", text: "Rien n’est perdu. \(Trouble.now.text)", pose: Trouble.now.pose, top: T.s5) {
                 Button("Réessayer") { Task { await member.retry() } }.buttonStyle(ActStyle())
             }
         } else { TabWait(label: "Chargement de ton journal", ground: T.praline) }

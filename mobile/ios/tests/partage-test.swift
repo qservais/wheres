@@ -63,7 +63,7 @@ import ImageIO
         precondition(refusal(image, [image, image]) == .count && refusal(image, [image, image, Data()]) == .sticker && refusal(image, [image, image, Data(count: 102_401)]) == .sticker)
         precondition(refusal(Data(), [image, image, image]) == .tray && refusal(Data(count: 51_201), [image, image, image]) == .tray && refusal(image, [image, image, Data(count: 102_400)]) == nil)
         let json = try! JSONSerialization.jsonObject(with: try! WhatsAppPaper.data(lot, tray: image, webp: [image, image, image])) as! [String: Any], one = (json["stickers"] as! [[String: Any]])[0]
-        precondition(Set(json.keys) == ["identifier", "name", "publisher", "tray_image", "stickers"] && json["name"] as? String == "Where's Coffee? Villes")
+        precondition(Set(json.keys) == ["identifier", "name", "publisher", "tray_image", "stickers"] && json["name"] as? String == "Where’s Coffee? Villes")
         precondition(one["image_data"] as? String == image.base64EncodedString() && one["emojis"] as? [String] == ["☕"] && one["accessibility_text"] as? String == "Été à ville-0")
     }
 

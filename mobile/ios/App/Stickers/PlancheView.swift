@@ -215,7 +215,7 @@ private struct PlancheScene: View {
                         .accessibilityElement(children: .ignore).accessibilityLabel(title.replacingOccurrences(of: "\n", with: " ")).accessibilityAddTraits(.isHeader)
                         Text(text).font(.subheadline).foregroundStyle(night ? Teinte.crema : Teinte.espresso).fixedSize(horizontal: false, vertical: true)
                             .padding(.trailing, drawn && !big ? tall - 20 : 0)
-                        if let action { Button(action, action: act).buttonStyle(Semelle(sole: night ? Teinte.espresso : Teinte.cobalt)).padding(.top, 2) }
+                        if let action { Button(action, action: act).buttonStyle(Semelle(face: night ? Teinte.miel : Teinte.papier, sole: night ? Teinte.espresso : Teinte.cobalt)).padding(.top, 2) }
                     }
                     .padding(16).padding(.top, big ? 8 : 0).frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -226,13 +226,13 @@ private struct PlancheScene: View {
     }
 }
 
-/// Le bouton principal de la maison : Miel, filet, et une semelle qui s'enfonce.
+/// Le bouton principal de la maison : Miel, ou papier quand l'aplat est déjà Miel, filet, et une semelle qui s'enfonce.
 private struct Semelle: ButtonStyle {
-    let sole: Color
+    let face: Color, sole: Color
     func makeBody(configuration: Configuration) -> some View {
         let down: CGFloat = configuration.isPressed ? 3 : 0
         configuration.label.font(.body.bold()).foregroundStyle(Teinte.cobalt).padding(.horizontal, 20).padding(.vertical, 8).frame(minHeight: 44)
-            .background { Capsule().fill(Teinte.miel) }.overlay { Capsule().strokeBorder(sole, lineWidth: 2) }
+            .background { Capsule().fill(face) }.overlay { Capsule().strokeBorder(sole, lineWidth: 2) }
             .offset(y: down).background { Capsule().fill(sole).offset(y: 3) }.padding(.bottom, 3)
             .contentShape(Capsule()).animation(.easeIn(duration: 0.15), value: configuration.isPressed)
     }

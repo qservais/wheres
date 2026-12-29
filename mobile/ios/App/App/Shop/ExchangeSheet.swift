@@ -36,7 +36,7 @@ struct ExchangeSheet: View {
             .frame(minHeight: size.isAccessibilitySize ? nil : g.size.height, alignment: .top) // l'action se tient en bas de la feuille, sous le pouce
         } }
         .modifier(HeldActions(on: size.isAccessibilitySize) { held })
-        .overlay(alignment: .top) { Capsule().fill(handle).frame(width: 48, height: 5).padding(.top, 10).allowsHitTesting(false).accessibilityHidden(true) }
+        .overlay(alignment: .top) { SheetHandle(ink: handle).padding(.top, T.s2) }
         .background(T.crema.ignoresSafeArea())
         .onReceive(model.$shop) { if let item = $0?.item(id) { last = item } }
         .presentationDetents([.large]) // plus basse, iOS 26 la détache des bords et la Boutique se lit tout autour
@@ -122,7 +122,7 @@ struct ExchangeSheet: View {
             if let gift = o.sticker {
                 HStack(spacing: T.s3) {
                     StickerView(art: gift.art, id: "partenaire-\(o.id)", side: 64)
-                    Text(gift.owned ? "Sticker déjà dans ta collection." : "Sticker exclusif « \(gift.name) » inclus.").fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
+                    Text(gift.owned ? "Sticker déjà dans ta collection." : "Sticker exclusif «\u{00A0}\(gift.name)\u{00A0}» inclus.").fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -137,7 +137,7 @@ struct ExchangeSheet: View {
                 HStack(spacing: T.s2) { if model.busy == id { GrainTurn().accessibilityHidden(true) }; Text(model.busy == id ? "Échange en cours" : problem == nil ? "Échanger \(Releve.said(item.price))" : "Réessayer") }
             }
             .buttonStyle(ActStyle(main: true)).disabled(model.busy != nil)
-            .alert("Échanger \(Releve.said(item.price)) contre ce \(item.isSticker ? "sticker" : "bon") ?", isPresented: $asking) {
+            .alert("Échanger \(Releve.said(item.price)) contre ce \(item.isSticker ? "sticker" : "bon")\u{00A0}?", isPresented: $asking) {
                 Button("Échanger") { confirm(item) }
                 Button("Annuler", role: .cancel) {}
             } message: { Text((model.shop?.woffees).map { "Il te restera \(Releve.said($0 - item.price)). " } ?? "") + Text("L’échange est définitif.") }
@@ -174,7 +174,7 @@ struct ExchangeSheet: View {
             if case .offer = item, let s = got.sticker {
                 HStack(spacing: T.s3) {
                     StickDown(id: s.id, art: s.art, side: 72, delay: 0.75) // après le ticket
-                    Text("Le sticker « \(s.name) » reste dans ta collection, même quand le bon a servi.").font(.subheadline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+                    Text("Le sticker «\u{00A0}\(s.name)\u{00A0}» reste dans ta collection, même quand le bon a servi.").font(.subheadline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if let left = router.woffees { Ledger(lines: [.init(label: "Solde restant", woffees: left, strong: true)]) }
@@ -242,7 +242,7 @@ private struct Ledger: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(line.label).font(.footnote.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0) // un intitulé sur deux lignes : les trois nombres restent alignés
-            Text("\(line.woffees)").font(.poster).lineLimit(1).minimumScaleFactor(0.5)
+            Text(tight: line.woffees.formatted(.number.locale(Locale(identifier: "fr_BE"))), size: DesignTokens.fsPoster).font(.poster).lineLimit(1).minimumScaleFactor(0.5)
         }
         .foregroundStyle(T.cobalt).padding(.horizontal, T.s2).padding(.top, T.s2)
         .frame(maxWidth: .infinity, maxHeight: big ? nil : .infinity, alignment: .topLeading)

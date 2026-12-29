@@ -22,6 +22,14 @@ struct ShellView: View {
     #if DEBUG
     static func asked(_ key: String) -> CGFloat { UserDefaults.standard.object(forKey: key) == nil ? .infinity : UserDefaults.standard.double(forKey: key) }
     #endif
+    /// Un écran court (iPhone SE) : le seul test de l'app, pour que toutes les pages se resserrent au même endroit.
+    static var short: Bool {
+        #if DEBUG
+        min(UIScreen.main.bounds.height, asked("WCHeight")) < 700
+        #else
+        UIScreen.main.bounds.height < 700
+        #endif
+    }
 
     var body: some View {
         ZStack {
@@ -321,7 +329,7 @@ private struct RootBar: ViewModifier {
             .navigationTitle(tab.title).navigationBarTitleDisplayMode(.inline).toolbar(.hidden, for: .navigationBar)
     }
     private var name: some View {
-        Text(tab.title.poster).font(.section).foregroundStyle(T.cobalt).lineLimit(1).minimumScaleFactor(0.5)
+        Text(tab.title.poster).font(.custom("BowlbyOne-Regular", size: 26, relativeTo: .title2)).foregroundStyle(T.cobalt).lineLimit(1).minimumScaleFactor(0.5)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1).accessibilityAddTraits(.isHeader)
             .frame(maxWidth: .infinity, minHeight: 60, maxHeight: 60, alignment: .leading)
             .padding(.leading, T.s4).padding(.trailing, taken + T.s4 + T.s3).background(T.crema)

@@ -33,7 +33,7 @@ struct HomePicks: View {
         [cafe.quartier, cafe.branch ?? cafe.twinStreet, store.distance(to: cafe)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\u{00A0}· ")
     }
     private var failed: some View {
-        StateMessage(title: "La liste n’a pas pu être chargée", text: "Vérifie ta connexion, puis réessaie.", pose: .rain) { RetryButton { Task { await store.refresh() } } }
+        StateMessage(title: "La liste n’a pas pu être chargée", text: Trouble.now.text, pose: Trouble.now.pose) { RetryButton { Task { await store.refresh() } } }
     }
 }
 
@@ -172,7 +172,7 @@ private struct StreetPlate: View {
 struct HomeSteps: View {
     var body: some View {
         VStack(alignment: .leading, spacing: T.s4) {
-            TapedTitle("Comment ça marche", size: .points(21))
+            TapedTitle("Comment ça marche", size: .points(24))
             VStack(spacing: -T.s4) {
                 Step(art: .stickerPepites, side: 142, tilt: -6, title: "Trouve\nun café", text: "Une envie, une rue, un quartier.")
                 Step(art: .stickerTamponne, side: 150, tilt: 5, title: "Passe au\ncomptoir", text: "Tamponne ta visite sur place.", flipped: true)

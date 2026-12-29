@@ -117,8 +117,11 @@ struct FicheFoot: View {
             Checker(side: 8)
             SideBySide(alignment: .center, gap: T.s4, stacked: T.s5) {
                 card
-                PosterText(text: words, font: .fiche(20, .title3)).foregroundStyle(T.crema)
-                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                Group {
+                    if size > .xLarge { PosterText(text: words, font: .fiche(20, .title3)).foregroundStyle(T.crema) }
+                    else { PosterFit(words, tone: .cobalt, cap: 22, lines: 1...4, slams: false) } // PosterText ne serre pas des lignes imposées
+                }
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, T.s4).padding(.top, T.s5).padding(.bottom, T.s5)
         }

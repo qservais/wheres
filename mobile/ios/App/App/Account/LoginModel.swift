@@ -109,7 +109,7 @@ final class LoginModel: ObservableObject {
     func sendCode(again: Bool = false) {
         guard let to = again ? codeFor : CodeMail.email(email) else { return fail(LoginAsk.badEmail) }
         let left = Int(limit.timeIntervalSinceNow.rounded(.up))
-        guard left <= 0 else { return fail("Trop de demandes. Réessaie dans \(left) s.") }
+        guard left <= 0 else { return fail("Trop de demandes. Réessaie dans \(left)\u{00A0}s.") }
         if let wait = waits[to.lowercased()], wait.until > Date() {
             if wait.full { return fail(LoginAsk.full(wait: wait.until.timeIntervalSinceNow)) }
             // Un code vient de partir vers cette adresse : on y revient.

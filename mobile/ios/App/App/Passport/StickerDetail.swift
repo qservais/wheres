@@ -152,7 +152,7 @@ struct LiftedSticker: View {
         .task(id: StickerPress.key(art, gauge.side, .sticker)) { await land(gauge.side) }
     }
     private func land(_ real: CGFloat) async {
-        guard let made = await StickerPress.cut(art, side: real), !Task.isCancelled else { return }
+        guard let made = await StickerPress.cut(art, side: real, urgent: true), !Task.isCancelled else { return }
         cut = made
         guard !posed else { return }
         try? await Task.sleep(nanoseconds: 30_000_000) // en l'air d'abord : sans une image à lui, il naîtrait déjà posé
@@ -171,7 +171,7 @@ private struct StickerToWin: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.s3) {
-            StickerSlot(art: goal.art, id: goal.id, side: side).frame(maxWidth: .infinity).padding(.top, 64).padding(.bottom, T.s4)
+            StickerSlot(art: goal.art, id: goal.id, side: side, urgent: true).frame(maxWidth: .infinity).padding(.top, 64).padding(.bottom, T.s4)
             PosterFit(goal.name, cap: 48, lines: 1...2).frame(maxWidth: .infinity, alignment: .leading)
             if !goal.text.isEmpty { Text(goal.text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
             GoalSteps(goal: goal, wide: room.width - 2 * T.s5).padding(.top, T.s2)

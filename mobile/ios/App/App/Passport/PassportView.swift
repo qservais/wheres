@@ -36,7 +36,7 @@ struct PassportView: View {
                     case .waiting: LivretShape(wide: wide)
                     // Bord à bord. Son aplat commence sous le nom de l'écran.
                     case .failed: failed.padding(.horizontal, -T.s3).padding(.top, -T.s2 - 40)
-                    default: MemberGate(heard: model.heard, waiting: "Chargement de ton passeport", offline: !online, retry: model.retry) { page($0, wide) }
+                    default: MemberGate(heard: model.heard, waiting: "Chargement de ton passeport", offline: !online, retry: model.retry) { page($0, wide) }.environment(\.guestInset, T.s1) // l'invité s'aligne sur le nom de l'écran
                     }
                 }
                 .padding(.horizontal, T.s3).padding(.top, T.s2).frame(maxWidth: .infinity, alignment: .leading)
@@ -65,10 +65,15 @@ struct PassportView: View {
     }
 }
 
+/// Ce que la page de l'invité ajoute à la marge de ses textes : la racine n'a que 12 pour le livret, son titre est à 16.
+private struct GuestInsetKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }
+extension EnvironmentValues { fileprivate var guestInset: CGFloat { get { self[GuestInsetKey.self] } set { self[GuestInsetKey.self] = newValue } } }
+
 /// L'invité : un passeport d'exemple, fermé, dit comme tel, sans un chiffre. Un cachet et un visa en dépassent ; dessous, l'invitation à ouvrir le sien.
 struct GuestPassport: View {
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.guestInset) private var inset
     @ScaledMetric(relativeTo: .body) private var tall: CGFloat = 392
 
     var body: some View {
@@ -76,8 +81,11 @@ struct GuestPassport: View {
             book.accessibilityElement(children: .ignore).accessibilityAddTraits(.isHeader)
                 .accessibilityLabel("Ton passeport café. Passeport d’exemple\u{00A0}: un livret fermé, d’où dépassent un cachet et le visa de Liège, avec le sticker First Sip.")
             // Très grand texte : l'action passe avant la phrase, qui la poussait hors de l'écran.
-            if size.isAccessibilitySize { create; pitch } else { pitch; create }
-            Text("Gratuit, sans mot de passe à retenir. Déjà membre\u{00A0}? C’est le même bouton.").font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
+            Group {
+                if size.isAccessibilitySize { create; pitch } else { pitch; create }
+                Text("Gratuit, sans mot de passe à retenir. Déjà membre\u{00A0}? C’est le même bouton.").font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, inset)
         }
         .foregroundStyle(T.cobalt)
         .onAppear { LivretMemory.opened = false } // le membre qui se connectera d'ici verra son livret s'ouvrir
@@ -111,14 +119,15 @@ struct GuestPassport: View {
                 Text("Where’s Coffee?").font(.subheadline.bold()).dynamicTypeSize(...DynamicTypeSize.accessibility2).fixedSize(horizontal: false, vertical: true)
                 PosterFit("Ton\npasseport\ncafé", tone: .cobalt, cap: 46, lines: 3...3) // un seul titre : ses trois lignes ont le même jour
                 if !size.isAccessibilitySize { // un décor : en très grand texte, il repoussait l'action
-                    Spacer(minLength: T.s2)
-                    Image(decorative: "WQuestion").resizable().scaledToFit().frame(maxWidth: 200, maxHeight: 150).frame(maxWidth: .infinity)
+                    Spacer(minLength: ShellView.short ? 0 : T.s2)
+                    Image(decorative: "WQuestion").resizable().scaledToFit().frame(maxWidth: 200, maxHeight: ShellView.short ? 60 : 150)
+                        .padding(.vertical, ShellView.short ? -T.s3 : 0).frame(maxWidth: .infinity) // petit écran : le blanc du dessin tient lieu d'écart
                 }
             }
             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, T.s2)
             .overlay(alignment: .topTrailing) { if !size.isAccessibilitySize { Image(decorative: "Sticker-01-first-sip").resizable().scaledToFit().frame(width: 92, height: 92).rotationEffect(.degrees(9)).offset(y: -T.s3) } } // à droite du mot court
         }
-        .frame(height: size.isAccessibilitySize ? nil : min(tall, 560))
+        .frame(height: size.isAccessibilitySize ? nil : ShellView.short ? tall * 0.74 : min(tall, 560)) // petit écran : le bouton reste au-dessus de la barre
         .background { T.espresso.opacity(0.2).offset(y: 5) }
         .overlay(alignment: .bottomTrailing) { if !size.isAccessibilitySize { label(-3).offset(x: -T.s2, y: 18) } }
     }

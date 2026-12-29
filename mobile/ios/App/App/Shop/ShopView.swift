@@ -374,7 +374,7 @@ private struct Coupon: View {
     private func talon(_ why: String?) -> some View {
         VStack(alignment: big ? .leading : .center, spacing: T.s2) {
             VStack(alignment: big ? .leading : .center, spacing: -T.s2) { // la police garde de l'air sous ses chiffres
-                Text("\(offer.price)").font(.poster).lineLimit(1).minimumScaleFactor(0.6)
+                Text(tight: String(offer.price), size: DesignTokens.fsPoster).font(.poster).lineLimit(1).minimumScaleFactor(0.6)
                 Text(offer.price < 2 ? "woffee" : "woffees").font(.subheadline.weight(.semibold))
             }
             if ready { TicketKey(look: .cobalt) { Text("Échanger").lineLimit(1).minimumScaleFactor(0.65) } }
@@ -533,7 +533,7 @@ struct BonsView: View {
             } else {
                 BonsHead {
                     warnings
-                    Text("À utiliser").font(.headline).foregroundStyle(T.cobalt).accessibilityAddTraits(.isHeader)
+                    InkTab("À utiliser")
                     ForEach(usable) { BonTicket(bon: $0, now: now, main: $0.id == usable.first?.id) }
                 }
             }

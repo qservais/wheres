@@ -229,7 +229,7 @@ struct SmallTicket: View {
         Button { Haptic.choice(); open() } label: {
             HStack(spacing: T.s3) {
                 VStack(alignment: .leading, spacing: 2) {
-                    PosterText(text: title, font: .bar)
+                    PosterText(text: title, font: .custom("BowlbyOne-Regular", size: 19, relativeTo: .headline))
                     if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(T.muted) }
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading)

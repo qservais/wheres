@@ -11,7 +11,7 @@ struct StickerBook: Codable {
         /// L'objectif se compte en cafés (pas en villes ni en avis). Absent d'une collection écrite avant cette version : on ne promet rien.
         var cafe: Bool?
         var oneCafeLeft: Bool { cafe == true && left == 1 }
-        var line: String { oneCafeLeft ? "Plus qu’un café pour « \(name) »" : "Encore \(left) pour « \(name) »" }
+        var line: String { oneCafeLeft ? "Plus qu’un café pour « \(name) »" : "Encore \(left)\(cafe == true ? " cafés" : "") pour « \(name) »" }
     }
 
     var total = 0

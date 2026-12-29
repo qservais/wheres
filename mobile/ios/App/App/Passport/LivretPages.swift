@@ -361,7 +361,7 @@ private struct Quete: View {
             if !quest.done { Button(quest.cta) { router.go(quest.href) }.buttonStyle(SmallAct()) }
         }
         .foregroundStyle(T.cobalt).padding(T.s3).frame(maxWidth: .infinity, alignment: .leading)
-        .background { Billet().fill(T.paperHi) }.overlay { Billet().stroke(T.cobalt, lineWidth: T.stroke) }
+        .background { Rectangle().fill(T.paperHi) }.overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: T.stroke) }
     }
     /// Derrière la perforation : la prime, ou la coche une fois versée.
     private var talon: some View {
@@ -377,21 +377,6 @@ private struct Quete: View {
     private var sentence: String {
         let prime = plural(quest.woffees, "woffee", "woffees")
         return quest.done ? "Réussie. Prime de \(prime) versée. Prochaine quête lundi." : "Une visite confirmée sur place avant dimanche soir, et c’est \(prime)."
-    }
-}
-/// Un billet : deux encoches rondes, à mi-hauteur.
-private struct Billet: Shape {
-    func path(in r: CGRect) -> Path {
-        let n: CGFloat = 7
-        return Path { p in
-            p.move(to: CGPoint(x: r.minX, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX, y: r.minY))
-            p.addLine(to: CGPoint(x: r.maxX, y: r.midY - n))
-            p.addArc(center: CGPoint(x: r.maxX, y: r.midY), radius: n, startAngle: .degrees(270), endAngle: .degrees(90), clockwise: true)
-            p.addLine(to: CGPoint(x: r.maxX, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
-            p.addLine(to: CGPoint(x: r.minX, y: r.midY + n))
-            p.addArc(center: CGPoint(x: r.minX, y: r.midY), radius: n, startAngle: .degrees(90), endAngle: .degrees(270), clockwise: true)
-            p.closeSubpath()
-        }
     }
 }
 
@@ -446,7 +431,7 @@ private struct VilleTimbre: View {
             Text(count).font(.footnote.bold()).fixedSize(horizontal: false, vertical: true)
             Text(state).font(.footnote)
         }
-        .foregroundStyle(T.cobalt).multilineTextAlignment(right ? .trailing : .leading)
+        .foregroundStyle(T.cobalt).multilineTextAlignment(side == .trailing ? .trailing : .leading)
     }
     private var count: String { city.progress.map { "\(plural($0.current, "café", "cafés")) sur \($0.target)" } ?? plural(city.cafes, "café exploré", "cafés explorés") }
     private var state: String { city.complete ? "Ville complète" : city.discovered ? "Ville découverte" : "À découvrir" }

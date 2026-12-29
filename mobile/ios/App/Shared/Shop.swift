@@ -22,7 +22,7 @@ struct Shop: Decodable, Equatable {
         func said(now: Date) -> String {
             if let usedOn { return "Utilisé le \(Shop.day(usedOn, now: now))" }
             if !usable(on: Heure.key(now)) { return lastDay.map { "Expiré le \(Shop.day($0, now: now))" } ?? "Expiré" }
-            return lastDay.map { "Jusqu’au \(Shop.day($0, now: now))" } ?? "À utiliser"
+            return lastDay.map { Shop.until($0, now: now) } ?? "À utiliser"
         }
     }
 
@@ -249,11 +249,18 @@ extension Exchange.Outcome {
 
 extension Shop {
     /// L'essentiel d'un coup d'œil, sous le nom d'une offre : ce qui la bloque, sinon jusqu'à quand elle est en vente.
+    /// Le dernier jour, dit avec des mots quand il est là : la couleur seule ne presse personne.
+    static func until(_ last: String, now: Date, long: Bool = false) -> String {
+        if last == Heure.key(now) { return "Se termine aujourd’hui" }
+        if let day = Heure.date(Heure.key(now)), let next = Cafe.calendar.date(byAdding: .day, value: 1, to: day), last == Heure.key(next) { return "Se termine demain" }
+        return long ? "Valable jusqu’au \(day(last, now: now)) compris" : "Jusqu’au \(day(last, now: now))"
+    }
+
     static func note(_ o: Offer, now: Date) -> String? {
         switch o.state {
         case .held: "Bon à utiliser"
         case .once_done: "Déjà pris"
-        default: Item.offer(o).why(now: now) ?? o.lastDay.map { "Jusqu’au \(day($0, now: now))" }
+        default: Item.offer(o).why(now: now) ?? o.lastDay.map { until($0, now: now) }
         }
     }
 }

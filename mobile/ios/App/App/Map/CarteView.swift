@@ -186,9 +186,9 @@ struct CarteView: View {
                 Button { around(found, zone) } label: {
                     Group { if locating { GrainTurn(side: 22) } else { KitIcon(.locate, size: 22) } }
                         .dynamicTypeSize(...DynamicTypeSize.xxLarge) // le rond garde ses 48 : le dessin y tient
-                        .foregroundStyle(T.cobalt).frame(width: 48, height: 48).contentShape(Circle())
+                        .foregroundStyle(T.cobalt).frame(width: 48, height: 48).commandSurface(Circle()).contentShape(Circle())
                 }
-                .buttonStyle(PressStyle()).commandSurface(Circle()).disabled(locating)
+                .buttonStyle(CutPress()).disabled(locating)
                 .accessibilityLabel("Autour de moi").accessibilityHint("Montre le café le plus proche. Ta position reste sur l’appareil.")
                 .padding(.bottom, T.s2)
                 .transition(still ? .identity : .unveil(.bottom))
@@ -482,9 +482,14 @@ struct MapLicences: View {
         return NavigationStack {
             ScrollView { LazyVStack(alignment: .leading, spacing: T.s3) { ForEach(parts.indices, id: \.self) { Text(parts[$0]).font(.footnote).foregroundStyle(T.cobalt) } }.padding(T.s4) }
                 .background(T.crema.ignoresSafeArea())
-                .navigationTitle("Licences").navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
+                .screenTop(back: nil, title: "Licences", plate: .always) {
+                    Button { dismiss() } label: { KitIcon(.close, size: 22).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }.accessibilityLabel("Fermer")
+                }
+                .accessibilityAction(.escape) { dismiss() }
         }
-        .tint(T.cobalt).covering()
+        .tint(T.cobalt)
+        .overlay(alignment: .top) { SheetHandle().padding(.top, T.s2) }
+        .presentationDragIndicator(.hidden).squareSheet()
+        .covering()
     }
 }

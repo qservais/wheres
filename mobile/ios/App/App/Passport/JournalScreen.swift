@@ -275,7 +275,7 @@ private struct AlbumEntry: View {
     private var words: some View {
         VStack(alignment: .leading, spacing: T.s1) {
             CarnetName(name, size: 21)
-            if let line = album.closed ? "Fermé définitivement" : album.quartier { Text(line).font(.subheadline.weight(.semibold)) }
+            if let line = album.closed ? OpenStatus.closedForGood.lead : album.quartier { Text(line).font(.subheadline.weight(.semibold)) }
             if let day = album.lastDay {
                 Text(Self.short(day)).font(Annotation.font(18, relativeTo: .headline)).foregroundStyle(T.tomateText) // la main du journal
                     .accessibilityLabel("Dernier passage\u{00A0}: \(Self.short(day))").padding(.top, T.s1)
@@ -327,7 +327,8 @@ private struct JournalSorting: View {
             .foregroundStyle(T.cobalt).padding(.horizontal, T.s4).padding(.top, T.s5).padding(.bottom, T.s6)
         }
         .background(T.crema.ignoresSafeArea())
-        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible).tint(T.cobalt).covering()
+        .overlay(alignment: .top) { SheetHandle().padding(.top, T.s2) }
+        .presentationDetents([.large]).presentationDragIndicator(.hidden).squareSheet().tint(T.cobalt).covering()
     }
     private func clear() { for key in [\JournalFilter.city, \.status, \.year, \.cafe] { model.filter[keyPath: key] = nil } }
 

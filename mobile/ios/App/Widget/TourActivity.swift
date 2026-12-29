@@ -143,7 +143,7 @@ private struct TourLockScreen: View {
         } stub: {
             VStack(spacing: -2) {
                 Count(state: state, size: 23).padding(.top, 3)
-                pose.padding(.leading, -8).padding(.bottom, 6)
+                pose.padding(.horizontal, moment.stop == nil ? 6 : 0).padding(.bottom, 6) // à l'arrêt et à l'arrivée, le dessin remplit le talon : ses traits ne touchent pas la perforation
             }
         }
         .frame(height: 138)
@@ -202,7 +202,7 @@ private struct TourIsland: View {
 
 // MARK: Les pièces du ticket
 
-/// Le papier : un corps, un talon, deux encoches et des pointillés entre les deux. Le talon passe devant : le grain enjambe la découpe.
+/// Le papier : un corps, un talon, deux encoches et des pointillés entre les deux. Le talon passe devant, et son dessin reste dans sa largeur.
 private struct TicketPaper<Main: View, Stub: View>: View {
     let ink: TourInk
     let stub: CGFloat

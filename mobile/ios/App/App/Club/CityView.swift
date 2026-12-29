@@ -463,7 +463,7 @@ private struct StopRow: View {
             VStack(alignment: .leading, spacing: T.s1) {
                 if seen { Label("Dans ton passeport", kit: .check, size: 16).font(.subheadline.bold()) }
                 if let note = stop.note { Text(note).font(.subheadline.bold()) }
-                ForEach(stop.hours ?? [], id: \.day) { h in Text("\(h.day) : \(h.slots.isEmpty ? "Fermé" : h.slots.joined(separator: ", "))").font(.subheadline) }
+                ForEach(stop.hours ?? [], id: \.day) { h in Text("\(h.day)\u{00A0}: \(h.slots.isEmpty ? "Fermé" : h.slots.joined(separator: ", "))").font(.subheadline) }
                 Text(stop.fact).font(.subheadline).foregroundStyle(T.muted)
             }
             .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).padding(.bottom, T.s3)
@@ -534,7 +534,7 @@ private struct TourPanel: View {
                 UIAccessibility.post(notification: .announcement, argument: warning)
             case .on: running = true; Haptic.success(); router.say("C’est parti\u{00A0}! Ton tour s’affiche sur l’écran verrouillé.")
             case .off: running = false; router.say("Tour arrêté.")
-            case .denied: say("Impossible de l’afficher\u{00A0}: autorise les activités en direct dans Réglages, Where’s Coffee?, puis réessaie.")
+            case .denied: say("Impossible de l’afficher\u{00A0}: autorise les activités en direct dans Réglages, à la ligne «\u{00A0}Where’s?\u{00A0}», puis réessaie.")
             case .failed, .unsure: say(act == .stop ? "Le tour n’a pas pu s’arrêter. Réessaie." : "Le tour n’a pas pu commencer. Vérifie ta connexion, puis réessaie.")
             }
         }
@@ -561,7 +561,7 @@ struct OpenDayView: View {
             } content: {
                 VStack(alignment: .leading, spacing: T.s2) {
                     Text(Heure.long(date).prefix(1).uppercased() + Heure.long(date).dropFirst()).font(.subheadline.weight(.semibold))
-                    if let name = Feries.name(date) { Text("\(name) : les horaires habituels sont à vérifier auprès du café.").font(.subheadline).fixedSize(horizontal: false, vertical: true) }
+                    if let name = Feries.name(date) { Text("\(name)\u{00A0}: les horaires habituels sont à vérifier auprès du café.").font(.subheadline).fixedSize(horizontal: false, vertical: true) }
                 }
                 .foregroundStyle(T.cobalt)
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -584,7 +584,7 @@ struct OpenDayView: View {
                         }
                     }
                 }
-                Text("Les horaires habituels, remplacés par ce que le café annonce pour un jour particulier. Un jour férié sans annonce reste « à confirmer », jamais « fermé ».").font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
+                Text("Les horaires habituels, remplacés par ce que le café annonce pour un jour particulier. Un jour férié sans annonce reste «\u{00A0}à confirmer\u{00A0}», jamais «\u{00A0}fermé\u{00A0}».").font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
                 SiteRow(title: "Comment on vérifie les horaires", path: "/fr/methode/horaires/")
             }
         }

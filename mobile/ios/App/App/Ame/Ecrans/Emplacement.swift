@@ -11,7 +11,7 @@ struct EmptySlot: View {
     init(_ form: Form, tone: Tone = .crema) { self.form = form; self.tone = tone }
 
     var body: some View {
-        outline.foregroundStyle(tone.ink.opacity(contrast == .increased ? 1 : tone == .cobalt ? 0.7 : 0.55))
+        outline.foregroundStyle(tone.ink.opacity(contrast == .increased ? 1 : tone == .praline ? 0.55 : 0.7))
             .allowsHitTesting(false).accessibilityHidden(true)
     }
     @ViewBuilder private var outline: some View {

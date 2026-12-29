@@ -20,7 +20,7 @@ struct FriendsView: View {
         } head: { _ in FriendsHead() } content: { all in
             if let all {
                 if !all.incoming.isEmpty { incoming(all.incoming, sees: all.sees) }
-                if !all.board.isEmpty, !all.friends.isEmpty { Board(rows: all.board).padding(.top, T.s5) }
+                if !all.board.isEmpty, !all.friends.isEmpty { Board(rows: all.board).padding(.top, T.s5).padding(.bottom, T.s2) }
                 MeColumn {
                     if !all.friends.isEmpty { friends(all) }
                     if all.friends.isEmpty, all.incoming.isEmpty { pair }
@@ -30,7 +30,7 @@ struct FriendsView: View {
                 }
             } else { MeColumn { MeShape() } }
         }
-        .alert(asking.map { $0.act == .block ? "Bloquer \($0.name) ?" : "Retirer \($0.name) de tes amis ?" } ?? "", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), presenting: asking) { a in
+        .alert(asking.map { $0.act == .block ? "Bloquer \($0.name)\u{00A0}?" : "Retirer \($0.name) de tes amis\u{00A0}?" } ?? "", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), presenting: asking) { a in
             Button(a.act == .block ? "Bloquer" : "Retirer", role: .destructive) { send(a.act, a.id, a.name) }
             Button("Annuler", role: .cancel) {}
         } message: { a in Text(a.act == .block ? "Ses demandes ne t’arriveront plus. Rien ne lui est dit." : "Rien ne lui est dit.") }
@@ -278,7 +278,7 @@ struct ContributionsView: View {
 
     private func row(_ c: Contributions.Item) -> some View {
         let day = Heure.date(c.day).map { Heure.day($0, now: Clock.now()) } ?? c.day
-        let line = NavRow(title: c.name, kit: c.status == "accepted" ? .checkCircle : c.open ? .clock : .minus, detail: (c.saysStatus ? "\(c.statusLabel)\n" : "") + "\(c.kindLabel) · \(day)", leads: c.url != nil, line: false)
+        let line = NavRow(title: c.name, kit: c.status == "accepted" ? .checkCircle : c.open ? .clock : .minus, detail: (c.saysStatus ? "\(c.statusLabel)\n" : "") + "\(c.kindLabel)\(size.isAccessibilitySize ? "\n" : " · ")\(day)", leads: c.url != nil, line: false)
         return VStack(alignment: .leading, spacing: 0) {
             if let url = c.url {
                 Button { router.route(SitePath.url(url), fromWeb: true) } label: { line }.buttonStyle(PressStyle()).accessibilityHint("Ouvre la fiche")

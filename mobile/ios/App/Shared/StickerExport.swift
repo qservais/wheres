@@ -45,7 +45,7 @@ struct StickerLot: Equatable, Identifiable {
     static let least = 3, most = 30
     let id: String, title: String, stickers: [StickerObtenu]
     /// Le nom affiché dans WhatsApp.
-    var name: String { "Where's Coffee? " + title }
+    var name: String { "Where’s Coffee? " + title }
 
     /// Les familles, dans l'ordre de la planche. Les secrets n'ont pas de lot à leur nom : ils se rangent dans « Un peu de tout ».
     private static let families = [("quartier", "Quartiers"), ("ville", "Villes"), ("theme", "Envies"), ("voyage", "Voyage"), ("habitudes", "Habitudes"), ("avis", "Avis"), ("bienvenue", "Bienvenue"), ("eclaireurs", "Les Éclaireurs"), ("boutique", "Boutique")]
@@ -92,7 +92,7 @@ enum WhatsAppPaper {
         let stickers = zip(lot.stickers, webp).map { s, image -> [String: Any] in
             ["image_data": image.base64EncodedString(), "emojis": ["☕"], "accessibility_text": String(s.publicName.prefix(125))]
         }
-        return try JSONSerialization.data(withJSONObject: ["identifier": lot.id, "name": lot.name, "publisher": "Where's Coffee?", "tray_image": icon.base64EncodedString(), "stickers": stickers])
+        return try JSONSerialization.data(withJSONObject: ["identifier": lot.id, "name": lot.name, "publisher": "Where’s Coffee?", "tray_image": icon.base64EncodedString(), "stickers": stickers])
     }
 }
 

@@ -40,7 +40,7 @@ struct ProposalView: View {
                 if act.asks { send(act, id) } else if let c = desk.heard.value { decide(act, c) } // une seule question : la suivante, iOS l'oublie pendant que l'alerte part, et le bouton ne répondait plus
             }
             Button("Garder", role: .cancel) {}
-        } message: { _ in Text("Ta décision « \(draft?.act.title ?? "") » n’est pas envoyée.") }
+        } message: { _ in Text("Ta décision «\u{00A0}\(draft?.act.title ?? "")\u{00A0}» n’est pas envoyée.") }
         .onChange(of: desk.heard.value == nil) { if $0 { deciding = nil; asking = nil; instead = nil } } // le droit est parti : la feuille aussi
         .onChange(of: desk.heard.value == nil) { if $0 { draft = nil } }
     }
@@ -130,11 +130,11 @@ private struct CaseChange: View {
             if !same.isEmpty {
                 VStack(alignment: .leading, spacing: T.s1) {
                     Text("Inchangé").font(.subheadline.bold())
-                    ForEach(same, id: \.label) { Text("\($0.label) : \($0.after)").font(.subheadline) }
+                    ForEach(same, id: \.label) { Text("\($0.label)\u{00A0}: \($0.after)").font(.subheadline) }
                 }
                 .foregroundStyle(T.muted).padding(.vertical, T.s3).accessibilityElement(children: .combine)
             }
-            if let text = c.text { Text("« \(text) »").font(.body).padding(.vertical, T.s2).textSelection(.enabled) }
+            if let text = c.text { Text("«\u{00A0}\(text)\u{00A0}»").font(.body).padding(.vertical, T.s2).textSelection(.enabled) }
             if let link = OutRow.web(c.value.link) { Link(destination: link) { NavRow(title: "Ouvrir son lien", kit: .arrowUpRight, detail: link.host) }.accessibilityHint("S’ouvre dans Safari") }
         }
         .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
@@ -184,8 +184,8 @@ private struct CaseHistory: View {
     var body: some View {
         if !c.history.isEmpty || c.source != nil || c.memberReason != nil {
             DeskGroup(title: "Historique") {
-                if let source = c.source { Text("Vérifié par : \(source)").padding(.vertical, T.s1) }
-                if let reason = c.memberReason { Text("Dit au membre : \(reason)").padding(.vertical, T.s1) }
+                if let source = c.source { Text("Vérifié par\u{00A0}: \(source)").padding(.vertical, T.s1) }
+                if let reason = c.memberReason { Text("Dit au membre\u{00A0}: \(reason)").padding(.vertical, T.s1) }
                 ForEach(Array(c.history.enumerated()), id: \.offset) { _, h in Text("\(h.action), \(h.by), \(Moment.said(h.at, now: Date()))").foregroundStyle(T.muted).padding(.vertical, T.s1) }
             }
             .font(.subheadline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
@@ -261,7 +261,7 @@ private struct CorrectionFields: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(fix.days.keys.sorted(), id: \.self) { d in DayEditor(day: d, slots: Binding { fix.unknown.contains(d) ? nil : fix.days[d] } set: { fix.set(d, $0 ?? []) }) }
                 Menu("Ajouter un jour") { ForEach((0..<7).filter { fix.days[$0] == nil }, id: \.self) { d in Button(Heure.jours[d].capitalized) { fix.set(d, fix.known[d] ?? []) } } }
-                    .font(.body.bold()).foregroundStyle(T.cobalt).frame(minHeight: T.actionH).disabled(fix.days.count == 7)
+                    .menuStyle(.button).buttonStyle(SmallAct()).frame(minHeight: T.actionH).disabled(fix.days.count == 7)
             }
         case "exception":
             DayPicker(label: "Date", key: $fix.date)

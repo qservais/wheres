@@ -143,7 +143,7 @@ struct PaperHead: View {
             Spacer(minLength: 0)
             if let pose, !type.isAccessibilitySize { GrainView(pose).frame(width: 112).padding(.top, -T.s4).padding(.trailing, -T.s2) }
         }
-        .padding(.top, type.isAccessibilitySize ? 76 : 64).padding(.horizontal, T.s4).padding(.bottom, 10).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, type.isAccessibilitySize ? 80 : 72).padding(.horizontal, T.s4).padding(.bottom, 10).frame(maxWidth: .infinity, alignment: .leading)
         .background { T.paperLo.clipShape(TornEdge(.bottom, depth: 10, seed: TornEdge.seed(title))).ignoresSafeArea(edges: .top) }
         .background { GeometryReader { g in Color.clear.preference(key: LowPast.self, value: g.frame(in: .named(LowPast.space)).maxY < 0) } }
     }

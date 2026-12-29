@@ -115,7 +115,7 @@ struct ReadingSheet: View {
                 .navigationDestination(for: ClubScreen.self) { page($0, top: stack.last == $0, back: before($0)) }
         }
         .tint(T.cobalt)
-        .overlay(alignment: .top) { SheetHandle().padding(.top, 2) }
+        .overlay(alignment: .top) { SheetHandle().padding(.top, T.s2) }
         .presentationDragIndicator(.hidden).squareSheet()
     }
     @ViewBuilder private func page(_ screen: ClubScreen?, top: Bool, back: String?) -> some View {
@@ -226,8 +226,8 @@ private struct ConsentChoice: View {
         VStack(alignment: .leading, spacing: T.s3) {
             Text(said ?? "Ton choix se charge.").font(.body.bold()).foregroundStyle(T.cobalt)
             Flow(spacing: T.s2) {
-                Button("Refuser") { set(false) }.buttonStyle(SmallAct(main: choice == false)).accessibilityAddTraits(choice == false ? .isSelected : [])
-                Button("Accepter") { set(true) }.buttonStyle(SmallAct(main: choice == true)).accessibilityAddTraits(choice == true ? .isSelected : [])
+                FilterChip(label: "Refuser", on: choice == false) { set(false) }
+                FilterChip(label: "Accepter", on: choice == true) { set(true) }
             }
             .disabled(said == nil || failed || busy)
             if failed { Button("Réessayer") { busy = true; Task { show(await router.measure(nil)); busy = false } }.buttonStyle(SmallAct()).disabled(busy) }
@@ -236,7 +236,6 @@ private struct ConsentChoice: View {
     }
     private func set(_ ok: Bool) {
         busy = true
-        Haptic.choice()
         Task { show(await router.measure(ok)); busy = false; if let said { UIAccessibility.post(notification: .announcement, argument: said) } }
     }
     private func show(_ now: String?) {

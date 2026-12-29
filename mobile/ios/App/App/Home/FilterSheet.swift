@@ -11,14 +11,14 @@ struct FilterSheet: View {
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        let count = filter.apply(to: store.cafes, now: Clock.now()).count
+        let count = filter.apply(to: store.cafes, now: Clock.now()).count, unsure = VisitsNeeded.stops(filter, store) // sans les visites, zéro ne veut pas dire aucun
         VStack(spacing: 0) {
             head
             ScrollView {
                 VStack(alignment: .leading, spacing: T.s5) {
                     group("Moment") { row(Opens.chip(0, saved: saved), on: filter.openNow, with(open: true)) { filter.openNow.toggle() }; tags(["ouvert", "demain"]) }
                     if router.signedIn == true || filter.tags.contains(Envies.unvisited) { group("Ton passeport") { tags([Envies.unvisited]) } }
-                    if VisitsNeeded.stops(filter, store) { VisitsNeeded(visits: store.visits, filter: $filter).padding(.horizontal, T.s3).background(T.crema) }
+                    if unsure { VisitsNeeded(visits: store.visits, filter: $filter).padding(.horizontal, T.s3).background(T.crema) }
                     quartiers
                     let envies = Envies.available(in: store.cafes)
                     if !envies.isEmpty { group("Envies") { tags(envies) } }
@@ -27,8 +27,8 @@ struct FilterSheet: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button(count == 0 ? "Aucun café" : count == 1 ? "Voir le café" : "Voir les \(count) cafés") { dismiss() }
-                .buttonStyle(ActStyle(main: true, on: .cobalt)).disabled(count == 0)
+            Button(unsure ? "Voir les cafés" : count == 0 ? "Aucun café" : count == 1 ? "Voir le café" : "Voir les \(count) cafés") { dismiss() }
+                .buttonStyle(ActStyle(main: true, on: .cobalt)).disabled(unsure || count == 0)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility2) // au-delà, le bouton prendrait la place des filtres
                 .padding(.horizontal, T.s4).padding(.top, T.s3).padding(.bottom, T.s2).background(T.cobalt.ignoresSafeArea())
         }
@@ -63,7 +63,7 @@ struct FilterSheet: View {
                 Button { Haptic.choice(); filter = ExploreFilter() } label: { Text("Tout effacer").font(.subheadline.bold()).underline().frame(minHeight: T.tap).contentShape(Rectangle()) }.buttonStyle(PressStyle())
             }
         }
-        .foregroundStyle(T.crema).padding(.horizontal, T.s4).padding(.top, T.s5).frame(minHeight: 80)
+        .foregroundStyle(T.crema).padding(.horizontal, T.s4).padding(.top, T.s6).frame(minHeight: 80)
     }
 
     // MARK: Les lignes
@@ -202,7 +202,7 @@ struct VisitsNeeded: View {
                     without
                 }
             case .failed:
-                StateMessage(title: "Tes visites n’ont pas pu être lues", text: "On ne sait pas encore quels cafés il te reste. Vérifie ta connexion, puis réessaie.") {
+                StateMessage(title: "Tes visites n’ont pas pu être lues", text: "On ne sait pas encore quels cafés il te reste. \(Trouble.now.text)", pose: Trouble.now.pose) {
                     Button("Réessayer") { Task { await AppRouter.shared.readVisits() } }.buttonStyle(ActStyle(main: true))
                     without
                 }

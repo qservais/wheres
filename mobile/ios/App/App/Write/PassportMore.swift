@@ -13,7 +13,7 @@ private struct PaperPage<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: T.s5) {
-                if taped { TapedTitle(title, size: .lead).topTitle() }
+                if taped { TapedTitle(title, size: .points(29)).topTitle() }
                 content
             }
             .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s6).frame(maxWidth: .infinity, alignment: .leading)

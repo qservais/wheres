@@ -358,7 +358,7 @@ private struct SlidingPill: Shape {
     }
 }
 
-/// `AttrChip` : pastille à contour fin quand elle mène quelque part.
+/// `AttrChip` : pastille au filet Cobalt quand elle mène quelque part ; `passive` quand elle informe.
 struct AttrChip: View {
     let label: String
     /// Rien à toucher : ni papier clair, ni contour.
@@ -366,7 +366,7 @@ struct AttrChip: View {
     var body: some View {
         Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt)
             .padding(.horizontal, passive ? T.s3 : 14).padding(.vertical, passive ? T.s1 : T.s2)
-            .background(Capsule().fill(passive ? T.paperLo : T.paperHi)).overlay(Capsule().strokeBorder(passive ? .clear : T.hairline, lineWidth: T.stroke))
+            .background(Capsule().fill(passive ? T.paperLo : T.paperHi)).overlay(Capsule().strokeBorder(passive ? .clear : T.cobalt, lineWidth: T.stroke))
     }
 }
 
@@ -530,7 +530,11 @@ struct PosterText: View {
         if size > .xLarge {
             // Une affiche part déjà grande : au-delà d'accessibility2 elle prendrait la place de ce qu'elle annonce.
             ViewThatFits(in: .horizontal) { at(min(size, .accessibility2)); at(.accessibility1); at(.xLarge) }
-        } else { Text(text.poster).font(font) }
+        } else if text.contains("\n") { Text(text.poster).font(font) } // la coupe est écrite : `at` ne coupe qu'aux espaces
+        else {
+            // Une ligne telle quelle ; plusieurs, serrées. Un mot trop large revient au texte simple, que l'appel peut réduire.
+            ViewThatFits(in: .horizontal) { Text(text.poster).font(font).lineLimit(1); at(size); Text(text.poster).font(font) }
+        }
     }
     /// Le mot le plus long donne la largeur ; le titre entier, lui, passe à la ligne.
     private func at(_ limit: DynamicTypeSize) -> some View {
@@ -541,7 +545,7 @@ struct PosterText: View {
     }
 }
 
-/// Une affiche en très grand texte : ses mots passent à la ligne, et ses lignes se serrent. SwiftUI ne sait pas descendre sous l'interligne de la police.
+/// Une affiche sur plusieurs lignes : ses mots passent à la ligne, et ses lignes se serrent. SwiftUI ne sait pas descendre sous l'interligne de la police.
 private struct PosterLines: Layout {
     let align: TextAlignment
     /// La part de la hauteur de ligne d'une ligne à la suivante : les capitales accentuées gardent leur place.

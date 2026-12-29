@@ -36,10 +36,10 @@ struct LoginSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .overlay(alignment: .topLeading) { CloseCut { dismiss() }.disabled(held).opacity(held ? 0.6 : 1).padding(.top, T.s4).padding(.leading, T.s4) }
+        .overlay(alignment: .topLeading) { CloseCut { dismiss() }.disabled(held).padding(.top, T.s4).padding(.leading, T.s4) }
         .overlay(alignment: .top) {
             if whole { StatusPaper(tone: .cobalt) }
-            else { Capsule().fill(T.crema).frame(width: 48, height: 5).padding(.top, 6).allowsHitTesting(false).accessibilityHidden(true) } // la poignée des autres feuilles, dans l'encre de celle-ci
+            else { SheetHandle(ink: T.crema).padding(.top, T.s2) } // la poignée des autres feuilles, dans l'encre de celle-ci
         }
         .pullsDown(locked: held)
         .background { VStack(spacing: 0) { T.cobalt.frame(height: 260); T.crema }.ignoresSafeArea() } // tirée vers le bas, l'affiche continue

@@ -118,7 +118,7 @@ private struct TapedLabel: View {
     }
     var body: some View {
         let rows = PosterCut.words(text), words = rows.flatMap { $0 }
-        TitleLines(align: align, tight: tight, rows: rows.map(\.count)) { ForEach(words.indices, id: \.self) { Text(words[$0]).lineLimit(1).minimumScaleFactor(0.5) } }
+        TitleLines(align: align, tight: tight, rows: rows.map(\.count), step: PosterCut.hasAccent(text) ? 0.83 : 0.766) { ForEach(words.indices, id: \.self) { Text(words[$0]).lineLimit(1).minimumScaleFactor(0.5) } }
             .font(size.font).foregroundStyle(T.cobalt)
             .padding(.top, 0.548 * s).padding(.horizontal, 0.655 * s).padding(.bottom, 0.238 * s)
             .background(T.paperHi).clipShape(TornEdge(.horizontal, depth: 6 * max(1, s / DesignTokens.fsSection)))
@@ -175,9 +175,10 @@ private struct TitleLines: Layout {
     let tight: Bool
     /// Les mots de chaque ligne écrite : une coupe demandée ne se referme pas.
     let rows: [Int]
-    /// En hauteurs de ligne de Bowlby One (1,566 fois sa taille) : la première ligne, 1,12 cadratin du site ; les suivantes, 1,2 fois la taille,
-    /// le moins où un É ne touche pas la ligne du dessus ; et l'espace.
-    private static let line: CGFloat = 0.851, step: CGFloat = 0.766, gap: CGFloat = 0.223
+    /// D'une ligne à la suivante, en hauteurs de ligne : 1,2 fois la taille, ou 1,3 si le titre porte un accent, pour qu'un É ne touche pas la ligne du dessus.
+    let step: CGFloat
+    /// En hauteurs de ligne de Bowlby One (1,566 fois sa taille) : la première ligne, 1,12 cadratin du site ; et l'espace.
+    private static let line: CGFloat = 0.851, gap: CGFloat = 0.223
     private typealias Row = (words: Range<Int>, width: CGFloat)
 
     func makeCache(subviews: Subviews) -> [CGSize] { subviews.map { $0.sizeThatFits(.unspecified) } }
@@ -202,7 +203,7 @@ private struct TitleLines: Layout {
     }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout [CGSize]) -> CGSize {
         let room = proposal.width ?? (tight ? 0 : .infinity), rows = balance(cache, room), h = tall(cache), widest = rows.map(\.width).max() ?? 0
-        return CGSize(width: tight ? widest : min(widest, max(room, h)), height: h * (Self.line + Self.step * CGFloat(max(0, rows.count - 1))))
+        return CGSize(width: tight ? widest : min(widest, max(room, h)), height: h * (Self.line + step * CGFloat(max(0, rows.count - 1))))
     }
     func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout [CGSize]) {
         let h = tall(cache), over = h * (1 - Self.line) / 2
@@ -211,7 +212,7 @@ private struct TitleLines: Layout {
             var x = b.minX + (align == .center ? free / 2 : align == .trailing ? free : 0)
             for i in row.words {
                 let long = cache[i].width > b.width + 0.5 // un mot plus large que l'écran : il se réduit
-                subviews[i].place(at: CGPoint(x: x, y: b.minY + h * Self.step * CGFloat(n) - over), proposal: long ? ProposedViewSize(width: b.width, height: h) : .unspecified)
+                subviews[i].place(at: CGPoint(x: x, y: b.minY + h * step * CGFloat(n) - over), proposal: long ? ProposedViewSize(width: b.width, height: h) : .unspecified)
                 x += cache[i].width + h * Self.gap
             }
         }

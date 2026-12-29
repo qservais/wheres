@@ -98,7 +98,7 @@ enum StickerBlade {
             return 255
         }
         let dark = mark(0.04), light = max(mark(0.96), dark + 64)
-        let sheet = parts(bed), ink = parts(DesignTokens.cobalt), load: Float = strong ? 0.8 : 0.62, stroke: Float = strong ? 1 : 0.55
+        let sheet = parts(bed), ink = parts(DesignTokens.cobalt), load: Float = strong ? 0.8 : 0.74, stroke: Float = strong ? 1 : 0.7
         for i in 0..<paper.count {
             let p = i * 4, s = paper[i]
             if s == 0 { px[p] = 0; px[p + 1] = 0; px[p + 2] = 0; px[p + 3] = 0; continue }
@@ -173,26 +173,28 @@ enum StickerBlade {
     static func known(_ art: String?, side: CGFloat, finish: StickerBlade.Finish = .sticker) -> DieCut? { kept.object(forKey: key(art, side, finish) as NSString) }
 
     /// Pas de dessin, ou pas de réseau : le jeton de la maison. Un emplacement n'essaie jamais de lire un dessin du membre : un secret n'a pas de silhouette.
-    static func cut(_ art: String?, side: CGFloat, finish: StickerBlade.Finish = .sticker) async -> DieCut? {
+    /// `urgent` : le sticker qu'on vient d'ouvrir passe devant toute la file.
+    static func cut(_ art: String?, side: CGFloat, finish: StickerBlade.Finish = .sticker, urgent: Bool = false) async -> DieCut? {
         if let hit = known(art, side: side, finish: finish) { return hit }
         var drawn: UIImage?
         if let art, isPrivate(art) { if finish == .sticker { drawn = await AppRouter.shared.passport.image(art) } }
         else if let url = Site.media(art) { drawn = await RemoteImage.load(url, side: side) }
         let n = pixels(side), source = drawn?.cgImage ?? token(n)
         guard !Task.isCancelled, let source else { return nil }
-        await take(side); defer { leave() }
+        await take(side, urgent: urgent); defer { leave() }
         guard !Task.isCancelled else { return nil }
         let made = await Task.detached(priority: .userInitiated) { StickerBlade.cut(source, pixels: n, finish: finish) }.value
         if let made, !isPrivate(art), drawn != nil || art == nil { kept.setObject(made, forKey: key(art, side, finish) as NSString, cost: (made.image.cgImage?.bytesPerRow ?? 0) * (made.image.cgImage?.height ?? 0)) }
         return made
     }
 
-    /// Trois découpes à la fois : une feuille entière lancée d'un coup ferait attendre les stickers qu'on regarde. Le plus grand passe devant, le
-    /// sticker qu'on vient d'ouvrir n'attend pas sa planche ; à taille égale, l'ordre d'arrivée.
+    /// Trois découpes à la fois : une feuille entière lancée d'un coup ferait attendre les stickers qu'on regarde. Une demande urgente
+    /// passe devant et y reste, puis le plus grand ; à taille égale, l'ordre d'arrivée.
     private static var busy = 0, line: [(side: CGFloat, go: CheckedContinuation<Void, Never>)] = []
-    private static func take(_ side: CGFloat) async {
+    private static func take(_ side: CGFloat, urgent: Bool) async {
         if busy < 3 { busy += 1; return }
-        await withCheckedContinuation { go in line.insert((side, go), at: line.firstIndex { $0.side < side } ?? line.endIndex) }
+        let rank: CGFloat = urgent ? .infinity : side // un plus grand arrivé ensuite ne la double pas
+        await withCheckedContinuation { go in line.insert((rank, go), at: line.firstIndex { $0.side < rank } ?? line.endIndex) }
     }
     private static func leave() { if line.isEmpty { busy -= 1 } else { line.removeFirst().go.resume() } } // sa place passe au suivant
 
@@ -312,6 +314,8 @@ struct StickerSlot: View {
     var share = 0.0
     var style = Style.oneInk
     var label: String?
+    /// Le sticker qu'on vient d'ouvrir : sa découpe n'attend pas celles de la planche.
+    var urgent = false
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var cut: DieCut?
 
@@ -324,7 +328,7 @@ struct StickerSlot: View {
             .frame(width: gauge.size.width, height: gauge.size.height)
             .rotationEffect(.degrees(style == .hollow ? StickerGauge.tilt(id) : 0))
             .contentShape(Rectangle())
-            .task(id: StickerPress.key(art, gauge.side, finish)) { if let made = await StickerPress.cut(art, side: gauge.side, finish: finish), !Task.isCancelled { cut = made } }
+            .task(id: StickerPress.key(art, gauge.side, finish)) { if let made = await StickerPress.cut(art, side: gauge.side, finish: finish, urgent: urgent), !Task.isCancelled { cut = made } }
             .accessibilityElement(children: .ignore).accessibilityLabel(label ?? "").accessibilityAddTraits(.isImage).accessibilityHidden(label == nil)
     }
 }

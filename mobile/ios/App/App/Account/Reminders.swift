@@ -58,7 +58,7 @@ final class Reminders: ObservableObject {
 
     private func turnOn(_ r: Rappel) async throws {
         guard await router.siteBack() else { throw Failed(text: "Pas de réseau. Réessaie dans un instant.") }
-        if r != .nearby, try await !center.requestAuthorization(options: [.alert, .sound, .badge]) { throw Failed(text: "Les notifications sont refusées. Autorise-les dans Réglages, Where’s Coffee?.") }
+        if r != .nearby, try await !center.requestAuthorization(options: [.alert, .sound, .badge]) { throw Failed(text: "Les notifications sont refusées. Autorise-les dans Réglages, à la ligne «\u{00A0}Where’s?\u{00A0}».") }
         try await arm(r, ask: true)
         if r == .weekend, try await dailyOn() { try await arm(.daily, ask: false) } // une seule notification le samedi à 10 h
     }
@@ -97,7 +97,7 @@ final class Reminders: ObservableObject {
             guard try await NearbyPlugin.arm(ask: ask, me: me) else {
                 guard ask else { return } // en silence, le choix reste : la surveillance reprend quand l'autorisation revient
                 try await flag(r.flag, nil)
-                throw Failed(text: "Impossible de l’activer. Dans Réglages, autorise les notifications et la position exacte de Where’s Coffee?, puis réessaie.")
+                throw Failed(text: "Impossible de l’activer. Dans Réglages, à la ligne «\u{00A0}Where’s?\u{00A0}», autorise les notifications et la position exacte, puis réessaie.")
             }
             guard life == self.life else { return }
             try await flag(r.flag, ms)
@@ -171,8 +171,8 @@ final class Reminders: ObservableObject {
 
     /// Une vraie notification dans dix secondes, le temps de verrouiller.
     func test() async -> String {
-        guard (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) == true else { return "Les notifications sont refusées. Autorise-les dans Réglages, Where’s Coffee?." }
-        let content = Self.content("Ça marche", "Tes notifications arrivent bien. Touche celle-ci\u{00A0}: elle doit ouvrir Where’s Coffee?.", "https://wheres.coffee/fr/explore/", .essai)
+        guard (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) == true else { return "Les notifications sont refusées. Autorise-les dans Réglages, à la ligne «\u{00A0}Where’s?\u{00A0}»." }
+        let content = Self.content("Ça marche", "Tes notifications arrivent bien. Touche celle-ci\u{00A0}: elle doit ouvrir l’app.", "https://wheres.coffee/fr/explore/", .essai)
         let sent: Void? = try? await center.add(UNNotificationRequest(identifier: "1002", content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 10, repeats: false)))
         return sent == nil ? "Impossible pour le moment. Réessaie." : "Verrouille ton iPhone\u{00A0}: elle arrive dans dix secondes."
     }

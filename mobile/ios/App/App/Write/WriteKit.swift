@@ -136,7 +136,7 @@ struct FormPage<Head: View, Content: View>: View {
         ZStack(alignment: .top) {
             SheetHandle().padding(.top, T.s2)
             HStack(spacing: 11) {
-                CloseCut(act: close).disabled(locked).opacity(locked ? 0.4 : 1)
+                CloseCut(act: close).disabled(locked)
                     .accessibilityElement(children: .ignore).accessibilityLabel(leave).accessibilityAddTraits(.isButton).accessibilityAction { if !locked { close() } }
                 TitlePlate(title, shown: past && !bare)
                     .accessibilityHidden(true) // le titre est déjà lu dans la page
@@ -151,9 +151,10 @@ private struct HeadPast: PreferenceKey {
     static var defaultValue: Bool { false }
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
-/// La poignée d'une feuille de la maison, à la place de la grise du système.
+/// La poignée d'une feuille de la maison, à la place de la grise du système. Toujours à `T.s2` du haut ; `ink` : l'encre de l'aplat dessous.
 struct SheetHandle: View {
-    var body: some View { Capsule().fill(T.cobalt).frame(width: 48, height: 5).allowsHitTesting(false).accessibilityHidden(true) }
+    var ink = T.cobalt
+    var body: some View { Capsule().fill(ink).frame(width: 48, height: 5).allowsHitTesting(false).accessibilityHidden(true) }
 }
 extension View {
     /// Le bord haut d'une feuille est net, comme une page.
@@ -218,10 +219,24 @@ private struct WriteState: View {
         if let problem = model.problem { Problem(text: problem) }
         if let n = model.progress {
             HStack(spacing: T.s3) {
-                ProgressView(value: n) { Text(n < 1 ? "Envoi de la photo" : "Photo reçue, le site l’enregistre").font(.subheadline.bold()).foregroundStyle(T.cobalt) }.tint(T.cobalt)
+                SendTrack(label: n < 1 ? "Envoi de la photo" : "Photo reçue, le site l’enregistre", share: n)
                 if n < 1 { Button("Annuler") { model.cancel() }.buttonStyle(SmallAct()).accessibilityLabel("Annuler l’envoi") }
             }
         }
+    }
+}
+/// L'avancée d'un envoi : une piste à bords nets, que l'encre remplit. Le pourcentage est pour VoiceOver seulement.
+private struct SendTrack: View {
+    let label: String, share: Double
+    @Environment(\.accessibilityReduceMotion) private var still
+    private var part: Double { min(1, max(0, share)) }
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.s1) {
+            Text(label).font(.subheadline.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+            Rectangle().fill(T.paperLo).frame(height: 8)
+                .overlay { Rectangle().fill(T.cobalt).scaleEffect(x: part, anchor: .leading).animation(still ? nil : Motion.change, value: part) }
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityValue("\(Int((part * 100).rounded()))\u{00A0}%").accessibilityAddTraits(.updatesFrequently)
     }
 }
 private extension View {
@@ -487,7 +502,7 @@ private struct ChosenPrint: View {
     @State private var image: UIImage?
     var body: some View {
         PrintedPhoto(image: image, ratio: nil).taped(-2).frame(width: Self.size.width, height: Self.size.height)
-            .task(id: data) { image = UIImage(data: data) }
+            .task(id: data) { image = await UIImage(data: data)?.byPreparingForDisplay() }
             .accessibilityElement(children: .ignore).accessibilityLabel("Photo choisie").accessibilityAddTraits(.isImage)
     }
 }
@@ -499,7 +514,7 @@ struct Thumb: View {
     @State private var image: UIImage?
     var body: some View {
         Group { if let image { Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: whole) } else { EmptySlot(.rect).frame(maxWidth: .infinity).frame(height: whole) } }
-            .task(id: data) { image = UIImage(data: data) }
+            .task(id: data) { image = await UIImage(data: data)?.byPreparingForDisplay() }
             .accessibilityElement().accessibilityLabel(label).accessibilityAddTraits(.isImage)
     }
 }

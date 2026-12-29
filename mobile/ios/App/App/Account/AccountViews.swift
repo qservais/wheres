@@ -111,7 +111,7 @@ private struct IdentityForm: View {
                         .focused($typing, equals: .handle).submitLabel(.next).onSubmit { typing = .name }
                 }
                 problem(.handle)
-                hint("3 à 24 caractères\u{00A0}: minuscules, chiffres, tirets. Il apparaît sur ta page membre et tes avis si ton profil est public, et au classement si tu y participes. Un pseudo n’est pas anonyme par nature.")
+                hint("3 à 24 caractères\u{00A0}: minuscules, chiffres, tirets. Il apparaît sur ta page membre et tes avis si ton profil est public, et au classement si tu y participes. Un pseudo peut suffire à te reconnaître.")
             }
             VStack(alignment: .leading, spacing: T.s2) {
                 Field(label: "Nom public", focused: typing == .name, wrong: wrong(.name)) {
@@ -196,7 +196,7 @@ struct RemindersView: View {
                 if router.signedIn == true { row(.bons, "Fin de mes bons", "Trois jours avant la fin d’un bon à utiliser. Une seule fois par bon.") }
             }
             MeGroup(title: "Tout près") {
-                row(.nearby, "Arrête-toi pour un café", "Près d’un café du guide\u{00A0}: à découvrir, ou qui complète un sticker. Un café déjà visité ne sonne pas, et le même jamais deux fois dans la semaine. Ouvre l’app de temps en temps pour que la sélection te suive. Ta position ne nous est pas envoyée.")
+                row(.nearby, "Arrête-toi pour un café", "Près d’un café du guide à découvrir, ou qui complète un sticker. Jamais un café déjà visité, jamais deux fois le même dans la semaine. Ouvre l’app de temps en temps\u{00A0}: la sélection te suit. Ta position ne nous est pas envoyée.")
                 if let watch = reminders.watch {
                     VStack(alignment: .leading, spacing: T.s2) {
                         Text(watch).font(.subheadline.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)

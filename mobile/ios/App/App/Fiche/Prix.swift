@@ -20,7 +20,7 @@ struct FichePrix: View {
         let menu = detail?.cafe.menu, carte = Carte(menu, drinks: drinks)
         if detail == nil {
             if failed {
-                SceneState(tone: .miel, title: "Les prix n’ont pas pu être chargés", text: "Vérifie ta connexion, puis réessaie.", pose: .rain, top: T.s5) { Button("Réessayer", action: retry).buttonStyle(ActStyle()) }
+                SceneState(tone: .miel, title: "Les prix n’ont pas pu être chargés", text: Trouble.now.text, pose: Trouble.now.pose, top: T.s5) { Button("Réessayer", action: retry).buttonStyle(ActStyle()) }
             } else { TabWait(label: "Chargement des prix", ground: T.miel) }
         } else if carte.parts.isEmpty { none } else { menuPage(carte, menu) }
     }
@@ -39,7 +39,7 @@ struct FichePrix: View {
             Checker(side: 8)
             VStack(alignment: .leading, spacing: T.s5) {
                 if parts.isEmpty {
-                    StateMessage(title: "Pas sur la carte", text: "Essaie un autre mot.", pose: .lookout) { Button("Effacer la recherche") { query = "" }.buttonStyle(ActStyle()) }.padding(.horizontal, -T.s4)
+                    StateMessage(title: "Aucun produit trouvé", text: "Essaie un autre mot.", pose: .lookout) { Button("Effacer la recherche") { query = "" }.buttonStyle(ActStyle()) }.padding(.horizontal, -T.s4)
                 }
                 ForEach(rest, id: \.id) { part in section(part).background(alignment: .top) { anchor(part) } }
                 notes(menu)
@@ -58,7 +58,7 @@ struct FichePrix: View {
                     Button { Haptic.choice(); jump("carte-\(part.id)") } label: {
                         Text(part.name).font(.subheadline.bold()).foregroundStyle(T.cobalt).frame(minWidth: T.tap, minHeight: T.tap).contentShape(Rectangle())
                     }
-                    .buttonStyle(PressStyle()).accessibilityHint("Descend à cette partie de la carte")
+                    .buttonStyle(PressStyle()).accessibilityHint("Descend à cette partie de la liste")
                 }
             }
             .padding(.horizontal, T.s4)
@@ -124,7 +124,7 @@ struct FichePrix: View {
 
     /// Pas de carte relevée : on le dit, et on montre où elle se trouve si le café a une page.
     private var none: some View {
-        SceneState(tone: .miel, title: "Carte pas encore relevée", text: ["On n’affiche que des prix vérifiés.", detail?.cafe.priceNote].compactMap { $0 }.joined(separator: " "), pose: .waiting, top: T.s5) { page }
+        SceneState(tone: .miel, title: "Prix pas encore relevés", text: ["On n’affiche que des prix vérifiés.", detail?.cafe.priceNote].compactMap { $0 }.joined(separator: " "), pose: .waiting, top: T.s5) { page }
     }
     /// Où les prix se trouvent peut-être : le site du café, sinon son Instagram.
     @ViewBuilder private var page: some View {

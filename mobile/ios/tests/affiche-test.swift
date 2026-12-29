@@ -61,6 +61,9 @@ import Foundation
             // L'encre d'un É monte à 1,102 fois la taille ; celle d'une cédille descend à 0,261.
             let e = PosterCut.baselines([("GRAIN", size, false), ("ÉTÉ", size, false)])
             precondition(e[1] - e[0] >= 1.2 * size - 0.01 && e[1] - 1.102 * size > e[0] + 0.034 * size, "l'accent touche la ligne du dessus")
+            // Et elle garde un vrai jour, quelle que soit la taille : l'accent ne se lit pas comme une cédille.
+            precondition(e[1] - 1.102 * size - e[0] >= min(PosterCut.gap, 0.098 * size) - 0.01, "l'accent se colle à la ligne du dessus")
+            precondition(PosterCut.baselines([("ÉTÉ", size, false)])[0] == (PosterCut.cap + PosterCut.lift) * size, "le haut d'un écran a bougé")
             let c = PosterCut.baselines([("ÇA", size, false), ("ÉTÉ", size, false)])
             precondition(c[1] - 1.102 * size > c[0] + 0.261 * size, "la cédille touche l'accent")
             let v = PosterCut.baselines([("CHAQUE,", size, false), ("PAGE", size, false)])

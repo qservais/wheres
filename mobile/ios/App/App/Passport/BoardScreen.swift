@@ -151,7 +151,7 @@ private struct BoardCount: View {
     var body: some View {
         let word = String(count)
         let em: CGFloat = min(scaled, size.isAccessibilitySize ? 126 : min(96, wide * 0.235)) * (word.count > 2 ? 0.7 : 1)
-        let lead: CGFloat = word.hasPrefix("1") ? -0.1 : -0.03 // l'encre touche la marge, comme le titre
+        let lead: CGFloat = word.hasPrefix("1") ? -0.1 : word.hasPrefix("4") ? 0 : -0.03 // l'encre touche la marge, comme le titre ; le 4 n'a pas de blanc à gauche
         set(word.map(String.init), em).font(.custom("BowlbyOne-Regular", fixedSize: em)).foregroundStyle(T.miel).lineLimit(1).fixedSize()
             .padding(.leading, lead * em).padding(.top, -0.32 * em).padding(.bottom, -0.42 * em)
     }

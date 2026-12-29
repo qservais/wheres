@@ -158,7 +158,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
     private func waiting(_ n: Int) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(n == 1 ? "1 sticker gagné" : "\(n) stickers gagnés").font(.body.bold())
-            Text(n == 1 ? "Il t’attend dans ton Passeport." : "Ils t’attendent dans ton Passeport.").font(.body).fixedSize(horizontal: false, vertical: true)
+            Text(n == 1 ? "Il t’attend dans ton passeport." : "Ils t’attendent dans ton passeport.").font(.body).fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(T.crema).accessibilityElement(children: .combine)
     }

@@ -49,19 +49,19 @@ struct NearbyCarte: View {
         .accessibilityElement(children: .ignore).accessibilityLabel(format.verrou && masques.contains(.privacy) ? "Un café près d’ici" : entry.lu) // masqué à l'écran : VoiceOver ne le dit pas non plus
     }
 
-    /// Le nom, sur le Cobalt. La distance, sur le papier.
+    /// Le nom, sur le Cobalt. La distance, sur le papier. Pas de `widgetAccentable` : en teinté, il rendrait le nom plus terne que la distance.
     private var nom: Color { rendu.monochrome ? .primary : Charte.crema }
 
     private func petit(_ s: CGSize) -> some View {
-        let m = Charte.marge, papier = s.height - Self.papier(entry, format), grain = s.width * (entry.spot == nil ? 0.56 : 0.48), place = s.width - grain - m - (entry.spot == nil ? 8 : 12) // ni le nombre ni le mot ne touchent le dessin
+        let m = Charte.marge, papier = s.height - Self.papier(entry, format), grain = s.width * (entry.spot == nil ? 0.50 : 0.48), place = s.width - grain - m - (entry.spot == nil ? 6 : 12) // ni le nombre ni le mot ne touchent le dessin
         let haut: CGFloat = entry.mention == nil ? 0 : 19 // la mention prend sa ligne au nom, pas à la distance
         return ZStack(alignment: .topLeading) {
             Personnage(pose: entry.message.pose, rendu: rendu).cadre(s.width - grain - 5, s.height - grain - 4, grain, grain, .bottom)
-            TitreCale(text: entry.spot?.name ?? entry.message.text, plafond: 40).foregroundStyle(nom).widgetAccentable()
+            TitreCale(text: entry.spot?.name ?? entry.message.text, plafond: 40).foregroundStyle(nom)
                 .cadre(m, m + 1 + haut, s.width - 2 * m, s.height - grain - m - haut - (entry.spot == nil ? 5 : 12))
             if let mention = entry.mention { note(mention, 14).cadre(m, m - 4, s.width - 2 * m, 19, .leading) }
             if let spot = entry.spot { distance(spot.distance, x: m, y: papier + 11, place: place, dessous: true) }
-            else { Text(entry.court).font(.caption.weight(.semibold)).foregroundStyle(rendu.texte).lineLimit(2).minimumScaleFactor(0.7).cadre(m, papier + 9, place, 32, .leading) }
+            else { Text(entry.court).font(.footnote.weight(.semibold)).foregroundStyle(rendu.texte).lineLimit(2).minimumScaleFactor(0.8).cadre(m, papier + 9, place, 34, .leading) }
         }
     }
 
@@ -71,11 +71,11 @@ struct NearbyCarte: View {
             Personnage(pose: entry.message.pose, rendu: rendu).cadre(s.width - grain - 12, s.height - grain - 5, grain, grain, .bottom)
             if let spot = entry.spot {
                 note(entry.message.text, 15).cadre(m, 12, place, 20, .leading)
-                TitreCale(text: spot.name, plafond: 46, lignes: 2).foregroundStyle(nom).widgetAccentable().cadre(m, 39, place, papier - 47)
+                TitreCale(text: spot.name, plafond: 46, lignes: 2).foregroundStyle(nom).cadre(m, 39, place, papier - 47)
                 distance(spot.distance, x: m, y: papier + 12, place: place, dessous: false)
-                Text(entry.detail).font(.footnote).foregroundStyle(rendu.texte).lineLimit(1).minimumScaleFactor(0.75).cadre(m, papier + 37, place, 19, .leading)
+                Text(entry.detail).font(.footnote).foregroundStyle(rendu.texte).lineLimit(1).minimumScaleFactor(0.85).cadre(m, papier + 37, place, 19, .leading)
             } else {
-                TitreCale(text: entry.message.text, plafond: 46).foregroundStyle(nom).widgetAccentable().cadre(m, m, place, papier - m - 9)
+                TitreCale(text: entry.message.text, plafond: 46).foregroundStyle(nom).cadre(m, m, place, papier - m - 9)
                 Text(entry.detail).font(.footnote.weight(.semibold)).foregroundStyle(rendu.texte).lineLimit(2).minimumScaleFactor(0.75).cadre(m, papier + 9, place, 40, .leading)
             }
         }

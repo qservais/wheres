@@ -43,7 +43,7 @@ struct MonthScreen: View {
                         StateMessage(title: "Manies coupées", text: "Tu les as désactivées sur cet appareil.") { Button("Ouvrir les réglages") { router.go("/fr/profil/parametres/#manies") }.buttonStyle(ActStyle()) }
                     } else {
                         MonthSheet(recap: m).padding(.top, model.heard.late ? 56 : -bite).id(m.month)
-                        if let text = m.shareText { Share(title: "Partager mon mois", text: text, apercu: "Mon mois en cafés", without: "\u{00A0}: ni café, ni quartier, ni horaire, ni ton nom").padding(.top, T.s6) }
+                        if let text = m.shareText { Share(title: "Partager mon mois", text: text, apercu: "Mon mois en cafés", without: "\u{00A0}: ni café, ni quartier, ni horaire, ni ton nom").padding(.top, T.s4) }
                     }
                 }
                 .padding(.horizontal, T.s4).padding(.top, told == nil ? T.s5 : model.heard.late ? T.s4 : 0)
@@ -80,7 +80,7 @@ struct MonthScreen: View {
     }
 
     private func turn(_ icon: KitIcon.Name, _ label: String, _ to: String?) -> some View {
-        Button { Haptic.choice(); month = to } label: { KitIcon(icon, size: 22).frame(width: T.tap, height: T.tap).opacity(to == nil ? 0.35 : 1) }
+        Button { Haptic.choice(); month = to } label: { KitIcon(icon, size: 22).frame(width: T.tap, height: T.tap).opacity(to == nil ? 0.6 : 1) }
             .disabled(to == nil).accessibilityLabel(label)
     }
 }
@@ -427,7 +427,7 @@ private struct YearEnd: View {
                 Text(plural(year.passages, "passage", "passages")).font(.title3.weight(.heavy))
             }
             if !year.quartiers.isEmpty {
-                VStack(alignment: .leading, spacing: T.s3) { TapedTitle("Tes quartiers", tone: tone); Flow { ForEach(year.quartiers, id: \.self) { AttrChip(label: $0) } } }
+                VStack(alignment: .leading, spacing: T.s3) { TapedTitle("Tes quartiers", tone: tone); Flow { ForEach(year.quartiers, id: \.self) { AttrChip(label: $0, passive: true) } } }
             }
             if !year.stickers.isEmpty {
                 VStack(alignment: .leading, spacing: T.s4) {
@@ -451,7 +451,7 @@ private struct Share: View {
         VStack(spacing: T.s2) {
             Text(verbatim: "«\u{00A0}\(text.replacingOccurrences(of: "(\\d) ", with: "$1\u{00A0}", options: .regularExpression))\u{00A0}»").font(.body.weight(.semibold)).foregroundStyle(tone.ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Text("Seul ce texte part, avec l’adresse du site\(without).").font(.footnote).foregroundStyle(tone == .crema ? T.muted : tone.ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            Partager(texte: Self.item(text), .bilan(apercu)) { Label(title, kit: .share) }.buttonStyle(ActStyle(main: tone != .miel))
+            Partager(texte: Self.item(text), .bilan(apercu)) { Label(title, kit: .share) }.buttonStyle(ActStyle(main: tone != .miel)).padding(.top, T.s2)
         }
         .frame(maxWidth: .infinity)
     }

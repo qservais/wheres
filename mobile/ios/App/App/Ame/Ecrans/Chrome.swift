@@ -35,7 +35,7 @@ extension View {
 }
 
 /// Une commande découpée se resserre d'une pièce sous le doigt, opaque : on lirait la photo au travers. Animations réduites : elle pâlit, sans bouger.
-private struct CutPress: ButtonStyle {
+struct CutPress: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var still
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -218,9 +218,16 @@ struct CloseCut: View {
     init(act: @escaping () -> Void) { self.act = act }
     var body: some View {
         Button(action: act) {
-            KitIcon(.close, size: 22).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).cutSurface(Circle()).contentShape(Circle())
+            CloseFace().contentShape(Circle())
         }
         .buttonStyle(CutPress()).dynamicTypeSize(.large).accessibilityLabel("Fermer")
+    }
+}
+/// Inactive pendant un envoi, elle reste opaque, comme un bouton inactif de la maison. L'écran n'a que `.disabled` à poser.
+private struct CloseFace: View {
+    @Environment(\.isEnabled) private var enabled
+    var body: some View {
+        KitIcon(.close, size: 22).foregroundStyle(enabled ? T.cobalt : T.muted).frame(width: T.tap, height: T.tap).cutSurface(Circle(), fill: enabled ? T.crema : T.paperLo)
     }
 }
 

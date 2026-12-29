@@ -258,7 +258,7 @@ struct CatalogueView: View {
 
     @ViewBuilder private var starting: some View {
         if store.phase == .failed {
-            SceneState(tone: .praline, title: "La liste n’a pas pu être chargée", text: "Vérifie ta connexion, puis réessaie.", pose: .waiting, top: T.s5) {
+            SceneState(tone: .praline, title: "La liste n’a pas pu être chargée", text: Trouble.now.text, pose: Trouble.now.pose, top: T.s5) {
                 Button("Réessayer") { Task { await store.refresh() } }.buttonStyle(ActStyle(main: true))
             }
         } else { FeedPlaceholder() }

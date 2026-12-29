@@ -285,7 +285,7 @@ struct FeedPlaceholder: View {
     }
     private func cutout(_ n: Int) -> some View {
         Scissors(cut: n).fill(T.paperLo)
-            .overlay { Scissors(cut: n).stroke(T.cobalt.opacity(0.55), style: StrokeStyle(lineWidth: 2, dash: [6, 5])) } // les pointillés d'EmptySlot, à la coupe des ciseaux
+            .overlay { Scissors(cut: n).stroke(T.cobalt.opacity(0.7), style: StrokeStyle(lineWidth: 2, dash: [6, 5])) } // les pointillés d'EmptySlot, à la coupe des ciseaux
             .aspectRatio(PhotoFrame.portrait, contentMode: .fit)
     }
 }

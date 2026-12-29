@@ -9,6 +9,8 @@ enum PosterCut {
 
     /// Bowlby One, en parts de sa taille : ses capitales, la place d'un accent au-dessus, et celle d'une cédille ou d'une virgule dessous.
     static let cap: CGFloat = 0.742, lift: CGFloat = 0.3, cedilla: CGFloat = 0.25, comma: CGFloat = 0.13
+    /// L'accent d'une ligne qui en a une autre au-dessus : l'encre entière d'un É. À `lift`, il se lisait comme une cédille sous la lettre du dessus.
+    static let rise: CGFloat = 0.36
     /// D'une ligne à la suivante, au moins : le jour entre deux lignes calées, et l'interligne d'une ligne qui porte un accent.
     static let gap: CGFloat = 9, step: CGFloat = 1.2
 
@@ -116,7 +118,7 @@ enum PosterCut {
         return lines.enumerated().map { n, line in
             let accent = hasAccent(line.text) && !(n > 0 && line.clear)
             if n == 0 { y = (cap + (accent && roof ? lift : 0)) * line.size }
-            else { y += foot + max(gap + (cap + (accent && roof ? lift : 0)) * line.size, accent ? step * line.size : 0) }
+            else { y += foot + max(gap + (cap + (accent && roof ? rise : 0)) * line.size, accent ? step * line.size : 0) }
             foot = drop(line.text) * line.size
             return y
         }
