@@ -15,38 +15,21 @@ struct NearbyWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "nearby", provider: NearbyProvider()) { entry in
             NearbyView(entry: entry)
-                .paperBackground()
                 // Même chemin qu'un lien universel : App.swift (onOpenURL), puis appUrlOpen côté web.
                 .widgetURL(entry.spot?.url ?? URL(string: "https://wheres.coffee/fr/explore/")!)
         }
         .configurationDisplayName("Un café près d’ici")
         .description("Le café ouvert le plus proche de toi, et l’envie de t’y arrêter.")
-        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .contentMarginsDisabled() // la carte pose ses marges : sa couture doit tomber juste
     }
-}
-
-extension View {
-    @ViewBuilder func paperBackground() -> some View {
-        if #available(iOS 17.0, *) {
-            containerBackground(for: .widget) { Papier() }
-        } else {
-            padding().frame(maxWidth: .infinity, maxHeight: .infinity).background { Papier() }
-        }
-    }
-}
-
-private struct Papier: View {
-    @Environment(\.colorScheme) private var scheme
-    var body: some View { Charte.papier(scheme) }
 }
 
 struct NearbyProvider: TimelineProvider {
-    static let exemple = NearbyEntry(spot: .init(name: "Le café du coin", address: "À deux rues d’ici", meters: 120, url: URL(string: "https://wheres.coffee/fr/carte/")!), message: .pasLoin)
-
-    func placeholder(in context: Context) -> NearbyEntry { Self.exemple }
+    func placeholder(in context: Context) -> NearbyEntry { .exemple }
 
     func getSnapshot(in context: Context, completion: @escaping (NearbyEntry) -> Void) {
-        if context.isPreview { return completion(Self.exemple) }
+        if context.isPreview { return completion(.exemple) }
         Task { completion(await Self.read()[0]) }
     }
 
@@ -58,9 +41,19 @@ struct NearbyProvider: TimelineProvider {
     /// Maintenant, puis chaque changement des 12 prochaines heures : si iOS tarde à rafraîchir, un café qui ferme disparaît quand même à l'heure.
     private static func read() async -> [NearbyEntry] {
         let location = await MainActor.run { OneShotLocation() }
+        guard await location.allowed(ask: false) else { return [NearbyEntry(manque: .position)] }
         // Une position de plus d'une heure ne dit plus ce qui est proche.
-        guard await location.allowed(ask: false), let here = await location.current(), here.timestamp.timeIntervalSinceNow > -3600,
-              let cafes = try? await Cafes.load() else { return [NearbyEntry()] }
+        guard let here = await location.current(), here.timestamp.timeIntervalSinceNow > -3600 else { return [NearbyEntry()] }
+        guard let cafes = try? await Cafes.load() else { return [NearbyEntry(manque: await coupe() ? .reseau : nil)] }
         return NearbyEntry.timeline(cafes, around: here, next: StickerBook.load()?.next, from: Date())
+    }
+
+    /// La liste n'est pas venue : le téléphone est-il vraiment coupé ? Un site en panne ou trop lent n'est pas « Hors ligne ». L'erreur de `Cafes.load`
+    /// ne le dit pas : c'est celle de sa seconde lecture, sur la copie gardée.
+    private static func coupe() async -> Bool {
+        var demande = URLRequest(url: URL(string: "https://wheres.coffee/api/cafes.json")!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
+        demande.httpMethod = "HEAD"
+        do { _ = try await URLSession.shared.data(for: demande); return false }
+        catch { return [.notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff].contains((error as? URLError)?.code) }
     }
 }

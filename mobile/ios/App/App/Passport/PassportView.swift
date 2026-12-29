@@ -1,227 +1,154 @@
 import SwiftUI
 
-/// La racine du Passeport : la page ouverte, avec ses derniers cachets et la place du prochain, sous la progression de la ville ; mes stickers
-/// et le prochain à décrocher ; puis la semaine, les quartiers et le reste. Du papier, de l'encre, des stickers : les chiffres accompagnent, ils ne tiennent pas l'écran.
+/// La racine du Passeport : un livret qu'on feuillette, posé sur la table avec son journal et sa planche ; plus bas, ce que garde la pochette.
 struct PassportView: View {
     @ObservedObject var model: PassportModel
     let active: Bool
     let toTop: Int
     @EnvironmentObject private var router: AppRouter
-    @Environment(\.dynamicTypeSize) private var size
     @State private var open: Passport.Slot?
+    @State private var online = true
+    @Environment(\.dockCrest) private var crest
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
+        // La largeur vient d'ici, à chaque passe : gardée dans un état, elle pouvait rester à celle d'une mise en page de passage.
+        // La hauteur aussi : celle de l'écran jusqu'à son bord bas, barre comprise, pour que la pochette commence dessous.
+        GeometryReader { g in pages(max(280, g.size.width - T.s3 * 2), tall: g.size.height + max(g.safeAreaInsets.bottom, crest)) }
+            .background(floor.ignoresSafeArea())
+            .stickerPage($open, router)
+            .onAppear { model.shown() }
+            .onReceive(router.dock.$online) { online = $0 }
+            .onChange(of: model.life) { _ in LivretMemory.opened = false } // le prochain membre ouvrira le sien
+    }
+    /// L'aplat d'une panne descend jusqu'en bas.
+    private var floor: Color { if case .failed = model.heard.shown { trouble.tone.floor } else { T.crema } }
+
+    private var trouble: Trouble { online ? .silent : .offline }
+    /// Rien à lire : la scène entière. Le bouton dit déjà de réessayer, la phrase rassure ; sans réseau, elle dit aussi quoi faire.
+    private var failed: some View {
+        SceneState(tone: trouble.tone, title: trouble.poster, text: PassportLate.kept + (online ? "" : " " + trouble.text), pose: trouble.pose) { RetryButton(main: true, act: model.retry) }
+            .environment(\.actTone, online ? .crema : .cobalt)
+    }
+
+    private func pages(_ wide: CGFloat, tall: CGFloat) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if case .waiting = model.heard.shown { PassportShape() }
-                    else { MemberGate(heard: model.heard, waiting: "Chargement de ton passeport", retry: model.retry, content: page) }
+                    switch model.heard.shown {
+                    case .waiting: LivretShape(wide: wide)
+                    // Bord à bord. Son aplat commence sous le nom de l'écran.
+                    case .failed: failed.padding(.horizontal, -T.s3).padding(.top, -T.s2 - 40)
+                    default: MemberGate(heard: model.heard, waiting: "Chargement de ton passeport", offline: !online, retry: model.retry) { page($0, wide, tall) }.environment(\.guestInset, T.s1) // l'invité s'aligne sur le nom de l'écran
+                    }
                 }
-                .padding(.horizontal, T.s4).padding(.top, T.s3).padding(.bottom, T.s6).frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, T.s3).padding(.top, T.s2).frame(maxWidth: .infinity, alignment: .leading)
                 .background(GrainProbe()).id("haut")
             }
             .modifier(GrainScroll(active: active))
             .refreshable { await model.refresh() }
             .onChange(of: toTop) { _ in if active { withAnimation(Motion.change) { proxy.scrollTo("haut", anchor: .top) } } }
-            .onChange(of: router.anchor) { a in if active, let a { proxy.scrollTo(a, anchor: .top) } } // pilote de debug
-        }
-        .background(T.crema.ignoresSafeArea())
-        .sheet(item: $open) { StickerSheet(slot: $0).environmentObject(router) }
-        .onAppear { model.shown() }
-    }
-
-    private func page(_ p: Passport) -> some View {
-        VStack(alignment: .leading, spacing: T.s6) {
-            VStack(alignment: .leading, spacing: T.s4) {
-                if let city = p.active { CityPage(city: city) } else { blank }
-                VStack(spacing: 0) {
-                    PassportBook(recent: p.recent, passport: model)
-                    if !p.recent.isEmpty { PassportRow(title: "Tout mon journal", path: "/fr/passport/journal/") }
-                }
-            }
-            board(p).id("planche")
-            if p.streak != nil || p.quest != nil { WeekNote(streak: p.streak, quest: p.quest).id("semaine") }
-            if let city = p.active { districts(p.districts(of: city.slug), city.name).id("quartiers") }
-            let others = p.cities.filter { $0.slug != p.active?.slug }
-            if !others.isEmpty {
-                VStack(alignment: .leading, spacing: T.s1) {
-                    SectionTitle(text: "Mes autres villes")
-                    ForEach(others) { c in Button { router.nav.push(.passport(.city(c.slug))) } label: { NavRow(title: c.name, detail: plural(c.cafes, "café exploré", "cafés explorés")) }.buttonStyle(PressStyle()) }
-                }
-            }
-            VStack(spacing: 0) {
-                PassportRow(title: "Mon mois", detail: "Tes petites manies", path: "/fr/passport/mois/")
-                PassportRow(title: "Mon année en cafés", path: "/fr/passport/annee/")
-                PassportRow(title: "Mon portefeuille", detail: "Woffees, bons et relevé", path: "/fr/passport/portefeuille/")
-                PassportRow(title: "Mon document", detail: "Couverture et feuillet d’identité", path: "/fr/passport/document/")
-                if p.cafes < 5 { PassportRow(title: "Ajouter des visites passées", path: "/fr/passport/remplir/") }
-            }
-            .id("suite")
+            .onChange(of: router.anchor) { a in if active, let a { proxy.scrollTo(a, anchor: .top) } } // pilote de debug ; le livret prend les noms de ses pages
         }
     }
 
-    /// La première fois : une vraie page, vierge, et sa première place.
-    private var blank: some View {
-        VStack(alignment: .leading, spacing: T.s3) {
-            PosterText(text: "Ton passeport est vierge", font: .poster).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-            Text("Pousse la porte d’un café, puis touche le tampon jaune. Il t’attend ici.").font(.body).fixedSize(horizontal: false, vertical: true)
-            Button("Trouver un café") { router.choose(.home) }.buttonStyle(ActStyle(main: true))
-        }
-        .foregroundStyle(T.cobalt)
-    }
-
-    // MARK: Planche
-
-    private func board(_ p: Passport) -> some View {
-        let stuck = model.stickers
-        return VStack(alignment: .leading, spacing: T.s3) {
-            SectionTitle(text: "Ma planche")
-            if stuck.isEmpty {
-                Text("Ta planche est vierge. Tamponne ton passeport dans un café pour coller ton premier sticker.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-            } else {
-                Rangs(columns: 3, gap: T.s2, rowGap: T.s4) { ForEach(stuck.prefix(6)) { s in StickerCell(slot: .held(s), side: size.isAccessibilitySize ? 80 : 96, named: false) { open = $0 } } }
-                    .padding(.vertical, T.s5).padding(.horizontal, T.s2).background(T.paperHi) // une feuille, bords nets
+    /// Le premier écran s'arrête au livret, à son journal et à sa planche : dessous, du Crema jusqu'au bord. Le prochain sticker, le damier et la
+    /// pochette commencent sous l'écran. Derrière la capsule, au repos, ni bande ni morceau de dessin.
+    private func page(_ p: Passport, _ wide: CGFloat, _ tall: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: T.s4) {
+            VStack(alignment: .leading, spacing: ShellView.short ? T.s2 : T.s4) { // petit écran : les deux portes montrent leur nom entier au-dessus de la barre
+                LivretView(passport: p, model: model, active: active, wide: wide) { open = $0 }
+                    // Avec la ligne datée au-dessus (hors ligne, lecture ancienne), le journal et la planche tombaient à moitié sous la barre, le damier
+                    // dessous : le livret garde alors le premier écran pour lui, et ses deux portes commencent sous l'écran, entières.
+                    .frame(minHeight: (model.heard.late || !online) && !size.isAccessibilitySize ? max(0, tall - T.s2) : nil, alignment: .top)
+                    .id(model.life).zIndex(1) // la page qui tourne passe devant ce qui est posé dessous
+                PassportObjets(passport: p, stickers: model.stickers, store: router.store, wide: wide).padding(.top, -T.s1).id("planche") // le bas des stickers reste au-dessus de la barre
             }
-            if let next = p.next ?? p.goals.first.map({ ($0, $0.text) }) { // passeport vierge : le premier à décrocher
-                Button { open = .toWin(next.goal) } label: {
-                    HStack(spacing: T.s3) {
-                        StickerArt(path: next.goal.art, side: 56, won: false)
-                        VStack(alignment: .leading, spacing: T.s2) {
-                            Text(next.text).font(.subheadline.bold()).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                            InkBar(share: next.goal.share)
-                        }
-                    }
-                    .foregroundStyle(T.cobalt).frame(maxWidth: .infinity, minHeight: T.rowH, alignment: .leading)
-                }
-                .buttonStyle(PressStyle()).accessibilityElement(children: .combine)
+            .frame(minHeight: size.isAccessibilitySize ? nil : max(0, tall - T.s2 - T.s4), alignment: .top).zIndex(1) // très grand texte : les pages se suivent, rien ne passe derrière la barre
+            if !VillePage.shows(p), let next = p.next ?? Self.start(p) { // passeport vierge ou ville finie : le livret ne le montre pas
+                NextSticker(goal: next.goal, text: next.text, side: 88) { open = $0 }.padding(.horizontal, T.s1)
             }
-            PassportRow(title: "Voir ma planche", detail: p.stickerCount == 0 ? nil : plural(p.stickerCount, "sticker obtenu", "stickers obtenus"), path: "/fr/passport/planche/")
+            Pochette(few: p.cafes < 5).padding(.horizontal, -T.s3).padding(.top, T.s2).id("suite")
         }
     }
-
-    // MARK: Quartiers
-
-    @ViewBuilder private func districts(_ slots: [Passport.Slot], _ city: String) -> some View {
-        if !slots.isEmpty {
-            VStack(alignment: .leading, spacing: T.s3) {
-                SectionTitle(text: "Quartiers de \(city)")
-                if size.isAccessibilitySize { ForEach(slots) { s in StickerCell(slot: s, side: 96, mixed: true) { open = $0 } } }
-                else { Rangs(columns: 4, gap: T.s2, rowGap: T.s4) { ForEach(slots) { s in StickerCell(slot: s, side: 68, mixed: true) { open = $0 } } } }
-            }
-        }
+    /// Sans prochain sticker : un objectif qui se gagne au café, avant ceux des Éclaireurs (corriger une fiche n'est pas un premier pas).
+    private static func start(_ p: Passport) -> (goal: Passport.Goal, text: String)? {
+        (p.goals.first { $0.family != "eclaireurs" } ?? p.goals.first).map { ($0, $0.text) }
     }
 }
 
-/// Où j'en suis dans cette ville : son nom, son visa, le compte et la suite. Compact, pour laisser la place à la page.
-struct CityPage: View {
-    let city: Passport.City
-    @EnvironmentObject private var router: AppRouter
-    @Environment(\.dynamicTypeSize) private var size
-    var body: some View {
-        let line = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(spacing: T.s3))
-        VStack(alignment: .leading, spacing: T.s2) {
-            HStack(alignment: .center, spacing: T.s3) {
-                VStack(alignment: .leading, spacing: 2) {
-                    PosterText(text: city.name, font: .poster).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                    Text(count).font(.body.bold())
-                    if city.complete { Text("Ville complète.").font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if city.stamp != nil, !size.isAccessibilitySize { StickerArt(path: city.stamp, side: 96).rotationEffect(.degrees(-3)) }
-            }
-            line {
-                if let p = city.progress, p.target > 0 { InkBar(share: Double(p.current) / Double(p.target)) } else if !size.isAccessibilitySize { Spacer(minLength: 0) }
-                if !city.complete { Button("Explorer") { router.go(city.path + "?nonvisites=1#toutes") }.buttonStyle(SmallAct(main: true)).fixedSize().accessibilityLabel("Explorer \(city.name), les cafés pas encore visités") }
-            }
-        }
-        .foregroundStyle(T.cobalt)
-    }
-    private var count: String { city.progress.map { "\(plural($0.current, "café", "cafés")) sur \($0.target)" } ?? plural(city.cafes, "café exploré", "cafés explorés") }
-}
+/// Ce que la page de l'invité ajoute à la marge de ses textes : la racine n'a que 12 pour le livret, son titre est à 16.
+private struct GuestInsetKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }
+extension EnvironmentValues { fileprivate var guestInset: CGFloat { get { self[GuestInsetKey.self] } set { self[GuestInsetKey.self] = newValue } } }
 
-/// Le Passeport avant sa première réponse : sa forme, sans rien inventer. Elle ne lit aucune donnée, donc rien d'un autre membre.
-private struct PassportShape: View {
-    @State private var wide: CGFloat = 0
-    @Environment(\.dynamicTypeSize) private var size
-    var body: some View {
-        PageShape(label: "Chargement de ton passeport") {
-            VStack(alignment: .leading, spacing: T.s2) {
-                HStack(spacing: T.s3) {
-                    VStack(alignment: .leading, spacing: 2) { PosterText(text: "Ville", font: .poster); Text("Tes cafés ici").font(.body.bold()) }.frame(maxWidth: .infinity, alignment: .leading)
-                    if !size.isAccessibilitySize { T.paperLo.frame(width: 88, height: 60).rotationEffect(.degrees(-3)).frame(width: 96, height: 96) }
-                }
-                HStack(spacing: T.s3) { InkBar(share: 0); Capsule().fill(T.paperLo).frame(width: 92, height: T.tap) }
-            }
-            VStack(spacing: 0) {
-                Leaf(visits: [], first: false, wide: wide, open: { _ in }, stamp: {}, waiting: true)
-                Text("Les mois").font(.subheadline.weight(.semibold)).frame(height: T.tap)
-                NavRow(title: "Tout mon journal")
-            }
-            .background { GeometryReader { g in Color.clear.onAppear { wide = g.size.width }.onChange(of: g.size.width) { wide = $0 } } }
-            SectionTitle(text: "Ma planche").padding(.top, T.s2)
-            Rangs(columns: 3, gap: T.s2, rowGap: T.s4) { ForEach(0..<6, id: \.self) { _ in Circle().fill(T.paperLo).frame(width: 88, height: 88).frame(maxWidth: .infinity) } }
-                .padding(.vertical, T.s5).padding(.horizontal, T.s2).background(T.paperHi)
-        }
-    }
-}
-
-/// « Cette semaine » : la série et la quête, avec les phrases du site.
-private struct WeekNote: View {
-    let streak: Passport.Streak?
-    let quest: Passport.Quest?
-    @EnvironmentObject private var router: AppRouter
-    var body: some View {
-        VStack(alignment: .leading, spacing: T.s3) {
-            SectionTitle(text: "Cette semaine")
-            if let s = streak {
-                VStack(alignment: .leading, spacing: T.s1) {
-                    Label(s.weeks > 0 ? "Série de \(plural(s.weeks, "semaine", "semaines"))" : "Pas de série en cours", systemImage: s.thisWeek ? "checkmark.circle.fill" : "circle").font(.body.bold())
-                    Text(s.thisWeek ? "Semaine validée." : s.weeks > 0 ? "Un café confirmé sur place avant dimanche la prolonge." : "Un café confirmé sur place cette semaine en lance une.")
-                    if s.joker { Text("Joker utilisé\u{00A0}: la semaine sautée est pardonnée.") }
-                    if s.best > s.weeks { Text("Record : \(plural(s.best, "semaine", "semaines")).").foregroundStyle(T.muted) }
-                }
-                .accessibilityElement(children: .combine)
-            }
-            if streak != nil, quest != nil { Hairline() }
-            if let q = quest {
-                VStack(alignment: .leading, spacing: T.s1) {
-                    Label(q.label, systemImage: q.done ? "checkmark.circle.fill" : "flag").font(.body.bold())
-                    Text(q.done ? "Réussie. Prime de \(plural(q.woffees, "woffee", "woffees")) versée. Prochaine quête lundi." : "Une visite confirmée sur place avant dimanche soir, et c’est \(plural(q.woffees, "woffee", "woffees")).")
-                }
-                .accessibilityElement(children: .combine)
-                if !q.done { Button(q.cta) { router.go(q.href) }.buttonStyle(ActStyle()) }
-            }
-        }
-        .font(.subheadline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-/// L'invité : un passeport d'exemple, dit comme tel, sans un chiffre, et l'invitation à ouvrir le sien.
+/// L'invité : un passeport d'exemple, fermé, dit comme tel, sans un chiffre. Un cachet et un visa en dépassent ; dessous, l'invitation à ouvrir le sien.
 struct GuestPassport: View {
     @EnvironmentObject private var router: AppRouter
-    private static let png = "/brand/stickers/png/"
-    private static let districts = ["07-outremeuse", "08-hors-chateau", "09-centre-liege", "quartiers/guillemins"], stickers = ["01-first-sip", "36-premier-tampon", "46-specialite", "31-tour-liege"]
+    @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.guestInset) private var inset
+    @ScaledMetric(relativeTo: .body) private var tall: CGFloat = 392
+
     var body: some View {
-        VStack(alignment: .leading, spacing: T.s5) {
-            VStack(alignment: .leading, spacing: T.s3) {
-                SectionTitle(text: "Ton passeport café")
-                Text("Un tampon par café visité, des stickers à collectionner quartier par quartier.").font(.body).fixedSize(horizontal: false, vertical: true)
-                Button("Créer mon passeport") { router.passportSignIn() }.buttonStyle(ActStyle(main: true))
-                Text("Gratuit, sans mot de passe à retenir. Déjà membre\u{00A0}? C’est le même bouton.").font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: T.s4) {
+            book.accessibilityElement(children: .ignore).accessibilityAddTraits(.isHeader)
+                .accessibilityLabel("Ton passeport café. Passeport d’exemple\u{00A0}: un livret fermé, d’où dépassent un cachet et le visa de Liège, avec le sticker First Sip.")
+            // Très grand texte : l'action passe avant la phrase, qui la poussait hors de l'écran.
+            Group {
+                if size.isAccessibilitySize { create; pitch } else { pitch; create }
+                // Sous le bouton, ce qu'il fait pour chacun : un membre s'y connecte, un nouveau y crée le sien.
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Connexion ou création").font(.footnote.bold()).foregroundStyle(T.cobalt)
+                    Text("Gratuit, sans mot de passe à retenir.").font(.footnote).foregroundStyle(T.muted)
+                }
+                .fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
             }
-            VStack(spacing: T.s4) {
-                Text("Passeport d’exemple").font(.footnote.bold()).padding(.horizontal, T.s3).padding(.vertical, 6).background(Capsule().fill(T.miel))
-                StickerArt(path: "/brand/city-stamps/png/liege.png", side: 148).rotationEffect(.degrees(-3))
-                sheet(Self.districts); Hairline(); sheet(Self.stickers)
-            }
-            .padding(T.s4).frame(maxWidth: .infinity).background(T.paperHi)
-            .accessibilityElement(children: .ignore).accessibilityLabel("Passeport d’exemple\u{00A0}: le visa de Liège, quatre stickers de quartier et quatre stickers de visite.")
+            .padding(.horizontal, inset)
         }
         .foregroundStyle(T.cobalt)
+        .onAppear { LivretMemory.opened = false } // le membre qui se connectera d'ici verra son livret s'ouvrir
     }
-    private func sheet(_ names: [String]) -> some View {
-        Rangs(columns: 4, gap: T.s2) { ForEach(names, id: \.self) { n in StickerArt(path: Self.png + n + ".png", side: 68).rotationEffect(.degrees(Cachet.tilt(sticker: n))) } }
+
+    private var pitch: some View { Text("Un tampon par café visité, des stickers à collectionner quartier par quartier.").font(.body).fixedSize(horizontal: false, vertical: true) }
+    private var create: some View { Button("Ouvrir mon passeport") { router.passportSignIn() }.buttonStyle(ActStyle(main: true)).accessibilityHint("Connexion ou création d’un compte") }
+
+    private var book: some View {
+        VStack(alignment: .leading, spacing: T.s4) {
+            ZStack(alignment: .top) {
+                if !size.isAccessibilitySize { slipped }
+                cover.padding(.top, size.isAccessibilitySize ? 0 : 52)
+            }
+            if size.isAccessibilitySize { label(0) } // sous la couverture : posée dessus, elle cacherait le titre
+        }
+        .padding(.bottom, T.s4)
     }
+    /// Glissés entre les pages : seul leur haut se voit.
+    private var slipped: some View {
+        HStack(alignment: .top) {
+            CachetView(id: "exemple8", day: nil, side: 134, core: .bean).padding(.top, 6)
+            Spacer(minLength: T.s2)
+            StickerArt(path: "/brand/city-stamps/png/liege.png", side: 148).rotationEffect(.degrees(6)).padding(.top, -22)
+        }
+        .padding(.horizontal, T.s5)
+    }
+    private var cover: some View {
+        BookCover {
+            VStack(alignment: .leading, spacing: T.s3) {
+                Text("Where’s Coffee?").font(.subheadline.bold()).dynamicTypeSize(...DynamicTypeSize.accessibility2).fixedSize(horizontal: false, vertical: true)
+                PosterFit("Ton\npasseport\ncafé", tone: .cobalt, cap: 46, lines: 3...3) // un seul titre : ses trois lignes ont le même jour
+                if !size.isAccessibilitySize { // un décor : en très grand texte, il repoussait l'action
+                    Spacer(minLength: ShellView.short ? 0 : T.s2)
+                    Image(decorative: "WQuestion").resizable().scaledToFit().frame(maxWidth: 200, maxHeight: ShellView.short ? 60 : 150)
+                        .padding(.vertical, ShellView.short ? -T.s3 : 0).frame(maxWidth: .infinity) // petit écran : le blanc du dessin tient lieu d'écart
+                }
+            }
+            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, T.s2)
+            .overlay(alignment: .topTrailing) { if !size.isAccessibilitySize { Image(decorative: "Sticker-01-first-sip").resizable().scaledToFit().frame(width: 92, height: 92).rotationEffect(.degrees(9)).offset(y: -T.s3) } } // à droite du mot court
+        }
+        .frame(height: size.isAccessibilitySize ? nil : ShellView.short ? tall * 0.74 : min(tall, 560)) // petit écran : le bouton reste au-dessus de la barre
+        .background { T.espresso.opacity(0.2).offset(y: 5) }
+        .overlay(alignment: .bottomTrailing) { if !size.isAccessibilitySize { label(-3).offset(x: -T.s2, y: 18) } }
+    }
+    private func label(_ tilt: Double) -> some View { TapedTitle("Passeport d’exemple", tilt: tilt, size: .points(16)) }
 }
 
 /// Un écran du Passeport, posé sur n'importe quelle pile.

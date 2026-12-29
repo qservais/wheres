@@ -21,6 +21,22 @@ struct Passport: Equatable {
     struct Goal: Equatable, Identifiable {
         let id: String, name: String, text: String, family: String, art: String?, current: Int, target: Int, href: String?
         var share: Double { target > 0 ? min(1, max(0, Double(current) / Double(target))) : 0 }
+        /// Ce qu'il reste à faire, la même phrase partout. Le carnet complet compte des quartiers : on le dit, sinon on lit des cafés.
+        /// Son nom, « Liège · Carnet complet », se dit sans la ville, écrite juste au-dessus, et ne se coupe pas.
+        /// Le site écrit « Encore 7 pour Liège · Local Legend. » : le point médian restait seul en bout de ligne. On dit « pour Local Legend, à Liège. »
+        func phrase(_ text: String) -> String {
+            let left = target - current
+            if id.hasPrefix("carnet-complet:"), left > 0 {
+                let short = (name.components(separatedBy: "·").last ?? name).trimmingCharacters(in: .whitespaces).replacingOccurrences(of: " ", with: "\u{00A0}")
+                return (left == 1 ? "Plus qu’un quartier" : "Encore \(left)\u{00A0}quartiers") + " à finir pour le sticker \(short)."
+            }
+            guard let pour = text.range(of: " pour "), let dot = text.range(of: "·", range: pour.upperBound..<text.endIndex) else { return text }
+            let city = text[pour.upperBound..<dot.lowerBound].trimmingCharacters(in: .whitespaces)
+            var name = text[dot.upperBound...].trimmingCharacters(in: .whitespaces)
+            if name.hasSuffix(".") { name.removeLast() }
+            guard !city.isEmpty, !name.isEmpty else { return text }
+            return "\(text[..<pour.upperBound])\(name), à\u{00A0}\(city)."
+        }
     }
     struct Place: Equatable {
         let id: String, name: String, city: String, cityName: String, country: String, slug: String
@@ -133,11 +149,13 @@ struct Heard<Value: Equatable>: Equatable {
     private(set) var shown = Shown.waiting
     /// Ce qu'on montre date d'avant une lecture qui a échoué.
     private(set) var late = false
+    /// La dernière lecture réussie : ce qu'on montre date de là.
+    private(set) var readAt: Date?
     var value: Value? { if case .ready(let v) = shown { return v } else { return nil } }
 
-    mutating func hear(_ answer: SiteAnswer?, _ read: ([String: Any]) -> Value?) {
-        if answer?.status == 200, answer?.body["signedIn"] as? Bool == false { shown = .guest; late = false }
-        else if answer?.status == 200, let v = answer.flatMap({ read($0.body) }) { shown = .ready(v); late = false }
+    mutating func hear(_ answer: SiteAnswer?, at now: Date = Date(), _ read: ([String: Any]) -> Value?) {
+        if answer?.status == 200, answer?.body["signedIn"] as? Bool == false { shown = .guest; late = false; readAt = nil }
+        else if answer?.status == 200, let v = answer.flatMap({ read($0.body) }) { shown = .ready(v); late = false; readAt = now }
         else { switch shown { case .ready: late = true; case .guest: break; case .waiting, .failed: shown = .failed } }
     }
     /// La suite d'une liste : ce qu'on montre grandit, sans changer d'état.
@@ -348,6 +366,12 @@ enum Jour {
         guard let p = parts(day) else { return "Sans date" }
         let month = "\(months[p[1] - 1]) \(p[0])"
         return p.count > 2 ? "\(p[2] == 1 ? "1er" : "\(p[2])") \(month)" : month
+    }
+    /// Quand le passeport a été lu : « aujourd’hui à 11 h », « hier à 18 h 30 », « le 26 décembre à 9 h ».
+    static func read(_ date: Date, now: Date) -> String {
+        let calendar = Cafe.calendar, at = calendar.dateComponents([.hour, .minute], from: date)
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day ?? 0
+        return (days == 0 ? "aujourd’hui" : days == 1 ? "hier" : "le \(Heure.day(date, now: now))") + " à\u{00A0}\(Heure.label(at.hour! * 60 + at.minute!))"
     }
     /// Le titre d'un mois du journal.
     static func month(_ key: String) -> String? { parts(key).map { "\(months[$0[1] - 1]) \($0[0])" } }

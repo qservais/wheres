@@ -14,7 +14,9 @@ struct ProposalView: View {
     @State private var instead: GestionCase.Act?
 
     var body: some View {
-        PageFrame(title: desk.heard.value?.name ?? "Proposition", active: active, read: { await desk.follow("/api/gestion/contributions/\(id)/") }, compact: true) {
+        DeskPage(title: desk.heard.value?.name ?? "Proposition", active: active, read: { await desk.follow("/api/gestion/contributions/\(id)/") }) {
+            ShortHead(title: desk.heard.value?.name ?? "Proposition", detail: desk.heard.value?.kindLabel)
+        } content: {
             DeskGate(desk: desk, absent: ("Page introuvable", "Elle n’existe pas, ou ce compte n’y a pas accès.")) { c in
                 CaseHead(c: c)
                 if c.stale { Problem(text: "La fiche a changé depuis l’envoi.") }
@@ -27,11 +29,7 @@ struct ProposalView: View {
                 if c.decision.confirm, !c.decision.actions.isEmpty { Text("Ta connexion date de plus de 24 h. Confirme que c’est toi avant de décider.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
             }
         }
-        .actionFooter {
-            if !desk.absent, let c = desk.heard.value {
-                CaseDecision(c: c, confirm: { confirmLogin() }) { act in if draft?.lost(to: act) == true { instead = act } else { decide(act, c) } }.disabled(desk.sending)
-            }
-        }
+        .actionFooter(actions)
         .sheet(item: $deciding) { VerdictForm(desk: desk, verdict: $0.verdict, confirm: confirmLogin).environmentObject(router) }
         .confirmationDialog(asking?.title ?? "", isPresented: Binding { asking != nil } set: { if !$0 { asking = nil } }, titleVisibility: .visible, presenting: asking) { act in
             Button(act.title) { send(act, id) }
@@ -42,9 +40,26 @@ struct ProposalView: View {
                 if act.asks { send(act, id) } else if let c = desk.heard.value { decide(act, c) } // une seule question : la suivante, iOS l'oublie pendant que l'alerte part, et le bouton ne répondait plus
             }
             Button("Garder", role: .cancel) {}
-        } message: { _ in Text("Ta décision « \(draft?.act.title ?? "") » n’est pas envoyée.") }
+        } message: { _ in Text("Ta décision «\u{00A0}\(draft?.act.title ?? "")\u{00A0}» n’est pas envoyée.") }
         .onChange(of: desk.heard.value == nil) { if $0 { deciding = nil; asking = nil; instead = nil } } // le droit est parti : la feuille aussi
         .onChange(of: desk.heard.value == nil) { if $0 { draft = nil } }
+    }
+    /// La décision, toujours en bas : la principale, et le reste dans un menu dès qu'il y en a plus d'une autre.
+    private var actions: [DockAction] {
+        guard !desk.absent, let c = desk.heard.value else { return [] }
+        let free = !desk.sending
+        if c.decision.confirm, !c.decision.actions.isEmpty { return [DockAction(title: "Confirmer que c’est moi", main: true, enabled: free) { confirmLogin() }] }
+        let first = c.isOpen ? c.decision.actions.first { $0 == .accept } ?? c.decision.actions.first { !$0.hard } : nil
+        let rest = c.decision.actions.filter { $0 != first }
+        var row: [DockAction] = []
+        if rest.count == 1 { row.append(action(rest[0], c)) }
+        else if rest.count > 1 { row.append(DockAction(title: first == nil && c.isOpen ? "Décider" : "Autre décision", enabled: free, choices: rest.map { action($0, c) })) }
+        if let first { row.append(action(first, c)) }
+        else if !c.isOpen { row.append(DockAction(title: c.next == nil ? "Retour à la file" : "Suivante", main: true, enabled: free, spoken: c.next == nil ? nil : "Proposition suivante") { router.go("/fr/profil/gestion/contributions/" + (c.next.map { "\($0)/" } ?? "")) }) }
+        return row
+    }
+    private func action(_ act: GestionCase.Act, _ c: GestionCase) -> DockAction {
+        DockAction(title: act.title, main: act == .accept, danger: act.hard, enabled: !desk.sending) { if draft?.lost(to: act) == true { instead = act } else { decide(act, c) } }
     }
     private func decide(_ act: GestionCase.Act, _ c: GestionCase) {
         if act.asks { asking = act; return }
@@ -87,12 +102,11 @@ private struct CaseHead: View {
     let c: GestionCase
     var body: some View {
         VStack(alignment: .leading, spacing: T.s2) {
-            SectionTitle(text: c.kindLabel)
-            Text(c.statusLabel).font(.body.bold())
+            Text(c.statusLabel).font(.title3.bold())
             Text("Reçue le \(Moment.said(c.receivedAt, now: Date())) · \(c.author.map { "Éclaireur, \(plural($0.accepted, "validée", "validées"))" } ?? "compte supprimé")").font(.footnote).foregroundStyle(T.muted)
         }
         .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-        if let cafe = c.cafe { SiteRow(title: "Voir la fiche", icon: "eye", detail: [cafe.address, cafe.city].joined(separator: ", "), path: cafe.url) }
+        if let cafe = c.cafe { SiteRow(title: "Voir la fiche", kit: .eye, detail: [cafe.address, cafe.city].joined(separator: ", "), path: cafe.url) }
     }
 }
 
@@ -101,7 +115,7 @@ private struct CaseChange: View {
     let c: GestionCase
     var body: some View {
         let changed = c.rows.filter(\.changed), same = c.rows.filter { !$0.changed }
-        MeGroup(title: "Ce qui est proposé") {
+        DeskGroup(title: "Ce qui est proposé") {
             if let says = c.says { Text(says).font(.body.bold()).padding(.vertical, T.s2) }
             ForEach(changed, id: \.label) { r in
                 VStack(alignment: .leading, spacing: T.s2) {
@@ -116,12 +130,12 @@ private struct CaseChange: View {
             if !same.isEmpty {
                 VStack(alignment: .leading, spacing: T.s1) {
                     Text("Inchangé").font(.subheadline.bold())
-                    ForEach(same, id: \.label) { Text("\($0.label) : \($0.after)").font(.subheadline) }
+                    ForEach(same, id: \.label) { Text("\($0.label)\u{00A0}: \($0.after)").font(.subheadline) }
                 }
                 .foregroundStyle(T.muted).padding(.vertical, T.s3).accessibilityElement(children: .combine)
             }
-            if let text = c.text { Text("« \(text) »").font(.body).padding(.vertical, T.s2).textSelection(.enabled) }
-            if let link = OutRow.web(c.value.link) { Link(destination: link) { NavRow(title: "Ouvrir son lien", icon: "arrow.up.right", detail: link.host) }.accessibilityHint("S’ouvre dans Safari") }
+            if let text = c.text { Text("«\u{00A0}\(text)\u{00A0}»").font(.body).padding(.vertical, T.s2).textSelection(.enabled) }
+            if let link = OutRow.web(c.value.link) { Link(destination: link) { NavRow(title: "Ouvrir son lien", kit: .arrowUpRight, detail: link.host) }.accessibilityHint("S’ouvre dans Safari") }
         }
         .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
     }
@@ -130,7 +144,9 @@ private struct CaseChange: View {
             Text(name).font(.footnote).foregroundStyle(T.muted)
             Text(text).font(new ? .body.bold() : .body).foregroundStyle(new ? T.cobalt : T.muted)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(T.s3).frame(maxWidth: .infinity, alignment: .leading)
+        .background { if new { T.paperHi } else { EmptySlot(.rect) } } // l'ancien laisse sa place vide, le nouveau est posé dessus
+        .overlay(alignment: .bottom) { if new { T.cobalt.frame(height: 4) } }
     }
 }
 
@@ -151,9 +167,9 @@ private struct ProofPhoto: View {
 private struct CaseAround: View {
     let c: GestionCase
     var body: some View {
-        if !c.near.isEmpty { MeGroup(title: "Cafés proches", note: "Vérifie qu’il n’est pas déjà dans le guide.") { ForEach(c.near, id: \.url) { SiteRow(title: $0.name, detail: $0.address, path: $0.url) } } }
+        if !c.near.isEmpty { DeskGroup(title: "Cafés proches", note: "Vérifie qu’il n’est pas déjà dans le guide.") { ForEach(c.near, id: \.url) { SiteRow(title: $0.name, detail: $0.address, path: $0.url) } } }
         if !c.twins.isEmpty {
-            MeGroup(title: "Autres signalements") {
+            DeskGroup(title: "Autres signalements") {
                 ForEach(c.twins) { t in
                     SiteRow(title: t.same ? "Dit la même chose" : t.says, detail: "\(Moment.said(t.at, now: Date())) · \(t.open ? "en attente" : "déjà réglé")", path: "/fr/profil/gestion/contributions/\(t.id)/")
                     if let photo = t.photo { ProofPhoto(path: photo, label: "Photo de ce signalement").padding(.vertical, T.s2) }
@@ -163,37 +179,13 @@ private struct CaseAround: View {
     }
 }
 
-/// La décision, toujours en bas : la principale, et le reste dans un menu dès qu'il y en a plus d'une autre.
-private struct CaseDecision: View {
-    let c: GestionCase
-    let confirm: () -> Void
-    let decide: (GestionCase.Act) -> Void
-    @EnvironmentObject private var router: AppRouter
-    var body: some View {
-        if c.decision.confirm, !c.decision.actions.isEmpty { Button("Confirmer que c’est moi", action: confirm).buttonStyle(ActStyle(main: true)) } else {
-            let first = c.isOpen ? c.decision.actions.first { $0 == .accept } ?? c.decision.actions.first { !$0.hard } : nil
-            let rest = c.decision.actions.filter { $0 != first }
-            if rest.count == 1 { button(rest[0]) } else if rest.count > 1 {
-                Menu { ForEach(rest, id: \.self) { act in Button(act.title, role: act.hard ? .destructive : nil) { decide(act) } } } label: { Text(first == nil && c.isOpen ? "Décider" : "Autre décision") }
-                    .menuStyle(.button).buttonStyle(ActStyle())
-            }
-            if let first { button(first) } else if !c.isOpen {
-                Button(c.next == nil ? "Retour à la file" : "Suivante") { router.go("/fr/profil/gestion/contributions/" + (c.next.map { "\($0)/" } ?? "")) }.buttonStyle(ActStyle(main: true)).accessibilityLabel(c.next == nil ? "Retour à la file" : "Proposition suivante")
-            }
-        }
-    }
-    @ViewBuilder private func button(_ act: GestionCase.Act) -> some View {
-        if act.hard { Button(act.title) { decide(act) }.buttonStyle(DangerStyle()) } else { Button(act.title) { decide(act) }.buttonStyle(ActStyle(main: act == .accept)) }
-    }
-}
-
 private struct CaseHistory: View {
     let c: GestionCase
     var body: some View {
         if !c.history.isEmpty || c.source != nil || c.memberReason != nil {
-            MeGroup(title: "Historique") {
-                if let source = c.source { Text("Vérifié par : \(source)").padding(.vertical, T.s1) }
-                if let reason = c.memberReason { Text("Dit au membre : \(reason)").padding(.vertical, T.s1) }
+            DeskGroup(title: "Historique") {
+                if let source = c.source { Text("Vérifié par\u{00A0}: \(source)").padding(.vertical, T.s1) }
+                if let reason = c.memberReason { Text("Dit au membre\u{00A0}: \(reason)").padding(.vertical, T.s1) }
                 ForEach(Array(c.history.enumerated()), id: \.offset) { _, h in Text("\(h.action), \(h.by), \(Moment.said(h.at, now: Date()))").foregroundStyle(T.muted).padding(.vertical, T.s1) }
             }
             .font(.subheadline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
@@ -213,8 +205,8 @@ private struct VerdictForm: View {
     init(desk: Desk<GestionCase>, verdict: GestionVerdict, confirm: @escaping (GestionVerdict) -> Void) { self.desk = desk; self.confirm = confirm; _verdict = State(initialValue: verdict) }
 
     var body: some View {
-        FormSheet(title: verdict.act.title, button: verdict.act.title, danger: verdict.act == .refuse || verdict.act == .undo, busy: desk.sending, dirty: verdict.touched, fault: $fault, filled: verdict, send: send) {
-            VStack(alignment: .leading, spacing: 2) { Text(verdict.about.name).font(.body.bold()); if let says = verdict.about.says { Text(says).font(.body) } }.foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+        FormSheet(title: verdict.act.title, detail: verdict.about.name, button: verdict.act.title, danger: verdict.act == .refuse || verdict.act == .undo, busy: desk.sending, dirty: verdict.touched, fault: $fault, filled: verdict, send: send) {
+            if let says = verdict.about.says { Text(says).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
             if verdict.act == .correct { CorrectionFields(fix: $verdict.fix) }
             if verdict.needsSource { TextArea(label: GestionVerdict.askSource, hint: "Adresse web, ou «\u{00A0}appelé ce matin\u{00A0}»", text: $verdict.source, limit: 500) }
             if verdict.act == .refuse { TextArea(label: GestionVerdict.askReason, text: $verdict.reason, limit: 500) }
@@ -237,7 +229,7 @@ private struct VerdictForm: View {
     private func keep(_ t: GestionCase.Twin) -> some View {
         let on = verdict.keep == t.id
         return Button { Haptic.choice(); verdict.keep = t.id } label: {
-            HStack(spacing: T.s3) { Image(systemName: on ? "checkmark.circle.fill" : "circle").accessibilityHidden(true); Text(line(t)).multilineTextAlignment(.leading) }
+            HStack(spacing: T.s3) { KitTick(on: on); Text(line(t)).multilineTextAlignment(.leading) }
                 .font(.body).foregroundStyle(T.cobalt).frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle()).accessibilityAddTraits(on ? .isSelected : [])
@@ -269,7 +261,7 @@ private struct CorrectionFields: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(fix.days.keys.sorted(), id: \.self) { d in DayEditor(day: d, slots: Binding { fix.unknown.contains(d) ? nil : fix.days[d] } set: { fix.set(d, $0 ?? []) }) }
                 Menu("Ajouter un jour") { ForEach((0..<7).filter { fix.days[$0] == nil }, id: \.self) { d in Button(Heure.jours[d].capitalized) { fix.set(d, fix.known[d] ?? []) } } }
-                    .font(.body.bold()).foregroundStyle(T.cobalt).frame(minHeight: T.actionH).disabled(fix.days.count == 7)
+                    .menuStyle(.button).buttonStyle(SmallAct()).frame(minHeight: T.actionH).disabled(fix.days.count == 7)
             }
         case "exception":
             DayPicker(label: "Date", key: $fix.date)

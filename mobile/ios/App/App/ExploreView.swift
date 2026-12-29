@@ -57,7 +57,7 @@ final class ExploreStore: ObservableObject {
     @Published private(set) var here: CLLocation?
     /// Une lecture du site est en cours : le bandeau « Hors ligne » attend son verdict.
     @Published private(set) var refreshing = false
-    /// Les cafés déjà au journal du membre (AppRouter.readVisits), lus quand on demande « Pas encore visités ». En mémoire seulement.
+    /// Les cafés déjà au journal du membre, lus quand on demande « Pas encore visités » (AppRouter.readVisits) et d'avance par l'Accueil (JournalAhead). En mémoire seulement.
     @Published private(set) var visits = Heard<Set<String>>()
     func learn(_ new: Heard<Set<String>>) { visits = new; cafes = marked(cafes) }
     private func marked(_ list: [Cafe]) -> [Cafe] { list.map { var c = $0; c.unvisited = visits.value.map { !$0.contains(c.id) }; return c } }
@@ -230,7 +230,7 @@ struct ExploreView: View {
         DispatchQueue.main.async { restored = true }
     }
 
-    private func set(_ change: () -> Void) { reduceMotion ? change() : withAnimation(.easeOut(duration: 0.2), change) }
+    private func set(_ change: () -> Void) { reduceMotion ? change() : withAnimation(Motion.change, change) }
 
     private func count(_ n: Int) -> String {
         let total = store.cafes.count, city = store.cafes.first?.cityName ?? "Liège"
@@ -273,10 +273,15 @@ struct ExploreView: View {
             : "\(why)\u{00A0}: liste du \(stamp(since)). Les horaires ont pu changer. Tire vers le bas pour réessayer."
     }
 
+    /// La même cause, en une ligne : « Pas de réseau. Liste du 29 décembre à 14 h 45. » Pour l'Accueil, où la note ne doit pas chasser la une.
+    static func dated(_ since: Date) -> String {
+        since == .distantPast ? "\(Trouble.now.title). Les horaires ont pu changer." : "\(Trouble.now.title). Liste du \(stamp(since))."
+    }
+
     /// « 27 décembre à 14 h 05 »
     static func stamp(_ date: Date) -> String {
         let c = Cafe.calendar.dateComponents([.hour, .minute], from: date)
-        return "\(Heure.long(date).drop { $0 != " " }.dropFirst()) à \(Heure.label(c.hour! * 60 + c.minute!))"
+        return "\(Heure.long(date).drop { $0 != " " }.dropFirst()) à\u{00A0}\(Heure.label(c.hour! * 60 + c.minute!))"
     }
 
     @ViewBuilder private var starting: some View {
@@ -350,19 +355,19 @@ final class RowTracker {
     /// Première ligne à rendre visible après une relance par le système.
     var restore: String?
 
-    // Accueil V3 : chaque rangée pose un repère. Sa place se lit au moment d'enregistrer, rien ne se calcule pendant le défilement
+    // Le catalogue : chaque rangée pose un repère. Sa place se lit au moment d'enregistrer, rien ne se calcule pendant le défilement
     // (onAppear et onDisappear ne suffisent pas : une LazyVStack garde en vie des rangées déjà sorties par le haut).
     fileprivate let marks = NSMapTable<NSString, UIView>.strongToWeakObjects()
     private var last: String?
-    /// La rangée à remettre en haut. Une fiche par-dessus retire Accueil de la fenêtre : la dernière rangée notée vaut encore ; celle d'avant la relance, tant qu'elle n'est pas rendue.
+    /// La rangée à remettre en haut. Une fiche par-dessus retire la liste de la fenêtre : la dernière rangée notée vaut encore ; celle d'avant la relance, tant qu'elle n'est pas rendue.
     @MainActor @discardableResult func note() -> String? { last = restore ?? seen ?? last; return last }
-    /// La première rangée encore visible sous la barre et les filtres.
+    /// La première rangée encore visible sous les commandes du haut.
     @MainActor private var seen: String? {
         let ids = (marks.keyEnumerator().allObjects as? [NSString]) ?? []
         return ids.compactMap { id -> (String, CGFloat)? in
             guard let view = marks.object(forKey: id), let window = view.window else { return nil }
             let frame = view.convert(view.bounds, to: window)
-            return frame.maxY > window.safeAreaInsets.top + 44 + 60 + 24 ? (id as String, frame.minY) : nil // barre, filtres, et un reste trop mince pour compter
+            return frame.maxY > window.safeAreaInsets.top + 64 + 24 ? (id as String, frame.minY) : nil // les commandes du haut, et un reste trop mince pour compter
         }.min { $0.1 < $1.1 }?.0
     }
 }
@@ -376,8 +381,23 @@ struct RowMark: UIViewRepresentable {
 extension Cafe {
     /// La rue, quand rien d'autre ne le distingue d'un café du même nom.
     @MainActor var twinStreet: String? { branch == nil && AppRouter.shared.store.twins.contains(id) ? address : nil }
+    /// Ce qui distingue deux cafés du même nom, écrit sous le nom : « rue des Carmes » y prend sa capitale. nil : rien à dire.
+    static func twinLine(_ said: String?) -> String? {
+        guard let said, !said.isEmpty else { return nil }
+        return said.prefix(1).uppercased() + said.dropFirst()
+    }
 }
 
+/// Quartier, rue et distance. Trop longs pour une ligne, ils passent à la ligne à la place du point : il ne reste jamais seul. « Saint-Paul » ne se coupe pas.
+struct WhereLine: View {
+    let place: String
+    var body: some View {
+        let said = place.replacingOccurrences(of: "-", with: "\u{2011}")
+        ViewThatFits(in: .horizontal) { Text(said).lineLimit(1); Text(said.replacingOccurrences(of: "\u{00A0}· ", with: "\n")) }
+    }
+}
+
+/// Un café sur une ligne : sa photo coupée, son nom en affiche, son état, sa place. La même partout où l'on choisit dans une liste.
 struct CafeRow: View {
     let cafe: Cafe
     let status: OpenStatus
@@ -388,30 +408,53 @@ struct CafeRow: View {
     var chevron = true
     /// Sans fond de carte, la rue situe mieux que le quartier (comme data-fond, carte.astro).
     var street = false
+    /// Les résultats du catalogue : plus haute, plus grande, et une photo couchée reste couchée.
+    var large = false
     @Environment(\.dynamicTypeSize) private var size
 
-    private var place: String { [cafe.branch, street ? cafe.address : cafe.quartier, street ? nil : cafe.twinStreet, distance].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\u{00A0}· ") }
+    /// Deux cafés du même nom : la rue, ou l'adresse dite dans le nom, s'écrit juste sous le nom, avant l'état. Jamais pour un café seul de son nom.
+    /// Sans fond de carte, la ligne du lieu donne déjà l'adresse.
+    private var twin: String? { street ? nil : Cafe.twinLine(cafe.branch ?? cafe.twinStreet) }
+    private var place: String {
+        let said = [street ? cafe.branch : nil, street ? cafe.address : cafe.quartier, distance].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\u{00A0}· ")
+        return said.prefix(1).uppercased() + said.dropFirst()
+    }
 
     var body: some View {
         // Très grand texte : la photo au-dessus, le nom sur toute la largeur, sans mot coupé.
-        (size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))) {
-            RemoteImage(url: Site.media(cafe.photo?.thumb ?? cafe.photo?.url))
-                .frame(width: size.isAccessibilitySize ? 56 : 76, height: size.isAccessibilitySize ? 56 : 76)
-                .modifier(PhotoSource(id: zoom ? cafe.route : nil))
+        (size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(alignment: large ? .center : .top, spacing: T.s3))) {
+            if !after { photo }
             VStack(alignment: .leading, spacing: 4) {
-                Text(cafe.shortName).font(.headline).foregroundStyle(T.cobalt)
-                if !place.isEmpty { Text(place).font(.subheadline).foregroundStyle(T.muted) }
-                OpenLine(status: status)
+                if size.isAccessibilitySize { PosterFit(cafe.shortName, slams: false) } // sur deux lignes, la police laisserait un trou entre elles
+                else { Text(cafe.shortName.poster).font(.custom("BowlbyOne-Regular", size: large ? 21 : 17, relativeTo: large ? .title3 : .headline)).foregroundStyle(T.cobalt) }
+                if let twin { Text(twin).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt) }
+                OpenLine(status: status, stacked: size.isAccessibilitySize)
+                if !place.isEmpty { WhereLine(place: place).font(.subheadline).foregroundStyle(T.muted) }
             }
-            .fixedSize(horizontal: false, vertical: true)
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            if after { photo }
             if !size.isAccessibilitySize { Spacer(minLength: 0) }
-            if chevron, !size.isAccessibilitySize { Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(T.cobalt).padding(.top, 4).accessibilityHidden(true) }
+            if chevron, !size.isAccessibilitySize { KitIcon(.chevronRight, size: 16, relativeTo: .headline).foregroundStyle(T.cobalt).padding(.top, 4) }
         }
-        .padding(.horizontal, T.s4).padding(.vertical, 12)
-        .frame(maxWidth: .infinity, minHeight: T.rowH, alignment: .leading)
+        .padding(.horizontal, T.s4).padding(.vertical, large ? 10 : T.s3)
+        .frame(maxWidth: .infinity, minHeight: large ? 124 : T.rowH, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([cafe.shortName, place.replacingOccurrences(of: "\u{00A0}· ", with: ", "), status.spoken].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityLabel([cafe.shortName, twin ?? "", place.replacingOccurrences(of: "\u{00A0}· ", with: ", "), status.spoken].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
+    }
+    /// Un résultat en très grand texte : le nom et l'état d'abord, puis la photo entière. Au-dessus, elle les chassait de l'écran, ou n'était plus qu'une bande.
+    private var after: Bool { large && size.isAccessibilitySize }
+    /// Une institution garde son double filet dans les résultats ; sur une vignette, il mangerait la photo.
+    private var framing: PhotoFrame { large ? .card(PhotoMark.first(of: cafe.badges), key: cafe.slug) : .scissors(for: cafe.slug) }
+    /// Dans les résultats, toutes les photos tiennent dans la même colonne : les noms partent du même bord, que la photo soit debout ou couchée.
+    private static let slot: CGFloat = 112
+    private var photo: some View {
+        let lying = large && cafe.shape >= FeedShape.lying
+        let tall: CGFloat = !large ? 76 : lying ? 84 : 104, wide: CGFloat = !large ? 76 : lying ? Self.slot : 96
+        let full = size.isAccessibilitySize // une bande sur toute la largeur : une vignette flotterait au-dessus d'un nom géant
+        return PrintedPhoto(cafe.photo, key: cafe.slug, width: full ? 1080 : large ? 640 : 320, ratio: after ? cafe.shape : full ? nil : wide / tall, framing: full && !large ? .edge : framing)
+            .source(of: zoom ? cafe.route : nil).frame(width: full ? nil : wide, height: after ? nil : full ? 132 : tall).frame(maxWidth: full ? .infinity : nil)
+            .frame(width: large && !full ? Self.slot : nil, alignment: .leading)
     }
 }

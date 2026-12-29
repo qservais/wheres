@@ -52,34 +52,67 @@ Les commandes ont un air de famille : mêmes hauteurs, mêmes rayons, mêmes fil
 - **Exceptions** : seuls les commandes et les sélecteurs s'arrondissent. Photos, panneaux, feuilles et tickets gardent leurs bords nets. Le grain flottant ne fait pas partie du kit et ne change pas. L'ancien bouton rectangulaire (`.btn` et ses variantes) n'existe plus : `tests/unit/kit-seul.test.ts` échoue s'il revient dans `src/`. La liste « Que veux-tu signaler ? » reprend la ligne d'`ActionRow` en CSS global (`contrib.css`), parce que son formulaire est injecté dans d'autres pages.
 - **Nouvel écran** : on prend ces composants. S'il manque un état, on l'ajoute au composant et à la galerie, pas à la page.
 
-### Sur iPhone (V3)
+## App iPhone
 
-Le même kit, en SwiftUI : `mobile/ios/App/App/Design/`. Galerie des composants et de leurs états, en Debug : `-WCKit YES`.
+Le même kit, en SwiftUI, dans `mobile/ios/App/App/` : `Design/` (couleurs, commandes, états) et `Ame/` (papier, encre, mascotte, photo, mouvement ; `Ame/Ecrans/` pour les titres et les hauts de page). Un écran prend ces pièces, il n'en redessine pas. Galeries, en Debug : `-WCKit YES`, et `-WCAme <planche>` (Papier, Mouvement, Mascotte, Photo, Pictos, Livret, Autocollant, Encre, Dessins, Affiche, Chrome, Ecrans). Tout a été regardé au simulateur seulement, jamais sur un vrai iPhone.
 
-| Besoin | Nom |
-|---|---|
-| Couleurs, espacements, hauteurs | `T.cobalt`, `T.s4`, `T.tap`… Texte discret et filets se renforcent seuls en contraste accru |
-| Titres (Bowlby One) | `.poster`, `.lead`, `.section`, `.bar` ; le texte prend les styles du système, tout suit la taille de texte de l'iPhone |
-| Titre en très grand texte | `PosterText` : la plus grande taille où aucun mot ne se coupe, lignes serrées (`SectionTitle` s'en sert) |
-| Mouvement | `Motion.touch`, `.change`, `.morph`, sans rebond ; `.beat`, le cœur qu'on donne, est le seul rebond |
-| Vibration | `Haptic.choice` (un choix change), `.action` (une action part), `.success` (gain confirmé par le serveur) |
-| Commandes | `ActStyle`, `PressStyle`, `FilterChip`, `Seg`, `NavRow`, `SearchField`, `OpenLine` |
-| États | `StateMessage` (vide, à faire), `Unavailable` (lecture ratée : pas de réseau, service qui ne répond pas, page introuvable ; la cause est dite juste, avec une action), `Waiting`, `PageShape`, `OfflineBanner`, `Notice`. L'app ne parle jamais de « réponse du site » |
-| Fiche | `App/Fiche/` : `FicheBlock`, `FicheLine`, `CafeRail`, `OutRow`, `HeartMark`, `BookmarkMark`, `Galerie` |
-| Commande flottante | `.commandSurface(_:tint:)` : verre teinté de papier à partir d'iOS 26, aplat cerné de Cobalt avant et avec « Réduire la transparence ». Jamais sur du contenu |
-| Carte | `MapCanvas` (fond et ronds du site, `carte-style.json` écrit par `node scripts/map-style.mjs`), `MapPanel` (panneau à trois hauteurs, aplat à bords nets ; son titre est celui de la section qu'on lit, « 4 cafés ici » puis « Ailleurs »), `CafeRow` comme dans les autres listes (café choisi : barre Cobalt, papier clair ; le Tomate reste à « Fermé »). Crédits toujours au-dessus du panneau. Le grain suit la liste dépliée, jamais la carte |
-| Bas d'écran | La lecture s'arrête au-dessus de la barre par une tranche de papier, coupée net (`DockBar`) : aucun fondu, rien ne se lit ni ne se touche à travers. Repliée, la tranche descend avec le grain (`grain`, `grain-foot`), à 70 points du bord, et rend cette hauteur à la page. Un seul nombre mène la morphose (`Fold`) : pictos et mots s'éteignent, le papier se referme, et la pilule Cobalt de l'onglet roule jusqu'au centre, où elle couvre le tampon et devient le grain. Le Cobalt et le papier restent pleins du début à la fin ; à l'ouverture, le grain retourne à son onglet. Repli au-delà de 80 points du haut, réouverture sous 40 ou après 12 points de remontée. Seule la tranche bouge, jamais le contenu ; la fin de page garde toujours la même réserve (`DockRoom`) |
-| Titre d'un écran | Un seul par écran. Racines : à gauche dans la barre. Collection ou lecture (planche, journal, année, ville, sélection, classement, membre, texte) : en grand dans la page (`PageTitle`), repris par la barre une fois défilé (`PageBar`). Utilitaire, réglage, détail, formulaire : dans la barre tout de suite (`PageBar(compact: true)`), le contenu commence en haut |
-| Lien dans l'app | `MoreText` (un nom, une phrase et un chevron), `NavRow` ou `SmallAct` ; jamais de soulignement |
-| Ticket | `TicketShape` : papier clair, contour fin, deux encoches (bon de la fiche, ticket du tampon). Pas d'aplat Miel : il reste à l'action principale |
-| Pastille passive | `AttrChip(passive:)` : papier foncé, sans contour ; avec contour, elle mène quelque part |
-| Action d'un écran de décision | `.actionFooter { }` : papier opaque, au-dessus de la barre et du clavier ; une principale, une seconde au plus. Sans action, il ne prend ni place ni toucher. Un message bref se pose au-dessus de lui |
-| Formulaire | `Fault` dit ce qui manque, au champ en cause (`FaultMark`), et la page y va (`FaultScroll`) ; corriger l'efface. `FormSheet` prévient avant d'abandonner ce qui est écrit |
-| Fermer | `CloseDisc`, la croix en haut à droite, pour une feuille courte ou une image. Un formulaire dit « Fermer » (le brouillon reste) ou « Annuler » (il se perd) en haut à gauche. Une décision à prendre garde « Annuler » sous son bouton |
-| Feuille posée par une page | `.covering()` sur son contenu, `.covering(keeps:)` si un texte peut s'y perdre ; `FormSheet` le porte déjà. Les feuilles du routeur s'ouvrent par `show(…)`, jamais en écrivant `sheet` |
-| Côte à côte | `SideBySide` : en ligne, puis l'un sous l'autre dès les tailles d'accessibilité |
-| Ouvert ou fermé | `OpenLine` : disque plein, ouvert ; à moitié, ferme bientôt ; barré, fermé ; anneau, à confirmer ; horloge, « Horaire enregistré » (hors ligne, `Cafe.stale` : l'horaire se dit, le présent ne s'affirme pas ; les comptes se taisent, par `Opens`). Cobalt et Tomate sur le papier, Miel et Crema sur le Cobalt |
-| Très grand texte | La structure change, jamais la taille demandée : `Seg` passe à une vue par ligne et ne s'épingle plus, les pastilles d'Accueil s'empilent avec « Filtres » d'abord, `CafeRow` met la photo au-dessus du nom. Deux plafonds seulement : la barre du bas, comme une barre d'onglets du système, avec la loupe à l'appui long ; l'en-tête du panneau de la Carte (AX1), sinon un petit écran ne montre plus une rangée |
+### Papier, titres et dessins
+
+| Nom | Quand | Piège |
+|---|---|---|
+| `PosterFit` | Le titre d'un écran : chaque ligne va d'une marge à l'autre ; `\n` impose la coupe | Il claque à l'arrivée (`slams: false` pour l'éviter). Aux tailles d'accessibilité, une seule taille, 48 au plus, et les lignes se replient |
+| `TapedTitle` | Le titre d'une section, sur un papier scotché. Un groupe calme (réglages, aide, gestion) prend `InkHead` : le mot à l'encre sur le papier, un filet fin dessous ; `InkTab` reste aux intercalaires et aux textes | Il se balance sous le doigt : dans un bouton, `.allowsHitTesting(false)` |
+| `Affiche`, `NameTag` | Une tête en aplat avec sa mascotte ; le nom d'un café qui mord le pied de sa photo | En très grand texte, la mascotte de l'affiche s'en va et l'étiquette passe sous la photo |
+| `Tone` | Un aplat et ses encres (`ground`, `ink`, `title`, `mark`) | Cobalt sur Praline : gros titres seulement, 4,23:1 |
+| `.torn`, `TornEdge` | Un bord de papier déchiré | La graine vient de `TornEdge.seed(id)` ; `hashValue` change à chaque lancement, et le bord avec |
+| `Scribble`, `Checker`, `Trame`, `Ticker` | Trait de feutre, damier, trame, bande qui défile | Un seul `Scribble` et un seul `Ticker` par écran ; jamais de texte sur une trame |
+| `GrainView(_ pose:)` | La mascotte immobile : les 30 poses (`GrainPose`) | Son trait se perd sur le Cobalt : `ink: T.crema`, ou un disque clair dessous |
+| `GrainPlayer(_ move:)` | Un des neuf gestes (`GrainMove`), joué une fois | Un seul à la fois à l'écran ; pour le revoir, `playing` repasse par faux. `urgent` : un vrai succès seulement |
+| `Annotation` | Un mot au feutre (Permanent Marker), à côté du grain ou d'un titre | VoiceOver l'ignore, sauf `aloud` |
+| `KitIcon` | Un picto : 16 pour un détail, 20 dans une action, 24 seul. Dans un libellé : `Label("…", kit:)` ; dans la barre : `NavPicto` | Décoratif : le nom se dit sur le bouton. Il grandit avec le texte |
+
+### Photo, autocollants, encre, livret
+
+| Nom | Quand | Piège |
+|---|---|---|
+| `PrintedPhoto`, `PhotoFrame` | Toute photo de café : bord à bord (`.edge`), découpée (`.scissors(for:)`), en carte (`.card`, double filet pour une institution). Sans photo : `PhotoFallback` | L'API ne donne ni dimensions ni point d'intérêt : le format se décide avant l'image (`PhotoShapes`, 4:5 par défaut) et ne change plus sous les yeux |
+| `.source(of:)`, `.landing(for:)` | La photo voyage de la carte à la fiche : zoom du système dès iOS 18, image qui vole avant | `.photoFlights()` une fois par pile ; un café n'a qu'une source par écran |
+| `StickerView`, `StickerSlot` | Un sticker obtenu, découpé avec sa marge ; sa place à gagner, en une encre (`.oneInk`) ou en creux (`.hollow`) | Un secret pas encore obtenu ne montre que son « ? », sans indice ni compte. Un nouveau dessin s'ajoute à `AutocollantMesures.swift`, sinon il paraît trop petit ou trop grand |
+| `StickDown` | Le sticker se colle | Après la réponse du serveur, jamais avant |
+| `StickerSheetLayout` | Une planche en désordre stable | `.sheetSeed(id)` en dernier sur chaque enfant direct ; `calm:` en très grand texte |
+| `InkImpact`, `InkStampView` | Le tampon qui tombe, le cachet posé | Hors de tout conteneur qui coupe ; après la réponse du serveur |
+| `VisitCard`, `StampMoment` | La visite : un seul billet, de la photo au ticket | Ils ne décident rien, le serveur fait avancer la scène |
+| `.ticketPaper(stub:from:)` | Un bon, un coupon | `PaperTicket` et `StampedWord` ne vivent que dans la galerie |
+| `BookView`, `BookCover`, `PageFace` | Le livret du Passeport, trois feuilles montées au plus | Sans `PageFace`, laisser 44 pt libres au pied. En très grand texte, `LivretView` déplie les pages l'une sous l'autre |
+
+### Barre, commandes et hauts de page
+
+| Nom | Quand | Piège |
+|---|---|---|
+| `DockBar`, `Fold`, `DockRoom` | La barre : une capsule de papier découpé, posée sur la page. Un seul nombre la replie en grain, et un geste peut l'interrompre. Repli à partir de 80 points après 40 de descente ; réouverture sous 40, ou après 12 de remontée | La fin de page garde toujours la même réserve : le contenu ne bouge jamais avec la barre |
+| `.actionFooter([DockAction])` | L'action d'un écran de décision : elle prend la place des onglets | Une principale, une seconde au plus. Une feuille dessine sa propre capsule |
+| `.cutSurface`, `.commandSurface` | Une commande flottante, en autocollant : papier opaque, filet, marge claire, ombre à plat, sans verre | Ce choix attend Quentin (`docs/DECISIONS.md`, « À confirmer »). Jamais sur du contenu |
+| `ActStyle`, `SmallAct` | Le bouton principal, Miel ; le petit geste d'une ligne | Un seul principal par vue. `busy` ne désactive pas : `.disabled` reste à l'appelant |
+| `FilterChip`, `Seg`, `NavRow`, `SearchField`, `OutRow` | Filtre, vues d'un écran, ligne qui mène quelque part, recherche, lien qui sort de l'app | |
+| `screenTop`, `.topTitle()`, `BackPill`, `TopActions` | Le haut d'un écran : retour et actions en autocollants, grand titre dans la page, repris par une plaque une fois défilé | Un seul titre par écran. `PageTitle` et `PageBar` restent sur quelques écrans |
+| `CloseCut` | La croix d'une feuille courte ou d'une image | Un formulaire dit « Fermer » (le brouillon reste) ou « Annuler » (il se perd) en haut à gauche |
+| `.covering()`, `FormSheet` | Une feuille posée par une page ; un formulaire, qui prévient avant d'abandonner un texte | Les feuilles du routeur s'ouvrent par `show(…)`, jamais en écrivant `sheet` |
+| `Fault`, `FaultMark`, `FaultScroll` | Ce qui manque, au champ en cause ; la page y va | Corriger efface la faute |
+| `MapCanvas`, `MapPanel`, `CafeRow` | La Carte, son panneau à trois hauteurs, la ligne d'un café | Fond, regroupements et nombres viennent du site ; les épingles sont celles du kit. `carte-style.json` s'écrit par `node scripts/map-style.mjs`, jamais à la main |
+
+### États, mouvement et très grand texte
+
+- **États** : `Waiting` (n'apparaît qu'après une demi-seconde), `StateMessage` (vide, à faire), `Unavailable` (lecture ratée ; `full: true` prend tout l'écran), `OfflineBanner`, `Notice`. La cause est dite juste : pas de réseau, service qui ne répond pas, page introuvable. L'app ne parle jamais de « réponse du site ».
+- **Ouvert ou fermé** : `OpenLine`. Disque plein, ouvert ; à moitié, ferme bientôt ; barré, fermé ; anneau, à confirmer ; horloge, « Horaire enregistré » (hors ligne, le présent ne s'affirme pas).
+- **Mouvement** : `Motion` (`.touch`, `.change`, `.morph`, `.slam`, `.page`…) ; `.beat`, le cœur qu'on donne, est le seul rebond. `.transition(.unveil())` remplace un fondu ; `.slam()` une fois par écran. Pour regarder au ralenti : `-WCSlow 10` (barre), `-WCLent 12` (tampon, livret).
+- **Vibration** : `Haptic.choice` (un choix change), `.action` (une action part), `.success` (gain confirmé par le serveur).
+- **Réduire les animations** : rien ne se déplace. `.unveil()` devient un fondu, la mascotte garde sa pose, le tampon et le sticker sont déjà posés, la barre change d'état en fondu ; la vibration reste. Un nouvel effet lit `accessibilityReduceMotion`.
+- **Très grand texte** : la structure change avant la taille. `SideBySide` empile, `Seg` met une vue par ligne, `CafeRow` passe la photo au-dessus du nom. Un plafond (`dynamicTypeSize`) se garde pour ce qui casserait : les mots de la barre (loupe à l'appui long), l'en-tête du panneau de la Carte, un dessin fait de lettres.
+
+### Deux pièges de mise en page
+
+- **Une vue dont le contenu dépend de sa largeur ne se mesure pas elle-même.** Largeur mesurée, gardée dans un état, contenu recomposé, nouvelle mesure : la Boutique se redessinait sans fin. La largeur vient du parent (`LivretView(wide:)`) ou de l'écran (`ShopView`).
+- **Une page d'un seul tenant prend `PageScroll(lazy: false)`.** La pile paresseuse réestime sa hauteur et peut se redessiner sans fin. Elle reste le bon choix pour une longue liste de lignes.
 
 ## Mascotte
 

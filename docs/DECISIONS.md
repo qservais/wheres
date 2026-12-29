@@ -61,6 +61,15 @@ Les plus récentes d'abord. Une ligne par décision importante. Une décision re
 | 21/12/2026 | Chaque adresse d'une marque est un café distinct ; regroupement visuel seulement | ne pas faire baisser les compteurs | passeport, scores |
 | 20/12/2026 | Charte riso : Crema, Cobalt, Tomate, Miel ; Bowlby One et Inter | identité | tout |
 
+## À confirmer
+
+Pas des décisions : ce que la refonte artistique de l'app iPhone dessine autrement que le tableau. La règle écrite vaut tant que Quentin n'a pas répondu.
+
+| Décision en vigueur | Ce que fait la refonte |
+|---|---|
+| 27/12/2026, V3 iPhone : verre natif réservé aux commandes (détail dans `AGENTS.md`) | commandes flottantes en autocollants découpés, papier opaque, sans verre |
+| 28/12/2026, Carte de l'app iPhone : le style reste celui du site, une seule source | fond, regroupements et nombres du site ; épingles des cafés propres à l'app, ajoutées par `scripts/map-style.mjs` |
+
 ## Remplacées
 
 | Ancienne décision | Remplacée par |

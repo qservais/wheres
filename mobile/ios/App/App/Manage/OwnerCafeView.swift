@@ -12,17 +12,18 @@ struct OwnerCafeView: View {
     private var api: String { "/api/owner/\(id)/" }
 
     var body: some View {
-        PageFrame(title: desk.heard.value?.cafe.name ?? "Ma fiche", active: active, read: { await desk.follow(api) }, compact: true) {
+        DeskPage(title: desk.heard.value?.cafe.name ?? "Ma fiche", active: active, read: { await desk.follow(api) }) {
+            OwnerHead(id: id, cafe: desk.heard.value?.cafe, store: router.store)
+        } content: {
             DeskGate(desk: desk, guest: "Connecte-toi avec le compte qui gère ton café.", absent: ("Fiche introuvable", "Ce compte ne gère pas cette fiche.")) { owner in
                 VStack(alignment: .leading, spacing: T.s5) {
-                    Text(owner.cafe.address).font(.body).foregroundStyle(T.cobalt)
-                    Button("Valider un bon") { Haptic.action(); router.go("/fr/proprietaire/") }.buttonStyle(ActStyle(main: true)) // au comptoir, devant le client : le premier geste
+                    Button { Haptic.action(); router.go("/fr/proprietaire/") } label: { Label("Valider un bon", kit: .checkCircle) }.buttonStyle(ActStyle(main: true)) // au comptoir, devant le client : le premier geste
                     OwnerPending(pending: owner.pending)
                     if !waiting(owner).isEmpty { OwnerReviews(title: "Avis sans réponse", reviews: Array(waiting(owner).prefix(2))) { form = .reply($0) } }
-                    MeGroup { SiteRow(title: "Voir la fiche publique", path: owner.cafe.url) }
+                    SiteRow(title: "Voir la fiche publique", kit: .eye, path: owner.cafe.url)
                     OwnerHours(owner: owner) { form = .hours } special: { form = .special }
                     OwnerFacts(cafe: owner.cafe) { form = .infos }
-                    MeGroup(title: "Photos", note: "Vérifiées avant d’être publiées.") { Button("Proposer une photo") { form = .photo }.buttonStyle(ActStyle()).padding(.top, T.s2) }
+                    DeskGroup(title: "Photos", note: "Vérifiées avant d’être publiées.") { Button { form = .photo } label: { Label("Proposer une photo", kit: .camera) }.buttonStyle(ActStyle()).padding(.top, T.s2) }
                     OwnerReviews(title: "Avis", reviews: Array(waiting(owner).dropFirst(2)) + owner.reviews.filter { $0.reply != nil }, none: owner.reviews.isEmpty) { form = .reply($0) }
                 }
                 .sheet(item: $form) { form in // dans le contenu protégé : une session finie ferme aussi la feuille ; et sur la pile entière, toujours là
@@ -42,6 +43,21 @@ struct OwnerCafeView: View {
     }
 }
 
+/// Le café, tel que ses clients le voient dans la liste : son nom, son adresse, son tirage scotché à droite.
+private struct OwnerHead: View {
+    let id: String
+    let cafe: OwnerCafe.Facts?
+    @ObservedObject var store: ExploreStore
+    var body: some View {
+        let known = store.cafes.first { $0.id == id }
+        if let photo = known?.photo {
+            ShortHead(title: cafe?.name ?? known?.name ?? "Ma fiche", detail: cafe?.address, side: 104) {
+                PrintedPhoto(photo, key: known?.slug ?? id, width: 320, ratio: nil).taped(3).frame(width: 96, height: 120).offset(y: 14).accessibilityHidden(true)
+            }
+        } else { ShortHead(title: cafe?.name ?? known?.name ?? "Ma fiche", detail: cafe?.address) }
+    }
+}
+
 /// Ce qui attend d'abord : les avis que personne n'a encore eus en réponse.
 private func waiting(_ owner: OwnerCafe) -> [OwnerCafe.Review] { owner.reviews.filter { $0.reply == nil } }
 
@@ -53,10 +69,10 @@ private enum OwnerForm: Identifiable {
 private struct OwnerPending: View {
     let pending: OwnerCafe.Pending
     private var lines: [String] {
-        [pending.name.map { "Nouveau nom : \($0)" }, pending.address.map { "Nouvelle adresse : \($0)" }, pending.photos > 0 ? plural(pending.photos, "photo", "photos") : nil].compactMap { $0 }
+        [pending.name.map { "Nouveau nom\u{00A0}: \($0)" }, pending.address.map { "Nouvelle adresse\u{00A0}: \($0)" }, pending.photos > 0 ? plural(pending.photos, "photo", "photos") : nil].compactMap { $0 }
     }
     var body: some View {
-        if !lines.isEmpty { MeGroup(title: "En cours de vérification") { ForEach(lines, id: \.self) { Label($0, systemImage: "clock").font(.body).foregroundStyle(T.cobalt).padding(.vertical, T.s2).fixedSize(horizontal: false, vertical: true) } } }
+        if !lines.isEmpty { DeskGroup(title: "En cours de vérification") { ForEach(lines, id: \.self) { Label($0, kit: .clock).font(.body).foregroundStyle(T.cobalt).padding(.vertical, T.s2).fixedSize(horizontal: false, vertical: true) } } }
     }
 }
 
@@ -72,14 +88,15 @@ private struct WeekLines: View {
                     Text(Heure.jours[d].capitalized).font(.body.weight(changed ? .bold : .regular)).frame(maxWidth: .infinity, alignment: .leading)
                     VStack(alignment: .trailing, spacing: 2) {
                         Text(week.days[d].map(Slot.said) ?? "Pas rempli").font(.body.weight(changed ? .bold : .regular).monospacedDigit())
-                        if changed, let was = old?.days[d] { Text("Avant : \(Slot.said(was))").font(.footnote).foregroundStyle(T.muted) }
+                        if changed, let was = old?.days[d] { Text("Avant\u{00A0}: \(Slot.said(was))").font(.footnote).foregroundStyle(T.muted) }
                     }
                     .multilineTextAlignment(.trailing)
                 }
-                .foregroundStyle(T.cobalt).padding(.vertical, T.s2).overlay(alignment: .bottom) { Hairline() }.accessibilityElement(children: .combine)
+                .foregroundStyle(T.cobalt).padding(.vertical, T.s2).overlay(alignment: .top) { if d > 0 { Hairline() } }.accessibilityElement(children: .combine)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, T.s4).padding(.vertical, T.s2).background(T.paperHi).overlay(alignment: .top) { T.cobalt.frame(height: 4) } // l'écriteau de la porte
     }
 }
 
@@ -88,11 +105,11 @@ private struct OwnerHours: View {
     let edit: () -> Void
     let special: () -> Void
     var body: some View {
-        MeGroup(title: "Horaires habituels") {
+        DeskGroup(title: "Horaires habituels") {
             if owner.hours.isEmpty { Text("Pas encore d’horaires sur ta fiche.").font(.body).foregroundStyle(T.cobalt) } else { WeekLines(week: owner.week) }
             Button("Changer les horaires", action: edit).buttonStyle(ActStyle()).padding(.top, T.s3)
         }
-        MeGroup(title: "Jour férié, congés, fermeture", note: "Affiché sur la fiche jusqu’à la date passée.") {
+        DeskGroup(title: "Jour férié, congés, fermeture", note: "Affiché sur la fiche jusqu’à la date passée.") {
             ForEach(owner.exceptions, id: \.date) { e in
                 VStack(alignment: .leading, spacing: 2) { Text(Jour.full(e.date)).font(.body.bold()); Text(e.said).font(.subheadline) }
                     .foregroundStyle(T.cobalt).padding(.vertical, T.s2).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Hairline() }.accessibilityElement(children: .combine)
@@ -106,10 +123,9 @@ private struct OwnerFacts: View {
     let cafe: OwnerCafe.Facts
     let edit: () -> Void
     var body: some View {
-        MeGroup(title: "Coordonnées") {
+        DeskGroup(title: "Coordonnées") {
             ForEach([("Téléphone", cafe.phone), ("Site", cafe.website), ("Instagram", cafe.instagram), ("Facebook", cafe.facebook)], id: \.0) { label, value in
-                VStack(alignment: .leading, spacing: 2) { Text(label).font(.footnote).foregroundStyle(T.muted); Text(value.map(OwnerCafe.short) ?? "Pas renseigné").font(.body) }
-                    .foregroundStyle(T.cobalt).padding(.vertical, T.s2).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Hairline() }.accessibilityElement(children: .combine)
+                DeskFact(label: label, text: value.map(OwnerCafe.short) ?? "Pas renseigné")
             }
             Button("Changer les coordonnées", action: edit).buttonStyle(ActStyle()).padding(.top, T.s3)
         }
@@ -125,11 +141,11 @@ private struct OwnerReviews: View {
         if none || !reviews.isEmpty { group }
     }
     private var group: some View {
-        MeGroup(title: title) {
+        DeskGroup(title: title) {
             if none { Text("Aucun avis.").font(.body).foregroundStyle(T.muted) }
             ForEach(reviews) { r in
                 VStack(alignment: .leading, spacing: T.s2) {
-                    Text("« \(r.body) »").font(r.reply == nil ? .title3.weight(.semibold) : .body) // sa voix d'abord, en grand tant qu'elle attend
+                    Text("«\u{00A0}\(r.body)\u{00A0}»").font(r.reply == nil ? .title3.weight(.semibold) : .body) // sa voix d'abord, en grand tant qu'elle attend
                     Text(r.author).font(.subheadline.bold()).foregroundStyle(T.muted)
                     if let said = r.reply { Text("Ta réponse").font(.footnote.bold()).foregroundStyle(T.muted); Text(said).font(.body) } else { Button("Répondre") { reply(r) }.buttonStyle(SmallAct()).padding(.top, T.s1).accessibilityLabel("Répondre à \(r.author)") }
                 }
@@ -171,11 +187,14 @@ private struct HoursForm: View {
     var body: some View {
         FormSheet(title: review ? "Ta semaine" : "Horaires habituels", button: review ? "Publier cette semaine" : "Relire la semaine", busy: desk.sending, dirty: dirty, fault: $fault, filled: week, send: next) {
             if review {
-                Text("Ces sept jours remplacent tout ce qui est en ligne.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-                WeekLines(week: week, old: old)
-                Button("Corriger") { review = false; fault = nil }.buttonStyle(ActStyle()).disabled(desk.sending)
+                VStack(alignment: .leading, spacing: T.s5) {
+                    Text("Ces sept jours remplacent tout ce qui est en ligne.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+                    WeekLines(week: week, old: old)
+                    Button("Corriger") { review = false; fault = nil }.buttonStyle(ActStyle()).disabled(desk.sending)
+                }
+                .transition(.nextStep)
             } else {
-                VStack(spacing: 0) { ForEach(0..<7, id: \.self) { d in DayEditor(day: d, slots: $week.days[d]) } }
+                VStack(spacing: 0) { ForEach(0..<7, id: \.self) { d in DayEditor(day: d, slots: $week.days[d]) } }.transition(.nextStep)
             }
         }
     }
@@ -253,9 +272,9 @@ private struct PhotoForm: View {
     @State private var fault: Fault?
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        FormSheet(title: "Proposer une photo", button: "Envoyer la photo", busy: desk.sending, dirty: dirty, fault: $fault, filled: [credit, "\(rights)"], send: send) {
+        FormSheet(title: "Proposer une photo", detail: name, button: "Envoyer la photo", busy: desk.sending, dirty: dirty, fault: $fault, filled: [credit, "\(rights)"], send: send) {
             if let photo { Thumb(data: photo, whole: 320) }
-            PhotosPicker(selection: $item, matching: .images) { if loading { ProgressView().tint(T.cobalt).accessibilityLabel("Chargement") } else { Text(photo == nil ? "Choisir une photo" : "Changer de photo") } }.buttonStyle(ActStyle()).disabled(desk.sending).modifier(FaultMark(label: Self.pick))
+            PhotosPicker(selection: $item, matching: .images) { Label(photo == nil ? "Choisir une photo" : "Changer de photo", kit: .camera) }.buttonStyle(ActStyle(busy: loading)).disabled(desk.sending).accessibilityLabel(loading ? "Chargement" : photo == nil ? "Choisir une photo" : "Changer de photo").modifier(FaultMark(label: Self.pick))
             DeskField(label: "Crédit affiché, facultatif", hint: name, text: $credit, limit: 120)
             Pledge(text: Self.pledge, on: $rights)
         }
@@ -285,8 +304,8 @@ private struct ReplyForm: View {
     @State private var fault: Fault?
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        FormSheet(title: "Répondre", button: "Publier la réponse", busy: desk.sending, dirty: !text.isEmpty, fault: $fault, filled: text, send: { if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { fault = Fault("Écris ta réponse.", at: "Ta réponse") } else { fault = nil; asking = true } }) {
-            VStack(alignment: .leading, spacing: T.s1) { Text(review.author).font(.body.bold()); Text(review.body).font(.body) }.foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+        FormSheet(title: "Répondre", detail: review.author, button: "Publier la réponse", busy: desk.sending, dirty: !text.isEmpty, fault: $fault, filled: text, send: { if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { fault = Fault("Écris ta réponse.", at: "Ta réponse") } else { fault = nil; asking = true } }) {
+            Text("«\u{00A0}\(review.body)\u{00A0}»").font(.title3.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
             TextArea(label: "Ta réponse", text: $text, limit: 500)
         }
         .alert("Publier ta réponse\u{00A0}?", isPresented: $asking) {

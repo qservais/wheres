@@ -51,7 +51,7 @@ describe('contrat du détail d’un café (v1)', () => {
         status: 'string', toConfirm: 'boolean',
         tags: [{ tag: 'string', label: 'string' }], specialties: ['string'],
         description: 'string', priceNote: 'string',
-        photos: [{ url: 'string', thumb: 'string', large: 'string', author: 'string', platform: 'string', alt: 'string' }],
+        photos: [{ url: 'string', thumb: 'string', large: 'string', author: 'string', platform: 'string', alt: 'string', focal: 'null' }],
         sticker: 'null',
         distinctions: [{ kind: 'string', label: 'string' }], addresses: [{ id: 'string', slug: 'string', name: 'string', citySlug: 'string', countrySlug: 'string', label: 'string', detail: 'string', current: 'boolean' }],
         hours: [{ weekday: 'number', opens: 'string', closes: 'string' }], hoursVerifiedAt: 'string', hoursSource: { url: 'string' },
@@ -74,6 +74,8 @@ describe('contrat du détail d’un café (v1)', () => {
     expect(c.photos[0].url).toMatch(/^\/media\/cafes\/x\/1\.webp\?v=/);
     expect(c.photos[0].thumb).toContain('.w320.webp');
     expect(c.photos[0].large).toContain('.w1080.webp');
+    expect(c.photos[0].focal).toBeNull(); // pas de point posé : null, jamais absent
+    expect(build({ photos: [{ ...photo, focal: { x: 0.25, y: 0 } }, photo] }).cafe.photos.map((p) => p.focal)).toEqual([{ x: 0.25, y: 0 }, null]);
     expect(c.tags).toEqual([{ tag: 'specialty', label: 'Café de spécialité' }, { tag: 'inconnu', label: 'inconnu' }]);
     expect(c.specialties).toEqual(['café de spécialité', 'cookies']); // comme « On y trouve » : ni service ni anglais
     expect(c.description).toBe('Un comptoir\u202F: du bon café\u202F!');

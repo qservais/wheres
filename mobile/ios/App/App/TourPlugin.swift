@@ -50,6 +50,10 @@ final class TourPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func end(_ call: CAPPluginCall) {
+        #if DEBUG
+        // Recette des surfaces (SurfacesGalerie.swift) : le tour inventé n'est pas celui du site, qui dit « fin » dès qu'une page s'ouvre sans tour.
+        if UserDefaults.standard.string(forKey: "WCTour") != nil { return call.resolve() }
+        #endif
         Task { @MainActor in
             Self.generation += 1
             await Self.endAll()

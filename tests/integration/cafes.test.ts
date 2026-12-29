@@ -1,10 +1,12 @@
 import { env } from 'cloudflare:workers';
 import { applyD1Migrations } from 'cloudflare:test';
+import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { getDb } from '../../src/db/client';
 import * as schema from '../../src/db/schema';
 import { announcedOn, appTimes, enviesFor, getCafe, getCity, listPublishedCafes, openingTimes, openings, pickRandomUnvisited } from '../../src/domain/cafes';
 import { jsonLdCafe } from '../../src/lib/seo';
+import { GET as listCafes } from '../../src/pages/api/cafes.json';
 
 const db = getDb(env);
 const now = new Date('2026-12-20T12:00:00Z');
@@ -193,5 +195,22 @@ describe('envies, hasard et JSON-LD', () => {
     const ld = jsonLdCafe({ ...c, path: '/x/', tags: ['specialty', 'terrasse', 'teletravail', 'chiens'], menu: { source_url: 'https://x.test/carte' } }) as Record<string, unknown>;
     expect(ld.amenityFeature).toEqual(['Terrasse', 'Wi-Fi annoncé', 'Chiens admis'].map((name) => ({ '@type': 'LocationFeatureSpecification', name, value: true })));
     expect(ld.hasMenu).toBe('https://x.test/carte');
+  });
+});
+
+describe('GET /api/cafes.json : le point focal d’une photo (contrat mobile)', () => {
+  const photoOf = async (slug: string) => {
+    const res = await listCafes({ url: new URL('https://wheres.coffee/api/cafes.json') } as never);
+    return ((await res.json()) as { v: number; cafes: { slug: string; photo: { url: string; thumb: string; focal: { x: number; y: number } | null } | null }[] }).cafes.find((c) => c.slug === slug)!.photo;
+  };
+  it('sans point posé : `focal` est null, jamais absent ; une fois posé, il sort tel quel, de 0 à 1', async () => {
+    expect(await photoOf('cafe-a')).toMatchObject({ thumb: expect.stringContaining('cafes/a/2.w320.webp'), focal: null });
+    await db.update(schema.cafeMedia).set({ focalX: 0.25, focalY: 0 }).where(eq(schema.cafeMedia.id, 'm2'));
+    try {
+      expect((await photoOf('cafe-a'))!.focal).toEqual({ x: 0.25, y: 0 });
+    } finally {
+      await db.update(schema.cafeMedia).set({ focalX: null, focalY: null }).where(eq(schema.cafeMedia.id, 'm2'));
+    }
+    expect(await photoOf('cafe-b')).toBeNull();
   });
 });

@@ -15,6 +15,18 @@ Le détail répond `404` avec `{ "error": "not_found" }` pour un café inconnu, 
 
 Tout statut autre que 200, ou une réponse qui n'est pas du JSON (le site sert une page HTML en 503 quand la base ne répond pas), veut dire panne.
 
+## Liste des cafés
+
+`{ "v": 1, "cafes": [ … ] }`. Un café porte `id`, `slug`, `name`, `address`, `postalCode`, `cityName`, `citySlug`, `countrySlug`, `quartier`, `lat`, `lon`, `status`, `toConfirm`, `specialties`, `hours` et `exceptions`, comme dans le détail, avec ces différences :
+
+| Champ | Règle |
+|---|---|
+| `tags` | Les codes seuls (`terrasse`), sans libellé. |
+| `badges` | Les distinctions du guide, par priorité : `new`, `institution`, `popular`. Une carte ne montre que la première. Liste vide le plus souvent. Dans le détail : `distinctions`, avec leur libellé. |
+| `photo` | La première photo, ou `null` : `url`, `thumb` (320 px de large), `author`, `platform`, `focal`. Ni `alt`, ni dimensions : l'app retient le format d'une photo quand elle l'a décodée. `focal` : comme dans le détail. |
+| `exceptions` | `unconfirmed` vrai : jour férié sans annonce du café, à dire « à confirmer ». |
+| `distance_m` | Seulement avec `near`. |
+
 ## Détail d'un café
 
 ```json
@@ -42,7 +54,7 @@ Tout statut autre que 200, ou une réponse qui n'est pas du JSON (le site sert u
     "specialties": ["café de spécialité", "cookies"],
     "description": "Un comptoir étroit, un filtre du jour et des cookies maison.",
     "priceNote": "Espresso à 2,80 €",
-    "photos": [{ "url": "/media/cafes/01EXEMPLE/1.webp?v=tpcao0", "thumb": "/media/cafes/01EXEMPLE/1.w320.webp?v=tpcao0", "large": "/media/cafes/01EXEMPLE/1.w1080.webp?v=tpcao0", "author": "Kawa Liège", "platform": "instagram", "alt": "Le comptoir de Kawa" }],
+    "photos": [{ "url": "/media/cafes/01EXEMPLE/1.webp?v=tpcao0", "thumb": "/media/cafes/01EXEMPLE/1.w320.webp?v=tpcao0", "large": "/media/cafes/01EXEMPLE/1.w1080.webp?v=tpcao0", "author": "Kawa Liège", "platform": "instagram", "alt": "Le comptoir de Kawa", "focal": { "x": 0.5, "y": 0.2 } }],
     "sticker": null,
     "distinctions": [{ "kind": "new", "label": "Nouveau !" }],
     "addresses": [],
@@ -77,7 +89,7 @@ Tout statut autre que 200, ou une réponse qui n'est pas du JSON (le site sert u
 | `tags` | Attributs, avec le libellé de la pastille de la fiche (« Chiens admis »). |
 | `specialties` | Ce qui se boit ou se mange, comme « On y trouve ». |
 | `description` | Le mot de la rédaction, ou `null`. |
-| `photos` | Chemins relatifs à l'origine du site. `thumb` fait 320 px de large, `large` 1080 px. `alt` : la description pour VoiceOver. Liste vide sans photo. |
+| `photos` | Chemins relatifs à l'origine du site. `thumb` fait 320 px de large, `large` 1080 px. `alt` : la description pour VoiceOver. `focal` : le point important de la photo, `{ "x", "y" }` de 0 à 1 depuis son coin haut gauche, posé à la main par le guide (`photo cadrer`), ou `null` s'il n'y en a pas (le cas de presque toutes). Un cadre qui coupe la photo garde ce point dedans, comme `object-position: x% y%` sur le site ; sans lui, l'app choisit seule. Liste vide sans photo. |
 | `sticker` | Sticker d'un café partenaire, en PNG, sinon `null`. |
 | `distinctions` | Distinctions du guide, dans l'ordre de la fiche : `new`, `institution`, `popular`. Souvent vide. |
 | `addresses` | Toutes les adresses de la même maison, celle-ci comprise (`current`), ou vide si elle est seule. `label` et `detail` : les deux lignes de la carte d'adresse. Chaque adresse reste un café distinct, avec ses propres visites. |
@@ -164,7 +176,7 @@ Deux écritures communes au site ont lieu avant la route, dans `src/middleware.t
 | `GET /api/me/bons/?cafeId=` | « Présenter mon bon » : un bon utilisable à cette adresse, ou `null` | 0, 1 |
 | `GET /api/me/bons/{id}/` | Un seul bon à présenter, avec son code | 0, 1 |
 | `GET /api/me/favorites/` | À visiter, puis déjà visités | 0, 2 |
-| `GET /api/me/journal/` | Mon journal, filtré ou pour un seul café, avec mes notes et mes photos | 0, 3 (2 avec `cafeId` ou `apres`) |
+| `GET /api/me/journal/` | Mon journal, filtré ou pour un seul café, avec mes notes et mes photos | 0, 3 (2 avec `apres`) |
 | `GET /api/me/year/` | Mon année en cafés | 0, 3 (jusqu'à 14 si un sticker date de l'année) |
 | `GET /api/me/month/?m=` | Mes petites manies d'un mois | 0, 1 |
 | `POST /api/me/stickers/` | Attribue les stickers mérités en attente | |
@@ -216,6 +228,7 @@ S'y ajoute la lecture de la session, commune à toutes les routes. Le détail pu
 - `bons` : à utiliser d'abord, puis utilisés et expirés. Jamais de code : il se lit sur le bon, à `url` ou par `GET /api/me/bons/{id}/`. `counter` : code comptoir, que le membre déclare utilisé lui-même. `lastDay` : dernier jour compris.
 - **Bon à présenter**, `GET /api/me/bons/{id}/` : `{ "signedIn": true, "bon": { …un bon comme ci-dessus, "description": null, "gotOn": "2026-12-26", "code": "BBBB-2222" } }`. `code` est `null` dès que le bon est utilisé ou expiré ; `bon` est `null` s'il n'existe pas ou appartient à un autre membre. L'app demande le code à l'ouverture du bon, ne l'enregistre pas sur l'appareil, ne l'écrit pas dans ses journaux et l'oublie quand l'écran se ferme ou que le membre se déconnecte.
 - `rules` et `rulesNote` : « Gagner des woffees », `[{ "woffees": 30, "label": "Première visite confirmée sur place d’un café" }]`, aussi pour un invité. L'app n'écrit aucun montant elle-même.
+- `firstStamp` : ce que rapporte un tout premier tampon confirmé sur place, `{ "woffees": 130, "line": "Ton premier tampon confirmé sur place rapporte 130 woffees, les points de la maison." }`, aussi pour un invité. `line` est la phrase de « Comment ça marche » du site, à montrer telle quelle : l'Accueil de l'app la lit à l'étape « Passe au comptoir ». Absent d'une ancienne réponse : l'app n'affiche rien.
 - État d'un sticker : `owned`, `locked` (obtenir `requires` d'abord), `guest`, `missing` (il manque `missing` woffees), `available`.
 - État d'une offre : `held` (un bon à utiliser d'abord), `once_done`, `later` (dès `againOn`), `sold_out`, `missing`, `guest`, `available`. Le serveur garde le dernier mot à l'échange.
 
@@ -228,13 +241,14 @@ S'y ajoute la lecture de la session, commune à toutes les routes. Le détail pu
 { "signedIn": true, "toVisit": [{ "id": "01EXEMPLE", "slug": "kawa", "name": "Kawa", "citySlug": "liege", "cityName": "Liège", "countrySlug": "belgique", "address": "Rue Hors-Château 5", "cafeStatus": "published", "status": "saved" }], "visited": [] }
 ```
 ```json
-{ "signedIn": true, "total": 2, "passages": [{ "id": "01VISITE", "day": "2026-12-26", "status": "confirmed", "drink": "Flat white", "cafe": { "id": "01EXEMPLE", "…": "comme au Passeport" }, "note": "En terrasse.", "photo": "/api/visits/01VISITE/photo/" }], "next": null }
+{ "signedIn": true, "total": 2, "passages": [{ "id": "01VISITE", "day": "2026-12-26", "status": "confirmed", "drink": "Flat white", "cafe": { "id": "01EXEMPLE", "…": "comme au Passeport" }, "note": "En terrasse.", "photo": "/api/visits/01VISITE/photo/" }], "next": null, "friendsHere": "lea et 2 amis ont un tampon ici." }
 ```
 
 - Plusieurs bons utilisables : `bon` est celui qui finit le plus tôt, `count` les compte tous.
 - À visiter : photo, horaires et position sont dans `/api/cafes.json`, par `id`. Un café fermé pour de bon n'y est plus, d'où le nom et l'adresse ici.
 - Le journal est la seule route où sort une note privée, pour son auteur. La photo demande la même session. Trente passages par tranche : `next` se repasse tel quel dans `apres`, avec les mêmes filtres. Vide ou absent : la première tranche. Illisible : 400 (`{ "error": "apres invalide" }`), jamais la première tranche à la place d'une suite ; l'app repart alors du début.
 - Filtres du journal : `cafeId`, `ville` (identifiant), `statut` (`confirmed`, `declared`, `souvenir`), `annee`. Sans `cafeId`, la première tranche porte aussi `filters` (`cities`, `years`, `statuses`) et `cafes`, la liste « Mes cafés » (`passages`, `lastDay`, `status`, `quartier`). `lastDay` : `AAAA-MM-JJ`, `AAAA-MM` pour un souvenir daté au mois, `null` sans date. `cafes` dit aussi à la carte ce qui est déjà visité.
+- `friendsHere` (ajouté le 29/12/2026) : avec `cafeId`, la première tranche porte la phrase de la fiche du site, toute faite et sans date (« lea a un tampon ici. », « lea et 2 amis ont un tampon ici. », « Un ami a un tampon ici. »), ou `null` si aucun ami n'y a de tampon. Seuls comptent les amis acceptés dont on voit les passages : si l'un des deux les cache, il n'y est pas. L'app l'affiche telle quelle, sans compter ni nommer personne elle-même. Absent d'une suite (`apres`), du journal sans `cafeId` et du contrat public.
 
 ### Année et mois
 
@@ -411,7 +425,7 @@ Une page : `slug`, `url`, `label`, `title`, `intro`, `faq`, `sticker` (PNG du qu
 
 ## Carte
 
-`/api/cafes.json` suffit pour les points, les filtres, l'état d'ouverture, la photo et la distance (calculée sur l'appareil). Il n'y manque que ce qui dépend du membre : « déjà visité » vient de `cafes` dans `GET /api/me/journal/`. Le point important d'une photo recadrée (`focal`) n'est pas exposé : l'app centre l'image.
+`/api/cafes.json` suffit pour les points, les filtres, l'état d'ouverture, la photo et la distance (calculée sur l'appareil). Il n'y manque que ce qui dépend du membre : « déjà visité » vient de `cafes` dans `GET /api/me/journal/`. Le point important d'une photo recadrée (`focal`) y est aussi, pour la première photo ; `null` : l'app choisit seule, sans rien deviner du sujet.
 
 ## Écritures existantes
 
@@ -474,7 +488,7 @@ L'attribut ne compte qu'avec l'User-Agent de l'app (`data-app`). Sans lui, rien 
 
 | Sujet | Contrat |
 |---|---|
-| `--shell-bottom` | Tout ce que la barre native couvre en bas de la webview, zone sûre comprise. Par défaut : 72 px plus la zone sûre. Si la webview a déjà la barre dans sa zone sûre, l'app pose `env(safe-area-inset-bottom)`. L'app peut changer la valeur à tout moment (barre repliée, clavier). |
+| `--shell-bottom` | Tout ce que la barre native couvre en bas de la webview, zone sûre comprise. Par défaut : 72 px plus la zone sûre ; la barre de la refonte pose `max(92px, calc(68px + env(safe-area-inset-bottom)))`. Si la webview a déjà la barre dans sa zone sûre, l'app pose `env(safe-area-inset-bottom)`. L'app peut changer la valeur à tout moment (barre repliée, clavier). |
 | Haut de page | Le site dégage `env(safe-area-inset-top)`. Une webview posée sous la barre du haut n'a rien à dire ; une webview qui passe derrière reçoit sa hauteur d'iOS, dans la zone sûre. |
 | Titre | La barre native affiche `document.title` sans la fin « ` · Where's Coffee?` ». Quand le `h1` dit la même chose, il reste dans la page pour VoiceOver mais ne s'affiche plus. Quand il dit autre chose (`@pseudo` sur Moi, phrase d'accueil), il reste visible. |
 | Retour | Les liens « ← » du corps et « Fermer » de l'année sont masqués. « Retour » entre deux étapes d'une proposition reste : il ne quitte pas la page. |

@@ -115,9 +115,11 @@ def city():
 
 
 def text(name):
+    """Le titre et la date du site ; le texte est inventé. Avec `--vraies-photos`, le vrai texte (faux_reel.py)."""
     urls = {"methode": "/fr/methode/", "horaires": "/fr/methode/horaires/"}
+    titles = {"methode": "Notre méthode", "horaires": "Comment vérifions-nous les horaires ?", "confidentialite": "Politique de confidentialité", "conditions": "Conditions d'utilisation", "mentions-legales": "Mentions légales"}
     span = lambda t, **k: {"text": t, **k}
-    return {"page": name, "url": urls.get(name, f"/fr/{name}/"), "title": name.replace("-", " ").capitalize(), "updated": "2026-12-28", "blocks": [
+    return {"page": name, "url": urls.get(name, f"/fr/{name}/"), "title": titles[name], "updated": "Mise à jour : 25 décembre 2026", "blocks": [
         {"type": "text", "spans": [span("Un texte d’essai, "), span("inventé", strong=True), span(", avec "), span("un lien", href="/fr/methode/"), span(".")]},
         {"type": "heading", "id": "amis", "spans": [span("Entre amis")]}, {"type": "list", "items": [[span("Un point.")], [span("Un autre, "), span("en italique", em=True), span(".")]]},
         {"type": "heading", "id": "mesure", "spans": [span("Mesure")]}, *([{"type": "consent"}] if name == "confidentialite" else []),

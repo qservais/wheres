@@ -39,6 +39,10 @@ struct Cafe: Decodable {
     var quartier: String? = nil
     var tags: [String]? = nil
     var photo: Photo? = nil
+    /// Les distinctions publiques, par priorité : `new`, `institution`, `popular`. Un code inconnu de cette version reste ici sans rien montrer.
+    var badges: [String]? = nil
+    /// Ce qui se boit ou se mange, dans les mots du café.
+    var specialties: [String]? = nil
     /// Vrai : ce membre n'y est pas encore passé, d'après son journal. nil : invité, ou journal pas lu. Posé en mémoire par ExploreStore, jamais écrit.
     var unvisited: Bool? = nil
     /// Vrai : copie du téléphone, le site n'a pas répondu. Ses horaires se disent « enregistrés » (status(at:)). Posé par ExploreStore, jamais écrit.
@@ -47,7 +51,25 @@ struct Cafe: Decodable {
     struct Hours: Decodable { let weekday: Int, opens: String, closes: String } // 0 = lundi
     /// `unconfirmed` : férié sans annonce du café (appTimes, src/domain/cafes.ts). isOpen le lit fermé ; status(at:) dit « à confirmer ».
     struct Exception: Decodable { let date: String, closed: Bool, opens: String?, closes: String?; var unconfirmed: Bool? = nil, note: String? = nil, source: String? = nil }
-    struct Photo: Decodable { var url: String? = nil, thumb: String? = nil, large: String? = nil, author: String? = nil, platform: String? = nil, alt: String? = nil }
+    struct Photo: Decodable {
+        var url: String? = nil, thumb: String? = nil, large: String? = nil, author: String? = nil, platform: String? = nil, alt: String? = nil
+        /// Le point important de la photo, posé par le guide (`focal`, docs/api-mobile.md). nil : il n'y en a pas, et on ne le devine pas.
+        var focal: Focal? = nil
+    }
+    /// De 0 à 1 depuis le coin haut gauche de la photo, comme `object-position` sur le site.
+    struct Focal: Decodable, Equatable {
+        let x: Double, y: Double
+        /// nil hors de la photo ou illisible : un point faux cadrerait plus mal que pas de point.
+        init?(x: Double, y: Double) { guard x.isFinite, y.isFinite, (0...1).contains(x), (0...1).contains(y) else { return nil }; self.x = x; self.y = y }
+        private enum K: String, CodingKey { case x, y }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: K.self)
+            guard let read = Focal(x: try c.decode(Double.self, forKey: .x), y: try c.decode(Double.self, forKey: .y)) else {
+                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "focal hors de la photo"))
+            }
+            self = read
+        }
+    }
 
     /// Sans l'antenne entre parenthèses, comme splitCafeName (src/lib/names.ts) : la place manque, et l'adresse suit.
     var shortName: String { name.replacingOccurrences(of: #"\s*\([^()]+\)\s*$"#, with: "", options: .regularExpression) }
@@ -93,12 +115,43 @@ struct Hint: Decodable {
 }
 
 extension Cafe {
+    private enum K: String, CodingKey {
+        case id, status, slug, name, address, lat, lon, citySlug, countrySlug, hours, exceptions, postalCode, cityName, quartier, tags, photo, badges, specialties
+    }
+    /// Dans une extension : l'initialiseur par champs reste. Une distinction ou une spécialité illisible ne fait pas perdre le café ; le reste, si,
+    /// comme avant : des horaires mal lus diraient « ouvert » à tort.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: K.self)
+        self.init(id: try c.decode(String.self, forKey: .id), status: try c.decode(String.self, forKey: .status), slug: try c.decode(String.self, forKey: .slug),
+                  name: try c.decode(String.self, forKey: .name), address: try c.decode(String.self, forKey: .address),
+                  lat: try c.decode(Double.self, forKey: .lat), lon: try c.decode(Double.self, forKey: .lon),
+                  citySlug: try c.decode(String.self, forKey: .citySlug), countrySlug: try c.decode(String.self, forKey: .countrySlug),
+                  hours: try c.decodeIfPresent([Hours].self, forKey: .hours), exceptions: try c.decodeIfPresent([Exception].self, forKey: .exceptions))
+        postalCode = try c.decodeIfPresent(String.self, forKey: .postalCode); cityName = try c.decodeIfPresent(String.self, forKey: .cityName)
+        quartier = try c.decodeIfPresent(String.self, forKey: .quartier); tags = try c.decodeIfPresent([String].self, forKey: .tags)
+        photo = try c.decodeIfPresent(Photo.self, forKey: .photo)
+        badges = try? c.decodeIfPresent([String].self, forKey: .badges)
+        specialties = try? c.decodeIfPresent([String].self, forKey: .specialties)
+    }
+
     func notice(_ hint: Hint?) -> (title: String, body: String) {
         let where_ = "\(shortName) est tout près : \(address). Touche pour voir ses horaires." // l'heure du passage nous est inconnue
         if let goal = hint?.goal, let left = hint?.left {
             return (left == 1 ? "Plus qu’un café pour « \(goal) »" : "Encore \(left) cafés pour « \(goal) »", where_)
         }
         return (hint == nil ? "Arrête-toi pour un café" : "Un café à découvrir", where_)
+    }
+}
+
+extension Cafe.Photo {
+    private enum K: String, CodingKey { case url, thumb, large, author, platform, alt, focal }
+    /// Dans une extension : l'initialiseur par champs reste. Un point focal illisible ne fait perdre ni la photo ni le café : elle se cadre sans lui.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: K.self)
+        self.init(url: try c.decodeIfPresent(String.self, forKey: .url), thumb: try c.decodeIfPresent(String.self, forKey: .thumb),
+                  large: try c.decodeIfPresent(String.self, forKey: .large), author: try c.decodeIfPresent(String.self, forKey: .author),
+                  platform: try c.decodeIfPresent(String.self, forKey: .platform), alt: try c.decodeIfPresent(String.self, forKey: .alt))
+        focal = (try? c.decodeIfPresent(Cafe.Focal.self, forKey: .focal)) ?? nil
     }
 }
 

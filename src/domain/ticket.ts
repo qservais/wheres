@@ -23,8 +23,6 @@ export type TicketStatus = 'confirmed' | 'declared' | 'far' | 'past';
 /** Fenêtre la plus longue acceptée dans l'URL du ticket (une requête de visite dure quelques secondes). */
 export const TICKET_WINDOW_MS = 60_000;
 
-const ordinal = (n: number) => (n === 1 ? '1er' : `${n}e`);
-
 /**
  * Ticket de la visite enregistrée entre `from` et `to` (début et fin de la requête qui l'a créditée).
  * lines : une par écriture du journal dans cette fenêtre, libellé et montant ; total : leur somme.
@@ -74,7 +72,7 @@ export async function visitTicket(db: Db, userId: string, cafeId: string, from: 
     // Lignes de contexte, sans points : un café de plus dans la ville ou un passage de plus ici, puis le premier tampon parmi ses amis.
     back,
     context: back ? [] : [
-      ...(n === 1 && city ? [`Ton ${ordinal(city.n)} café à ${city.name}${city.n === 1 ? ', nouvelle ville au passeport' : ''}.`] : n > 1 ? [`Ton ${ordinal(n)} passage ici.`] : []),
+      ...(n === 1 && city ? [city.n === 1 ? `${city.name} entre dans ton passeport.` : `Ton ${city.n}e café à ${city.name}.`] : n > 1 ? [`Ton ${n}e passage ici.`] : []),
       ...(firstOfFriends ? ['Tu es le premier de tes amis à tamponner ici.'] : []),
     ],
     week: back ? [] : week, // la série et la quête ont été dites au premier tampon

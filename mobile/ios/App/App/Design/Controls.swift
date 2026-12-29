@@ -2,26 +2,84 @@ import SwiftUI
 
 // Les commandes : pilules, 44 pt au moins, l'état se lit au remplissage et se dit à VoiceOver, jamais par la couleur seule.
 
-/// `.act` et `.act act-main` : une pilule de 54 pt, contour Cobalt ou aplat Miel. Une seule action principale par écran.
+/// `.act` et `.act act-main` : une pilule de 54 pt. Principale : Miel, filet et semelle ; elle s'enfonce, et une seule par vue. Secondaire : papier
+/// clair et filet, à plat. `danger` : Tomate foncé, après un avertissement écrit. `on` : l'aplat dessous ; sur le Cobalt, le trait passe en Espresso ; sur le Miel, la
+/// principale est en papier clair, sinon elle s'y fondrait.
+/// `busy` : elle reste enfoncée et dit « Un instant ». L'appelant garde son `.disabled` : un style n'arrête pas VoiceOver.
 struct ActStyle: ButtonStyle {
     var main = false
+    var busy = false
+    var on: Tone = .crema
+    var danger = false
+    func makeBody(configuration: Configuration) -> some View {
+        ActFace(label: configuration.label, pressed: configuration.isPressed, main: main, busy: busy, danger: danger, face: on == .miel ? T.paperHi : T.miel, ink: on == .cobalt ? T.espresso : T.cobalt)
+    }
+}
+
+private struct ActFace<Name: View>: View {
+    let label: Name
+    let pressed, main, busy, danger: Bool
+    let face, ink: Color
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var still
-    func makeBody(configuration: Configuration) -> some View {
-        Group { if size.isAccessibilitySize { configuration.label.labelStyle(.titleOnly) } else { configuration.label } } // très grand texte : la place va aux mots
-            .font(.body.bold())
-            .foregroundStyle(T.cobalt)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 20).padding(.vertical, T.s2)
-            .frame(maxWidth: .infinity, minHeight: T.actionH)
-            .background(Capsule().fill(main ? T.miel : T.paperHi))
-            .overlay(Capsule().strokeBorder(T.cobalt, lineWidth: main ? 0 : T.stroke))
-            .contentShape(Capsule())
-            .opacity(!enabled ? 0.5 : configuration.isPressed && still ? 0.7 : 1)
-            .scaleEffect(configuration.isPressed && !still ? 0.96 : 1)
-            .animation(Motion.touch, value: configuration.isPressed)
+    @Environment(\.inCapsule) private var seated
+
+    private var off: Bool { !enabled && !busy }
+    /// Dans la capsule d'actions, pas de semelle : son bord la couperait.
+    private var soled: Bool { main && !danger && !seated && !off }
+    private var down: Bool { pressed || busy }
+    /// La semelle garde sa place, le dessus descend sur elle.
+    private var sink: CGFloat { soled && down && !still ? T.sole - 1 : 0 }
+    private var sole: CGFloat { down ? 1 : T.sole }
+    private var height: CGFloat { seated ? DesignTokens.grain : T.actionH }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: height / 2, style: .circular) } // une pilule ; sur plusieurs lignes, les lettres gardent leur coin
+
+    /// Inactif : le papier pas encore imprimé, opaque. Une transparence virait au kaki sur le Cobalt.
+    private var fill: Color { off && (main || danger) ? T.paperLo : danger ? T.tomateText : main ? face : seated ? .clear : T.paperHi }
+    private var words: Color { off ? T.muted : danger ? T.paperHi : T.cobalt }
+    private var edge: Color { off ? T.muted : danger ? T.tomateText : ink }
+    private var stroke: CGFloat { seated ? (main ? T.stroke : 0) : T.strokeBold }
+
+    var body: some View {
+        top.background { if soled { shape.fill(ink).offset(y: sole) } }
+            .offset(y: sink)
+            .padding(.bottom, main && !danger && !seated ? T.sole : 0) // la place reste quand il devient actif
+            .contentShape(shape)
+            .compositingGroup() // l'opacité d'une pièce : la semelle ne se voit pas à travers
+            .opacity(pressed && still ? 0.8 : 1)
+            .scaleEffect(pressed && !soled && !still ? 0.96 : 1)
+            .animation(Motion.touch, value: down)
+            .allowsHitTesting(!busy)
     }
+    private var top: some View {
+        ZStack {
+            name.opacity(busy ? 0 : 1).accessibilityHidden(busy) // il garde la largeur
+            if busy { HStack(spacing: T.s2) { GrainTurn(); Text("Un instant") } }
+        }
+        .animation(nil, value: busy) // les mots se remplacent net : seule la pièce bouge
+        .font(.body.bold()).foregroundStyle(words).multilineTextAlignment(.center)
+        .padding(.horizontal, seated ? T.s2 : 20).padding(.vertical, seated ? T.s1 : T.s2)
+        .frame(maxWidth: .infinity, minHeight: height)
+        .background(shape.fill(fill))
+        .overlay(shape.strokeBorder(edge, lineWidth: stroke))
+    }
+    @ViewBuilder private var name: some View { if size.isAccessibilitySize { label.labelStyle(.titleOnly) } else { label } } // très grand texte : la place va aux mots
+}
+
+/// Le grain qui tourne par crans, le temps d'une réponse. Avec « Réduire les animations », il est posé.
+struct GrainTurn: View {
+    var side: CGFloat = 20
+    @State private var start = Date()
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        if still { KitIcon(.bean, size: side) } else {
+            TimelineView(.periodic(from: start, by: Self.step)) { now in KitIcon(.bean, size: side).rotationEffect(.degrees(Self.angle(now.date.timeIntervalSince(start)))) }
+        }
+    }
+    private static let step = 0.15
+    /// Un huitième de tour par cran.
+    private static func angle(_ seconds: Double) -> Double { (max(0, seconds) / step).rounded() * 45 }
 }
 
 /// Une carte ou une ligne qui mène quelque part : elle se resserre sous le doigt, comme `.act`, et s'assombrit à peine.
@@ -36,31 +94,177 @@ struct PressStyle: ButtonStyle {
     }
 }
 
-/// L'action d'un écran de décision ou d'un formulaire : toujours visible, sur du papier opaque, au-dessus de la barre et du clavier. Une seule
-/// principale ; une seconde, au plus, à côté (dessous en très grand texte). À poser sur le défilement, avant `PageBar`.
-struct ActionFooter<Actions: View>: ViewModifier {
-    @ViewBuilder let actions: Actions
+// MARK: Les actions d'un écran de décision
+
+/// L'action d'un écran de décision ou d'un formulaire, toujours visible : une capsule découpée, sans bandeau ni trait. Une seule principale ; une
+/// seconde, au plus, avant elle. À poser sur le défilement, avant `PageBar`.
+extension View {
+    /// Dans un onglet, les actions prennent la place des onglets dans la barre (Dock.takesActions) ; dans une feuille, l'écran dessine sa capsule.
+    /// Une feuille hérite de l'onglet d'où elle s'ouvre : elle pose `.environment(\.shellTab, nil)`, sinon ses actions partent dans la barre, dessous.
+    func actionFooter(_ actions: [DockAction]) -> some View { modifier(DockFooter(actions: actions)) }
+    /// Des boutons libres : la barre ne peut pas les reprendre, l'écran dessine toujours sa capsule. Leur style s'y accorde de lui-même.
+    /// `paper` : dans une feuille, le papier de la page sous la capsule, jusqu'au bord. Ce qui défile s'arrête à elle : aucune ligne coupée ne se
+    /// lit entre la capsule et le bas. Rien derrière la capsule elle-même, ni dans un onglet, où la page passe sous la barre.
+    func actionFooter<A: View>(paper: Color? = nil, @ViewBuilder _ actions: () -> A) -> some View { modifier(ActionFooter(actions: actions, paper: paper)) }
+}
+
+private struct DockFooter: ViewModifier {
+    let actions: [DockAction]
     @Environment(\.shellTab) private var tab
     @State private var id = UUID()
-    @State private var shown = false
-    /// La hauteur des actions, sans les marges. Zéro : ni marge, ni papier, ni coupe, la page garde sa place et le doigt.
-    @State private var tall: CGFloat?
-    private var empty: Bool { tall == 0 }
+    @State private var latest = LatestActions()
     func body(content: Content) -> some View {
-        content.onAppear { shown = true }.onDisappear { shown = false; AppRouter.shared.dock.foot(tab, id, 0) }
-        .onChange(of: shown ? tall ?? 0 : 0) { AppRouter.shared.dock.foot(tab, id, $0 > 0 ? $0 + T.s3 * 2 : 0) }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            SideBySide(alignment: .center, gap: T.s2, stacked: T.s2) { actions }
-                .dynamicTypeSize(...DynamicTypeSize.accessibility3) // au-delà, elle prendrait la place de ce qu'elle décide
-                .background { GeometryReader { g in Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { tall = $0 } } }
-                .padding(.horizontal, T.s4).padding(.vertical, empty ? 0 : T.s3).frame(maxWidth: .infinity)
-                .background { if !empty { T.crema.contentShape(Rectangle()).ignoresSafeArea(edges: .bottom) } } // le papier descend sous la barre, et arrête le doigt jusqu'en bas
-                .overlay(alignment: .top) { if !empty { PaperEdge() } }
+        let shown = latest.keep(actions), dock = AppRouter.shared.dock
+        if let tab, Dock.takesActions {
+            content.onAppear { latest.seen = true; dock.set(shown, for: tab, id: id) }
+                .onChange(of: shown) { if latest.seen { dock.set($0, for: tab, id: id) } } // recouvert, l'écran vit encore : il ne reprend pas la barre
+                .onDisappear { latest.seen = false; dock.clear(for: tab, id: id) }
+        } else {
+            content.modifier(ActionFooter { DockActions(actions: shown) })
         }
     }
 }
-extension View {
-    func actionFooter<A: View>(@ViewBuilder _ actions: () -> A) -> some View { modifier(ActionFooter(actions: actions)) }
+
+/// La barre garde des actions d'une image passée de l'écran ; touchées, elles font ce que l'écran ferait maintenant. Une action qui n'y est plus ne fait rien.
+private final class LatestActions {
+    /// L'écran est affiché.
+    var seen = false
+    private var now: [DockAction] = []
+    func keep(_ actions: [DockAction]) -> [DockAction] { now = actions; return actions.map { bound($0, in: nil) } }
+    private func bound(_ action: DockAction, in menu: String?) -> DockAction {
+        var copy = action
+        copy.act = { [weak self] in self?.run(action.title, in: menu) }
+        copy.choices = action.choices.map { bound($0, in: action.title) }
+        return copy
+    }
+    private func run(_ title: String, in menu: String?) {
+        let row = menu == nil ? now : now.first { $0.title == menu && $0.enabled && !$0.busy }?.choices ?? []
+        if let action = row.first(where: { $0.title == title }), action.enabled, !action.busy { action.act() }
+    }
+}
+
+struct ActionFooter<Actions: View>: ViewModifier {
+    @ViewBuilder let actions: Actions
+    var paper: Color?
+    @Environment(\.shellTab) private var tab
+    @State private var id = UUID()
+    @State private var shown = false
+    /// La hauteur des actions, sans les marges. Zéro : ni marge, ni capsule, la page garde sa place et le doigt.
+    @State private var tall: CGFloat?
+    @State private var typing = false
+    @State private var safe: CGFloat = 0
+    private var empty: Bool { tall == 0 }
+    private var dock: Dock { AppRouter.shared.dock }
+    /// 8 au-dessus du clavier, 12 au-dessus de la barre ; dans une feuille, là où serait la barre.
+    private var under: CGFloat { typing ? T.s2 : tab != nil ? T.s3 : DockMetrics(screen: 393, home: safe > 0).foot - safe }
+
+    /// Ce qu'elle prend au-dessus de la barre : un message bref se pose plus haut.
+    private var foot: CGFloat {
+        guard shown, let tall, tall > 0 else { return 0 }
+        return tall + DockMetrics.inset * 2 + T.s3
+    }
+
+    func body(content: Content) -> some View {
+        content.onAppear { shown = true; safe = Dock.safeBottom }.onDisappear { shown = false; dock.foot(tab, id, 0) }
+            .onChange(of: foot) { dock.foot(tab, id, $0) }
+            .onReceive(dock.$typing) { typing = $0 }
+            .safeAreaInset(edge: .bottom, spacing: 0) { posed }
+    }
+    private var posed: some View {
+        row.padding(.horizontal, DockMetrics.side)
+            .padding(.top, empty ? 0 : DesignTokens.dockAir).padding(.bottom, empty ? 0 : under)
+            .frame(maxWidth: .infinity)
+            .background(alignment: .bottom) {
+                if let paper, tab == nil, !empty { paper.frame(height: max(0, under)).ignoresSafeArea(.container, edges: .bottom).allowsHitTesting(false).accessibilityHidden(true) }
+            }
+    }
+    private var row: some View {
+        ActionRow { actions }
+            .background { GeometryReader { g in Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { tall = $0 } } }
+            .padding(empty ? 0 : DockMetrics.inset)
+            .frame(maxWidth: DesignTokens.dockMax)
+            .background { if !empty { Color.clear.commandSurface(RoundedRectangle(cornerRadius: DockMetrics.height / 2, style: .circular)) } }
+    }
+}
+
+/// Les actions posées dans la capsule, sans elle : la barre et une feuille dessinent la même rangée. Elle prend toute la largeur donnée.
+struct DockActions: View {
+    let actions: [DockAction]
+    var body: some View { ActionRow { ForEach(actions) { DockActionButton(action: $0) } } }
+}
+
+private struct DockActionButton: View {
+    let action: DockAction
+    var body: some View {
+        control.buttonStyle(ActStyle(main: action.main, busy: action.busy, danger: action.danger))
+            .disabled(!action.enabled || action.busy)
+            .accessibilityLabel(action.busy ? "Un instant" : action.spoken ?? action.title)
+    }
+    @ViewBuilder private var control: some View {
+        if action.choices.isEmpty { Button(action.title, action: action.act) } else {
+            Menu { ForEach(action.choices) { one in Button(one.title, role: one.danger ? .destructive : nil, action: one.act).disabled(!one.enabled) } } label: { Text(action.title) }.menuStyle(.button)
+        }
+    }
+}
+
+/// La rangée d'une capsule : deux cinquièmes pour la seconde action, le reste pour la principale (`.act-duo`). Un titre qui n'y tient pas prend la
+/// place de l'autre, puis elles s'empilent.
+private struct ActionRow<Content: View>: View {
+    @ViewBuilder let content: Content
+    @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.inCapsule) private var inside
+    var body: some View {
+        if inside { content } else { // DockActions dans la capsule d'un écran : une seule rangée
+            ActionShares(stacked: size.isAccessibilitySize) { content }.environment(\.inCapsule, true)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3) // au-delà, elle prendrait la place de ce qu'elle décide
+        }
+    }
+}
+extension EnvironmentValues { @Entry fileprivate var inCapsule = false }
+
+private struct ActionShares: Layout {
+    let stacked: Bool
+    private static let gap: CGFloat = 6
+
+    /// La largeur de chacune ; nil : l'une sous l'autre.
+    private func widths(_ views: Subviews, in width: CGFloat) -> [CGFloat]? {
+        let n = views.count, room = width - Self.gap * CGFloat(n - 1)
+        if n < 2 { return [width] }
+        if stacked { return nil }
+        let needs: [CGFloat] = views.map { $0.sizeThatFits(.unspecified).width }
+        guard n == 2 else { let each = room / CGFloat(n); return needs.allSatisfy { $0 <= each } ? needs.map { _ in each } : nil }
+        guard needs[0] + needs[1] <= room else { return nil }
+        let first = min(max(room * 0.4, needs[0]), room - needs[1])
+        return [first, room - first]
+    }
+    private func frames(_ views: Subviews, in width: CGFloat) -> [CGRect] {
+        guard !views.isEmpty else { return [] }
+        let row = widths(views, in: width)
+        let sizes: [CGSize] = views.indices.map { i in
+            let w = row?[i] ?? width
+            return CGSize(width: w, height: views[i].sizeThatFits(ProposedViewSize(width: w, height: nil)).height)
+        }
+        let tall = sizes.map(\.height).max() ?? 0
+        var x: CGFloat = 0, y: CGFloat = 0, all: [CGRect] = []
+        for size in sizes {
+            all.append(CGRect(x: x, y: y, width: size.width, height: row == nil ? size.height : tall))
+            if row == nil { y += size.height + Self.gap } else { x += size.width + Self.gap }
+        }
+        return all
+    }
+    private func ideal(_ views: Subviews) -> CGFloat {
+        let needs: [CGFloat] = views.map { $0.sizeThatFits(.unspecified).width }
+        return needs.reduce(0, +) + Self.gap * CGFloat(max(0, needs.count - 1))
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? ideal(subviews)
+        return CGSize(width: subviews.isEmpty ? 0 : width, height: frames(subviews, in: width).map(\.maxY).max() ?? 0)
+    }
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, f) in zip(subviews, frames(subviews, in: b.width)) {
+            view.place(at: CGPoint(x: b.minX + f.minX, y: b.minY + f.minY), proposal: ProposedViewSize(width: f.width, height: f.height))
+        }
+    }
 }
 
 /// Ce qui tient côte à côte, et passe l'un sous l'autre dès les tailles de texte d'accessibilité : la structure change, jamais la taille demandée.
@@ -83,20 +287,22 @@ struct FilterChip: View {
     /// Un pictogramme quand la pastille n'est pas cochée (« Filtres »).
     var icon: String?
     @Environment(\.dynamicTypeSize) private var size
+    @ScaledMetric(relativeTo: .subheadline) private var glyph: CGFloat = 18
     let toggle: () -> Void
+    private var side: CGFloat { size.isAccessibilitySize ? min(glyph, 40) : 18 }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: size.isAccessibilitySize ? T.s5 : T.tap) } // sur deux lignes, un bout rond mangerait les lettres
     var body: some View {
         Button { Haptic.choice(); toggle() } label: {
             HStack(spacing: 6) {
-                if let icon { Image(icon).resizable().frame(width: 18, height: 18).accessibilityHidden(true) }
-                else if on { Image(systemName: "checkmark").font(.footnote.bold()).accessibilityHidden(true) }
+                if let icon { Image(icon).resizable().frame(width: side, height: side).accessibilityHidden(true) }
+                else if on { KitIcon(.check, size: 16, relativeTo: .subheadline) }
                 Text(label).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
             }
             .foregroundStyle(on ? T.crema : T.cobalt)
             .padding(.horizontal, T.s4).padding(.vertical, T.s1)
             .frame(minHeight: T.tap)
             .background(shape.fill(on ? T.cobalt : T.paperHi))
-            .overlay(shape.strokeBorder(on ? T.cobalt : T.hairline, lineWidth: T.stroke))
+            .overlay(shape.strokeBorder(T.cobalt, lineWidth: T.stroke)) // un filet pâle la disait éteinte
             .contentShape(shape)
         }
         .buttonStyle(.plain)
@@ -104,35 +310,61 @@ struct FilterChip: View {
     }
 }
 
-/// `Seg` du site : les vues d'un même écran. Piste papier foncé, segment actif en pilule Cobalt, 44 pt.
+/// `Seg` du site : les vues d'un même écran. Piste papier foncé, segment actif en pilule Cobalt, 44 pt. La pilule glisse d'une vue à l'autre et s'étire
+/// en route, comme celle de la barre ; les mots passent en Crème sous elle.
 struct Seg<ID: Hashable>: View {
     let label: String
     let items: [(id: ID, label: String)]
     let on: ID
     let pick: (ID) -> Void
     @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.accessibilityReduceMotion) private var still
+    // Très grand texte : une vue par ligne, à la taille demandée. L'écran ne l'épingle plus alors : trois lignes couvriraient la moitié de la page.
+    private var tall: Bool { size.isAccessibilitySize }
+    private var track: RoundedRectangle { RoundedRectangle(cornerRadius: tall ? T.s5 : T.tap) }
+    private var place: Int? { items.firstIndex { $0.id == on } }
+
     var body: some View {
-        // Très grand texte : une vue par ligne, à la taille demandée. L'écran ne l'épingle plus alors : trois lignes couvriraient la moitié de la page.
-        let tall = size.isAccessibilitySize, track = RoundedRectangle(cornerRadius: tall ? T.s5 : T.tap)
-        (tall ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))) {
-            ForEach(items, id: \.id) { item in
-                Button { Haptic.choice(); pick(item.id) } label: {
-                    Text(item.label).font(.subheadline.bold()).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(tall ? 1 : 0.7)
-                        .foregroundStyle(item.id == on ? T.crema : T.cobalt)
-                        .padding(.horizontal, T.s1).padding(.vertical, tall ? T.s1 : 0).frame(maxWidth: .infinity, minHeight: T.tap)
-                        .background { if item.id == on { track.fill(T.cobalt) } }
-                        .contentShape(track)
+        Group { if tall { column } else { strip } }
+            .background(track.fill(T.paperLo))
+            .accessibilityElement(children: .contain).accessibilityLabel(label)
+    }
+    private var strip: some View {
+        HStack(spacing: 0) { ForEach(items, id: \.id) { button($0, T.cobalt) } }
+            .overlay {
+                if let place {
+                    let pill = SlidingPill(place: Double(place), count: items.count)
+                    ZStack { pill.fill(T.cobalt); HStack(spacing: 0) { ForEach(items, id: \.id) { name($0, T.crema) } }.mask { pill } }
+                        .animation(still ? nil : Motion.morph, value: place)
+                        .allowsHitTesting(false).accessibilityHidden(true)
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(item.id == on ? .isSelected : [])
             }
-        }
-        .background(track.fill(T.paperLo))
-        .accessibilityElement(children: .contain).accessibilityLabel(label)
+    }
+    private var column: some View {
+        VStack(spacing: 0) { ForEach(items, id: \.id) { item in button(item, item.id == on ? T.crema : T.cobalt).background { if item.id == on { track.fill(T.cobalt) } } } }
+    }
+    private func button(_ item: (id: ID, label: String), _ ink: Color) -> some View {
+        Button { Haptic.choice(); pick(item.id) } label: { name(item, ink).contentShape(track) }
+            .buttonStyle(.plain).accessibilityAddTraits(item.id == on ? .isSelected : [])
+    }
+    private func name(_ item: (id: ID, label: String), _ ink: Color) -> some View {
+        Text(item.label).font(.subheadline.bold()).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(tall ? 1 : 0.7).foregroundStyle(ink)
+            .padding(.horizontal, T.s1).padding(.vertical, tall ? T.s1 : 0).frame(maxWidth: .infinity, minHeight: T.tap)
     }
 }
 
-/// `AttrChip` : pastille à contour fin quand elle mène quelque part.
+private struct SlidingPill: Shape {
+    var place: Double
+    let count: Int
+    var animatableData: Double { get { place } set { place = newValue } }
+    func path(in r: CGRect) -> Path {
+        let cell = r.width / CGFloat(max(1, count)), pull = DockMetrics.pull(place)
+        let w = cell * (1 + pull), h = r.height * (1 - pull / 3), mid = r.minX + cell * CGFloat(place + 0.5)
+        return Path(roundedRect: CGRect(x: mid - w / 2, y: r.midY - h / 2, width: w, height: h), cornerRadius: min(w, h) / 2, style: .circular)
+    }
+}
+
+/// `AttrChip` : pastille au filet Cobalt quand elle mène quelque part ; `passive` quand elle informe.
 struct AttrChip: View {
     let label: String
     /// Rien à toucher : ni papier clair, ni contour.
@@ -140,14 +372,16 @@ struct AttrChip: View {
     var body: some View {
         Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt)
             .padding(.horizontal, passive ? T.s3 : 14).padding(.vertical, passive ? T.s1 : T.s2)
-            .background(Capsule().fill(passive ? T.paperLo : T.paperHi)).overlay(Capsule().strokeBorder(passive ? .clear : T.hairline, lineWidth: T.stroke))
+            .background(Capsule().fill(passive ? T.paperLo : T.paperHi)).overlay(Capsule().strokeBorder(passive ? .clear : T.cobalt, lineWidth: T.stroke))
     }
 }
 
 /// `ActionRow` du site : le contenu d'une ligne qui mène quelque part. À poser dans un Button, un NavigationLink ou un Link.
 struct NavRow: View {
     let title: String
+    /// Un SF Symbol : les lignes pas encore passées aux pictos de la maison (`kit`).
     var icon: String?
+    var kit: KitIcon.Name?
     var detail: String?
     var value: String?
     /// L'action est partie : l'attente se voit à la place du chevron.
@@ -161,18 +395,22 @@ struct NavRow: View {
         // Très grand texte : tout l'un sous l'autre, sur la largeur entière, pour qu'aucun nom ne se coupe au milieu d'un mot.
         let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: T.s3))
         layout {
-            if let icon, !size.isAccessibilitySize { Image(systemName: icon).frame(width: DesignTokens.iconRow).accessibilityHidden(true) } // il décore : en très grand texte, la place va aux mots
+            if !size.isAccessibilitySize { sign } // il décore : en très grand texte, la place va aux mots
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.bold())
                 if let detail, !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(T.muted) }
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             if let value { Text(value).font(.subheadline.monospacedDigit()) }
-            if busy { ProgressView().tint(T.cobalt).accessibilityLabel("Un instant") }
-            else if leads, !size.isAccessibilitySize { Image(systemName: "chevron.right").font(.footnote.bold()).accessibilityHidden(true) }
+            if busy { GrainTurn().accessibilityElement().accessibilityLabel("Un instant") }
+            else if leads, !size.isAccessibilitySize { KitIcon(.chevronRight, size: 16) }
         }
         .foregroundStyle(T.cobalt).padding(.vertical, T.s2).frame(minHeight: T.rowH).contentShape(Rectangle())
         .overlay(alignment: .bottom) { if line { Hairline() } }
+    }
+    @ViewBuilder private var sign: some View {
+        if let kit { KitIcon(kit).frame(minWidth: DesignTokens.iconRow) }
+        else if let icon { Image(systemName: icon).frame(width: DesignTokens.iconRow).accessibilityHidden(true) }
     }
 }
 
@@ -184,7 +422,7 @@ struct Unfold: DisclosureGroupStyle {
             Button { withAnimation(still ? nil : Motion.change) { c.isExpanded.toggle() } } label: {
                 HStack(spacing: T.s2) {
                     c.label.frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.right").font(.footnote.bold()).rotationEffect(.degrees(c.isExpanded ? 90 : 0)).accessibilityHidden(true)
+                    KitIcon(.chevronRight, size: 16).rotationEffect(.degrees(c.isExpanded ? 90 : 0))
                 }
                 .foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle())
             }
@@ -199,15 +437,17 @@ struct SearchField: View {
     let prompt: String
     @Binding var text: String
     var focused: FocusState<Bool>.Binding
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         HStack(spacing: T.s2) {
-            Image("IconSearch").resizable().frame(width: 20, height: 20).accessibilityHidden(true)
-            TextField("", text: $text, prompt: Text(prompt).foregroundColor(T.muted)) // iOS 16 : foregroundStyle sur Text demande iOS 17
+            KitIcon(.search).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            // Très grand texte : un seul mot, à la taille demandée ; l'invite entière rapetissait. VoiceOver garde la phrase.
+            TextField("", text: $text, prompt: Text(size.isAccessibilitySize ? "Chercher" : prompt).foregroundColor(T.muted)) // iOS 16 : foregroundStyle sur Text demande iOS 17
                 .font(.body).foregroundStyle(T.cobalt).focused(focused)
                 .submitLabel(.search).autocorrectionDisabled().textInputAutocapitalization(.never)
                 .accessibilityLabel(prompt).accessibilityAddTraits(.isSearchField)
             if !text.isEmpty {
-                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").font(.body).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }
+                Button { text = "" } label: { KitIcon(.close, size: 16).dynamicTypeSize(...DynamicTypeSize.accessibility1).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }
                     .buttonStyle(.plain).accessibilityLabel("Effacer la recherche").padding(.trailing, -T.s3)
             }
         }
@@ -220,7 +460,7 @@ struct SearchField: View {
     }
 }
 
-/// « Ouvert jusqu’à 18 h », « Fermé Rouvre demain à 8 h 30 », « Horaires à confirmer », « Horaire enregistré ouvert jusqu’à 18 h » : le texte dit
+/// « Ouvert jusqu’à 18 h », « Fermé · Rouvre demain à 8 h 30 », « Horaires à confirmer », « Horaire enregistré ouvert jusqu’à 18 h » : le texte dit
 /// l'état, le signe l'accompagne par sa forme d'abord : disque plein, ouvert ; à moitié plein, ferme bientôt ; barré, fermé ; anneau, à confirmer ;
 /// horloge, enregistré hors ligne. Cobalt et Tomate sur le papier, Miel et Crema sur le Cobalt.
 struct OpenLine: View {
@@ -228,11 +468,17 @@ struct OpenLine: View {
     var font: Font = .subheadline
     /// Dans une carte étroite : l'heure passe sous l'état quand elle ne tient pas à côté.
     var stacked = false
+    /// Un corps un cran plus petit, essayé avant de casser la ligne : dans une colonne étroite, « Ouvert jusqu’à 17 h » reste d'un trait.
+    var tight: Font?
     /// Posée sur le bandeau Cobalt.
     var onCobalt = false
     @ScaledMetric(relativeTo: .subheadline) private var sign: CGFloat = 11
 
-    private func words(_ between: String) -> Text { Text(status.lead).bold() + Text(status.rest.map { between + $0 } ?? "") }
+    /// « Ouvert jusqu’à 18 h » se lit d'un trait. « Rouvre à 8 h », « Ferme dans 12 min » sont une autre phrase : un point les sépare.
+    private func words(_ space: String) -> Text {
+        let between = status.rest?.first?.isUppercase == true ? "\u{00A0}· " : space
+        return Text(status.lead).bold() + Text(status.rest.map { between + $0 } ?? "")
+    }
     private var mark: (name: String, color: Color) {
         if status.saved { return ("clock", onCobalt ? T.crema : T.cobalt) }
         switch status.state {
@@ -247,7 +493,11 @@ struct OpenLine: View {
         HStack(alignment: .firstTextBaseline, spacing: T.s2) {
             Image(systemName: mark.name).resizable().scaledToFit().fontWeight(.bold).foregroundStyle(mark.color)
                 .frame(width: sign, height: sign).alignmentGuide(.firstTextBaseline) { $0[.bottom] }
-            Group { if stacked || status.saved { ViewThatFits(in: .horizontal) { words(" ").lineLimit(1); words("\n") } } else { words("  ") } }
+            Group { if stacked || status.saved { ViewThatFits(in: .horizontal) {
+                words(" ").lineLimit(1)
+                if let tight { words(" ").font(tight).lineLimit(1) }
+                VStack(alignment: .leading, spacing: T.s1) { Text(status.lead).bold(); if let rest = status.rest { Text(rest) } }
+            } } else { words("  ") } }
                 .font(font).foregroundStyle(onCobalt ? T.crema : T.cobalt).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(status.spoken)
@@ -258,23 +508,17 @@ struct OpenLine: View {
 struct MenuChip: View {
     let label: String, on: Bool
     var body: some View {
-        HStack(spacing: 6) { Text(label).lineLimit(1); Image(systemName: "chevron.down").font(.footnote.bold()).accessibilityHidden(true) }
+        HStack(spacing: 6) { Text(label).lineLimit(1); KitIcon(.chevronDown, size: 16, relativeTo: .subheadline) }
             .font(.subheadline.weight(.semibold)).foregroundStyle(on ? T.crema : T.cobalt)
-            .padding(.horizontal, T.s4).frame(minHeight: T.tap)
-            .background(Capsule().fill(on ? T.cobalt : T.paperHi)).overlay(Capsule().strokeBorder(on ? T.cobalt : T.hairline, lineWidth: T.stroke)).contentShape(Capsule())
+            .padding(.horizontal, T.s3).frame(minHeight: T.tap)
+            .background(Capsule().fill(on ? T.cobalt : T.paperHi)).overlay(Capsule().strokeBorder(T.cobalt, lineWidth: T.stroke)).contentShape(Capsule())
     }
 }
 
 /// Fermer une feuille courte ou une image : la même croix, en haut à droite. Un formulaire dit « Fermer » ou « Annuler » en haut à gauche.
 struct CloseDisc: View {
     let action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "xmark").font(.body.bold()).dynamicTypeSize(.large).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap)
-                .background(Circle().fill(T.paperHi)).overlay(Circle().strokeBorder(T.hairline, lineWidth: T.stroke)).contentShape(Circle())
-        }
-        .buttonStyle(PressStyle()).accessibilityLabel("Fermer")
-    }
+    var body: some View { CloseCut(act: action) }
 }
 
 struct SectionTitle: View {
@@ -295,7 +539,11 @@ struct PosterText: View {
         if size > .xLarge {
             // Une affiche part déjà grande : au-delà d'accessibility2 elle prendrait la place de ce qu'elle annonce.
             ViewThatFits(in: .horizontal) { at(min(size, .accessibility2)); at(.accessibility1); at(.xLarge) }
-        } else { Text(text.poster).font(font) }
+        } else if text.contains("\n") { Text(text.poster).font(font) } // la coupe est écrite : `at` ne coupe qu'aux espaces
+        else {
+            // Une ligne telle quelle ; plusieurs, serrées. Un mot trop large revient au texte simple, que l'appel peut réduire.
+            ViewThatFits(in: .horizontal) { Text(text.poster).font(font).lineLimit(1); at(size); Text(text.poster).font(font) }
+        }
     }
     /// Le mot le plus long donne la largeur ; le titre entier, lui, passe à la ligne.
     private func at(_ limit: DynamicTypeSize) -> some View {
@@ -306,7 +554,7 @@ struct PosterText: View {
     }
 }
 
-/// Une affiche en très grand texte : ses mots passent à la ligne, et ses lignes se serrent. SwiftUI ne sait pas descendre sous l'interligne de la police.
+/// Une affiche sur plusieurs lignes : ses mots passent à la ligne, et ses lignes se serrent. SwiftUI ne sait pas descendre sous l'interligne de la police.
 private struct PosterLines: Layout {
     let align: TextAlignment
     /// La part de la hauteur de ligne d'une ligne à la suivante : les capitales accentuées gardent leur place.
@@ -342,27 +590,6 @@ struct MoreText: View {
     var body: some View {
         (Text(text) + Text("\u{00A0}") + Text(Image(systemName: "chevron.right")).font(.caption.bold())).font(font).foregroundStyle(T.cobalt).multilineTextAlignment(.leading)
             .frame(minHeight: T.tap).contentShape(Rectangle()).accessibilityElement(children: .ignore).accessibilityLabel(text)
-    }
-}
-
-/// Un petit ticket : papier clair, contour fin, une encoche ronde de chaque côté.
-struct TicketShape: InsettableShape {
-    var inset: CGFloat = 0
-    /// La hauteur des encoches depuis le bas, au pointillé d'un talon ; nil : à mi-hauteur.
-    var stub: CGFloat?
-    func inset(by amount: CGFloat) -> TicketShape { TicketShape(inset: inset + amount, stub: stub) }
-    func path(in rect: CGRect) -> Path {
-        let r = rect.insetBy(dx: inset, dy: inset), c = T.s3, n = T.s2 - inset, y = stub.map { rect.maxY - $0 } ?? r.midY
-        return Path { p in
-            p.move(to: CGPoint(x: r.minX + c, y: r.minY))
-            p.addArc(tangent1End: CGPoint(x: r.maxX, y: r.minY), tangent2End: CGPoint(x: r.maxX, y: r.midY), radius: c)
-            p.addArc(center: CGPoint(x: r.maxX, y: y), radius: n, startAngle: .degrees(270), endAngle: .degrees(90), clockwise: true)
-            p.addArc(tangent1End: CGPoint(x: r.maxX, y: r.maxY), tangent2End: CGPoint(x: r.midX, y: r.maxY), radius: c)
-            p.addArc(tangent1End: CGPoint(x: r.minX, y: r.maxY), tangent2End: CGPoint(x: r.minX, y: r.midY), radius: c)
-            p.addArc(center: CGPoint(x: r.minX, y: y), radius: n, startAngle: .degrees(90), endAngle: .degrees(270), clockwise: true)
-            p.addArc(tangent1End: CGPoint(x: r.minX, y: r.minY), tangent2End: CGPoint(x: r.midX, y: r.minY), radius: c)
-            p.closeSubpath()
-        }
     }
 }
 
@@ -402,7 +629,7 @@ struct PageBar: ViewModifier {
     }
 }
 
-/// La coupe nette d'un papier posé sur la page : panneau de la Carte, tranche de la barre, action d'un écran.
+/// La coupe nette d'un papier posé sur la page : panneau de la Carte, page du tampon. Jamais au-dessus de la barre.
 struct PaperEdge: View { var body: some View { Rectangle().fill(T.cobalt).frame(height: T.stroke) } }
 struct Hairline: View { var body: some View { Rectangle().fill(T.hairline).frame(height: 1) } }
 

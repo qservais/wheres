@@ -217,6 +217,9 @@ describe('quête de la semaine', () => {
 });
 
 describe('ticket de tampon', () => {
+  it('premier café d’une ville : la ville entre dans le passeport', async () => {
+    expect((await post('k1', todayInBrussels(), 1)).ticket).toMatchObject({ context: ['Liège entre dans ton passeport.'] });
+  });
   it('une ligne par écriture du journal de cette visite, total égal à leur somme ; contexte, suite et avis', async () => {
     const today = todayInBrussels();
     for (const i of [1, 2, 3]) await confirmedOn('u1', 'k2', addDays(today, -7 * i)); // de quoi faire tomber un palier de série

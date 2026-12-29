@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Une ville du guide : son timbre et où j'en suis, puis ses quartiers à explorer. La liste des cafés, elle, est l'Accueil.
+/// Une ville du guide : son plan, son nom scotché dessus, où j'en suis, puis ses quartiers à explorer. La liste des cafés, elle, est à l'Accueil.
 struct CityView: View {
     let city: String
     let active: Bool
@@ -9,14 +9,14 @@ struct CityView: View {
     @State private var seen: Set<String>?
 
     var body: some View {
-        PageFrame(title: shelf.value?.name ?? "Guide", active: active, read: { await shelf.load("api/cities/\(city).json") }, titled: false) {
+        GuidePage(title: shelf.value?.name ?? "Guide", active: active, tone: shelf.value == nil ? .crema : .cobalt, read: { await shelf.load("api/cities/\(city).json") }) {
+            if let guide = shelf.value { CityHead(guide: guide, done: seen.map(guide.visited)) } else { GuideName(text: "Guide") }
+        } content: {
             ShelfGate(shelf: shelf) { guide in
-                CityHead(guide: guide, done: seen.map(guide.visited))
+                CityCount(guide: guide, done: seen.map(guide.visited))
+                doors
                 if !guide.pages(.quartier).isEmpty { CityQuartiers(pages: guide.pages(.quartier), seen: seen, won: { router.won($0, in: city) }) }
-                MeGroup {
-                    SiteRow(title: "Tous les cafés", icon: "list.bullet", path: "/fr/explore/")
-                    SiteRow(title: "Ouverts aujourd’hui", icon: "clock", path: guide.url + "cafes/ouverts-aujourdhui/")
-                }
+                KitRow(title: "Ouverts aujourd’hui", kit: .clock, path: guide.url + "cafes/ouverts-aujourdhui/")
                 if !guide.pages(.cafes).isEmpty { EnvieChips(pages: guide.pages(.cafes)) }
                 MeGroup(title: "Le guide") { CityParagraphs(texts: guide.intro + guide.method).padding(.top, T.s1) }
                 Questions(list: guide.faq)
@@ -24,6 +24,58 @@ struct CityView: View {
         }
         .modifier(Visited(seen: $seen, active: active))
     }
+    private var doors: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: T.s2) { addresses; plan.fixedSize(horizontal: true, vertical: false) } // la place restante va à la première
+            VStack(spacing: T.s2) { addresses; plan }
+        }
+    }
+    private var addresses: some View { Button("Toutes les adresses") { router.go("/fr/explore/") }.buttonStyle(ActStyle(main: true)) }
+    private var plan: some View { Button { router.go("/fr/carte/") } label: { Label("La carte", kit: .map) }.buttonStyle(ActStyle()) }
+}
+
+/// Le cadre des pages du guide : une tête qui va jusqu'aux bords et sous l'heure, puis la page. Relu tant que l'écran est affiché, comme `PageScroll`.
+private struct GuidePage<Head: View, Content: View>: View {
+    let title: String
+    let active: Bool
+    /// Ce que la tête pose en haut. Elle garde 64 libres pour les commandes.
+    let tone: Tone
+    let read: () async -> Void
+    @ViewBuilder let head: Head
+    @ViewBuilder let content: Content
+    @EnvironmentObject private var router: AppRouter
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                head.zIndex(1)
+                LazyVStack(alignment: .leading, spacing: T.s6) { content }.padding(.horizontal, T.s4).padding(.top, T.s4).padding(.bottom, T.s5)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).background(GrainProbe())
+        }
+        .modifier(GrainScroll(active: active))
+        .scrollDismissesKeyboard(.interactively)
+        .refreshable { router.reread(); await read() }
+        .task(id: [active, router.signedIn, router.rereads] as [AnyHashable]) { if active { await read() } }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in if active { router.reread() } }
+        .background(T.crema.ignoresSafeArea())
+        .screenTop(title: title, tone: tone) { RootActions() }
+    }
+}
+
+/// Le nom d'une page du guide qui n'a pas d'image : scotché sur la Crema, sous les commandes.
+private struct GuideName: View {
+    let text: String
+    var body: some View { TapedTitle(text, size: .points(34)).topTitle().padding(.horizontal, T.s4).padding(.top, 64) }
+}
+
+/// Une ligne vers une adresse du site, avec un picto de la maison.
+private struct KitRow: View {
+    let title: String
+    let kit: KitIcon.Name
+    let path: String
+    @EnvironmentObject private var router: AppRouter
+    var body: some View { Button { router.go(path) } label: { NavRow(title: title, kit: kit) }.buttonStyle(PressStyle()) }
 }
 
 private extension AppRouter {
@@ -54,23 +106,79 @@ private struct Visited: ViewModifier {
     }
 }
 
+/// La tête d'une ville. Un aplat Cobalt sous l'heure et les commandes, puis le plan illustré de Liège, ou le timbre d'une ville sans plan. Le nom est scotché à cheval sur le bas.
 private struct CityHead: View {
     let guide: CityGuide
     let done: Int?
     @Environment(\.dynamicTypeSize) private var size
     /// Les fichiers du kit portent le nom anglais de la ville (src/lib/city-stamps.ts) ; le guide ne donne que le sien.
     private static let english = ["bruxelles": "brussels", "anvers": "antwerp", "gand": "ghent", "louvain": "leuven", "aix-la-chapelle": "aachen"]
+    private var mapped: Bool { guide.slug == "liege" }
+
+    private var big: Bool { size.isAccessibilitySize }
+
     var body: some View {
-        SideBySide(alignment: .center, gap: T.s4, stacked: T.s3) {
-            VStack(alignment: .leading, spacing: T.s2) {
-                PageTitle(text: guide.name)
-                Text("\(plural(guide.cafeCount, "café", "cafés")) à explorer").font(.body.bold())
-                if let done { InkCount(done: done, of: guide.cafeCount) }
+        VStack(alignment: .leading, spacing: 0) {
+            Group {
+                if mapped { CityPlan(south: big ? 268 : 300) } // en très grand texte, le nom ne couvre plus le bas du plan : on le coupe au-dessus des repères du sud
+                else { stamp.frame(maxWidth: .infinity).padding(.bottom, big ? T.s4 : 64) }
             }
-            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            StickerArt(path: "/brand/city-stamps/png/\(Self.english[guide.slug] ?? guide.slug).png", side: size.isAccessibilitySize ? 96 : 132).rotationEffect(.degrees(-3))
+            .padding(.top, 64).background { T.cobalt.ignoresSafeArea(edges: .top) }
+            T.cobalt.frame(height: T.stroke)
+            TapedTitle(guide.name, size: .points(points)).topTitle().padding(.horizontal, T.s4).padding(.top, big ? T.s3 : -12 - points)
         }
-        .padding(.bottom, T.s2)
+    }
+    /// Le nom est le géant de l'écran. Liège est court : il tient en 70 dès 350 points de large.
+    private var points: CGFloat { size > .xLarge ? 40 : mapped && UIScreen.main.bounds.width >= 350 ? 70 : 54 }
+    private var stamp: some View {
+        StickerArt(path: "/brand/city-stamps/png/\(Self.english[guide.slug] ?? guide.slug).png", side: big ? 132 : 200).rotationEffect(.degrees(big ? 0 : -3)).accessibilityHidden(true)
+    }
+}
+
+/// Le plan de Liège, prêt hors du fil principal, découvert d'un bord net quand il arrive.
+private struct CityPlan: View {
+    /// Jusqu'où il se voit, en points du dessin. Les repères du sud passent sous l'étiquette du nom, pas sous son scotch.
+    let south: CGFloat
+    @State private var plan: UIImage?
+    @State private var shown = 0.0
+    @Environment(\.accessibilityReduceMotion) private var still
+    /// Ce qu'on retire à gauche (son cadre) et à droite : aucun nom de quartier ni repère n'est coupé, à aucune largeur.
+    private static let map = CGSize(width: 497, height: 402.6), west: CGFloat = 3, east: CGFloat = 43
+    private let k = UIScreen.main.bounds.width / (Self.map.width - Self.west - Self.east)
+
+    var body: some View {
+        T.paperLo.frame(height: south * k).overlay(alignment: .topLeading) {
+            if let plan { Image(uiImage: plan).resizable().frame(width: Self.map.width * k, height: Self.map.height * k).modifier(Unveil(p: shown)).offset(x: -Self.west * k) }
+        }
+        .clipped().accessibilityHidden(true)
+        .task {
+            if plan != nil { shown = 1; return } // quitté pendant l'impression : au retour, le plan est là
+            guard let ready = await AmeArt.liegeCarte.uiImage?.byPreparingForDisplay(), !Task.isCancelled else { return }
+            plan = ready
+            try? await Task.sleep(nanoseconds: 16_000_000) // une image : le masque a un départ d'où monter
+            withAnimation(still ? nil : Motion.unveil) { shown = 1 }
+        }
+    }
+}
+
+/// « 38 cafés de spécialité. Tu en as exploré 12. », et une case par café.
+private struct CityCount: View {
+    let guide: CityGuide
+    let done: Int?
+    private var phrase: String {
+        let all = plural(guide.cafeCount, "café de spécialité", "cafés de spécialité") + "."
+        switch done {
+        case nil: return all
+        case 0: return plural(guide.cafeCount, "café de spécialité", "cafés de spécialité") + " à explorer."
+        case let n? where n >= guide.cafeCount: return all + " Tout visité."
+        case let n?: return all + " Tu en as exploré\u{00A0}\(n)."
+        }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.s3) {
+            Text(phrase).font(.headline).fixedSize(horizontal: false, vertical: true)
+            if let done { CityCells(done: done, of: guide.cafeCount, goal: nil, tone: .crema, label: "\(done) sur \(guide.cafeCount) dans ton passeport") }
+        }
         .foregroundStyle(T.cobalt)
     }
 }
@@ -80,7 +188,7 @@ private struct InkCount: View {
     let done: Int, of: Int
     var body: some View {
         VStack(alignment: .leading, spacing: T.s2) {
-            InkBar(share: Double(done) / Double(max(1, of)))
+            CityCells(done: done, of: of, goal: nil, columns: 10, tone: .crema).accessibilityHidden(true) // la phrase dit le compte
             Text(done >= of ? "Tout visité" : "\(done) sur \(of) dans ton passeport").font(.subheadline).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
@@ -101,13 +209,18 @@ private struct CityQuartiers: View {
     let won: (CityGuide.Page) -> Bool
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        VStack(alignment: .leading, spacing: T.s4) {
-            SectionTitle(text: pages.count > 1 ? "Par quartier" : "Son quartier")
+        VStack(alignment: .leading, spacing: T.s5) {
+            TapedTitle(pages.count > 1 ? "Par quartier" : "Son quartier", tone: .praline, size: .points(21))
             if pages.count == 1 || size.isAccessibilitySize { ForEach(pages, id: \.slug) { door($0, wide: true) } }
-            else { Rangs(columns: 2, gap: T.s3, rowGap: T.s5) { ForEach(pages, id: \.slug) { door($0, wide: false) } } }
+            else { Rangs(columns: three ? 3 : 2, gap: T.s2, rowGap: T.s5) { ForEach(pages, id: \.slug) { door($0, wide: false) } } }
         }
+        .padding(.horizontal, T.s4).padding(.bottom, T.s6).frame(maxWidth: .infinity, alignment: .leading)
+        .background { Tone.praline.ground.clipShape(TornEdge([.top, .bottom], depth: 8, seed: 16)).padding(.top, 32) } // le titre passe la couture
+        .padding(.horizontal, -T.s4) // l'aplat va d'un bord à l'autre
     }
-    private func door(_ p: CityGuide.Page, wide: Bool) -> some View { QuartierDoor(page: p, seen: seen, won: won(p), wide: wide) }
+    /// Trois stickers de front, comme sur la planche ; deux quand l'écran est étroit ou le texte grand.
+    private var three: Bool { size <= .xLarge && UIScreen.main.bounds.width >= 360 }
+    private func door(_ p: CityGuide.Page, wide: Bool) -> some View { QuartierDoor(page: p, seen: seen, won: won(p), wide: wide, side: three ? 108 : 120) }
 }
 
 /// L'entrée d'un quartier : son sticker, son nom, ce qu'il reste à y voir. Le sticker prend ses couleurs une fois gagné ; un invité le voit tel quel.
@@ -117,12 +230,14 @@ private struct QuartierDoor: View {
     let won: Bool
     /// Seul sur sa ligne : l'image à côté des mots.
     let wide: Bool
+    let side: CGFloat
     @EnvironmentObject private var router: AppRouter
     private var left: Int? { seen.map { s in page.cafes.filter { !s.contains($0.id) }.count } }
     private var said: String {
         switch left {
         case nil: plural(page.cafes.count, "café", "cafés")
         case 0: "Tout visité"
+        case let n? where won: "Gagné, encore \(n) à voir"
         case let n? where n == page.cafes.count: "\(n) à découvrir"
         case let n?: "Encore \(n) sur \(page.cafes.count)"
         }
@@ -135,15 +250,15 @@ private struct QuartierDoor: View {
                     VStack(alignment: .leading, spacing: T.s1) { words }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else {
-                VStack(spacing: T.s1) { StickerArt(path: page.sticker, side: 128, won: left == nil || left == 0 || won); words }.multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                VStack(spacing: T.s1) { StickerArt(path: page.sticker, side: side, won: left == nil || left == 0 || won); words }.multilineTextAlignment(.center).frame(maxWidth: .infinity)
             }
         }
-        .foregroundStyle(T.cobalt).buttonStyle(PressStyle()).accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
+        .foregroundStyle(T.espresso).buttonStyle(PressStyle()).accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
         .accessibilityHint(left == 0 || won ? "" : "Visite tous les cafés du quartier pour décrocher son sticker.")
     }
     @ViewBuilder private var words: some View {
         Text(page.label).font(.headline).fixedSize(horizontal: false, vertical: true)
-        if left == 0 { Label(said, systemImage: "checkmark").font(.subheadline.bold()) } else { Text(said).font(.subheadline).foregroundStyle(T.muted) }
+        if left == 0 || won && left != nil { Label(said, kit: .check, size: 16).font(.subheadline.bold()) } else { Text(said).font(.subheadline) }
     }
 }
 
@@ -153,7 +268,7 @@ private struct EnvieChips: View {
     @EnvironmentObject private var router: AppRouter
     var body: some View {
         VStack(alignment: .leading, spacing: T.s3) {
-            SectionTitle(text: "Selon l’envie")
+            TapedTitle("Selon l’envie", tilt: 1.5, size: .points(21))
             Flow(spacing: T.s2) {
                 ForEach(pages, id: \.slug) { p in
                     Button { router.go(p.url) } label: { AttrChip(label: "\(p.label) · \(p.cafes.count)").frame(minHeight: T.tap).contentShape(Capsule()) }
@@ -177,7 +292,7 @@ struct Questions: View {
                             ForEach(q.links ?? [], id: \.url) { SiteRow(title: $0.name, path: $0.url) }
                         }
                     } label: { Text(q.q).font(.body.bold()).multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading) }
-                        .disclosureGroupStyle(Unfold()).foregroundStyle(T.cobalt).padding(.vertical, T.s1).overlay(alignment: .bottom) { Hairline() }
+                        .disclosureGroupStyle(Unfold()).foregroundStyle(T.cobalt).padding(.vertical, T.s1).overlay(alignment: .bottom) { InkDashes() }
                 }
             }
         }
@@ -195,19 +310,18 @@ struct ThemeView: View {
     @State private var seen: Set<String>?
 
     var body: some View {
-        PageFrame(title: shelf.value?.pages.first { $0.path == path }?.label ?? "Sélection", active: active, read: { await shelf.load("api/cities/\(city).json") }, titled: false) {
+        let page = shelf.value?.pages.first { $0.path == path }
+        GuidePage(title: page?.label ?? "Sélection", active: active, tone: page?.tourMeters == nil ? .crema : .cobalt, read: { await shelf.load("api/cities/\(city).json") }) {
+            if let page, page.tourMeters != nil { QuartierHead(page: page, seen: seen, won: router.won(page, in: city)) } else { GuideName(text: page?.title ?? "Sélection") }
+        } content: {
             ShelfGate(shelf: shelf) { guide in
-                if let page = guide.pages.first(where: { $0.path == path }) {
+                if let page {
                     if let meters = page.tourMeters {
-                        QuartierHead(page: page, seen: seen, won: router.won(page, in: city))
+                        QuartierCount(page: page, seen: seen)
                         Walk(stops: page.cafes, seen: seen, store: store)
                         TourPanel(page: page, meters: meters, seen: seen, store: store, active: active)
                     } else {
-                        VStack(alignment: .leading, spacing: T.s3) {
-                            PageTitle(text: page.title)
-                            Text(page.intro).font(.body).lineSpacing(3)
-                        }
-                        .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+                        Text(page.intro).font(.body).lineSpacing(3).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
                         TimelineView(.everyMinute) { tick in
                             VStack(spacing: 0) {
                                 ForEach(page.cafes) { stop in StopRow(stop: stop, cafe: store.cafes.first { $0.id == stop.id }, seen: seen?.contains(stop.id) == true, now: Clock.now(tick.date), store: store) }
@@ -215,9 +329,9 @@ struct ThemeView: View {
                         }
                     }
                     Questions(list: page.faq)
-                    SiteRow(title: "Le guide de \(guide.name)", icon: "building.2", path: guide.url)
+                    KitRow(title: "Le guide de \(guide.name)", kit: .map, path: guide.url)
                 } else {
-                    StateMessage(title: "Cette sélection n’est plus là", text: "Le guide a changé depuis.", drawing: "Vide") { Button("Voir le guide") { router.go(guide.url) }.buttonStyle(ActStyle()) }
+                    StateMessage(title: "Cette sélection n’est plus là", text: "Le guide a changé depuis.", pose: .lookout) { Button("Voir le guide") { router.go(guide.url) }.buttonStyle(ActStyle()) }
                 }
             }
         }
@@ -225,24 +339,33 @@ struct ThemeView: View {
     }
 }
 
-/// Le quartier : son nom, son sticker, ce que j'y ai déjà visité.
+/// La tête d'un quartier : le même cadre que sa ville, avec son sticker à la place du plan. Il prend ses couleurs une fois gagné ; un invité le voit tel quel.
 private struct QuartierHead: View {
     let page: CityGuide.Page
     let seen: Set<String>?
     let won: Bool
     @Environment(\.dynamicTypeSize) private var size
+    private var big: Bool { size.isAccessibilitySize }
+    private var colored: Bool { won || seen.map { s in page.cafes.allSatisfy { s.contains($0.id) } } ?? true }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            StickerArt(path: page.sticker, side: big ? 132 : 180, won: colored).rotationEffect(.degrees(big ? 0 : 3)).accessibilityHidden(true)
+                .frame(maxWidth: .infinity).padding(.top, 64).padding(.bottom, big ? T.s4 : 56)
+                .background { T.cobalt.ignoresSafeArea(edges: .top) }
+            TapedTitle(page.label, size: .points(size > .xLarge ? 32 : 40)).topTitle().padding(.horizontal, T.s4).padding(.top, big ? T.s3 : -48)
+        }
+    }
+}
+
+/// Combien de cafés, sur quelle distance, et ce que j'y ai déjà visité.
+private struct QuartierCount: View {
+    let page: CityGuide.Page
+    let seen: Set<String>?
     var body: some View {
         let done = seen.map { s in page.cafes.filter { s.contains($0.id) }.count }
         VStack(alignment: .leading, spacing: T.s3) {
-            PageTitle(text: page.label)
-            SideBySide(alignment: .center, gap: T.s4) {
-                VStack(alignment: .leading, spacing: T.s2) {
-                    Text(plural(page.cafes.count, "café", "cafés") + (page.tourMeters.map { ", environ \(TourStart.length($0)) à vol d’oiseau" } ?? "")).font(.body.bold())
-                    if let done { InkCount(done: done, of: page.cafes.count) }
-                }
-                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                StickerArt(path: page.sticker, side: size.isAccessibilitySize ? 96 : 112, won: done == nil || done == page.cafes.count || won)
-            }
+            Text(plural(page.cafes.count, "café", "cafés") + (page.tourMeters.map { ", environ \(TourStart.length($0)) à vol d’oiseau" } ?? "")).font(.headline).fixedSize(horizontal: false, vertical: true)
+            if let done { InkCount(done: done, of: page.cafes.count) }
         }
         .foregroundStyle(T.cobalt)
     }
@@ -253,14 +376,17 @@ private struct Walk: View {
     let stops: [CityGuide.Stop]
     let seen: Set<String>?
     let store: ExploreStore
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
+        let big = size.isAccessibilitySize // le repère passe au-dessus des mots, qui prennent toute la largeur
+        let line = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: T.s3))
         TimelineView(.everyMinute) { tick in
             VStack(spacing: 0) {
                 ForEach(Array(stops.enumerated()), id: \.element.id) { i, stop in
-                    HStack(alignment: .top, spacing: T.s3) {
+                    line {
                         VStack(spacing: T.s1) {
                             InkStep(number: i + 1, done: seen?.contains(stop.id) == true)
-                            if i < stops.count - 1 { Trail().stroke(T.cobalt.opacity(0.5), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [1, 7])).frame(width: 14).frame(maxHeight: .infinity).padding(.bottom, T.s1) }
+                            if !big, i < stops.count - 1 { Trail().stroke(T.cobalt.opacity(0.5), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [1, 7])).frame(width: 14).frame(maxHeight: .infinity).padding(.bottom, T.s1) }
                         }
                         WalkStop(stop: stop, place: i + 1, cafe: store.cafes.first { $0.id == stop.id }, seen: seen?.contains(stop.id) == true, now: Clock.now(tick.date))
                             .padding(.bottom, i < stops.count - 1 ? T.s5 : 0)
@@ -279,7 +405,7 @@ private struct InkStep: View {
     var body: some View {
         ZStack {
             if done { Circle().fill(T.tomate) } else { Circle().strokeBorder(T.cobalt, lineWidth: 2) }
-            Text("\(number)").font(.barTitle).foregroundStyle(done ? T.crema : T.cobalt)
+            Text("\(number)").font(.barTitle).foregroundStyle(done ? T.espresso : T.cobalt)
         }
         .frame(width: 40, height: 40).accessibilityHidden(true) // l'étape se dit avec le café
     }
@@ -310,13 +436,13 @@ private struct WalkStop: View {
         HStack(alignment: .top, spacing: T.s3) {
             VStack(alignment: .leading, spacing: T.s1) {
                 Text(stop.name).font(.headline)
-                if seen { Label("Dans ton passeport", systemImage: "checkmark").font(.subheadline.bold()) }
+                if seen { Label("Dans ton passeport", kit: .check, size: 16).font(.subheadline.bold()) }
                 if let status = cafe?.status(at: now) { OpenLine(status: status) }
                 if let note = stop.note { Text(note).font(.subheadline).foregroundStyle(T.muted) }
                 Text(stop.fact).font(.subheadline)
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            if let photo = cafe?.photo, !size.isAccessibilitySize { RemoteImage(url: Site.media(photo.thumb ?? photo.url)).frame(width: 76, height: 76).accessibilityHidden(true) }
+            if let photo = cafe?.photo, !size.isAccessibilitySize { PrintedPhoto(photo, key: stop.id, width: 160, ratio: PhotoFrame.square, framing: .scissors(for: stop.id)).frame(width: 84, height: 84).accessibilityHidden(true) }
         }
         .foregroundStyle(T.cobalt).padding(.top, T.s2).contentShape(Rectangle())
         .accessibilityElement(children: .combine).accessibilityLabel(["Étape \(place)", stop.name, seen ? "dans ton passeport" : nil, cafe?.status(at: now).spoken, stop.note, stop.fact].compactMap { $0 }.joined(separator: ", "))
@@ -335,14 +461,14 @@ private struct StopRow: View {
                 NavigationLink(value: Screen.cafe(cafe.route)) { CafeRow(cafe: cafe, status: cafe.status(at: now), distance: store.distance(to: cafe)) }.buttonStyle(.plain).padding(.horizontal, -T.s4)
             } else { Text(stop.name).font(.headline).foregroundStyle(T.cobalt).padding(.top, T.s3) }
             VStack(alignment: .leading, spacing: T.s1) {
-                if seen { Label("Dans ton passeport", systemImage: "checkmark").font(.subheadline.bold()) }
+                if seen { Label("Dans ton passeport", kit: .check, size: 16).font(.subheadline.bold()) }
                 if let note = stop.note { Text(note).font(.subheadline.bold()) }
-                ForEach(stop.hours ?? [], id: \.day) { h in Text("\(h.day) : \(h.slots.isEmpty ? "Fermé" : h.slots.joined(separator: ", "))").font(.subheadline) }
+                ForEach(stop.hours ?? [], id: \.day) { h in Text("\(h.day)\u{00A0}: \(h.slots.isEmpty ? "Fermé" : h.slots.joined(separator: ", "))").font(.subheadline) }
                 Text(stop.fact).font(.subheadline).foregroundStyle(T.muted)
             }
             .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).padding(.bottom, T.s3)
         }
-        .frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Hairline() }
+        .frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { InkDashes() }
     }
 }
 
@@ -368,13 +494,13 @@ private struct TourPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.s3) {
-            SectionTitle(text: "Le tour à pied")
+            TapedTitle("Le tour à pied", size: .points(21))
             Text(page.intro).font(.body).lineSpacing(3)
             if let warning { Text(warning).font(.subheadline) }
             if let problem { Problem(text: problem) }
             if Self.possible, done.map({ $0 < ids.count }) ?? running { // la dernière visite finit le tour : plus rien à arrêter
-                Button { touch() } label: { if busy { ProgressView().tint(T.cobalt).accessibilityLabel("Un instant") } else { Text(running ? "Arrêter le tour" : warning == nil ? "Commencer le tour" : "Commencer quand même") } }
-                    .buttonStyle(ActStyle(main: !running)).disabled(busy)
+                Button(running ? "Arrêter le tour" : warning == nil ? "Commencer le tour" : "Commencer quand même") { touch() }
+                    .buttonStyle(ActStyle(main: !running, busy: busy)).disabled(busy)
             }
             Button("Voir sur la Carte") { router.go("/fr/carte/" + SiteQuery.of([("q", page.label)])) }.buttonStyle(ActStyle())
         }
@@ -408,7 +534,7 @@ private struct TourPanel: View {
                 UIAccessibility.post(notification: .announcement, argument: warning)
             case .on: running = true; Haptic.success(); router.say("C’est parti\u{00A0}! Ton tour s’affiche sur l’écran verrouillé.")
             case .off: running = false; router.say("Tour arrêté.")
-            case .denied: say("Impossible de l’afficher\u{00A0}: autorise les activités en direct dans Réglages, Where’s Coffee?, puis réessaie.")
+            case .denied: say("Impossible de l’afficher\u{00A0}: autorise les activités en direct dans Réglages, à la ligne «\u{00A0}Where’s?\u{00A0}», puis réessaie.")
             case .failed, .unsure: say(act == .stop ? "Le tour n’a pas pu s’arrêter. Réessaie." : "Le tour n’a pas pu commencer. Vérifie ta connexion, puis réessaie.")
             }
         }
@@ -430,11 +556,12 @@ struct OpenDayView: View {
     var body: some View {
         TimelineView(.everyMinute) { tick in
             let now = Clock.now(tick.date), days = OpenDay.days(from: now), date = days.first { Heure.key($0) == day } ?? now
-            PageFrame(title: "Ouverts", active: active, read: { await store.refresh() }, titled: false) {
+            GuidePage(title: "Ouverts", active: active, tone: .crema, read: { await store.refresh() }) {
+                GuideName(text: Heure.key(date) == Heure.key(now) ? "Ouverts aujourd’hui" : (days.prefix(7).contains(date) ? "Ouverts \(Heure.jours[Heure.weekday(date)])" : "Ouverts le \(Heure.day(date, now: now))"))
+            } content: {
                 VStack(alignment: .leading, spacing: T.s2) {
-                    PageTitle(text: Heure.key(date) == Heure.key(now) ? "Ouverts aujourd’hui" : (days.prefix(7).contains(date) ? "Ouverts \(Heure.jours[Heure.weekday(date)])" : "Ouverts le \(Heure.day(date, now: now))"))
                     Text(Heure.long(date).prefix(1).uppercased() + Heure.long(date).dropFirst()).font(.subheadline.weight(.semibold))
-                    if let name = Feries.name(date) { Text("\(name) : les horaires habituels sont à vérifier auprès du café.").font(.subheadline).fixedSize(horizontal: false, vertical: true) }
+                    if let name = Feries.name(date) { Text("\(name)\u{00A0}: les horaires habituels sont à vérifier auprès du café.").font(.subheadline).fixedSize(horizontal: false, vertical: true) }
                 }
                 .foregroundStyle(T.cobalt)
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -457,7 +584,7 @@ struct OpenDayView: View {
                         }
                     }
                 }
-                Text("Les horaires habituels, remplacés par ce que le café annonce pour un jour particulier. Un jour férié sans annonce reste « à confirmer », jamais « fermé ».").font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
+                Text("Les horaires habituels, remplacés par ce que le café annonce pour un jour particulier. Un jour férié sans annonce reste «\u{00A0}à confirmer\u{00A0}», jamais «\u{00A0}fermé\u{00A0}».").font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true)
                 SiteRow(title: "Comment on vérifie les horaires", path: "/fr/methode/horaires/")
             }
         }

@@ -6,6 +6,8 @@ import Foundation
 struct Shop: Decodable, Equatable {
     struct Place: Decodable, Equatable { let id, slug, name, address, citySlug: String; var route: CafeRoute { CafeRoute(city: citySlug, slug: slug) } }
     struct Rule: Decodable, Equatable { let woffees: Int; let label: String }
+    /// Ce que rapporte un tout premier tampon, dans la phrase du site. L'Accueil la montre telle quelle à l'invité.
+    struct FirstStamp: Decodable, Equatable { let woffees: Int; let line: String }
 
     /// Un bon, sans son code.
     struct Bon: Decodable, Equatable, Identifiable {
@@ -22,7 +24,7 @@ struct Shop: Decodable, Equatable {
         func said(now: Date) -> String {
             if let usedOn { return "Utilisé le \(Shop.day(usedOn, now: now))" }
             if !usable(on: Heure.key(now)) { return lastDay.map { "Expiré le \(Shop.day($0, now: now))" } ?? "Expiré" }
-            return lastDay.map { "Jusqu’au \(Shop.day($0, now: now))" } ?? "À utiliser"
+            return lastDay.map { Shop.until($0, now: now) } ?? "À utiliser"
         }
     }
 
@@ -53,6 +55,8 @@ struct Shop: Decodable, Equatable {
     private(set) var woffees: Int?
     let rules: [Rule]
     let rulesNote: String
+    /// nil : un site d'avant ce champ. L'Accueil ne dit alors rien.
+    private(set) var firstStamp: FirstStamp? = nil
     private(set) var bons: [Bon]
     private(set) var sections: [Section]
     private(set) var offers: [Offer]
@@ -69,15 +73,25 @@ struct Shop: Decodable, Equatable {
         }
     }
 
-    /// « 24 janvier 2027 », « 1er mars »
+    /// « 24 janvier 2027 », « 1er mars » : le jour ne quitte jamais son mois.
     static func day(_ key: String, now: Date) -> String {
         guard let date = Heure.date(key) else { return key }
-        let said = Heure.day(date, now: now)
-        return said.hasPrefix("1 ") ? "1er" + said.dropFirst() : said
+        let part = Heure.day(date, now: now).split(maxSplits: 1, whereSeparator: \.isWhitespace)
+        return (part[0] == "1" ? "1er" : part[0]) + "\u{00A0}" + part[1]
     }
-    func usable(on today: String) -> [Bon] { bons.filter { $0.usable(on: today) } }
-    /// Celui que la Boutique montre d'abord : le premier qui expire. À égalité, l'ordre du site.
-    func next(on today: String) -> Bon? { usable(on: today).enumerated().min { ($0.element.lastDay ?? "9", $0.offset) < ($1.element.lastDay ?? "9", $1.offset) }?.element }
+    /// Le premier qui expire d'abord, ceux sans date à la fin. À égalité, l'ordre du site.
+    func usable(on today: String) -> [Bon] {
+        bons.filter { $0.usable(on: today) }.enumerated().sorted { ($0.element.lastDay ?? "9", $0.offset) < ($1.element.lastDay ?? "9", $1.offset) }.map(\.element)
+    }
+    /// Celui que la Boutique montre.
+    func next(on today: String) -> Bon? { usable(on: today).first }
+    /// Parmi plusieurs bons à utiliser, celui dont le dernier jour tombe avant tous les autres : son échéance le met devant, rien d'autre.
+    /// nil : un seul bon, aucun dernier jour, ou le même jour pour les deux premiers.
+    func pressing(on today: String) -> String? {
+        let all = usable(on: today)
+        guard all.count > 1, let first = all[0].lastDay, all[1].lastDay != first else { return nil }
+        return all[0].id
+    }
     /// L'ordre de la vitrine : ce qu'on peut s'offrir, ce qui s'approche (le moins cher à atteindre devant), ce qui attend une étape, ce qu'on a. Dans chaque part, celui du site.
     static func window(_ items: [Sticker]) -> [String] {
         func rank(_ s: State) -> Int { switch s { case .available, .guest: 0; case .missing: 1; case .owned: 3; default: 2 } }
@@ -126,14 +140,23 @@ extension Shop.State: Decodable {
     init(from decoder: Decoder) throws { self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown }
 }
 
+extension Shop.Place {
+    private static let ways: Set = ["rue", "place", "quai", "avenue", "boulevard", "chaussée", "impasse", "passage", "square", "allée", "galerie", "cour", "esplanade", "route", "en"]
+    /// L'adresse au milieu d'une phrase : « rue Saint-Gilles 12 », jamais coupée après son trait d'union.
+    var inline: String {
+        let way = address.prefix { $0 != " " }.lowercased()
+        return (Self.ways.contains(way) ? way + address.dropFirst(way.count) : address).replacingOccurrences(of: "-", with: "\u{2011}")
+    }
+}
+
 extension Shop.Offer {
-    /// Les conditions, dans les mots du site (OfferCard.astro).
+    /// Les conditions, sans la description, qui se lit à part.
     func conditions(now: Date) -> [String] {
         func days(_ n: Int) -> String { n == 1 ? "1 jour" : "\(n) jours" }
-        return [description, "Un bon sert une seule fois, chez \(cafe.name), \(cafe.address).",
-                validityDays.map { "Il sert \(days($0)) après l’échange. Passé ce délai, les woffees ne sont pas rendus." },
+        return ["Un bon sert une seule fois, chez \(cafe.name), \(cafe.inline).",
+                validityDays.map { "Tu as \(days($0)) après l’échange pour l’utiliser. Passé ce délai, les woffees ne sont pas rendus." },
                 validityDays == nil ? lastDay.map { "Valable jusqu’au \(Shop.day($0, now: now))." } : lastDay.map { "En vente jusqu’au \(Shop.day($0, now: now))." },
-                once ? "Une seule fois par membre." : cooldownDays.map { "Un bon à la fois, puis un nouveau \(days($0)) après l’échange." }].compactMap { $0 }
+                once ? "Une seule fois par membre." : cooldownDays.map { "Un seul bon à la fois. \(days($0)) après l’échange, tu pourras en reprendre un." }].compactMap { $0 }
     }
 }
 
@@ -237,11 +260,18 @@ extension Exchange.Outcome {
 
 extension Shop {
     /// L'essentiel d'un coup d'œil, sous le nom d'une offre : ce qui la bloque, sinon jusqu'à quand elle est en vente.
+    /// Le dernier jour, dit avec des mots quand il est là : la couleur seule ne presse personne.
+    static func until(_ last: String, now: Date, long: Bool = false) -> String {
+        if last == Heure.key(now) { return "Se termine aujourd’hui" }
+        if let day = Heure.date(Heure.key(now)), let next = Cafe.calendar.date(byAdding: .day, value: 1, to: day), last == Heure.key(next) { return "Se termine demain" }
+        return long ? "Valable jusqu’au \(day(last, now: now)) compris" : "Jusqu’au \(day(last, now: now))"
+    }
+
     static func note(_ o: Offer, now: Date) -> String? {
         switch o.state {
         case .held: "Bon à utiliser"
         case .once_done: "Déjà pris"
-        default: Item.offer(o).why(now: now) ?? o.lastDay.map { "Jusqu’au \(day($0, now: now))" }
+        default: Item.offer(o).why(now: now) ?? o.lastDay.map { until($0, now: now) }
         }
     }
 }

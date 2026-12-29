@@ -57,9 +57,12 @@ enum UIAccessibility { enum Notification { case screenChanged }; static func pos
         ClubScreen.countries = ["belgique"]
         // Les racines s'ouvrent dans leur onglet, avec leurs filtres.
         for (href, tab) in [("/fr/", AppTab.home), ("/fr/explore/", .home), ("/fr/carte/", .map), ("/fr/passport/", .passport), ("/fr/boutique/", .shop)] {
-            let r = try touch(href); precondition(r.nav.tab == tab && r.path.isEmpty, href)
+            let r = try touch(href); precondition(r.nav.tab == tab && r.path == (href == "/fr/explore/" ? [.catalogue] : []), href)
         }
-        let e = try touch("/fr/explore/?tag=matcha"); precondition(!e.filter.isEmpty, "le filtre du lien arrive à l'Accueil")
+        let e = try touch("/fr/explore/?tag=matcha"); precondition(!e.filter.isEmpty, "le filtre du lien arrive au catalogue"); precondition(e.path == [.catalogue])
+        // La pastille lâchée sur un autre onglet y va ; sur le sien, la pile reste.
+        e.slide(to: .home); precondition(e.path == [.catalogue]); e.slide(to: .shop); precondition(e.nav.tab == .shop && e.path.isEmpty)
+        e.slide(to: .home); precondition(e.path == [.catalogue], "l'onglet tel qu'on l'a laissé")
         // Une fiche, une autre page : posées sur le texte, le retour y ramène.
         for (href, top) in [("/fr/belgique/liege/cafe-exemple/", Screen.cafe(CafeRoute(city: "liege", slug: "cafe-exemple"))), ("/fr/methode/", .club(.text(.method, anchor: nil))), ("/fr/profil/", .me(.me))] {
             let r = try touch(href); precondition(r.nav.tab == .map && r.path == [hours, top], href)

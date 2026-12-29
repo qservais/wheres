@@ -3,41 +3,37 @@ import UIKit
 
 // L'encre et le papier du Passeport : le cachet d'un passage, un sticker, des rangées dont la dernière se centre.
 
-extension Cachet.Ink { var color: Color { switch self { case .tomate: T.tomate; case .cobalt: T.cobalt; case .espresso: T.espresso } } }
-
-/// Le contour d'un cachet : les dix matrices du site, en traits.
-struct CachetEdge: Shape {
-    let frame: Cachet.Frame
-    func path(in r: CGRect) -> Path {
-        func points(_ p: [(Double, Double)]) -> Path { Path { b in b.addLines(p.map { CGPoint(x: r.minX + r.width * $0.0, y: r.minY + r.height * $0.1) }); b.closeSubpath() } }
-        let wide = r.insetBy(dx: 0, dy: r.height * 0.1)
-        switch frame {
-        case .oval: return Path(ellipseIn: r.insetBy(dx: 0, dy: r.height * 0.06))
-        case .circular, .postmark: return Path(ellipseIn: r.insetBy(dx: r.width * 0.04, dy: r.height * 0.04))
-        case .box: return Path(wide)
-        case .roundrect: return Path(roundedRect: wide, cornerRadius: r.width * 0.16)
-        case .octagon: return points([(0.28, 0.02), (0.72, 0.02), (0.98, 0.28), (0.98, 0.72), (0.72, 0.98), (0.28, 0.98), (0.02, 0.72), (0.02, 0.28)])
-        case .lozenge: return points([(0.5, -0.04), (1.04, 0.5), (0.5, 1.04), (-0.04, 0.5)])
-        case .flag: return points([(0, 0.1), (1, 0.1), (0.88, 0.5), (1, 0.9), (0, 0.9), (0.12, 0.5)])
-        case .arch: return Path { b in
-            b.move(to: CGPoint(x: r.minX + r.width * 0.08, y: r.maxY)); b.addLine(to: CGPoint(x: r.minX + r.width * 0.08, y: r.minY + r.height * 0.42))
-            b.addArc(center: CGPoint(x: r.midX, y: r.minY + r.height * 0.42), radius: r.width * 0.42, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
-            b.addLine(to: CGPoint(x: r.maxX - r.width * 0.08, y: r.maxY)); b.closeSubpath()
-        }
-        case .ticket: return Path { b in
-            let n = r.height * 0.1
-            b.move(to: CGPoint(x: wide.minX, y: wide.minY)); b.addLine(to: CGPoint(x: wide.maxX, y: wide.minY))
-            b.addLine(to: CGPoint(x: wide.maxX, y: r.midY - n)); b.addArc(center: CGPoint(x: wide.maxX, y: r.midY), radius: n, startAngle: .degrees(270), endAngle: .degrees(90), clockwise: true)
-            b.addLine(to: CGPoint(x: wide.maxX, y: wide.maxY)); b.addLine(to: CGPoint(x: wide.minX, y: wide.maxY))
-            b.addLine(to: CGPoint(x: wide.minX, y: r.midY + n)); b.addArc(center: CGPoint(x: wide.minX, y: r.midY), radius: n, startAngle: .degrees(90), endAngle: .degrees(270), clockwise: true)
-            b.closeSubpath()
-        }
-        }
-    }
+extension Cachet.Ink {
+    /// Le rouge des cachets du site (STAMP_INKS), plus sombre que la Tomate. Pour cette encre seulement : ni texte, ni aplat.
+    static let red = Color(hex: 0xA72E21)
+    var color: Color { switch self { case .tomate: Self.red; case .cobalt: T.cobalt; case .espresso: T.espresso } }
 }
 
-/// Le cachet d'un passage : son encre, sa forme, sa date. Une image : la date se lit à côté, et VoiceOver ne la répète pas.
+extension Cachet.Frame {
+    /// Ce que la matrice du site ajoute au cadre (stamp-renderer.ts) : son mot, et la largeur où tient la date.
+    fileprivate var word: String {
+        switch self {
+        case .oval, .circular: "PASSEPORT CAFÉ"
+        case .box: "MON PASSAGE"
+        case .ticket: "CAFÉ EXPLORÉ"
+        case .arch: "JOURNAL DE VOYAGE"
+        case .lozenge, .octagon: "ESCALE CAFÉ"
+        case .flag: "COFFEE CLUB"
+        case .postmark: "JOURNAL CAFÉ"
+        case .roundrect: "COFFEE TRIP"
+        }
+    }
+    fileprivate var room: CGFloat { switch self { case .circular: 124; case .postmark: 180; default: 218 } }
+}
+
+/// Le cachet d'un passage : la matrice du site, couchée, avec son mot, sa date et son usure. `side` est sa largeur ; sa hauteur, `side * CachetView.ratio`.
+/// Une image : la date se lit à côté, et VoiceOver ne la répète pas.
 struct CachetView: View {
+    /// Les matrices sont dessinées sur 360 × 212.
+    static let ratio: CGFloat = 212 / 360
+    /// Au milieu : la date ; le grain, pour un ami dont la date ne se partage pas ; rien, tant qu'aucun tampon n'est posé.
+    enum Core { case date, bean, blank }
+
     let id: String
     let day: String?
     let side: CGFloat
@@ -45,53 +41,162 @@ struct CachetView: View {
     var pale = false
     /// De 1, à peine frappée et chargée au bord, à 0, sèche.
     var wet = 0.0
+    var core = Core.date
+
     var body: some View {
-        let c = Cachet(id), text = Jour.cachet(day)
-        // Petit, l'année passerait sur l'anneau : le jour et le mois suffisent, la date entière se lit à côté. Le losange, étroit en haut, y vient plus tôt.
-        let sharp = c.frame == .lozenge, tiny = side < (sharp ? 82 : 60) && text.day != nil, small = tiny ? side * (sharp ? 0.15 : 0.18) : max(11, side * 0.135)
-        ZStack {
-            CachetEdge(frame: c.frame).stroke(lineWidth: side * (0.044 + 0.016 * wet)).opacity(0.32 + 0.3 * wet) // l'encre bave un rien au bord
-            CachetEdge(frame: c.frame).stroke(lineWidth: side * 0.032)
-            CachetEdge(frame: c.frame).scale(0.87).stroke(lineWidth: max(0.75, side * 0.01))
-            VStack(spacing: -side * 0.065) {
-                Text(text.month.poster).font(.system(size: small, weight: .heavy))
-                if let d = text.day { Text(d).font(.custom("BowlbyOne-Regular", fixedSize: side * (!tiny ? 0.27 : sharp ? 0.29 : 0.34))) }
-                if !tiny { Text(text.year.poster).font(.system(size: small, weight: .heavy).monospacedDigit()) }
+        let c = Cachet(id)
+        inked { CachetPrint(frame: c.frame, ink: c.ink.color, day: day, core: core, part: $0, wet: wet) }
+            .frame(width: side, height: side * Self.ratio)
+            .overlay {
+                if core == .bean { Image("NavBean").renderingMode(.template).resizable().frame(width: side * 88 / 360, height: side * 88 / 360).foregroundStyle(c.ink.color) }
             }
-            .offset(y: c.frame == .arch ? side * 0.06 : tiny && sharp ? side * 0.045 : 0)
-        }
-        .foregroundStyle(c.ink.color).frame(width: side, height: side)
-        .mask { InkMask(ink: Encre(id, pale: pale)).padding(-side * 0.08) }
-        .rotationEffect(.degrees(c.tilt)).brightness(-0.08 * wet).opacity(pale ? 0.66 : 0.92 + 0.08 * wet) // l'encre laisse voir le papier
-        .accessibilityHidden(true)
+            .rotationEffect(.degrees(c.tilt)).brightness(-0.08 * wet).opacity(pale ? 0.85 : 0.92 + 0.08 * wet) // l'encre laisse voir le papier
+            .accessibilityHidden(true)
+    }
+    /// Un tampon presque à sec laisse en plus des plages vides dans son cadre, toujours les mêmes pour ce passage. La date reste entière : elle se lit.
+    @ViewBuilder private func inked(_ print: (CachetPrint.Part) -> CachetPrint) -> some View {
+        if pale { ZStack { print(.plate).mask { InkMask(ink: Encre(id, pale: true)) }; print(.words) } } else { print(.whole) }
     }
 }
 
-/// Un sticker, sur fond transparent. Pas encore gagné : pâle et gris, comme sur la planche du site. Une image du membre passe par sa session.
+/// L'empreinte, dans le repère de la matrice : le cadre, les mots, puis les points que le papier a gardés, effacés partout.
+private struct CachetPrint: View, Animatable {
+    enum Part { case whole, plate, words }
+    let frame: Cachet.Frame, ink: Color, day: String?, core: CachetView.Core, part: Part
+    /// L'encre sèche peu à peu : la bavure se retire avec elle.
+    var wet: Double
+    var animatableData: Double { get { wet } set { wet = newValue } }
+
+    var body: some View {
+        Canvas { ctx, size in
+            let whole = CGRect(x: 0, y: 0, width: 360, height: 212)
+            ctx.scaleBy(x: size.width / 360, y: size.width / 360)
+            if part != .words {
+                var plate = ctx.resolve(Image("Cachet-\(frame)").renderingMode(.template))
+                plate.shading = .color(ink)
+                if wet > 0 { // l'encre bave un rien au bord
+                    var bleed = ctx
+                    bleed.opacity = 0.35 * wet
+                    for d in [CGSize(width: -1.4, height: 0.8), CGSize(width: 1.4, height: -0.8)] { bleed.draw(plate, in: whole.offsetBy(dx: d.width, dy: d.height)) }
+                }
+                ctx.draw(plate, in: whole)
+            }
+            if part != .plate, core == .date { size.width < 90 ? short(ctx) : full(ctx) } // le grain se pose au-dessus : dans le Canvas, il sortait presque blanc
+            ctx.blendMode = .destinationOut
+            ctx.draw(ctx.resolve(Image("Usure-\(frame)").renderingMode(.template)), in: whole)
+        }
+    }
+
+    /// Les quatre lignes du site, à leurs places.
+    private func full(_ ctx: GraphicsContext) {
+        let date = self.date, round = frame == .circular
+        write(frame.word, ctx, y: 53, size: round ? 11 : 13, weight: .bold, tracking: round ? 0.6 : 1.8, room: round ? 98 : 218)
+        write(date.top, ctx, y: 101, size: round ? 34 : 43, weight: .heavy, tracking: 0.5, room: frame.room)
+        write(date.year, ctx, y: 139, size: round ? 27 : 33, weight: .heavy, tracking: 1, room: frame.room)
+        write("WHERE’S COFFEE?", ctx, y: 163, size: 12, weight: .bold, tracking: 1.6, room: round ? 128 : 218)
+    }
+    /// Tout petit, seuls le jour et le mois se lisent encore : ils prennent la place, la date entière est écrite à côté.
+    private func short(_ ctx: GraphicsContext) {
+        write(date.top, ctx, y: 126, size: 58, weight: .heavy, tracking: 0, room: frame == .circular ? 148 : frame == .postmark ? 192 : 212)
+    }
+
+    /// « 05 DÉC. » et « 2026 » ; au mois près, « DÉC. » ; sinon « DATE INCONNUE ».
+    private var date: (top: String, year: String) {
+        let d = Jour.cachet(day)
+        guard d.year.first?.isNumber == true else { return ("DATE", "INCONNUE") }
+        let month = d.month == "avril" ? "avr." : d.month // l'abrégé du site
+        return ([d.day.map { $0.count < 2 ? "0" + $0 : $0 }, month].compactMap { $0 }.joined(separator: " ").poster, d.year)
+    }
+
+    /// Une ligne centrée, posée sur sa ligne de base. Trop longue pour la matrice, elle se resserre en largeur, comme `textLength` du site.
+    private func write(_ text: String, _ ctx: GraphicsContext, y: CGFloat, size: CGFloat, weight: Font.Weight, tracking: CGFloat, room: CGFloat) {
+        let design: Font.Design = frame == .postmark ? .monospaced : .default
+        let line = ctx.resolve(Text(text).font(.system(size: size, weight: weight, design: design)).tracking(tracking).foregroundColor(ink))
+        let free = CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude), box = line.measure(in: free)
+        var here = ctx
+        here.translateBy(x: 180, y: y - line.firstBaseline(in: free))
+        here.scaleBy(x: min(1, room / max(1, box.width)), y: 1)
+        here.draw(line, in: CGRect(x: (tracking - box.width) / 2, y: 0, width: box.width + 1, height: box.height))
+    }
+}
+
+/// Un sticker, sur fond transparent. Pas encore gagné : son dessin public en une encre Cobalt, comme sur la planche. Une image du membre passe par sa session.
 struct StickerArt: View {
     let path: String?
     let side: CGFloat
     var won = true
+    var body: some View {
+        if won { StickerColors(path: path, side: side) } else { StickerSlot(art: path, id: path ?? "", side: side * 0.94).frame(width: side, height: side) }
+    }
+}
+
+private struct StickerColors: View {
+    let path: String?
+    let side: CGFloat
     @EnvironmentObject private var router: AppRouter
     @State private var image: UIImage?
     @State private var missing = false
+    /// Embarqué : le timbre de Liège est là dès la première image, même sans réseau.
+    private var bundled: UIImage? { path == "/brand/city-stamps/png/liege.png" ? UIImage(named: "TimbreLiege") : nil }
     var body: some View {
         ZStack {
-            if let image { Image(uiImage: image).resizable().scaledToFit().transition(.opacity) }
+            if let image = bundled ?? image { Image(uiImage: image).resizable().scaledToFit() }
             else if missing || path == nil {
                 // Un jeton plein, à l'emblème de la maison : un contour en pointillés se lisait comme une image qui manque.
                 Circle().fill(T.paperLo)
                 Image("NavBean").resizable().frame(width: side * 0.44, height: side * 0.44).foregroundStyle(T.cobalt)
             }
         }
-        .frame(width: side, height: side).grayscale(won ? 0 : 0.6).opacity(won ? 1 : 0.85)
+        .frame(width: side, height: side)
         .task(id: path) {
-            guard let path else { return }
+            guard let path, bundled == nil else { return }
             image = path.hasPrefix("/api/") ? await router.passport.image(path) : await RemoteImage.load(Site.media(path) ?? Site.base, side: side)
             missing = image == nil && !Task.isCancelled
         }
         .accessibilityHidden(true)
     }
+}
+
+/// Une page du livret du Passeport : le papier, le pli et le coin de `PageFace` (Ame/Livret.swift), mais son pied dit le chapitre et la page dans ce
+/// chapitre (« Décembre · 1/3 », « Quartiers · 1/2 »), jamais le numéro de la feuille : la couverture compte des cafés, la page des quartiers compte
+/// des quartiers, et le pied ne compte plus du papier. Le numéro reste dit par VoiceOver, qui en a besoin pour se repérer. Hors d'un livret, sans pied.
+struct Feuillet<Content: View>: View {
+    var tone: Color = T.paperHi
+    /// Le pied et le pli : Cobalt sur le papier.
+    var ink: Color = T.cobalt
+    /// Le coin à tourner : Praline, ou Cobalt sur une page Crema ou Miel ; son chevron passe alors en Crema.
+    var corner = Color(hex: DesignTokens.praline)
+    /// Faux : le contenu va jusqu'aux bords et pose ses marges lui-même. Le pied garde sa place.
+    var inset = true
+    let foot: String
+    @ViewBuilder var content: Content
+    @Environment(\.leafPlace) private var place
+
+    var body: some View {
+        content
+            .padding(.leading, inset ? T.s5 : 0).padding(.trailing, inset ? T.s4 : 0).padding(.top, inset ? T.s4 : 0)
+            .padding(.bottom, place == nil ? (inset ? T.s4 : 0) : T.tap)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(tone)
+            .overlay(alignment: .leading) { Pli().fill(ink.opacity(0.16)).frame(width: 14).allowsHitTesting(false).accessibilityHidden(true) }
+            .overlay(alignment: .bottom) { if let place { pied(place) } }
+            .overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: 1).allowsHitTesting(false) }
+    }
+
+    /// Un dessin seulement : le livret pose ses vraies commandes par-dessus, à la même place.
+    private func pied(_ p: LeafPlace) -> some View {
+        HStack(spacing: 0) {
+            KitIcon(.chevronLeft, size: 18).foregroundStyle(ink).frame(width: T.tap, height: T.tap).opacity(p.back ? 1 : 0)
+            Text(foot).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity)
+            KitIcon(.chevronRight, size: 18).foregroundStyle(corner == T.cobalt ? T.crema : T.cobalt).offset(x: 6, y: 6).frame(width: T.tap, height: T.tap)
+                .background(alignment: .bottomTrailing) { Coin().fill(corner).frame(width: 54, height: 54) }.opacity(p.at < p.of ? 1 : 0)
+        }
+        .font(.footnote.bold()).dynamicTypeSize(...DynamicTypeSize.accessibility1) // le pied garde ses 44 points, VoiceOver dit la page
+        .allowsHitTesting(false).accessibilityHidden(true)
+    }
+    /// Les pages serrées contre le dos : quatre filets, pas un dégradé.
+    private struct Pli: Shape { func path(in r: CGRect) -> Path { Path { p in for x in stride(from: r.minX, to: r.maxX, by: 4) { p.addRect(CGRect(x: x, y: r.minY, width: 1, height: r.height)) } } } }
+    private struct Coin: Shape { func path(in r: CGRect) -> Path { Path { $0.move(to: CGPoint(x: r.maxX, y: r.minY)); $0.addLine(to: CGPoint(x: r.maxX, y: r.maxY)); $0.addLine(to: CGPoint(x: r.minX, y: r.maxY)); $0.closeSubpath() } } }
 }
 
 /// Des cases égales, en rangées ; la dernière, incomplète, se centre. `columns` : leur nombre ; sinon des cases de `cell` points, d'un bord à l'autre.
@@ -137,9 +242,9 @@ struct StickerCell: View {
                 case .held(let s): StickerArt(path: s.art, side: side).rotationEffect(.degrees(Cachet.tilt(sticker: s.id)))
                 case .toWin(let g): StickerArt(path: g.art, side: side, won: false)
                 }
-                if named { Text(slot.name).font(.caption.weight(.semibold)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
-                if mixed, case .held = slot { Text("Obtenu").font(.caption).foregroundStyle(T.muted) }
-                if named, case .toWin(let g) = slot { Text("\(g.current)/\(g.target)").font(.caption.monospacedDigit()).foregroundStyle(T.muted) }
+                if named { Text(slot.name).font(.footnote.weight(.semibold)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
+                if mixed, case .held = slot { Text("Obtenu").font(.footnote).foregroundStyle(T.muted) }
+                if named, case .toWin(let g) = slot { Text("\(g.current)/\(g.target)").font(.footnote.monospacedDigit()).foregroundStyle(T.muted) }
             }
             .foregroundStyle(T.cobalt).frame(maxWidth: .infinity, minHeight: T.tap).contentShape(Rectangle())
         }
@@ -152,58 +257,36 @@ extension Passport.Slot {
     var spoken: String { switch self { case .held(let s): "\(s.name), obtenu"; case .toWin(let g): "\(g.name), \(g.current) sur \(g.target)" } }
 }
 
-/// Ce qui reste à faire, en encre : la part faite, puis le compte. Le compte est écrit à côté : la barre ne se lit pas.
+/// Ce qui est fait : le Miel monte dans une piste de papier cernée de Cobalt, à bouts nets. Le compte est écrit à côté : la barre ne se lit pas.
 struct InkBar: View {
     let share: Double
     var body: some View {
         GeometryReader { g in
-            ZStack(alignment: .leading) { Capsule().fill(T.paperLo); if share > 0 { Capsule().fill(T.tomate).frame(width: max(10, g.size.width * share)) } }
+            ZStack(alignment: .leading) {
+                T.paperHi
+                if share > 0 { T.miel.frame(width: max(8, g.size.width * min(1, share))).overlay(alignment: .trailing) { T.cobalt.frame(width: T.stroke) } }
+            }
+            .overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: T.stroke) }
         }
-        .frame(height: 10).accessibilityHidden(true)
+        .frame(height: 12).accessibilityHidden(true)
     }
 }
 
-/// Un sticker en grand : ce que c'est, quand il a été gagné ou ce qu'il reste à faire. Les règles sont celles que le site publie.
-struct StickerSheet: View {
-    let slot: Passport.Slot
-    @EnvironmentObject private var router: AppRouter
-    @Environment(\.dismiss) private var dismiss
-    @State private var tall: CGFloat = 0
-    var body: some View {
-        ScrollView {
-            VStack(spacing: T.s4) {
-                switch slot {
-                case .held(let s):
-                    StickerArt(path: s.art, side: 220).rotationEffect(.degrees(Cachet.tilt(sticker: s.id)))
-                    words(s.name, s.text)
-                    if let day = s.awardedOn { Text("Obtenu le \(Jour.full(day))").font(.subheadline).foregroundStyle(T.muted) }
-                case .toWin(let g):
-                    StickerArt(path: g.art, side: 220, won: false)
-                    words(g.name, g.text)
-                    VStack(spacing: T.s2) { InkBar(share: g.share); Text("\(g.current) sur \(g.target)").font(.body.bold().monospacedDigit()).foregroundStyle(T.cobalt) }
-                    if let href = g.href { Button("Continuer") { dismiss(); router.go(href) }.buttonStyle(ActStyle(main: true)) }
-                }
-            }
-            .padding(.horizontal, T.s5).padding(.top, T.s6).padding(.bottom, T.s4).frame(maxWidth: .infinity)
-            .overlay(alignment: .topTrailing) { CloseDisc { dismiss() }.padding(.top, T.s5).padding(.trailing, T.s4) }
-            .background { GeometryReader { g in Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { tall = $0 } } }
-        }
-        .background(T.crema.ignoresSafeArea())
-        .presentationDetents(tall > 0 ? [.height(tall)] : [.medium]).presentationDragIndicator(.visible).tint(T.cobalt).covering()
+/// Le passeport gardé en mémoire, quand la lecture suivante rate : la cause vraie, et de quand il date.
+enum PassportLate {
+    @MainActor static func text(_ read: Date?) -> String {
+        "\(Trouble.now.title). " + (read.map { "Ton passeport, lu \(Jour.read(Clock.now($0), now: Clock.now()))." } ?? "Ton passeport, à sa dernière lecture.")
     }
-    private func words(_ name: String, _ text: String) -> some View {
-        VStack(spacing: T.s2) {
-            SectionTitle(text: name)
-            if !text.isEmpty { Text(text).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
-        }
-        .multilineTextAlignment(.center)
-    }
+    /// Ce qui rassure quand rien n'a pu être lu.
+    static let kept = "Tes tampons et tes stickers sont toujours à toi."
 }
 
 /// Un écran du membre, selon ce que le site a répondu : attente, invité, panne, contenu (et le dire s'il date).
 struct MemberGate<Value: Equatable, Content: View>: View {
     let heard: Heard<Value>
     let waiting: String
+    /// Le réseau est coupé, sans qu'une lecture ait encore raté : ce qu'on montre date déjà.
+    var offline = false
     let retry: () -> Void
     @ViewBuilder let content: (Value) -> Content
     var body: some View {
@@ -211,35 +294,11 @@ struct MemberGate<Value: Equatable, Content: View>: View {
         case .waiting: Waiting(label: waiting).frame(height: 320)
         case .guest: GuestPassport()
         case .failed:
-            Unavailable(retry: retry).padding(.top, T.s6)
+            Unavailable(kept: PassportLate.kept, retry: retry).padding(.top, T.s6)
         case .ready(let value):
-            if heard.late { OfflineBanner(text: "Le site ne répond pas\u{00A0}: voici ton passeport à la dernière lecture.").padding(.bottom, T.s4) }
+            if heard.late || offline { OfflineBanner(text: PassportLate.text(heard.readAt)).padding(.bottom, T.s4) }
             content(value)
         }
-    }
-}
-
-/// Le cadre des écrans du Passeport : fond Crema, titre dans la page, retour du système, grain au défilement, tirer pour relire.
-struct PassportPage<Content: View>: View {
-    let title: String
-    let active: Bool
-    /// Un formulaire : le titre est dans la barre (PageBar).
-    var compact = false
-    @ViewBuilder let content: Content
-    @EnvironmentObject private var router: AppRouter
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: T.s5) {
-                PageTitle(text: title)
-                content
-            }
-            .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s6).frame(maxWidth: .infinity, alignment: .leading)
-            .background(GrainProbe())
-        }
-        .modifier(GrainScroll(active: active))
-        .refreshable { await router.passport.refresh() }
-        .background(T.crema.ignoresSafeArea())
-        .modifier(PageBar(title: title, compact: compact))
     }
 }
 

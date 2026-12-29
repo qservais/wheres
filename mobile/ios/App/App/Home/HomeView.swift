@@ -1,186 +1,112 @@
 import SwiftUI
 
-/// Accueil : la découverte. Où l'on est, une recherche, combien sont ouverts, puis les cafés par quartier, en grand.
+/// L'enveloppe de l'Accueil : ce qui défile, se rafraîchit et remonte. La page est dans HomePage ; la recherche, les filtres et la place gardée de la liste,
+/// dans le catalogue. `rows` et `filter` ne font que passer : ils disent ce qui attend là-bas.
 struct HomeView: View {
     @ObservedObject var store: ExploreStore
     @Binding var filter: ExploreFilter
-    /// Les rangées à l'écran, notées sans réévaluer la liste (RowTracker n'est pas observé).
+    /// Les rangées du catalogue, notées par la coquille. L'Accueil n'en a pas.
     let rows: RowTracker
-    /// Du routeur, seulement ce qui sert : un onglet touché ou un écran poussé ne refait pas la liste.
+    /// Du routeur, seulement ce qui sert : un onglet touché ou un écran poussé ne refait pas la page.
     let active: Bool
     let toTop: Int
     let anchor: String?
+    /// Le dernier état connu du téléphone, pour ouvrir sur la bonne couverture avant que le site réponde. Un oui ou un non, rien du membre.
+    @AppStorage("wc.accueil.membre") private var member = Self.seen
+    /// Jamais noté (première ouverture après une mise à jour) : une planche gardée pour les widgets dit qu'un membre est là.
+    static let seen = StickerBook.load() != nil
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var still
-    @Environment(\.dynamicTypeSize) private var size
-    @FocusState private var searching: Bool
-    @State private var restored = false
-    /// L'heure du dernier rangement : un café qui ferme change d'état, pas de place sous le doigt.
-    @State private var sortedAt = Clock.now()
 
-    private static let topID = "haut"
-    /// Une rangée ramenée en haut se pose sous les filtres, qui restent épinglés.
-    private static let underRail = UnitPoint(x: 0, y: 0.09)
+    static let topID = "haut"
 
     var body: some View {
-        TimelineView(.everyMinute) { tick in // un écran resté ouvert : « Ouvert » devient « Fermé » à l'heure
-            let now = Clock.now(tick.date), shown = filter.apply(to: store.cafes, now: now)
-            let grouped = filter.query.trimmingCharacters(in: .whitespaces).isEmpty && filter.tags.isEmpty && filter.quartier == nil
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: size.isAccessibilitySize ? [] : .sectionHeaders) {
-                        SearchField(prompt: "Café, rue, quartier…", text: $filter.query, focused: $searching)
-                            .padding(.horizontal, T.s4).padding(.top, T.s2).id(Self.topID)
-                        if let since = store.staleSince, !store.refreshing { OfflineBanner(text: ExploreView.stale(since)).padding(.horizontal, T.s4).padding(.top, T.s3) }
-                        if store.cafes.isEmpty { starting } else {
-                            Section {
-                                if shown.isEmpty, VisitsNeeded.stops(filter, store) { VisitsNeeded(visits: store.visits, filter: $filter) } else if shown.isEmpty { nothing(now) } else {
-                                    if grouped { closedNote(shown, now: now) } else { headline(shown) }
-                                    CafeFeed(items: Feed.items(shown, grouped: grouped, lead: filter.isEmpty, now: now, sortedAt: sortedAt, meters: store.meters(to:)), now: now, store: store, rows: rows, named: !grouped)
-                                        .onAppear { Perf.once("explore-ready") }
-                                }
-                            } header: { if size.isAccessibilitySize { stack(now) } else { rail(now) } }
-                        }
-                    }
-                    .padding(.bottom, T.s5)
-                    .background(GrainProbe())
-                }
+        ScrollViewReader { proxy in
+            ScrollView { HomePage(store: store, filter: filter, member: member) }
                 .modifier(GrainScroll(active: active))
-                .scrollDismissesKeyboard(.immediately)
-                .refreshable { await store.refresh(); sortedAt = Clock.now() }
-                .onChange(of: store.cafes.count) { _ in restore(proxy) }
-                .onAppear { DispatchQueue.main.async { restore(proxy) } } // après ShellView, qui rend l'état gardé
-                .onChange(of: active) { _ in DispatchQueue.main.async { restore(proxy) } } // relancée sur une fiche ou un autre onglet : la position attend qu'Accueil se montre
-                .onChange(of: toTop) { _ in guard active else { return }; if still { proxy.scrollTo(Self.topID, anchor: .top) } else { withAnimation(Motion.morph) { proxy.scrollTo(Self.topID, anchor: .top) } } }
-                .onChange(of: filter) { _ in
-                    if restored || rows.restore == nil { proxy.scrollTo(Self.topID, anchor: .top) } // d'autres cafés : on les lit depuis le premier
-                    else { DispatchQueue.main.async { restore(proxy) } } // le filtre rendu à la relance, avec sa position, une fois ses cafés en place
-                }
+                .refreshable { await renew() }
+                .onChange(of: toTop) { _ in if active { move(still ? nil : Motion.morph) { proxy.scrollTo(Self.topID, anchor: .top) } } }
                 #if DEBUG
                 .onChange(of: anchor) { step in pilot(step, proxy) }
                 #endif
-            }
         }
+        .screenTop(back: nil, title: AppTab.home.title, tone: member ? .cobalt : nil, plate: .never, room: false) { RootActions() }
         .background(T.crema.ignoresSafeArea())
+        .background { SessionWatch(member: $member, known: passport) }
+        .background { JournalAhead(active: active) }
         .task { await store.refreshIfOld() }
-        .onReceive(AppRouter.shared.dock.$online.dropFirst()) { _ in Task { await store.refreshIfOld() } }
-        .onChange(of: phase) { now in
-            guard now == .active else { return }
-            sortedAt = Clock.now()
-            Task { await store.refreshIfOld() }
-        }
+        .onReceive(AppRouter.shared.dock.$online.dropFirst()) { _ in again() }
+        .onChange(of: phase) { now in if now == .active { again() } }
     }
 
-    private func restore(_ proxy: ScrollViewProxy) {
-        // L'écran du moment, pas celui que cette vue a reçu : au lancement, la fiche gardée se pose juste après l'apparition d'Accueil.
-        guard !restored, AppRouter.shared.nav.tab == .home, AppRouter.shared.path.isEmpty, !store.cafes.isEmpty else { return }
-        if let top = rows.restore { proxy.scrollTo(top, anchor: Self.underRail) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { restored = true; rows.restore = nil } // le temps que le filtre gardé arrive à son tour
-    }
-
-    private func set(_ change: () -> Void) { still ? change() : withAnimation(Motion.change, change) }
-
-    /// Ce qui compte tout de suite reste épinglé sous la barre : tous les filtres, ouverts maintenant, puis les envies en un geste.
-    private func rail(_ now: Date) -> some View {
-        // En tête, cochés, ceux qui agissent : on lit lesquels et on les retire d'un toucher.
-        let envies = Envies.available(in: store.cafes), active = filter.tags.sorted { (envies.firstIndex(of: $0) ?? .max, $0) < (envies.firstIndex(of: $1) ?? .max, $1) }
-        return HStack(spacing: 0) {
-        filtersChip.padding(.leading, T.s4).padding(.vertical, T.s2) // hors du défilement : toujours là, avec le nombre de filtres actifs
-        ScrollViewReader { proxy in ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: T.s2) {
-                if !active.isEmpty || filter.quartier != nil { HStack(spacing: T.s2) { // vide, il décalait la rangée de 8 pt
-                    if let q = filter.quartier { FilterChip(label: q, on: true) { set { filter.quartier = nil } }.accessibilityHint("Retire ce filtre") }
-                    ForEach(active, id: \.self) { tag in FilterChip(label: Envies.label(tag) ?? tag, on: true) { set { filter.tags.remove(tag) } }.accessibilityHint("Retire ce filtre") }
-                }
-                .id("actifs") }
-                openChip(now)
-                ForEach(envies.filter { !filter.tags.contains($0) }, id: \.self) { tag in
-                    FilterChip(label: Envies.label(tag) ?? tag, on: false) { set { _ = filter.tags.insert(tag) } }
-                }
-            }
-            .padding(.leading, T.s2).padding(.trailing, T.s4).padding(.vertical, T.s2)
-            .accessibilityElement(children: .contain).accessibilityLabel("Filtres") // sur la rangée : posé sur le défilement, il cachait les pastilles à VoiceOver
-        }
-        .onChange(of: filter) { [filter] now in if !now.tags.subtracting(filter.tags).isEmpty || now.quartier != filter.quartier { set { proxy.scrollTo("actifs", anchor: .trailing) } } } // le filtre qu'on ajoute se voit
-        }
-        }
-        .background(T.crema)
-    }
-
-    /// Très grand texte : une seule commande, puis ce qui est actif. Le reste est dans « Filtres ».
-    private func stack(_ now: Date) -> some View {
-        VStack(alignment: .leading, spacing: T.s2) {
-            filtersChip; if filter.openNow { openChip(now) }
-            if let q = filter.quartier { FilterChip(label: q, on: true) { set { filter.quartier = nil } }.accessibilityHint("Retire ce filtre") }
-            ForEach(filter.tags.sorted(), id: \.self) { tag in FilterChip(label: Envies.label(tag) ?? tag, on: true) { set { filter.tags.remove(tag) } }.accessibilityHint("Retire ce filtre") }
-        }
-        .padding(.horizontal, T.s4).padding(.vertical, T.s2)
-        .accessibilityElement(children: .contain).accessibilityLabel("Filtres")
-    }
-
-    /// Le compte est celui qu'on obtient en touchant : ouverts, avec la recherche et les filtres du moment.
-    private func openChip(_ now: Date) -> some View {
-        var f = filter; f.openNow = true
-        let open = f.apply(to: store.cafes, now: now).count
-        return FilterChip(label: Opens.chip(open, saved: store.staleSince != nil), on: filter.openNow) { set { filter.openNow.toggle() } }
-            .accessibilityLabel(Opens.spoken(open, saved: store.staleSince != nil))
-    }
-    private var filtersChip: some View {
-        let n = filter.active
-        return FilterChip(label: n == 0 ? "Filtres" : "Filtres (\(n))", on: false, icon: "IconSliders") { AppRouter.shared.show(.filters) }
-            .accessibilityLabel(n == 0 ? "Filtres" : n == 1 ? "Filtres, 1 actif" : "Filtres, \(n) actifs")
-    }
-
-    /// Rien d'ouvert : on dit qui ouvre le premier. Sinon la pastille « Ouverts maintenant » porte déjà le compte, et les cafés commencent.
-    @ViewBuilder private func closedNote(_ shown: [Cafe], now: Date) -> some View {
-        if store.staleSince == nil, let text = Feed.closedNote(shown, now: now) {
-            Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, T.s4).padding(.top, T.s2)
-        }
-    }
-
-    private func headline(_ shown: [Cafe]) -> some View {
-        let one = shown.count == 1, says = (one ? "correspond" : "correspondent") + (!filter.openNow || store.staleSince != nil ? "" : one ? " et est ouvert" : " et sont ouverts")
-        return VStack(alignment: .leading, spacing: 2) {
-            Text((shown.count == 1 ? "1 café" : "\(shown.count) cafés").poster).font(.poster).minimumScaleFactor(0.6)
-            Text("\(says), sur les \(store.cafes.count) du guide").font(.subheadline.weight(.semibold))
-        }
-        .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s3)
-        .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-    }
-
-    @ViewBuilder private var starting: some View {
-        if store.phase == .failed {
-            StateMessage(title: "La liste n’a pas pu être chargée", text: "Vérifie ta connexion, puis réessaie.", drawing: "Pluie") {
-                Button("Réessayer") { Task { await store.refresh() } }.buttonStyle(ActStyle())
-            }
-            .padding(.top, T.s6)
-        } else { FeedPlaceholder() }
-    }
-
-    private func nothing(_ now: Date) -> some View {
-        var wide = filter; wide.openNow = false
-        let said = filter.openNow ? Feed.noneOpen(wide.apply(to: store.cafes, now: now), now: now) : ("Aucun café ne correspond", "Essaie un autre mot ou retire un filtre.")
-        return StateMessage(title: said.0, text: said.1, drawing: "Vide") {
-            Button("Tout effacer") { set { filter = ExploreFilter() } }.buttonStyle(ActStyle())
-        }
-        .padding(.top, T.s6)
-    }
+    private func renew() async { await store.refresh(); passport() }
+    private func again() { passport(); Task { await store.refreshIfOld() } }
+    /// Une relecture d'avance, qui n'attribue rien.
+    private func passport() { if AppRouter.shared.signedIn == true { AppRouter.shared.passport.glance() } }
+    private func move(_ animation: Animation?, _ change: () -> Void) { if let animation { withAnimation(animation, change) } else { change() } }
 
     #if DEBUG
-    /// Pilote (`-WCScript`) : « scroll:<slug> », « scroll:filtres », « scroll:recherche ».
+    /// Pilote (`-WCScript`) : « scroll:envies », « scroll:quartiers »… vont à une section. « scroll:<slug> », « scroll:filtres » et « scroll:recherche » visent
+    /// le catalogue : il s'ouvre, et lit l'ancre à son arrivée.
     private func pilot(_ step: String?, _ proxy: ScrollViewProxy) {
         guard let step, active else { return }
-        if step == "filtres" { AppRouter.shared.show(.filters) } else if step == "recherche" { searching = true }
-        else if let cafe = store.cafes.first(where: { $0.slug == step }) {
-            let items = Feed.items(filter.apply(to: store.cafes, now: Clock.now()), grouped: filter.query.isEmpty && filter.tags.isEmpty && filter.quartier == nil, lead: filter.isEmpty, now: Clock.now(), sortedAt: sortedAt, meters: store.meters(to:))
-            let row = items.first { if case .row(let r) = $0 { return r.contains { $0.id == cafe.id } } else { return $0.id == cafe.id } }
-            if let row { withAnimation(.easeInOut(duration: 1.2)) { proxy.scrollTo(row.id, anchor: Self.underRail) } }
-        }
-        AppRouter.shared.anchor = nil
+        if let part = HomePage.Part(rawValue: step) {
+            withAnimation(.easeInOut(duration: 1.2)) { proxy.scrollTo(part, anchor: .top) }
+            AppRouter.shared.anchor = nil
+        } else if step == "filtres" || step == "recherche" || store.cafes.contains(where: { $0.slug == step }) {
+            HomeDoor.catalogue()
+            if step == "filtres" { AppRouter.shared.show(.filters); AppRouter.shared.anchor = nil }
+        } else { AppRouter.shared.anchor = nil }
     }
     #endif
+}
+
+/// Suit la session sans refaire la page à chaque écran poussé : elle seule observe le routeur.
+private struct SessionWatch: View {
+    @Binding var member: Bool
+    /// Un membre vient d'être reconnu, ou un autre : son compte se lit tout de suite.
+    let known: @MainActor () -> Void
+    @EnvironmentObject private var router: AppRouter
+    var body: some View {
+        Color.clear.accessibilityHidden(true)
+            .onAppear { learn(router.signedIn) }
+            .onChange(of: router.signedIn) { learn($0) }
+    }
+    /// nil : la session n'est pas encore connue, la dernière vaut.
+    private func learn(_ signedIn: Bool?) {
+        guard let signedIn else { return }
+        if signedIn != member { member = signedIn }
+        if signedIn { DispatchQueue.main.async { known() } } // après l'oubli du membre d'avant
+    }
+}
+
+/// Le journal du membre, lu d'avance : « À découvrir » sait alors où il est déjà passé, sans attendre qu'il demande « Pas encore visités ».
+/// Rien n'attend cette lecture : la page est déjà là, et la sélection se range quand elle arrive. Une panne se tait, la sélection reste celle de tous.
+/// Quand le filtre est demandé, AppRouter.readVisits lit lui-même, avec ses messages (VisitsNeeded) : on lui laisse la main.
+private struct JournalAhead: View {
+    let active: Bool
+    @EnvironmentObject private var router: AppRouter
+    /// Une visite, un autre membre : le journal a changé.
+    @State private var round = 0
+    @State private var life = 0
+
+    var body: some View {
+        Color.clear.accessibilityHidden(true)
+            .task(id: [active, router.signedIn == true, round, life] as [AnyHashable]) { if active { await read() } }
+            .onReceive(router.passport.$round.dropFirst()) { round = $0 }
+            .onReceive(router.passport.$life.dropFirst()) { life = $0 }
+    }
+    private var asked: Bool { router.filter.tags.contains(Envies.unvisited) }
+    private func read() async {
+        guard router.signedIn == true, !asked else { return }
+        let life = router.passport.life, round = router.passport.round
+        var visits = Heard<Set<String>>()
+        visits.hearVisits(await router.relay("/api/me/journal/"), signedIn: true)
+        // Un départ, une visite ou le filtre demandé entre-temps : cette réponse date d'avant, une autre lecture est en route.
+        guard !Task.isCancelled, router.signedIn == true, !asked, life == router.passport.life, round == router.passport.round else { return }
+        guard let ids = visits.value, ids != router.store.visits.value else { return }
+        router.store.learn(visits)
+    }
 }
 
 /// Une envie ou un quartier, ouverts depuis Accueil ou une fiche : mêmes cartes, un titre, et le retour rend l'écran d'où l'on vient.
@@ -190,25 +116,21 @@ struct ListScreen: View {
     @EnvironmentObject private var router: AppRouter
     @State private var sortedAt = Clock.now()
     @State private var rows = RowTracker()
+    @ObservedObject private var stickers = QuartierArts.shared
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         TimelineView(.everyMinute) { tick in
-            let now = Clock.now(tick.date), shown = list.filter.apply(to: store.cafes, now: now), open = shown.filter { $0.status(at: now).isOpen }.count
+            let now = Clock.now(tick.date), shown = list.filter.apply(to: store.cafes, now: now)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) { // le titre reste mesurable, même loin : hors de la pile paresseuse
-                    VStack(alignment: .leading, spacing: 2) {
-                        PageTitle(text: list.title)
-                        Text(Opens.among(shown.count, open, saved: store.staleSince != nil)).font(.subheadline.weight(.semibold))
-                    }
-                    .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s4)
-                    .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+                    head(shown, now).topTitle().padding(.bottom, T.s6).zIndex(1) // le dessin de la couture passe devant la première photo
                     LazyVStack(alignment: .leading, spacing: 0) {
-                    if shown.isEmpty {
-                        StateMessage(title: "Rien ici pour le moment", text: store.cafes.isEmpty ? "La liste n’est pas encore chargée." : "Aucun café ne correspond.", drawing: "Vide") { EmptyView() }
-                    } else {
-                        CafeFeed(items: Feed.items(shown, grouped: false, now: now, sortedAt: sortedAt, meters: store.meters(to:)), now: now, store: store, rows: rows, named: list.quartier == nil)
-                    }
+                        if shown.isEmpty {
+                            StateMessage(title: "Rien ici pour le moment", text: store.cafes.isEmpty ? "La liste n’est pas encore chargée." : "Aucun café ne correspond.", pose: .empty) { EmptyView() }
+                        } else {
+                            CafeFeed(items: Feed.items(shown, grouped: false, now: now, sortedAt: sortedAt, meters: store.meters(to:)), now: now, store: store, rows: rows, named: list.quartier == nil)
+                        }
                     }
                 }
                 .padding(.bottom, T.s5)
@@ -217,6 +139,39 @@ struct ListScreen: View {
             .modifier(GrainScroll(active: router.path.last == .list(list)))
         }
         .background(T.crema.ignoresSafeArea())
-        .modifier(PageBar(title: list.title))
+        .screenTop(title: list.title.isEmpty ? "Les cafés" : list.title, tone: tone) { RootActions() }
+        .task { if list.quartier != nil { await QuartierArts.shared.load() } }
     }
+
+    /// Le titre d'une marge à l'autre, le nombre juste dessous, et ce qui passe la couture : le grain pour une envie, son sticker pour un quartier.
+    private func head(_ shown: [Cafe], _ now: Date) -> some View {
+        let art = size.isAccessibilitySize ? nil : list.quartier.flatMap { stickers.art[$0] }
+        return Affiche(tone: tone, title: poster(shown.count), pose: list.quartier == nil ? .lookout : art == nil ? .nearby : nil, top: 72, side: 112, cap: 84) {
+            tally(shown, now).frame(minHeight: art == nil ? 0 : 84, alignment: .topLeading).padding(.trailing, art == nil ? 0 : Self.sticker)
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if let art, let name = list.quartier { StickerView(art: art, id: name, side: Self.sticker).offset(y: Self.sticker * 0.25).padding(.trailing, T.s3).allowsHitTesting(false).accessibilityHidden(true) } // décalé, pas aligné : calé sur la couture, il touchait le nom du quartier
+        }
+    }
+    private static let sticker: CGFloat = 148
+
+    /// Combien, et ce qu'on peut en faire maintenant.
+    @ViewBuilder private func tally(_ shown: [Cafe], _ now: Date) -> some View {
+        if !shown.isEmpty {
+            let saved = store.staleSince != nil, open = saved ? 0 : shown.filter { $0.status(at: now).isOpen }.count
+            let says = open > 0 ? "\(open) \(open == 1 ? "ouvert" : "ouverts") maintenant" : saved ? nil : Feed.closedNote(shown, now: now)
+            VStack(alignment: .leading, spacing: T.s2) {
+                if !list.title.isEmpty { PosterFit(HomeEdition.cafes(shown.count), tone: tone, cap: size.isAccessibilitySize ? 44 : 34, lines: 1...1, ink: tone == .miel ? T.espresso : T.miel, slams: false) }
+                if let says { Text(Self.cut(says)).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
+            }
+            .accessibilityElement(children: .ignore).accessibilityLabel([HomeEdition.cafes(shown.count), says].compactMap { $0 }.joined(separator: ". "))
+        }
+    }
+    /// À côté du sticker, la place est étroite : « Tout est fermé. », puis qui ouvre, l'heure tenue à son verbe.
+    private static func cut(_ says: String) -> String {
+        says.replacingOccurrences(of: "Tout est fermé. ", with: "Tout est fermé.\n").replacingOccurrences(of: " ouvre en premier, ", with: " ouvre\u{00A0}")
+    }
+    /// Un quartier est en Miel, une envie en Cobalt, comme sa plaque et son tableau à l'Accueil.
+    private var tone: Tone { list.quartier == nil ? .cobalt : .miel }
+    private func poster(_ count: Int) -> String { list.title.isEmpty ? HomeEdition.cafes(count) : list.title.replacingOccurrences(of: " / ", with: "\n") }
 }

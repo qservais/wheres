@@ -52,6 +52,6 @@ enum Feed {
     static func closedNote(_ cafes: [Cafe], now: Date) -> String? {
         let states = cafes.map { ($0, $0.status(at: now)) }
         guard !states.contains(where: { $0.1.isOpen || $0.1.saved || $0.1.state == .unsure }), let first = states.filter({ $0.1.next != nil }).min(by: { $0.1.next! < $1.1.next! }), let rest = first.1.rest else { return nil }
-        return "Tout est fermé. \(first.0.shortName) ouvre en premier, \(rest.replacingOccurrences(of: "Rouvre ", with: ""))."
+        return "Tout est fermé. \(first.0.shortName) ouvre en premier, \(rest.replacingOccurrences(of: "Rouvre ", with: "").replacingOccurrences(of: "à ", with: "à\u{00A0}"))."
     }
 }

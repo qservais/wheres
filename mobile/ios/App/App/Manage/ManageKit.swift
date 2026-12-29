@@ -2,9 +2,70 @@ import ImageIO
 import PhotosUI
 import SwiftUI
 
-// Les champs de l'espace gérant et de la Gestion, posés sur le kit de la maison.
+// Les champs de l'espace gérant et de la Gestion, posés sur les papiers des formulaires (Write/WriteKit.swift). Ce sont des outils : une tête courte,
+// des onglets d'encre, des lignes serrées ; ni mascotte ni scotch dans une liste.
 
-/// Un texte de plusieurs lignes : l'arrondi du champ, sans la pilule, qui rognerait les coins.
+// MARK: La page
+
+/// Un écran poussé de ces espaces : sa tête va jusqu'aux bords et sous l'heure, la suite est dans les marges. Relu tant qu'il est affiché, comme `PageScroll`.
+struct DeskPage<Head: View, Content: View>: View {
+    /// Le nom sur la plaque, quand la tête a défilé.
+    let title: String
+    let active: Bool
+    /// Une autre adresse à lire (un filtre) : la lecture repart.
+    var key = ""
+    let read: () async -> Void
+    /// Un aplat Praline, qui garde 64 libres pour les commandes.
+    @ViewBuilder let head: Head
+    @ViewBuilder let content: Content
+    @EnvironmentObject private var router: AppRouter
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                head.topTitle().zIndex(1)
+                VStack(alignment: .leading, spacing: T.s5) { content }.padding(.horizontal, T.s4).padding(.top, T.s5).padding(.bottom, T.s5)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).background(GrainProbe())
+        }
+        .modifier(GrainScroll(active: active))
+        .scrollDismissesKeyboard(.interactively)
+        .refreshable { router.reread(); await read() }
+        .task(id: [active, router.signedIn, router.rereads, key] as [AnyHashable]) { if active { await read() } }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in if active { router.reread() } }
+        .background(T.crema.ignoresSafeArea())
+        .screenTop(title: title, tone: .praline)
+    }
+}
+
+/// Une partie : son intertitre à l'encre (comme Réglages, `InkHead`), une note, ses lignes.
+struct DeskGroup<Content: View>: View {
+    let title: String
+    var note: String?
+    @ViewBuilder let content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            InkHead(title).padding(.bottom, T.s2)
+            if let note { Text(note).font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true).padding(.bottom, T.s2) }
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Un fait qui ne mène nulle part : son nom en petit, ce qu'il dit.
+struct DeskFact: View {
+    let label: String, text: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) { Text(label).font(.footnote).foregroundStyle(T.muted); Text(text).font(.body) }
+            .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).padding(.vertical, T.s2).frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .bottom) { Hairline() }.accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: Les champs
+
+/// Un texte de plusieurs lignes, et ce qu'il reste quand la fin approche.
 struct TextArea: View {
     let label: String
     var hint = ""
@@ -13,10 +74,10 @@ struct TextArea: View {
     @FocusState private var focused: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: T.s2) {
-            Text(label).font(.body.bold()).accessibilityHidden(true)
-            TextField(hint, text: $text, axis: .vertical).lineLimit(3...8).font(.body).focused($focused).accessibilityLabel(label)
-                .padding(T.s3).frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 22).fill(T.paperHi)).overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(T.cobalt, lineWidth: focused ? 2 : T.stroke))
+            PaperBox(label: label, focused: focused) {
+                TextField("", text: $text, prompt: Text(hint).foregroundColor(T.muted), axis: .vertical).lineLimit(3...8).font(.body).focused($focused)
+            }
+            .contentShape(Rectangle()).onTapGesture { focused = true }
             if text.count > limit - 60 { Text("\(text.count) sur \(limit)").font(.footnote.monospacedDigit()).foregroundStyle(T.muted) }
         }
         .foregroundStyle(T.cobalt).modifier(FaultMark(label: label))
@@ -33,10 +94,11 @@ struct DeskField: View {
     var content: UITextContentType?
     @FocusState private var focused: Bool
     var body: some View {
-        Field(label: label, focused: focused) {
-            TextField(hint, text: $text).keyboardType(keyboard).textContentType(content).focused($focused)
+        PaperBox(label: label, focused: focused) {
+            TextField("", text: $text, prompt: Text(hint).foregroundColor(T.muted)).font(.body).keyboardType(keyboard).textContentType(content).focused($focused)
                 .textInputAutocapitalization(keyboard == .default ? .sentences : .never).autocorrectionDisabled(keyboard != .default)
         }
+        .contentShape(Rectangle()).onTapGesture { focused = true }
         .modifier(FaultMark(label: label))
         .onChange(of: text) { if $0.count > limit { text = String($0.prefix(limit)) } }
     }
@@ -134,6 +196,8 @@ enum Shot {
 /// qu'on a changé ne se perd pas sans qu'on le dise.
 struct FormSheet<Content: View, Filled: Equatable>: View {
     let title: String
+    /// Le café ou la proposition dont il s'agit.
+    var detail: String?
     let button: String
     var danger = false
     let busy: Bool
@@ -146,24 +210,19 @@ struct FormSheet<Content: View, Filled: Equatable>: View {
     @State private var leaving = false
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: T.s5) { content; FaultEnd() }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, T.s4).padding(.vertical, T.s5)
-            }
-            .scrollDismissesKeyboard(.interactively).modifier(FaultScroll(fault: $fault, filled: filled))
-            .actionFooter { if danger { act.buttonStyle(DangerStyle()) } else { act.buttonStyle(ActStyle(main: true)) } }.environment(\.shellTab, nil)
-            .background(T.crema.ignoresSafeArea())
-            .modifier(PageBar(title: title, compact: true))
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Annuler") { if dirty { leaving = true } else { dismiss() } }.disabled(busy) } }
+        FormPage(title: title, step: title, leave: "Annuler", locked: busy, close: { if dirty { leaving = true } else { dismiss() } }) {
+            ShortHead(title: title, detail: detail)
+        } content: { content; FaultEnd() }
+            .modifier(FaultScroll(fault: $fault, filled: filled))
+            .actionFooter { Button(button, action: send).buttonStyle(ActStyle(main: !danger, busy: busy, danger: danger)).disabled(busy).accessibilityLabel(busy ? "Envoi" : button) }
+            .environment(\.shellTab, nil)
             .confirmationDialog("Abandonner ce que tu as écrit\u{00A0}?", isPresented: $leaving, titleVisibility: .visible) {
                 Button("Abandonner", role: .destructive) { dismiss() }
                 Button("Continuer", role: .cancel) {}
             }
-        }
-        .tint(T.cobalt).interactiveDismissDisabled(busy || dirty).presentationDetents([.large])
-        .covering(keeps: busy || dirty) // ici, pour tous les formulaires : une feuille du routeur attend celui qui est commencé
+            .interactiveDismissDisabled(busy || dirty)
+            .covering(keeps: busy || dirty) // ici, pour tous les formulaires : une feuille du routeur attend celui qui est commencé
     }
-    private var act: some View { Button(action: send) { if busy { ProgressView().tint(T.cobalt).accessibilityLabel("Envoi") } else { Text(button) } }.disabled(busy) }
 }
 
 @MainActor func announce(_ text: String) { UIAccessibility.post(notification: .announcement, argument: text) }

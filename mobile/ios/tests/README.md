@@ -27,7 +27,7 @@ Navigation de la V3 et composition d'Accueil :
 ```sh
 swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext,Feed}.swift ios/tests/nav-test.swift -o /tmp/nav && /tmp/nav
 # la fiche : position de chaque vue, avis d'un membre bloqué, bon valable ici, journal et sa suite, carte
-swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche}.swift ios/tests/fiche-test.swift -o /tmp/fiche && /tmp/fiche
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche}.swift ios/App/App/Fiche/HeroHeight.swift ios/tests/fiche-test.swift -o /tmp/fiche && /tmp/fiche
 ```
 
 Attendu : `navigation V3 : ok`. Piles par onglet, onglet retouché, liens dans l'app, parent d'un lien direct, page du site qui bouge seule, retour de connexion, reprise après un arrêt, rangement des cafés, fin de page et grain.
@@ -36,6 +36,7 @@ La Carte native :
 
 ```sh
 swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext}.swift ios/tests/carte-test.swift -o /tmp/carte && /tmp/carte
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext}.swift ios/App/App/Map/PinLean.swift ios/tests/carte-epingle-test.swift -o /tmp/epingle && /tmp/epingle
 ```
 
 Attendu : `carte native : ok`. Cadrage dans la partie découverte, hauteurs du panneau, liste (chaque café une seule fois, « à confirmer » jamais fermé), « Autour de moi », fond absent ou à moitié en cache, réseau revenu, liens de la carte du site, reprise sans rien qui vienne de la position.
@@ -57,9 +58,9 @@ swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Pa
 swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Passport,Ecrire,Compte,Rappels}.swift ios/App/App/Write/WriteModel.swift ios/tests/ecrire-modele-test.swift -o /tmp/envois && /tmp/envois
 ```
 
-`connexion et départ : ok` : les vrais `LoginModel`, `Reminders` et `NearbyPlugin` avec un faux routeur. Un lien reçu n'ouvre rien sans accord et n'exécute aucune intention ; un membre qui part emporte ses notifications, hors ligne aussi.
+`connexion et départ : ok` : les vrais `LoginModel`, `Reminders` et `NearbyPlugin` avec un faux routeur. Un lien reçu n'ouvre rien sans accord et n'exécute aucune intention ; un membre qui part emporte ses notifications, hors ligne aussi ; un interrupteur de rappel se lit et se change sans la page du site, qui recopie à son retour, et la question « Te prévenir… ? » ne se pose qu'une fois.
 
-Attendu : `compte : ok`. Panne jamais prise pour une déconnexion ni pour une suppression, collage du code, adresses de retour limitées au site, connexion récente, dates des rappels.
+Attendu : `compte : ok`. Panne jamais prise pour une déconnexion ni pour une suppression, collage du code, adresses de retour limitées au site, connexion récente, dates des rappels, interrupteurs gardés par l’app et question du rappel d’un bon.
 
 Le routeur :
 
@@ -77,6 +78,19 @@ swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Nav,MapContext,Pa
 ```
 
 Attendu : `passeport natif : ok`, puis `modèle du passeport : ok` (le vrai `PassportModel` avec un faux routeur : relecture hors de son onglet, « vu » renvoyé, demande perdue). Lecture des réponses, quartiers et prochain sticker, demande d'un sticker mérité (réponse perdue, 429, trois essais), révélation une seule fois, journal par mois et par tranche, bilans, dates, cachet identique à celui du site (`src/lib/visit-stamps.ts`).
+La refonte artistique (titres, barre, catalogue, livret, planche, partage) :
+
+```sh
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Passport,LivretModel}.swift ios/tests/livret-test.swift -o /tmp/livret && /tmp/livret
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Passport}.swift ios/App/App/Passport/Planche.swift ios/tests/planche-test.swift -o /tmp/planche && /tmp/planche
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,FeedShape}.swift ios/tests/feedshape-test.swift -o /tmp/feedshape && /tmp/feedshape
+swiftc -parse-as-library ios/App/Shared/PosterCut.swift ios/tests/affiche-test.swift -o /tmp/affiche && /tmp/affiche
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,DesignTokens}.swift ios/tests/dock-test.swift -o /tmp/dock && /tmp/dock
+swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Passport,StickerExport}.swift ios/tests/partage-test.swift -o /tmp/partage && /tmp/partage
+```
+
+Sur un Mac, `mobile/scripts/controle-ios.sh tests` les lance tous.
+
 La Boutique et les bons :
 
 ```sh
@@ -99,7 +113,7 @@ Attendu : `Boutique : ok`, `modèle de la Boutique : ok`, puis `fausse boutique 
 | `App/Home/` | Accueil et les listes |
 | `App/Map/`, `Shared/MapContext.swift` | La Carte : écran, panneau, MapLibre ; ses calculs, purs et testés |
 | `App/Me/`, `Shared/Me.swift` | Moi et ses écrans, À visiter, Aide ; `MeModel` lit et écrit pour tous, en mémoire seulement |
-| `App/Passport/`, `Shared/Passport.swift` | Le Passeport : racine, journal, planche, bilans, révélation ; ses règles, pures et testées. `PassagePiece.swift` sert aussi hors du Passeport : `PassageRow(passage:cafe:open:edit:photo:)`, un passage écrit partout pareil (`cafe` nil sur la fiche du café), et `TodayTrace(trace:open:)`, la trace du jour, à nourrir de `router.passport.trace(cafe.id, now:)` (nil : ne rien poser) |
+| `App/Passport/`, `Shared/Passport.swift` | Le Passeport : racine, journal, planche, bilans, révélation ; ses règles, pures et testées. `CarnetEntry.swift` : un passage du journal. La trace du jour d'un café se lit par `router.passport.trace(…)` |
 | `App/Shop/`, `Shared/Shop.swift` | Boutique, échange, Mes bons, bon à présenter ; `ShopModel` lit et écrit, en mémoire seulement |
 | `App/Club/`, `App/Reading/`, `App/Manage/`, `Shared/Club.swift`, `Shared/Manage.swift` | Membres, classement, villes, textes, espace gérant, revendication, Gestion ; `Desk` (`ClubKit.swift`) lit et envoie pour chaque écran, en mémoire seulement |
 | `App/Write/`, `Shared/Ecrire.swift` | Écrire : corriger un passage, avis, propositions, visites passées, document, autre ville ; brouillons en mémoire, envoi, photo ; règles pures et testées |
@@ -107,7 +121,7 @@ Attendu : `Boutique : ok`, `modèle de la Boutique : ok`, puis `fausse boutique 
 
 Retour arrière : `WCShellV3` à `false` dans `Info.plist`, ou `-WCShellV3 NO` au lancement, rend l'app d'avant (`NativeRoot.swift`).
 
-Étapes du pilote en plus : `tab:Accueil|Carte|Passeport|Boutique`, `follow:<url>` (lien touché dans une page), `moi`, `visiter`, `scroll:filtres`, `scroll:recherche`, `choisir:<slug>` (une ligne de « Où es-tu ? »), `lire:<js>` (écrit dans le journal, avec `-WCPerf YES`, la valeur d'une expression sans point-virgule prise dans la page). `-WCKit YES` ouvre la galerie du kit. `-WCWidth 375` et `-WCHeight 647` dessinent l'app à cette taille (647 + la barre d'état : un écran de 375 × 667).
+Étapes du pilote en plus : `tab:Accueil|Carte|Passeport|Boutique`, `follow:<url>` (lien touché dans une page), `moi`, `visiter`, `scroll:filtres`, `scroll:recherche`, `choisir:<slug>` (une ligne de « Où es-tu ? »), `lire:<js>` (écrit dans le journal, avec `-WCPerf YES`, la valeur d'une expression sans point-virgule prise dans la page). `-WCKit YES` ouvre la galerie du kit. `-WCSlow 10` ralentit dix fois la transformation de la barre en grain, pour la regarder ou la filmer (Debug). `-WCWhatsApp YES|NO` montre le détail d'un sticker avec ou sans le bouton « Ajouter un lot » (Debug ; l'envoi n'est jamais simulé, il échoue sans WhatsApp et l'écran le dit). Sur le ticket d'un tampon, une fois la scène finie : `scroll:feuille:souvenir` déplie « Ajouter un souvenir », `scroll:feuille:stickers` touche les stickers gagnés (l'aplat Praline remonte). `-WCWidth 375` et `-WCHeight 647` dessinent l'app à cette taille (647 + la barre d'état : un écran de 375 × 667).
 
 ### Moi : les adresses
 
@@ -169,7 +183,7 @@ Le code ne vit que dans `ShopModel.bon`, tant que l'écran du bon est affiché. 
 
 ### La Carte, à rejouer après toute retouche de `Map/` ou de `Shell/`
 
-« Toi » ne couvre jamais le nombre d’un regroupement (`MeMark`) : `simctl location` à 40 m d’un café, zoomer et dézoomer. Au doigt : toucher un regroupement, puis un café, ouvrir sa fiche, revenir, changer d'onglet et revenir : cadrage, choix et hauteur identiques. Panneau déplié, liste lancée, toucher une ligne : la fiche arrive barre ouverte. Retoucher Carte depuis la fiche : retour à la racine.
+« Toi » ne couvre jamais le nombre d’un regroupement (`MeMark`) : `simctl location` à 40 m d’un café, zoomer et dézoomer. Position à 10 m d'un café choisi (`PinLean`) : le dessin de l'épingle s'écarte, un filet le relie au rond, « Toi » se lit dessous ; dézoomer puis zoomer : elle revient sur sa pointe dès qu'il y a de l'air. Au doigt : toucher un regroupement, puis un café, ouvrir sa fiche, revenir, changer d'onglet et revenir : cadrage, choix et hauteur identiques. Panneau déplié, liste lancée, toucher une ligne : la fiche arrive barre ouverte. Retoucher Carte depuis la fiche : retour à la racine.
 
 En Debug : `-WCCam <lat>,<lon>,<zoom>` impose le premier cadrage (comparer au site), `-WCCarteCoupee YES` coupe le réseau du fond et vide son cache, `-WCCarteCoupee cache` le coupe en gardant ce qui a déjà été vu (message après 8 s, cafés toujours là ; un relais HTTPS lancé sur le port 9099 le rétablit, pour essayer « Réessayer »), `-WCPerf YES` écrit la cadence des images de chaque mouvement quand le suivant commence.
 
@@ -178,7 +192,7 @@ En Debug : `-WCCam <lat>,<lon>,<zoom>` impose le premier cadrage (comparer au si
 -wc.v3.resume 0 -WCOpen "https://wheres.coffee/fr/carte/?tag=inconnu"  # carte native sans ce filtre, avec un message
 ```
 
-Le style ne se retouche que dans `src/lib/map-style.ts`, puis `node scripts/map-style.mjs`. `tests/unit/map-style.test.ts` échoue si les deux divergent. MapLibre Native est lié au projet Xcode, pas à `CapApp-SPM` que `npx cap sync` réécrit.
+Le fond et les regroupements se retouchent dans `src/lib/map-style.ts`, les épingles de l'app dans `scripts/map-style.mjs`, puis `node scripts/map-style.mjs`. `tests/unit/map-style.test.ts` échoue si les deux divergent. MapLibre Native est lié au projet Xcode, pas à `CapApp-SPM` que `npx cap sync` réécrit.
 
 ### Le Passeport : les adresses
 
@@ -222,12 +236,30 @@ Arguments de lancement, lus seulement par un build Debug :
 | (suite de `-WCScript`) | `push:matcha`, `push:q=Le Carré` (liste d'une envie ou d'un quartier), `pushcafe:<slug>`, `back` (un écran), `scroll:vue:prix`, `scroll:vue:infos`, `scroll:act:fav` (signet), `scroll:act:like` (cœur), `scroll:demo:actifs` (cœur et signet actifs à l'affichage, sans rien écrire sur le site), `scroll:demo:echec` (le message d'échec), `scroll:act:horaires` (ligne d'ouverture), `scroll:act:photo` (plein écran), `scroll:photo:2`, `scroll:act:bon`, `scroll:vue:journal`, `scroll:avis`, `scroll:habitues`, `scroll:carte-<rang>` (la partie, dans l’ordre du café, à partir de 0), `scroll:cherche:<mot>` (la carte), `scroll:y:600` (défiler), `stamp` (tampon central), `tamponner` (bouton de la fiche), `link:<url>` (lien reçu du système, app ouverte) |
 | (suite de `-WCScript`) | `bas` (fin de la liste affichée), `glisser:<nom>` (défile 4 s, note au journal `glisse <nom> images=… retards=… pire=…ms`) |
 | `-WCDumpViews YES` | Écrit dans les journaux le nombre de webviews présentes dans la hiérarchie de vues, au lancement et à chaque changement d'écran |
-| `-WCOldBars YES` | Force le rendu des boutons du haut d'avant iOS 26 (ronds Crema, voile sur la photo) |
 | `-WCPerf YES` | Date la fin de chaque toucher |
 
 Journaux : `xcrun simctl spawn <udid> log stream --predicate 'subsystem == "coffee.wheres.app"'`. Repères : `explore-ready`, `fiche-ready <slug>`, `web-url <chemin>`, `web-loaded <chemin>`, `hier <raison> webviews=<n>`.
 
 Pages HTML du site bloquées : `WC_APP_URL=https://pages-bloquees.invalid/fr/ npx cap sync ios`, recompiler, désinstaller l'app, relancer. Explorer et la fiche doivent s'afficher (`webviews=0`). Remettre ensuite `npx cap sync ios`.
+
+### Avec les vrais cafés : captures de recette
+
+`faux-site.py <port> <variante> --vraies-photos` garde les membres fictifs et les met dans les vrais cafés du guide : liste, fiches, photos et stickers publics de wheres.coffee, lus au lancement (`faux_reel.py`), gardés six heures dans `~/.cache/wheres-recette`, jamais dans le dépôt. Les vrais avis et habitués sont retirés avant d’écrire. Les photos passent par le faux site ; les dessins gardent leur chemin public, que l’app reconnaît, et viennent du site. Sans l’option, rien ne change.
+
+| Variante | Le membre |
+|---|---|
+| `invite` | Personne |
+| `neuf` | Aucun passage, aucun sticker |
+| `unseul` | Un sticker de bienvenue, aucun passage |
+| `actif` (défaut) | 12 cafés, 13 stickers, un quartier fini, d'autres à un café près |
+| `villefinie` | Tous les cafés de Liège, confirmés |
+| `pleine` | Tout ce qui se gagne et se vend ; plus aucun objectif |
+| `villes` | `actif`, avec Bruxelles et Namur en plus, inventées : la page « Mes villes » du livret |
+| `horsligne` | Aucune réponse : la connexion se ferme |
+
+Les autres scénarios (`attente`, `panne`, `muet`…) jouent sur le membre actif. Lancer l'app avec `-WCStampBase` et `-WCAPIBase` sur le même port. Le point focal d'une photo arrive par l'API (`photo.focal`, `docs/api-mobile.md`) ; pour les captures, `/recette/reperes.json` dit ceux du site, `--focaux` les ajoute aux photos pour un essai. Vérifier le mode : `python3 -B mobile/ios/tests/faux_reel.py`.
+
+Sur le Mac, `mobile/ios/tests/recette-ame.sh "<simulateur>"` compile, installe et photographie une liste d'écrans par `-WCScript` (`-h` : les options, `-L` : la liste). Les images montrent des offres, des avis et des habitués inventés sur de vrais cafés : elles servent à la recette, elles ne se publient pas. Une image `<nom>-inachevee.png` n'est pas l'écran demandé : le pilote n'a pas fini en 90 s, l'app est sans doute figée, et la console dit sa dernière étape.
 
 ## Tampon natif
 
@@ -242,9 +274,11 @@ xcrun simctl location <udid> set 50.6413823,5.5700987   # devant The Coffee Liè
 xcrun simctl launch <udid> coffee.wheres.app -WCStampBase http://127.0.0.1:8765 \
   -WCOpen https://wheres.coffee/fr/belgique/liege/the-coffee-liege-yosh-club/ \
   -WCScript "wait:9000;tamponner;wait:3000;scroll:feuille:confirmer"
+
+Sans réseau, le tampon dit la même chose que la fiche : `reseau:0;stamp` (message bref, aucune feuille), ou `stamp;wait:2500;reseau:0` (feuille : « Pas de réseau », « Réessayer »). `scroll:feuille:muet` : le service qui ne répond pas, l'action reste. Replié, le grain se range au bout droit de la barre (`replier`, puis `grain` pour la rouvrir).
 ```
 
-Scénarios (`gerant` : gérant et administrateur ; `echo loin > mobile/ios/tests/scenario`, fichier ignoré par git) : `membre`, `invite`, `loin`, `panne` (503), `muet` (visite enregistrée, réponse jamais rendue), `retour` (les 2 h de « Rebonjour ! » tenues pour écoulées). Le faux site répond aussi à `GET /api/visits/?cafeId=`. Étapes du pilote propres au tampon : `tamponner` (bouton de la fiche), `stamp` (tampon central), `scroll:feuille:confirmer`, `scroll:feuille:noter`, `scroll:feuille:fermer`, `scroll:feuille:hier` (une date passée), `scroll:feuille:passer` (le toucher qui va à la fin), `scroll:feuille:detail`. À regarder image par image : le tampon tombe, l'encre n'apparaît qu'à son départ, les stickers un par un, les woffees en dernier ; revenir au Passeport : aucun sticker déjà collé n'y rejoue. `-WCStampBase` n'existe que dans un build Debug.
+Scénarios (`gerant` : gérant et administrateur ; `echo loin > mobile/ios/tests/scenario`, fichier ignoré par git) : `membre`, `invite`, `loin`, `panne` (503), `muet` (visite enregistrée, réponse jamais rendue), `retour` (les 2 h de « Rebonjour ! » tenues pour écoulées). Le faux site répond aussi à `GET /api/visits/?cafeId=`. Étapes du pilote propres au tampon : `tamponner` (bouton de la fiche), `stamp` (tampon central), `scroll:feuille:confirmer`, `scroll:feuille:noter`, `scroll:feuille:fermer`, `scroll:feuille:hier` (une date passée), `scroll:feuille:passer` (le toucher qui va à la fin), `scroll:feuille:detail`, `scroll:feuille:suite` (le lien de la suite, une fois le ticket posé ; scénarios `quete`, `avis`, `ailleurs` pour ses trois formes). À regarder image par image : le tampon tombe, l'encre n'apparaît qu'à son départ, les stickers un par un, les woffees en dernier ; revenir au Passeport : aucun sticker déjà collé n'y rejoue. `-WCStampBase` n'existe que dans un build Debug.
 
 Membres, classement, ville, textes, espace gérant, revendication et Gestion : `faux_club.py`, refus compris (codes du comptoir et cas en tête du fichier). Scénarios de plus : `attend` (gérant avec un seul avis, sans réponse : tous ses formulaires doivent s'ouvrir), `vieux` (gérant et admin, connexion de plus de 24 h), `concurrent` (la fiche change pendant la correction : 409).
 

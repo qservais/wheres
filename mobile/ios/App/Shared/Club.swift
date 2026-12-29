@@ -79,7 +79,8 @@ struct Ranking: Decodable, Equatable {
     let me: Mine?
 }
 extension Ranking.Next {
-    var said: String { "Plus que \(plural(cafes, "café", "cafés")) pour \(passes ? "passer devant" : "rejoindre") \(handle)." }
+    /// Sans point final : c'est aussi un grand titre.
+    var said: String { "\(cafes == 1 ? "Plus qu’un\u{00A0}café" : "Plus que \(plural(cafes, "café", "cafés"))") pour \(passes ? "passer devant" : "rejoindre") \(handle)" }
 }
 
 /// GET /api/cities/{ville}.json : public.

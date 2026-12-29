@@ -2,15 +2,15 @@
 
 ## Ce que c'est
 
-**En ligne et sur Android** : une coque Capacitor qui charge le site. C'est ce que ce document décrit.
+**En ligne et sur Android** : une coque Capacitor qui charge le site. C'est ce que ce document décrit, sauf « Outils de l'iPhone ».
 
 **Cible** (décision du 27/12/2026, issue 219) : Explorer, la fiche café et le retour deviennent natifs, en SwiftUI sur iOS et en Compose sur Android. Le reste de l'app reste chargé depuis le site, et Capacitor reste en place tant que les équivalents manquent. Les écrans natifs lisent le contrat JSON de `docs/api-mobile.md` et les valeurs de design générées depuis `design/tokens.json` (`ios/App/Shared/DesignTokens.swift`, `android/app/src/main/java/coffee/wheres/app/ui/DesignTokens.kt`, à ne pas modifier à la main). `DesignTokens.swift` est dans la cible App du projet Xcode. Un écran natif ne change qu'avec une nouvelle version de l'app.
 
-**iOS, V3** (branche `feat/ios-v3-tout`, pas encore publiée) : tous les écrans sont natifs (SwiftUI), une webview cachée porte la session. Fichiers, retour arrière (`WCShellV3`) et vérification : `ios/tests/README.md`.
+**iOS, dans ce dépôt** : tous les écrans sont natifs (SwiftUI), une webview cachée porte la session. Fichiers, retour arrière (`WCShellV3`) et vérification : `ios/tests/README.md`. Kit d'interface : `docs/DESIGN-SYSTEM.md`, « App iPhone ».
 
-Une « coque » : une app presque vide qui ouvre https://wheres.coffee/fr/ en plein écran. **Le site est l'app.** La coque n'apporte que ce qu'un site ne peut pas faire seul : l'icône sur l'écran d'accueil, les raccourcis d'icône (Je suis sur place, Passeport, Carte), les vibrations, le partage natif, le rappel du week-end, sur iPhone la notification « Arrête-toi pour un café » et les widgets « Un café près d’ici » et « Mes stickers » (`ios/App/Widget/`) et l'activité en direct du Coffee Tour (`ios/App/App/TourPlugin.swift`), et une page « Pas de réseau » quand il n'y a pas de connexion.
+La coque : une app presque vide qui ouvre https://wheres.coffee/fr/ en plein écran. La coque n'apporte que ce qu'un site ne peut pas faire seul : l'icône sur l'écran d'accueil, les raccourcis d'icône (Je suis sur place, Passeport, Carte), les vibrations, le partage natif, le rappel du week-end, sur iPhone la notification « Arrête-toi pour un café » et les widgets « Un café près d’ici » et « Mes stickers » (`ios/App/Widget/`) et l'activité en direct du Coffee Tour (`ios/App/App/TourPlugin.swift`), et une page « Pas de réseau » quand il n'y a pas de connexion.
 
-Elle est faite avec Capacitor 9. Rien ne se compile sur ce Mac (ni Xcode ni Android Studio) : c'est GitHub qui fabrique les apps (`.github/workflows/mobile.yml`).
+Elle est faite avec Capacitor 9. L'app iPhone se compile et se teste sur le Mac, avec Xcode ; l'app Android, sur GitHub (`.github/workflows/mobile.yml`).
 
 | Dossier | Contenu |
 |---|---|
@@ -38,10 +38,11 @@ Au lancement, l'app Android montre Explorer en Compose, puis la fiche d'un café
 
 ## Quand faut-il republier sur les stores ?
 
-**Non**, pour tout ce qui est sur le site : nouvelle page, nouveau café, texte, couleur, nouvelle fonctionnalité du passeport. Dès que le site est déployé, l'app l'affiche.
+**Non**, pour tout ce qui vient du site : une page que l'app affiche encore depuis le site, un café, une photo, un horaire. Dès que le site est déployé, l'app l'affiche.
 
 **Oui**, seulement quand quelque chose change dans ce dossier `mobile/` :
 
+- un écran natif : sa mise en page, ses textes, ses couleurs ;
 - l'icône ou le splash (`assets/`, puis `npm run assets`) ;
 - l'intro de l'iPhone (`ios/App/App/LaunchIntro.swift`, dessins : `node scripts/app-intro-png.mjs`), qui reprend celle du site : les deux changent ensemble ;
 - la page hors ligne (`www/`) ;
@@ -51,18 +52,33 @@ Au lancement, l'app Android montre Explorer en Compose, puis la fiche d'un café
 
 ## Fabriquer l'app
 
-Le workflow **App mobile** part tout seul à chaque push qui touche `mobile/` (sauf `store/` et les `.md`). Pour le lancer à la main : GitHub, onglet **Actions**, **App mobile**, **Run workflow**, choisir la branche. Ce bouton n'apparaît qu'une fois le workflow présent sur la branche principale.
+Le workflow **App mobile** part tout seul à chaque push qui touche `mobile/` (sauf `store/` et les `.md`), pour Android seulement. Pour le lancer à la main : GitHub, onglet **Actions**, **App mobile**, **Run workflow**, choisir la branche. Ce bouton n'apparaît qu'une fois le workflow présent sur la branche principale.
 
-Il fait deux choses :
+Ce qu'il fait :
 
 - **Android** : un APK de test, toujours. Un fichier AAB signé pour Google Play si les secrets Android existent.
-- **iOS** : une compilation de vérification pour le simulateur, toujours. Une fusion n'envoie rien : l'envoi vers TestFlight part d'un Mac (`scripts/testflight.sh`), GitHub ne trouvant pas toujours de Mac libre. En secours, un lancement à la main depuis `main` avec la case « testflight » fait la même chose, après l'accord de Quentin (**Actions**, le lancement, **Review deployments**).
+- **iOS** : rien sur un push. La compilation et les tests se font sur le Mac (`scripts/controle-ios.sh`), l'envoi vers TestFlight aussi (`scripts/testflight.sh`). En secours, un lancement à la main avec la case **ios** compile pour le simulateur. Pour envoyer de là, il faut `main`, les deux cases **ios** et **testflight**, puis l'accord de Quentin (**Actions**, le lancement, **Review deployments**).
 
-Le job iOS coûte dix fois plus de minutes que le job Android : inutile de le relancer sans raison.
+Le job iOS coûte dix fois plus de minutes que le job Android : à garder pour le jour où le Mac manque.
 
-En le lançant à la main, la case **fumee** fait tourner l'app dans un émulateur Android et un simulateur iPhone. Sur Android, `scripts/fumee-android.mjs` parcourt Explorer et la fiche natifs, le retour, un App Link, la mort du processus, puis une page du site où il vérifie le mode app et le pont natif, et enfin l'ancien démarrage. Les captures et les temps mesurés sont dans les artefacts `fumee-android` et `fumee-ios`.
+En le lançant à la main, la case **fumee** fait tourner l'app dans un émulateur Android, et dans un simulateur iPhone si la case **ios** est cochée aussi. Sur Android, `scripts/fumee-android.mjs` parcourt Explorer et la fiche natifs, le retour, un App Link, la mort du processus, puis une page du site où il vérifie le mode app et le pont natif, et enfin l'ancien démarrage. Les captures et les temps mesurés sont dans les artefacts `fumee-android` et `fumee-ios`.
 
 Une seule dépendance iOS hors Capacitor : MapLibre Native (`maplibre/maplibre-gl-native-distribution`), licence BSD-2-Clause, version exacte dans le projet Xcode et `Package.resolved`. Ses licences, celles des bibliothèques qu'il contient comprises, sont embarquées (`App/Map/MapLibre-LICENSE.txt`, copie de `platform/ios/LICENSE.md` au tag de la version liée, à recopier à chaque montée de version) et se lisent depuis les crédits de la carte.
+
+### Outils de l'iPhone
+
+Sur le Mac, depuis la racine du dépôt. La première fois, dans `mobile/` : `npm ci`, puis `npx cap sync ios`.
+
+| Outil | Ce qu'il fait |
+|---|---|
+| `mobile/scripts/controle-ios.sh [tests\|build\|tout] [dossier]` | Avant de fusionner : les tests Swift sans simulateur, puis la compilation pour le simulateur et la présence des deux extensions (widgets, stickers iMessage) |
+| `python3 mobile/scripts/projet-ios.py` | Après un fichier `.swift` ajouté ou supprimé : met le projet Xcode à jour. Un fichier partagé dit ses cibles dans ses premières lignes (`// Cibles : App, Widget, Stickers`). Deux fichiers du même nom : refusé |
+| `mobile/ios/tests/recette-ame.sh "<simulateur>" [noms]` | Compile, installe et photographie chaque écran, avec un membre inventé (`faux-site.py`). `-n` : sans recompiler ; `-o` : dossier de sortie ; `-L` : la liste des écrans |
+| `mobile/ios/tests/recette-surfaces.sh "<simulateur>" [noms]` | La même chose hors de l'app : widgets, écran verrouillé, Coffee Tour, iMessage. Simulateur iOS 26 ou plus récent |
+| `mobile/ios/tests/filmer.sh -o film.mp4 <simulateur> -- "étapes"` | Filme le simulateur allumé, en moins de 8 Mo, pour juger un mouvement |
+| `python3 mobile/ios/tests/planches.py <avant> <après> -o <dossier>` | Planches avant/après à partir de deux dossiers de captures |
+
+`-h` donne les options des quatre derniers. Leurs images et leurs films restent hors du dépôt : ils montrent de vraies photos de cafés. Le simulateur ne dit rien de la caméra, des vibrations, de la fluidité ni d'un partage vers une autre app : cela se vérifie sur un vrai iPhone.
 
 ### Récupérer l'APK et l'essayer
 

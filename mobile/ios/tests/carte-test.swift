@@ -12,7 +12,7 @@ import Foundation
         return try! JSONDecoder().decode(Cafe.self, from: Data(#"{"id":"\#(slug)","slug":"\#(slug)","name":"\#(slug.uppercased())","status":"open","address":"Rue Test 1","quartier":"Centre","citySlug":"liege","cityName":"Liège","countrySlug":"belgique","lat":\#(lat),"lon":\#(lon),"tags":[],"hours":\#(hours),"url":"https://wheres.coffee/fr/belgique/liege/\#(slug)/"}"#.utf8))
     }
 
-    @MainActor static func main() { cadrage(); panneau(); liste(); sansFond(); fond(); liens(); reprise(); position(); recadrage(); reseau(); toi(); print("carte native : ok") }
+    @MainActor static func main() { cadrage(); panneau(); liste(); sansFond(); fond(); liens(); reprise(); position(); recadrage(); reseau(); toi(); epingles(); print("carte native : ok") }
 
     static func cadrage() {
         // Même échelle que le site : à zoom 13, un degré de longitude fait 512 × 2^13 / 360 points.
@@ -50,7 +50,7 @@ import Foundation
         let l = list(nil)
         precondition(l.chosen == nil && l.here.map(\.slug) == ["milieu", "flou", "cote"], "rien de présélectionné, du milieu vers les bords : \(l.here.map(\.slug))")
         precondition(l.elsewhere.map(\.slug) == ["dessous", "dehors"], "sous le panneau, ce n'est pas « ici » ; la liste le garde quand même : \(l.elsewhere.map(\.slug))")
-        precondition(l.title == "3 cafés ici" && l.detail == "1 ouvert ici, 3 en tout" && l.awayDetail == "2 cafés, 2 ouverts", "fermé et « à confirmer » ne comptent pas comme ouverts")
+        precondition(l.title == "3 cafés ici" && l.detail == "1 ouvert" && l.openAll == 3 && l.awayDetail == "2 cafés, 2 ouverts", "fermé et « à confirmer » ne comptent pas comme ouverts")
         precondition(flou.status(at: noon).lead == "Horaires à confirmer", "jamais « fermé »")
         // Chaque café une seule fois, choisi ou non, dans la vue ou non.
         for pick in [nil, "milieu", "dehors", "absent"] as [String?] {
@@ -63,7 +63,7 @@ import Foundation
         precondition(list(nil, []).title == "Aucun café ici" && MapList([mid], camera: cam, zone: zone, chosen: nil, now: noon).title == "1 café ici")
         precondition(MapList([out], camera: cam, zone: zone, chosen: nil, now: noon).detail == "1 ailleurs" && list(nil, []).detail == nil)
         let sans = MapList([mid, out], camera: cam, zone: zone, chosen: nil, plain: true, now: noon); precondition(sans.title == "2 cafés" && sans.here.count == 2 && sans.away == 0 && sans.elsewhere.isEmpty, "sans fond de carte : tout est dans la liste, rien n'est « ailleurs »")
-        precondition(MapList([mid], camera: cam, zone: zone, chosen: nil, now: noon).detail == "1 ouvert" && MapList([side, out], camera: cam, zone: zone, chosen: nil, now: noon).detail == "Aucun ouvert ici, 1 en tout", "un seul compte quand les deux sont égaux")
+        precondition(MapList([mid], camera: cam, zone: zone, chosen: nil, now: noon).detail == "1 ouvert" && MapList([side, out], camera: cam, zone: zone, chosen: nil, now: noon).detail == "Aucun ouvert", "les ouverts d'ici seulement : le total de la ville est dans la pastille")
         precondition(list("milieu").chosenHere && !list("dehors").chosenHere, "hors de vue, le café choisi se range dans « Ailleurs »")
         precondition(list("dehors", [out]).detail == "1 ailleurs" && list("dehors", [out]).away == 1 && list("dehors").away == 2, "le café choisi hors de vue compte aussi ailleurs")
         precondition(MapList([side], camera: cam, zone: zone, chosen: nil, now: noon).detail == "Aucun ouvert" && MapList([mid, cafe("plus tard", 50.66, 5.60, opens: "18:00", closes: "20:00")], camera: cam, zone: zone, chosen: nil, now: noon).awayDetail == "1 café, aucun ouvert", "zéro se dit : l'en-tête garde sa hauteur")
@@ -180,6 +180,10 @@ import Foundation
         let sur = MeMark(groups: [P(6, -5)]); precondition(sur.ring == P(6, -5) && !sur.dot && sur.name?.x == 6, "posé sur un nombre : l'anneau, relié au mot, et rien sur les chiffres")
         let bord = MeMark(groups: [P(20, 0)]); precondition(bord.ring == P(20, 0) && bord.dot, "à côté du nombre : l'anneau, et ton point à sa vraie place")
         let serre = MeMark(groups: [P(0, 0), P(0, -50), P(0, 50)]); precondition(serre.ring != nil && serre.name != nil, "« Toi » ne disparaît jamais en entier")
+        precondition(MeMark(groups: [], chosen: P(2, 3)).name == P(0, 32), "le café choisi est là où tu es : l'étiquette passe sous son épingle")
+        let couvert = MeMark(groups: [], chosen: P(0, 40)); precondition(couvert.name == nil && couvert.dot, "l'épingle te couvre : le rond seul")
+        precondition(MeMark(groups: [], chosen: P(60, 0)).name == P(0, -32), "à côté : rien ne change")
+        precondition(MeMark(groups: [P(6, -5)], chosen: P(0, 0)).name == P(6, 35), "sur un nombre aussi, l'épingle reste entière")
     }
 
     @MainActor static func reseau() {
@@ -195,5 +199,25 @@ import Foundation
         let court = MapModel(); court.network(up: true); court.backdrop.got(network: true)
         court.network(up: false); court.backdrop.missed(); precondition(!court.backdrop.lost)
         court.network(up: true); precondition(court.reloads == 1 && court.backdrop.misses == 0, "le trou se rebouche au retour du réseau")
+    }
+
+    /// carte-style.json, écrit par scripts/map-style.mjs : les épingles du kit, sans rien changer au fond ni au regroupement.
+    static func epingles() {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../App/App/Map/carte-style.json")
+        let style = try! JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any]
+        let layers = style["layers"] as! [[String: Any]], sources = style["sources"] as! [String: [String: Any]]
+        let ids = layers.map { $0["id"] as! String }
+        precondition(Set(ids).count == ids.count && Set(sources.keys) == ["omt", "cafes"], "deux sources : le fond, et les cafés que l'app remplit : \(sources.keys)")
+        precondition(ids.suffix(3) == ["clusters", "cluster-n", "points"], "les cafés passent au-dessus du fond : \(ids.suffix(4))")
+        precondition(layers.allSatisfy { ($0["source"] as? String).map { sources[$0] != nil } ?? true }, "aucune couche sans source")
+        precondition(sources["cafes"]!["cluster"] as? Bool == true)
+        let pins = layers.last!, layout = pins["layout"] as! [String: Any]
+        precondition(pins["type"] as? String == "symbol" && layout["icon-anchor"] as? String == "bottom", "la pointe sur la coordonnée")
+        precondition(layout["icon-allow-overlap"] as? Bool == true && layout["icon-ignore-placement"] as? Bool == true, "aucun café ne disparaît sous un voisin ou un nom de rue")
+        // Les noms que MapCanvas sait dessiner ; un nombre ne demande aucune police au réseau.
+        let image = layout["icon-image"] as! [Any]
+        precondition(image.first as? String == "case" && image[1] as? [String] == ["get", "visited"] && image[2] as? String == "pin-visited" && image[3] as? String == "pin-unvisited", "\(image)")
+        let number = layers.first { $0["id"] as? String == "cluster-n" }!["layout"] as! [String: Any]
+        precondition(number["text-field"] == nil && number["icon-image"] != nil)
     }
 }

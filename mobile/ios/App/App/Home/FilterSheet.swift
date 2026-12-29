@@ -1,52 +1,174 @@
 import SwiftUI
 
-/// Tous les filtres : un quartier, des envies. Chaque pastille agit tout de suite ; le bouton dit ce qu'on va voir.
+/// Tous les filtres, sur une feuille Cobalt déchirée : le moment, ton passeport, un quartier, des envies. Chaque ligne agit tout de suite et dit ce qu'elle
+/// donnerait ; le bouton dit ce qu'on va voir.
 struct FilterSheet: View {
     @ObservedObject var store: ExploreStore
     @Binding var filter: ExploreFilter
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    var body: some View {
+        let count = filter.apply(to: store.cafes, now: Clock.now()).count, unsure = VisitsNeeded.stops(filter, store) // sans les visites, zéro ne veut pas dire aucun
+        VStack(spacing: 0) {
+            head
+            ScrollView {
+                VStack(alignment: .leading, spacing: T.s5) {
+                    group("Moment") { row(Opens.chip(0, saved: saved), on: filter.openNow, with(open: true)) { filter.openNow.toggle() }; tags(["ouvert", "demain"]) }
+                    if router.signedIn == true || filter.tags.contains(Envies.unvisited) { group("Ton passeport") { tags([Envies.unvisited]) } }
+                    if unsure { VisitsNeeded(visits: store.visits, filter: $filter).padding(.horizontal, T.s3).background(T.crema) }
+                    quartiers
+                    let envies = Envies.available(in: store.cafes)
+                    if !envies.isEmpty { group("Envies") { tags(envies) } }
+                }
+                .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s6)
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // Chaque critère coché refait le compte : ses chiffres roulent dans le bouton, qui garde sa place et sa couleur.
+            Button { dismiss() } label: {
+                Text(unsure ? "Voir les cafés" : count == 0 ? "Aucun café" : count == 1 ? "Voir le café" : "Voir les \(count) cafés")
+                    .contentTransition(.numericText()).animation(still ? nil : Motion.change, value: count)
+            }
+                .buttonStyle(ActStyle(main: true, on: .cobalt)).disabled(unsure || count == 0)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2) // au-delà, le bouton prendrait la place des filtres
+                .padding(.horizontal, T.s4).padding(.top, T.s3).padding(.bottom, T.s2).background(T.cobalt.ignoresSafeArea())
+        }
+        .modifier(TornSheet())
+        .presentationDetents([.large]) // à mi-hauteur, iOS 26 la détache des bords, et son bouton coupait la liste
+        .overlay(alignment: .top) { PanelHandle(ink: T.crema).padding(.top, 22).allowsHitTesting(false).accessibilityHidden(true) } // la poignée grise du système tombait sur la déchirure
+        .presentationDragIndicator(.hidden)
+        .accessibilityAction(.escape) { dismiss() }
+        .tint(T.crema)
+        .task(id: router.signedIn) { await readVisits() }
+    }
+
+    /// Pour que « Pas encore visités » dise aussi son compte. Une panne se tait : la ligne reste sans nombre. Cochée, la coquille lit déjà les visites (VisitsKeeper).
+    private func readVisits() async {
+        guard router.signedIn == true, !filter.tags.contains(Envies.unvisited) else { return }
+        let life = router.passport.life, round = router.passport.round
+        let answer = await router.relay("/api/me/journal/")
+        guard life == router.passport.life, round == router.passport.round, !Task.isCancelled else { return }
+        var visits = store.visits
+        visits.hearVisits(answer, signedIn: true)
+        if visits.value != nil { store.learn(visits) }
+    }
+
+    private var saved: Bool { store.staleSince != nil }
+    private var head: some View {
+        SideBySide(alignment: .center, stacked: T.s1) {
+            Text("Filtres".poster).font(.custom("BowlbyOne-Regular", size: 34, relativeTo: .title)).lineLimit(1).minimumScaleFactor(0.6)
+                .accessibilityLabel("Filtres").accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if !filter.isEmpty {
+                Button { Haptic.choice(); filter = ExploreFilter() } label: { Text("Tout effacer").font(.subheadline.bold()).underline().frame(minHeight: T.tap).contentShape(Rectangle()) }.buttonStyle(PressStyle())
+                    .transition(still ? .identity : .unveil(.trailing)) // il vient avec le premier critère et repart avec le dernier, d'un bord net
+            }
+        }
+        .foregroundStyle(T.crema).padding(.horizontal, T.s4).padding(.top, T.s6).frame(minHeight: 80)
+        .animation(still ? nil : Motion.change, value: filter.isEmpty)
+    }
+
+    // MARK: Les lignes
+
+    private func group<Rows: View>(_ title: String, @ViewBuilder rows: () -> Rows) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(T.crema).accessibilityAddTraits(.isHeader)
+            rows()
+        }
+        .accessibilityElement(children: .contain)
+    }
+    private func tags(_ all: [String]) -> some View {
+        ForEach(all, id: \.self) { tag in
+            row(Envies.label(tag) ?? tag, on: filter.tags.contains(tag), with(tag: tag)) { if filter.tags.remove(tag) == nil { filter.tags.insert(tag) } }
+        }
+    }
+    private func row(_ label: String, on: Bool, _ count: Int?, toggle: @escaping () -> Void) -> some View {
+        CheckLine(label: label, on: on, count: count) { Haptic.choice(); toggle() }
+    }
+
+    /// Ce que la liste donnerait avec ce critère en plus. Sur une liste enregistrée, ou sans les visites qu'il faut, on ne compte pas.
+    private func with(open: Bool = false, tag: String? = nil, quartier: String? = nil) -> Int? {
+        var f = filter
+        if open { f.openNow = true }
+        if let tag { f.tags.insert(tag) }
+        if let quartier { f.quartier = quartier }
+        guard !saved, !store.cafes.isEmpty, store.visits.value != nil || !f.tags.contains(Envies.unvisited) else { return nil }
+        return f.apply(to: store.cafes, now: Clock.now()).count
+    }
+
+    // MARK: Les quartiers
+
+    /// Une seule forme pour tous : la case, le nom, le compte. La rangée de stickers laissait un trou tant que les dessins n'étaient pas là, et
+    /// mêlait deux façons de cocher dans le même groupe ; les stickers des quartiers restent au Passeport et sur l'Accueil.
+    @ViewBuilder private var quartiers: some View {
+        let all = ExploreFilter.quartiers(in: store.cafes)
+        if !all.isEmpty {
+            group("Quartier") {
+                ForEach(all, id: \.self) { name in row(name, on: filter.quartier == name, with(quartier: name)) { pick(name) } }
+            }
+        }
+    }
+    private func pick(_ name: String) { filter.quartier = filter.quartier == name ? nil : name }
+}
+
+/// Un critère : la case, son nom en affiche, ce qu'il donnerait.
+private struct CheckLine: View {
+    let label: String
+    let on: Bool
+    let count: Int?
+    let toggle: () -> Void
+    @ScaledMetric(relativeTo: .title3) private var side: CGFloat = 26
+    @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        let count = filter.apply(to: store.cafes, now: Clock.now()).count
-        ScrollView {
-            VStack(alignment: .leading, spacing: T.s5) {
-                HStack(alignment: .firstTextBaseline) {
-                    SectionTitle(text: "Filtres")
-                    Spacer()
-                    if !filter.isEmpty { Button("Tout effacer") { Haptic.choice(); filter = ExploreFilter() }.buttonStyle(SmallAct()) }
-                }
-                group("Moment", [Self.now, "ouvert", "demain"], label: { $0 == Self.now ? Opens.chip(0, saved: store.staleSince != nil) : label($0) }, on: { $0 == Self.now ? filter.openNow : filter.tags.contains($0) }) { if $0 == Self.now { filter.openNow.toggle() } else { flip($0) } }
-                if router.signedIn == true || filter.tags.contains(Envies.unvisited) { group("Ton passeport", [Envies.unvisited], label: label, on: filter.tags.contains, toggle: flip) }
-                if VisitsNeeded.stops(filter, store) { VisitsNeeded(visits: store.visits, filter: $filter) }
-                group("Quartier", ExploreFilter.quartiers(in: store.cafes), label: { $0 }, on: { filter.quartier == $0 }) { filter.quartier = filter.quartier == $0 ? nil : $0 }
-                group("Envies", Envies.available(in: store.cafes), label: { Envies.label($0) ?? $0 }, on: { filter.tags.contains($0) }) { if filter.tags.remove($0) == nil { filter.tags.insert($0) } }
+        Button(action: toggle) {
+            HStack(spacing: T.s3) {
+                box
+                if size.isAccessibilitySize { // aucun mot coupé : le compte passe dessous, le nom a toute la ligne
+                    VStack(alignment: .leading, spacing: T.s1) {
+                        PosterFit(label, tone: .cobalt, slams: false)
+                        if let count { Text(HomeEdition.cafes(count)).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true).modifier(Recount(count: count)) }
+                    }
+                    .padding(.vertical, T.s2).frame(maxWidth: .infinity, alignment: .leading)
+                } else { line }
             }
-            .padding(.horizontal, T.s4).padding(.top, T.s5).padding(.bottom, T.s6)
+            .foregroundStyle(T.crema).padding(.vertical, T.s2).frame(minHeight: 55).contentShape(Rectangle())
+            .overlay(alignment: .bottom) { T.crema.opacity(0.35).frame(height: 1) }
         }
-        .safeAreaInset(edge: .bottom) {
-            Button(count == 0 ? "Aucun café" : count == 1 ? "Voir le café" : "Voir les \(count) cafés") { dismiss() }
-                .buttonStyle(ActStyle(main: true)).disabled(count == 0)
-                .padding(.horizontal, T.s4).padding(.vertical, T.s2).background(T.crema)
-                .overlay(alignment: .top) { Hairline() }
-        }
-        .background(T.crema.ignoresSafeArea())
-        .presentationDetents(size.isAccessibilitySize ? [.large] : [.fraction(0.72), .large])
-        .presentationDragIndicator(.visible)
-        .tint(T.cobalt)
+        .buttonStyle(PressStyle())
+        .accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityValue(count.map(HomeEdition.cafes) ?? "")
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton).accessibilityInputLabels([label])
     }
+    @ViewBuilder private var line: some View {
+        Text(label.poster).font(.custom("BowlbyOne-Regular", size: 20, relativeTo: .title3)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        if let count { Text("\(count)").font(.body.weight(.semibold).monospacedDigit()).modifier(Recount(count: count)) }
+    }
+    /// Un critère coché ailleurs change ce que celui-ci donnerait : ses chiffres roulent, au lieu de sauter. Animations réduites : le nouveau compte, posé.
+    private struct Recount: ViewModifier {
+        let count: Int
+        @Environment(\.accessibilityReduceMotion) private var still
+        func body(content: Content) -> some View { content.contentTransition(.numericText()).animation(still ? nil : Motion.change, value: count) }
+    }
+    private var box: some View {
+        Rectangle().fill(on ? T.miel : .clear).overlay { Rectangle().strokeBorder(on ? T.miel : T.crema, lineWidth: T.stroke) }
+            .overlay { if on { KitIcon(.check, size: 18, relativeTo: .title3).foregroundStyle(T.cobalt).transition(still ? .identity : .unveil(.leading)) } } // la coche se trace
+            .frame(width: min(side, 44), height: min(side, 44))
+            .animation(still ? nil : Motion.change, value: on)
+    }
+}
 
-    private static let now = "Ouverts maintenant"
-    private func label(_ tag: String) -> String { Envies.label(tag) ?? tag }
-    private func flip(_ tag: String) { if filter.tags.remove(tag) == nil { filter.tags.insert(tag) } }
-
-    private func group(_ title: String, _ items: [String], label: @escaping (String) -> String, on: @escaping (String) -> Bool, toggle: @escaping (String) -> Void) -> some View {
-        VStack(alignment: .leading, spacing: T.s3) {
-            Text(title).font(.headline).foregroundStyle(T.cobalt).accessibilityAddTraits(.isHeader)
-            Flow { ForEach(items, id: \.self) { item in FilterChip(label: label(item), on: on(item)) { toggle(item) } } }
+/// La feuille du système, sans ses coins ronds : du Cobalt au bord déchiré, sur du papier Crema (transparent, le système y montrait une bande blanche). Avant iOS 16.4, le même aplat, dans la feuille d'origine.
+private struct TornSheet: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 16.4, *) {
+            content.background { T.cobalt.torn(.top, depth: 12, seed: TornEdge.seed("Filtres")).ignoresSafeArea(edges: .bottom) }.presentationBackground(T.crema).presentationCornerRadius(0)
+        } else {
+            content.background(T.cobalt.ignoresSafeArea())
         }
-        .accessibilityElement(children: .contain)
     }
 }
 
@@ -66,7 +188,7 @@ struct VisitsNeeded: View {
                     without
                 }
             case .failed:
-                StateMessage(title: "Tes visites n’ont pas pu être lues", text: "On ne sait pas encore quels cafés il te reste. Vérifie ta connexion, puis réessaie.") {
+                StateMessage(title: "Tes visites n’ont pas pu être lues", text: "On ne sait pas encore quels cafés il te reste. \(Trouble.now.text)", pose: Trouble.now.pose) {
                     Button("Réessayer") { Task { await AppRouter.shared.readVisits() } }.buttonStyle(ActStyle(main: true))
                     without
                 }

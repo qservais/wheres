@@ -15,13 +15,6 @@
    "cluster": true,
    "clusterRadius": 44,
    "clusterMaxZoom": 15
-  },
-  "sel": {
-   "type": "geojson",
-   "data": {
-    "type": "FeatureCollection",
-    "features": []
-   }
   }
  },
  "layers": [
@@ -446,7 +439,7 @@
   },
   {
    "id": "points",
-   "type": "circle",
+   "type": "symbol",
    "source": "cafes",
    "filter": [
     "!",
@@ -455,83 +448,20 @@
      "point_count"
     ]
    ],
-   "paint": {
-    "circle-radius": 11,
-    "circle-color": [
+   "layout": {
+    "icon-image": [
      "case",
      [
       "get",
       "visited"
      ],
-     "#EC4C2F",
-     "#FFFDF7"
+     "pin-visited",
+     "pin-unvisited"
     ],
-    "circle-stroke-color": [
-     "case",
-     [
-      "get",
-      "visited"
-     ],
-     "#EC4C2F",
-     "#2044B8"
-    ],
-    "circle-stroke-width": 2.5
-   }
-  },
-  {
-   "id": "points-ring",
-   "type": "circle",
-   "source": "cafes",
-   "filter": [
-    "!",
-    [
-     "has",
-     "point_count"
-    ]
-   ],
-   "paint": {
-    "circle-radius": 6,
-    "circle-color": "rgba(0,0,0,0)",
-    "circle-stroke-color": [
-     "case",
-     [
-      "get",
-      "visited"
-     ],
-     "#FFFDF7",
-     "#2044B8"
-    ],
-    "circle-stroke-width": 1.5
-   }
-  },
-  {
-   "id": "sel",
-   "type": "circle",
-   "source": "sel",
-   "paint": {
-    "circle-radius": 16,
-    "circle-color": [
-     "case",
-     [
-      "get",
-      "visited"
-     ],
-     "#EC4C2F",
-     "#2044B8"
-    ],
-    "circle-stroke-color": "#FFFDF7",
-    "circle-stroke-width": 4
-   }
-  },
-  {
-   "id": "sel-ring",
-   "type": "circle",
-   "source": "sel",
-   "paint": {
-    "circle-radius": 7,
-    "circle-color": "rgba(0,0,0,0)",
-    "circle-stroke-color": "#FFFDF7",
-    "circle-stroke-width": 2
+    "icon-anchor": "bottom",
+    "icon-allow-overlap": true,
+    "icon-ignore-placement": true,
+    "symbol-z-order": "viewport-y"
    }
   }
  ]

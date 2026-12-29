@@ -54,11 +54,19 @@ for (const { filename, size, scale } of JSON.parse(readFileSync(new URL('Content
   await sharp(w === h ? svg('app-icon.svg') : wide, { density: 72 * Math.ceil(w / 512) }).resize(w, h, { fit: 'cover' }).flatten().png().toFile(new URL(filename, set).pathname.replaceAll('%20', ' '));
 }
 
-// Poses des widgets (NearbyView.swift) : le trait seul, que l'iPhone teinte selon le jour, la nuit ou la couleur choisie. 104 pt en 3×.
+// Poses des widgets (NearbyCarte.swift) : le trait seul, que l'iPhone teinte selon le jour, la nuit ou la couleur choisie. 104 pt en 3×.
 for (const [name, pose] of [['Mascotte', '04-nearby'], ['Pause', '05-coffee-break'], ['Guet', '17-lookout'], ['Collection', '08-collection'], ['Ferme', '23-closed']]) {
   const to = new URL(`Widget/Assets.xcassets/${name}.imageset/`, ios).pathname;
   mkdirSync(to, { recursive: true });
   await sharp(readFileSync(new URL(`mascots/${pose}.svg`, dir)), { density: 300 }).trim().resize(312, 312, { fit: 'contain', background: '#0000' }).png({ palette: true }).toFile(`${to}${name.toLowerCase()}.png`);
+  writeFileSync(`${to}Contents.json`, JSON.stringify({ images: [{ filename: `${name.toLowerCase()}.png`, idiom: 'universal', scale: '3x' }], info: { author: 'xcode', version: 1 }, properties: { 'template-rendering-intent': 'template' } }, null, 2) + '\n');
+}
+
+// Coffee Tour (TourActivity.swift) : le grain qui marche, attend ou fête l'arrivée.
+for (const [name, pose] of [['TourMarche', '02-explore'], ['TourPause', '11-waiting'], ['TourArrivee', '22-celebrate']]) {
+  const to = new URL(`Widget/Assets.xcassets/${name}.imageset/`, ios).pathname;
+  mkdirSync(to, { recursive: true });
+  await sharp(readFileSync(new URL(`mascots/${pose}.svg`, dir)), { density: 300 }).trim().resize(312, 288, { fit: 'inside' }).png({ palette: true }).toFile(`${to}${name.toLowerCase()}.png`);
   writeFileSync(`${to}Contents.json`, JSON.stringify({ images: [{ filename: `${name.toLowerCase()}.png`, idiom: 'universal', scale: '3x' }], info: { author: 'xcode', version: 1 }, properties: { 'template-rendering-intent': 'template' } }, null, 2) + '\n');
 }
 

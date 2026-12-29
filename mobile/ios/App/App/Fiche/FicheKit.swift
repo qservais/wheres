@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// Ce que la fiche a en propre : lire et poser le défilement, le cœur et le signet qui bougent, un bloc titré, une rangée de cafés.
+// Ce que la fiche a en propre : lire et poser le défilement, le cœur et le signet qui se remplissent, l'étiquette Miel, le papier qui se pose, une ligne et sa valeur, un lien sortant.
 
 /// Le défilement de la fiche, en points depuis le haut : iOS 16 et 17 ne savent pas poser une position exacte en SwiftUI.
 @MainActor final class ScrollHandle {
@@ -12,13 +12,17 @@ import UIKit
     var edge = 0.0 { didSet { look() } }
     var passed: (Bool) -> Void = { _ in }
     private var past = false
-    private var watch: NSKeyValueObservation?
+    private var watch: [NSKeyValueObservation] = []
     fileprivate func follow(_ found: UIScrollView?) {
         guard found !== view else { return }
         view = found
-        watch = found?.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.look() } }
+        // Le doigt et `go(to:)` passent par `contentOffset` ; un `scrollTo` de SwiftUI déplace parfois le cadre sans le dire : on écoute les deux, sinon
+        // le bandeau compact attendait le geste suivant et la page défilait à nu sous la pastille de retour.
+        watch = [found?.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.look() } },
+                 found?.observe(\.bounds) { [weak self] _, _ in MainActor.assumeIsolated { self?.look() } }].compactMap { $0 }
     }
-    private func look() {
+    /// À relire après un déplacement demandé par le code : rien ne change si l'état est déjà le bon.
+    func look() {
         let now = edge > 0 && y > edge - 4
         guard now != past else { return }
         past = now
@@ -48,109 +52,197 @@ struct ScrollProbe: UIViewRepresentable {
     func updateUIView(_ view: Finder, context: Context) {}
 }
 
-/// Le cœur : il rebondit quand on le donne, jamais quand le site nous apprend qu'il l'était. « Réduire les animations » : un fondu.
+/// Le cœur se remplit de bas en haut, et rebondit quand on le donne ; jamais quand le site nous apprend qu'il l'était. Le contour reste : sur le Cobalt,
+/// la Tomate seule ne se lirait pas.
 struct HeartMark: View {
     let liked: Bool?
     let ink: Color
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var size = 1.0
     var body: some View {
-        ZStack {
-            Image("IconHeart").resizable().foregroundStyle(ink).opacity(liked == true ? 0 : 1)
-            Image("IconHeartFilled").resizable().foregroundStyle(T.tomate).opacity(liked == true ? 1 : 0)
-        }
-        .frame(width: 22, height: 22).scaleEffect(size)
-        .animation(Motion.change, value: liked)
-        .onChange(of: liked) { [liked] now in
-            guard liked == false, now == true, !still else { return }
-            size = 0.6
-            DispatchQueue.main.async { withAnimation(Motion.beat) { size = 1 } }
-        }
+        FillingMark(on: liked == true, known: liked != nil, empty: "IconHeart", full: "IconHeartFilled", ink: ink, inside: T.tomate)
+            .scaleEffect(size)
+            .onChange(of: liked) { [liked] now in
+                guard liked == false, now == true, !still else { return }
+                size = 0.6
+                DispatchQueue.main.async { withAnimation(Motion.beat) { size = 1 } }
+            }
     }
 }
 
-/// Le signet « À visiter » : il se remplit de bas en haut, et se vide de même.
+/// Le signet « À visiter » : il se remplit de bas en haut, et se vide de même. Quand on le pose soi-même, il se glisse dans la page : il tombe de six
+/// points et s'arrête net (`press`), sans rebond ; le rebond reste au cœur. Jamais quand le site nous apprend qu'il y était.
 struct BookmarkMark: View {
     let kept: Bool?
     let ink: Color
     @Environment(\.accessibilityReduceMotion) private var still
+    @State private var lift: CGFloat = 0
     var body: some View {
-        let on = kept == true
-        ZStack {
-            Image("IconBookmark").resizable()
-            Image("IconBookmarkFilled").resizable().opacity(still && !on ? 0 : 1)
-                .mask { Rectangle().scaleEffect(y: on || still ? 1 : 0, anchor: .bottom) }
-        }
-        .foregroundStyle(ink).frame(width: 22, height: 22)
-        .animation(kept == nil ? nil : Motion.change, value: on)
+        FillingMark(on: kept == true, known: kept != nil, empty: "IconBookmark", full: "IconBookmarkFilled", ink: ink, inside: ink)
+            .offset(y: lift)
+            .onChange(of: kept) { [kept] now in
+                guard kept == false, now == true, !still else { return }
+                lift = -6
+                DispatchQueue.main.async { withAnimation(Motion.press) { lift = 0 } }
+            }
     }
 }
 
-/// Une partie de la fiche : un filet, un titre, le contenu.
-struct FicheBlock<Content: View>: View {
-    let title: String
-    /// L'ancre où l'on amène la partie, posée au-dessus d'elle.
-    var anchor: String?
-    @ViewBuilder let content: Content
+extension AnyTransition {
+    /// Un nombre qui change (cœurs, rang d'une photo, cafés sous les yeux) : un seul bord net monte, le nouveau chiffre dessous, l'ancien dessus.
+    /// À la place du fondu flouté du système. L'appelant donne l'animation, et aucune avec « Réduire les animations ».
+    static var inkRise: AnyTransition { .asymmetric(insertion: .unveil(.bottom), removal: .unveil(.top)) }
+}
+
+private struct FillingMark: View {
+    let on: Bool, known: Bool
+    let empty: String, full: String
+    let ink: Color, inside: Color
+    @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
-        VStack(alignment: .leading, spacing: T.s3) {
-            Hairline()
-            SectionTitle(text: title).padding(.top, T.s2)
-            content
+        ZStack {
+            Image(decorative: full).renderingMode(.template).resizable().foregroundStyle(inside)
+                .mask { Rectangle().scaleEffect(y: on ? 1 : 0, anchor: .bottom) }
+            Image(decorative: empty).renderingMode(.template).resizable().foregroundStyle(ink)
         }
-        .background(alignment: .top) { if let anchor { Color.clear.frame(height: 1).id(anchor) } }
+        .frame(width: 23, height: 23)
+        .animation(known && !still ? Motion.change : nil, value: on)
+    }
+}
+
+/// Un mot sur un papier Miel coupé droit : une distance, un point commun, « Visite confirmée », le nombre de photos.
+struct MielTag: View {
+    let text: String
+    var font: Font = .subheadline.bold()
+    var tilt = 0.0
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        Text(text).font(font).foregroundStyle(T.cobalt).multilineTextAlignment(.leading)
+            .padding(.horizontal, T.s2).padding(.vertical, 5)
+            .background(T.miel)
+            .rotationEffect(.degrees(size.isAccessibilitySize ? 0 : tilt)) // très grand texte : rien de penché
+    }
+}
+
+/// Un papier qui se pose, une fois, après le nom : il tombe de quatorze points en se redressant (M9). `delay` : son tour.
+struct PaperDrop: ViewModifier {
+    let delay: Double
+    @State private var laid: Bool
+    @Environment(\.accessibilityReduceMotion) private var still
+    /// `done` : déjà posé quand la page se redessine.
+    init(delay: Double, done: Bool = false) { self.delay = delay; _laid = State(initialValue: done) }
+    func body(content: Content) -> some View {
+        let down = laid || still
+        content
+            .opacity(down ? 1 : 0).animation(nil, value: down) // il est là, ou il n'y est pas : jamais un fondu
+            .rotationEffect(.degrees(down ? 0 : -7), anchor: .top).offset(y: down ? 0 : -14)
+            .animation(Motion.land, value: down)
+            .task {
+                guard !laid else { return }
+                try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                laid = true
+            }
+    }
+}
+
+/// Une vue qui vient d'être choisie se déroule sous son intercalaire, bord net. `plays` faux : à l'ouverture de la fiche, elle est déjà là.
+/// Le bord descend jusqu'au bas de l'écran, pas jusqu'au bas de la vue : sur des « Infos » de trois écrans, il sortait du cadre en deux images et
+/// la vue semblait posée d'un coup. Arrivé en bas de l'écran, la découpe s'en va : la suite est déjà là, dessous.
+struct Unrolled: ViewModifier {
+    let plays: Bool
+    @State private var p: Double
+    /// Du haut de la vue au bas de l'écran : la course du bord. Relue tant qu'il descend, la page reprenant sa position juste après le choix.
+    @State private var reach = UIScreen.main.bounds.height
+    /// Le bord descend encore : ensuite, plus rien ne se mesure pendant le défilement.
+    @State private var rolling: Bool
+    @Environment(\.accessibilityReduceMotion) private var still
+    init(plays: Bool) { self.plays = plays; _p = State(initialValue: plays ? 0 : 1); _rolling = State(initialValue: plays) }
+    func body(content: Content) -> some View {
+        content.clipShape(Roll(p: still ? 1 : p, reach: reach))
+            .background {
+                if rolling, !still {
+                    GeometryReader { g in
+                        let top = g.frame(in: .global).minY
+                        Color.clear.onAppear { aim(top) }.onChange(of: top) { aim($0) }
+                    }
+                    .accessibilityHidden(true)
+                }
+            }
+            .onAppear { if p < 1 { withAnimation(still ? nil : Motion.unveil) { p = 1 } } }
+            .task {
+                guard rolling else { return }
+                try? await Task.sleep(nanoseconds: 450_000_000) // la feuille est posée ; quittée avant, la vue n'existe plus
+                rolling = false
+            }
+    }
+    private func aim(_ top: CGFloat) {
+        let to = max(120, UIScreen.main.bounds.height - top)
+        if abs(to - reach) > 1 { reach = to }
+    }
+    private struct Roll: Shape {
+        var p: Double
+        let reach: CGFloat
+        var animatableData: Double { get { p } set { p = newValue } }
+        func path(in r: CGRect) -> Path {
+            guard p < 1 else { return Path(r.insetBy(dx: -r.width - 400, dy: -r.height - 400)) } // plus aucune découpe : un scotch qui dépasse reste entier
+            return Path(CGRect(x: r.minX - r.width, y: r.minY, width: r.width * 3, height: min(r.height, reach) * CGFloat(max(0, p))))
+        }
     }
 }
 
 /// Un texte et sa valeur, l'un sous l'autre en très grand texte.
 struct FicheLine: View {
     let left: String, right: String
-    var strong = false
     /// La valeur ressort (un prix).
     var mark = false
+    /// La valeur dit une absence (« Fermé »).
+    var quiet = false
+    /// La valeur dit une fermeture à ne pas manquer.
+    var alert = false
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: T.s3))
-        layout {
-            Text(left).fontWeight(strong || size.isAccessibilitySize ? .bold : .regular).frame(maxWidth: .infinity, alignment: .leading)
-            Text(right).fontWeight(strong ? .bold : mark ? .semibold : .regular).multilineTextAlignment(size.isAccessibilitySize ? .leading : .trailing)
+        SideBySide(alignment: .firstTextBaseline, stacked: 2) {
+            Text(left).fontWeight(size.isAccessibilitySize ? .bold : .regular).frame(maxWidth: .infinity, alignment: .leading)
+            Text(right).fontWeight(mark || alert ? .bold : .regular).foregroundStyle(alert ? T.tomateText : quiet ? T.muted : T.cobalt).multilineTextAlignment(size.isAccessibilitySize ? .leading : .trailing)
         }
         .font(.body.monospacedDigit()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-        .accessibilityElement(children: .ignore).accessibilityLabel("\(left) : \(right.replacingOccurrences(of: "–", with: " à "))")
+        .accessibilityElement(children: .ignore).accessibilityLabel("\(left) : \(Self.spoken(right))")
     }
+    static func spoken(_ s: String) -> String { s.replacingOccurrences(of: "–", with: " à ") }
 }
 
-/// Des cafés côte à côte, le suivant entamé au bord : on voit qu'il y en a d'autres. Un seul, ou deux : centrés.
-struct CafeRail: View {
-    let title: String
-    let cafes: [(cafe: Cafe, place: String)]
-    let width: CGFloat
-    @Environment(\.dynamicTypeSize) private var size
+/// Un pointillé d'imprimeur, entre deux lignes de la carte ou au talon d'un ticket.
+struct Dashes: View {
+    var upright = false
+    var width: CGFloat = 1
+    var ink: Color = T.cobalt.opacity(0.45)
     var body: some View {
-        FicheBlock(title: title) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: T.s3) {
-                    ForEach(cafes, id: \.cafe.id) { item in
-                        CafeTile(cafe: item.cafe, status: item.cafe.status(at: Clock.now()), place: item.place).frame(width: size.isAccessibilitySize ? 260 : 148)
-                    }
-                }
-                .padding(.horizontal, T.s4).frame(minWidth: width)
+        DashLine(upright: upright).stroke(ink, style: StrokeStyle(lineWidth: width, dash: upright ? [5, 5] : [4, 3]))
+            .frame(width: upright ? width : nil, height: upright ? nil : width).accessibilityHidden(true)
+    }
+    private struct DashLine: Shape {
+        let upright: Bool
+        func path(in r: CGRect) -> Path {
+            Path { p in
+                p.move(to: upright ? CGPoint(x: r.midX, y: r.minY) : CGPoint(x: r.minX, y: r.midY))
+                p.addLine(to: upright ? CGPoint(x: r.midX, y: r.maxY) : CGPoint(x: r.maxX, y: r.midY))
             }
-            .padding(.horizontal, -T.s4)
         }
     }
 }
 
 /// Une ligne qui quitte l'app : le site du café, un appel, une source.
 struct OutRow: View {
-    let title: String, icon: String
+    let title: String, icon: KitIcon.Name
     let url: URL
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
+        let big = size.isAccessibilitySize // très grand texte : les dessins laissent la ligne aux mots, « Instagram » s'y couperait
         Link(destination: url) {
             HStack(spacing: T.s3) {
-                Image(systemName: icon).frame(width: DesignTokens.iconRow).accessibilityHidden(true)
+                if !big { KitIcon(icon, size: 24).accessibilityHidden(true) }
                 Text(title).font(.body.bold()).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "arrow.up.right").font(.footnote.bold()).accessibilityHidden(true)
+                if !big { KitIcon(.arrowUpRight, size: 16).accessibilityHidden(true) }
             }
             .foregroundStyle(T.cobalt).padding(.vertical, T.s2).frame(minHeight: T.rowH).contentShape(Rectangle())
             .overlay(alignment: .bottom) { Hairline() }
@@ -158,4 +250,9 @@ struct OutRow: View {
     }
     /// Un lien du contrat n'ouvre qu'une page web : rien d'autre ne sort de la fiche.
     static func web(_ s: String?) -> URL? { s.flatMap(URL.init(string:)).flatMap { ["https", "http"].contains($0.scheme ?? "") ? $0 : nil } }
+}
+
+extension Font {
+    /// Bowlby One à la taille que donne la composition de la fiche. Il suit la taille de texte de l'iPhone.
+    static func fiche(_ size: CGFloat, _ style: Font.TextStyle = .headline) -> Font { .custom("BowlbyOne-Regular", size: size, relativeTo: style) }
 }

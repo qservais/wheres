@@ -1,11 +1,12 @@
 import SwiftUI
 import UserNotifications
 
-/// Les rappels de cet iPhone. Le choix du membre reste là où le site l'écrit déjà (le stockage local de la webview) : une seule vérité, et l'app
-/// d'avant la relit telle quelle. L'app programme elle-même les notifications, avec les identifiants du site (Rappel).
+/// Les rappels de cet iPhone. Le choix du membre est gardé par l'app (Rappel.Choix, dans les préférences de l'iPhone) : un interrupteur se lit et se
+/// change sans la page du site ni le réseau, et dit toujours ce qui est programmé. Le stockage local de la webview, où le site l'écrit aussi, est
+/// recopié dès que la page répond : l'app d'avant le relit tel quel. L'app programme elle-même les notifications, avec les identifiants du site (Rappel).
 @MainActor
 final class Reminders: ObservableObject {
-    /// nil : la page du site n'a pas encore répondu.
+    /// nil : jamais su. Seulement avant la toute première réponse de la page du site, qui dit ce que l'app d'avant avait allumé.
     @Published private(set) var on: Set<Rappel>?
     /// Ce qu'on vient de demander, le temps que ce soit fait : l'interrupteur le montre et attend.
     @Published private(set) var asked: [Rappel: Bool] = [:]
@@ -13,7 +14,15 @@ final class Reminders: ObservableObject {
     /// Ce qu'iOS surveille vraiment autour de moi.
     @Published private(set) var watch: String?
     private unowned let router: AppRouter
-    init(router: AppRouter) { self.router = router }
+    private var choix: Rappel.Choix {
+        didSet { if choix != oldValue { UserDefaults.standard.set(choix.stored, forKey: Self.kept); if on != choix.on { on = choix.on } } }
+    }
+    static let kept = "rappels.choix"
+    init(router: AppRouter) {
+        self.router = router
+        choix = UserDefaults.standard.dictionary(forKey: Self.kept).flatMap(Rappel.Choix.init) ?? Rappel.Choix()
+        on = choix.on
+    }
 
     private var center: UNUserNotificationCenter { .current() }
     private static let hour: Double = 3_600_000
@@ -21,20 +30,59 @@ final class Reminders: ObservableObject {
 
     // MARK: Lire
 
+    /// Ce que l'iPhone garde se montre tout de suite ; la page du site, si elle vient, ajoute ce qu'elle seule sait.
     func read() async {
-        guard await router.siteBack(tries: 30), let f = await flags() else { return }
-        on = Set(Rappel.allCases.filter { f[$0.flag] != nil })
+        await look()
+        await meet(tries: 30)
         await look()
     }
     private func look() async { watch = on?.contains(.nearby) == true ? Rappel.watch(await NearbyPlugin.status()) : nil }
 
-    private func flags() async -> [String: String]? {
-        await router.call("return Object.fromEntries(keys.map((k) => [k, localStorage.getItem(k)]).filter(([, v]) => v !== null));", arguments: ["keys": Rappel.allCases.map(\.flag) + [Self.nearbyMe]])?.compactMapValues { $0 as? String }
-    }
-    private func flag(_ key: String, _ value: String?) async throws {
-        guard await router.call("value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value); return { ok: true };", arguments: ["key": key, "value": value ?? NSNull()]) != nil else { throw Failed(text: "Le service ne répond pas. Réessaie dans un instant.") }
+    private var flags: [String: String] { choix.flags }
+    /// Noté dans l'iPhone d'abord : rien ne dépend de la page. Elle le recopie si elle est là, sinon à sa prochaine réponse.
+    private func flag(_ key: String, _ value: String?) async {
+        choix.set(key, value)
+        await meet()
     }
     private static let nearbyMe = "wc:app:nearby-me"
+    private static let keys = Rappel.allCases.map(\.flag) + [nearbyMe]
+
+    #if DEBUG && canImport(Capacitor)
+    /// Faux site local (-WCStampBase) : aucune page ne répond jamais. On fait comme si elle tenait ce que l'iPhone garde (rien, la première fois) :
+    /// vide, elle éteindrait à la lecture suivante ce qu'on vient d'allumer.
+    private var noPage: [String: Any]? { Debug.stampBase != nil ? flags : nil }
+    #else
+    private var noPage: [String: Any]? { nil }
+    #endif
+    /// La page du site écrit ce que l'app a décidé sans elle, puis dit ce qu'elle tient. `tries` : le temps qu'on lui laisse pour arriver (siteBack) ;
+    /// 0 : seulement si elle est déjà là. Absente : l'iPhone garde tout, et ce qui lui est dû attend. Vrai : elle a répondu.
+    @discardableResult private func meet(tries: Int = 0) async -> Bool {
+        if tries > 0, !(await router.siteBack(tries: tries)) { return false }
+        let sent = choix.toWrite
+        let answer = await router.call("""
+        for (const [k, v] of Object.entries(put)) { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); }
+        return Object.fromEntries(keys.map((k) => [k, localStorage.getItem(k)]).filter(([, v]) => v !== null));
+        """, arguments: ["put": sent.mapValues { $0.map { $0 as Any } ?? NSNull() }, "keys": Self.keys])
+        guard let page = (answer ?? noPage)?.compactMapValues({ $0 as? String }) else { return false }
+        choix.meet(page: page, sent: sent, keys: Self.keys)
+        // Coupé pendant que la page était absente : une page du site a pu reprogrammer la série entre-temps (keepBons, native.ts).
+        for r in Rappel.allCases where sent[r.flag] == .some(nil) && flags[r.flag] == nil {
+            if r == .nearby { await NearbyPlugin.disarm() } else { center.removePendingNotificationRequests(withIdentifiers: r.ids) }
+        }
+        return true
+    }
+
+    // MARK: Proposer
+
+    static let offered = "rappels.bons.propose"
+    /// Un bon vient d'arriver : faut-il demander « Te prévenir… ? » (Rappel.offersBons). Vrai une seule fois sur cet iPhone : posée, la question est comptée,
+    /// qu'on y réponde ou non. Elle n'allume rien : c'est `set(.bons, true)`, le même geste que l'interrupteur des réglages.
+    func offersBons() async -> Bool {
+        let refused = await center.notificationSettings().authorizationStatus == .denied
+        guard Rappel.offersBons(on: on, asked: UserDefaults.standard.bool(forKey: Self.offered), refused: refused) else { return false }
+        UserDefaults.standard.set(true, forKey: Self.offered)
+        return true
+    }
 
     // MARK: Changer
 
@@ -48,72 +96,75 @@ final class Reminders: ObservableObject {
                 do { try await want ? turnOn(r) : turnOff(r) } catch {
                     let text = (error as? Failed)?.text ?? (r == .nearby ? "Pas de position ou pas de réseau. Réessaie dans un instant." : "Impossible de l’activer. Réessaie.")
                     problems[r] = text
+                    if want, r != .nearby, flags[r.flag] == nil { center.removePendingNotificationRequests(withIdentifiers: r.ids) } // une série à moitié posée ne sonne pas, interrupteur éteint
                     UIAccessibility.post(notification: .announcement, argument: text)
                 }
-                await read()
+                await look() // l'interrupteur, lui, a déjà suivi
             }
             asked[r] = nil
         }
     }
 
     private func turnOn(_ r: Rappel) async throws {
-        guard await router.siteBack() else { throw Failed(text: "Pas de réseau. Réessaie dans un instant.") }
-        if r != .nearby, try await !center.requestAuthorization(options: [.alert, .sound, .badge]) { throw Failed(text: "Les notifications sont refusées. Autorise-les dans Réglages, Where’s Coffee?.") }
+        if r != .nearby, try await !center.requestAuthorization(options: [.alert, .sound, .badge]) { throw Failed(text: "Les notifications sont refusées. Autorise-les dans Réglages, à la ligne «\u{00A0}Where’s?\u{00A0}».") }
         try await arm(r, ask: true)
-        if r == .weekend, try await dailyOn() { try await arm(.daily, ask: false) } // une seule notification le samedi à 10 h
+        if r == .weekend, dailyOn { try await arm(.daily, ask: false) } // une seule notification le samedi à 10 h
     }
     private func turnOff(_ r: Rappel) async throws {
-        try await flag(r.flag, nil)
+        await flag(r.flag, nil)
         if r == .nearby { return await NearbyPlugin.disarm() }
         center.removePendingNotificationRequests(withIdentifiers: r.ids)
-        if r == .weekend, try await dailyOn() { try await arm(.daily, ask: false) }
+        if r == .weekend, dailyOn { try await arm(.daily, ask: false) }
     }
-    private func dailyOn() async throws -> Bool { await flags()?[Rappel.daily.flag] != nil }
+    private var dailyOn: Bool { flags[Rappel.daily.flag] != nil }
 
     /// Programme la série entière, à la place de la précédente, puis note l'heure et le compte.
     private func arm(_ r: Rappel, ask: Bool) async throws {
         let who = router.who ?? "", now = Date(), ms = String(Int(now.timeIntervalSince1970 * 1000))
         switch r {
         case .weekend:
-            let content = Self.content("Le week-end commence bien", "Le prochain café est peut-être tout près. Ouvre la carte et ajoute un tampon à ton passeport.", nil)
+            let content = Self.content("Le week-end commence bien", "Le prochain café est peut-être tout près. Ouvre la carte et ajoute un tampon à ton passeport.", "https://wheres.coffee/fr/carte/", .weekend) // il parle de la carte : il l’ouvre
             try await center.add(UNNotificationRequest(identifier: r.ids[0], content: content, trigger: UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 10, minute: 0, weekday: 7), repeats: true)))
-            try await flag(r.flag, "1")
+            await flag(r.flag, "1")
         case .daily:
-            let saturday = await flags()?[Rappel.weekend.flag] != nil
-            try await schedule(Rappel.daily(from: now, skipSaturday: saturday))
-            try await flag(r.flag, Self.day(now))
+            let saturday = flags[Rappel.weekend.flag] != nil
+            try await schedule(Rappel.daily(from: now, skipSaturday: saturday), .pause)
+            await flag(r.flag, Self.day(now))
         case .bons:
             let life = life
             guard let answer = await router.relay("/api/shop/"), answer.status == 200 else { throw Failed(text: "Le service ne répond pas. Réessaie dans un instant.") }
             guard life == self.life, router.who ?? "" == who else { return } // un autre compte est arrivé entre-temps : la prochaine mise à jour est la sienne
             center.removePendingNotificationRequests(withIdentifiers: r.ids)
-            try await schedule(Rappel.bons((answer.body["redemptions"] as? [[String: Any]] ?? []).compactMap(Rappel.Bon.init), now: now))
+            try await schedule(Rappel.bons((answer.body["redemptions"] as? [[String: Any]] ?? []).compactMap(Rappel.Bon.init), now: now), .bon)
             guard life == self.life else { return center.removePendingNotificationRequests(withIdentifiers: r.ids) } // parti pendant la programmation
-            try await flag(r.flag, "\(ms) \(who)")
+            await flag(r.flag, "\(ms) \(who)")
         case .nearby:
             let life = life
             let me = await router.relay("/api/proximite.json").flatMap { $0.status == 200 ? try? JSONSerialization.data(withJSONObject: $0.body) : nil } // sans réponse : messages neutres
             guard life == self.life else { return } // les mots préparés pour le membre d'avant ne se posent pas
             guard try await NearbyPlugin.arm(ask: ask, me: me) else {
                 guard ask else { return } // en silence, le choix reste : la surveillance reprend quand l'autorisation revient
-                try await flag(r.flag, nil)
-                throw Failed(text: "Impossible de l’activer. Dans Réglages, autorise les notifications et la position exacte de Where’s Coffee?, puis réessaie.")
+                await flag(r.flag, nil)
+                throw Failed(text: "Impossible de l’activer. Dans Réglages, à la ligne «\u{00A0}Where’s?\u{00A0}», autorise les notifications et la position exacte, puis réessaie.")
             }
             guard life == self.life else { return }
-            try await flag(r.flag, ms)
-            try await flag(Self.nearbyMe, who)
+            await flag(r.flag, ms)
+            await flag(Self.nearbyMe, who)
         }
     }
-    private func schedule(_ list: [Rappel.Notice]) async throws {
+    private func schedule(_ list: [Rappel.Notice], _ art: Vignette) async throws {
         for n in list {
             let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: n.at)
-            try await center.add(UNNotificationRequest(identifier: n.id, content: Self.content(n.title, n.body, n.url), trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
+            try await center.add(UNNotificationRequest(identifier: n.id, content: Self.content(n.title, n.body, n.url, art), trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
         }
     }
     /// `cap_extra` : la forme lue par le plugin LocalNotifications, qui mène le toucher à cette adresse (comme NearbyPlugin).
-    private static func content(_ title: String, _ body: String, _ url: String?) -> UNMutableNotificationContent {
+    static func content(_ title: String, _ body: String, _ url: String?, _ art: Vignette) -> UNMutableNotificationContent {
         let c = UNMutableNotificationContent()
-        c.title = title; c.body = body; c.sound = .default
+        c.title = title.insecable; c.body = body.insecable; c.sound = .default
+        #if canImport(Capacitor) // les dessins sont dans l’app, pas dans le test en ligne de commande
+        c.attachments = [art.piece()].compactMap { $0 }
+        #endif
         if let url { c.userInfo = ["cap_extra": ["url": url]] }
         return c
     }
@@ -144,9 +195,11 @@ final class Reminders: ObservableObject {
     func keep() {
         Task {
             await inTurn { [self] in
-                guard await router.siteBack(tries: 30), let f = await flags() else { return }
-                let now = Date().timeIntervalSince1970 * 1000
+                let there = await meet(tries: 30)
+                guard on != nil else { return } // jamais su : rien à tenir
+                let f = flags, now = Date().timeIntervalSince1970 * 1000
                 if let last = f[Rappel.daily.flag], last != Self.day(Date()) { try? await arm(.daily, ask: false) }
+                guard there else { return } // les bons et les cafés proches se relisent sur le site
                 if let kept = f[Rappel.bons.flag]?.split(separator: " ", omittingEmptySubsequences: false) {
                     let moved = dropped.contains(.bons) || router.who.map { $0 != (kept.count > 1 ? String(kept[1]) : "") } ?? false
                     if moved { center.removePendingNotificationRequests(withIdentifiers: Rappel.bons.ids) }
@@ -168,8 +221,8 @@ final class Reminders: ObservableObject {
 
     /// Une vraie notification dans dix secondes, le temps de verrouiller.
     func test() async -> String {
-        guard (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) == true else { return "Les notifications sont refusées. Autorise-les dans Réglages, Where’s Coffee?." }
-        let content = Self.content("Ça marche", "Tes notifications arrivent bien. Touche celle-ci\u{00A0}: elle doit ouvrir Where’s Coffee?.", "https://wheres.coffee/fr/explore/")
+        guard (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) == true else { return "Les notifications sont refusées. Autorise-les dans Réglages, à la ligne «\u{00A0}Where’s?\u{00A0}»." }
+        let content = Self.content("Ça marche", "Tes notifications arrivent bien. Touche celle-ci\u{00A0}: elle doit ouvrir l’app.", "https://wheres.coffee/fr/explore/", .essai)
         let sent: Void? = try? await center.add(UNNotificationRequest(identifier: "1002", content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 10, repeats: false)))
         return sent == nil ? "Impossible pour le moment. Réessaie." : "Verrouille ton iPhone\u{00A0}: elle arrive dans dix secondes."
     }
@@ -183,9 +236,13 @@ final class Reminders: ObservableObject {
     }
 }
 
-private extension Rappel {
-    /// La clé du site : absente, le rappel est coupé.
-    var flag: String {
-        switch self { case .weekend: "wc:app:weekend-reminder"; case .daily: "wc:app:daily"; case .bons: "wc:app:bons"; case .nearby: "wc:app:nearby" }
+/// Le dessin d'une notification : une pose du grain, rognée sur son aplat (Assets.xcassets/Ame/Avis, 5 à 8 Ko). Il est posé à la programmation :
+/// rien ne se télécharge ni ne s'exécute quand elle sonne, donc rien ne coûte en batterie.
+enum Vignette: String { case pause, weekend, bon, proche, essai }
+
+extension String {
+    /// Les espaces de la typographie française (docs/TON.md) : un « ? » ou un guillemet ne passe jamais seul à la ligne.
+    var insecable: String {
+        ["?", "!", ":", ";", "»"].reduce(replacingOccurrences(of: "« ", with: "«\u{00A0}")) { $0.replacingOccurrences(of: " \($1)", with: "\u{00A0}\($1)") }
     }
 }

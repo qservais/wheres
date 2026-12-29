@@ -1,3 +1,4 @@
+// Cibles : App, Widget
 import Foundation
 
 /// Ce qu'affiche l'activité en direct d'un Coffee Tour. Ni compte, ni position.
@@ -22,6 +23,41 @@ struct TourState: Codable, Hashable {
         let minute = (now.timeIntervalSince1970 / 60).rounded(.down) * 60
         let closing = (1...480).lazy.map { Date(timeIntervalSince1970: minute + Double($0) * 60) }.first { !next.isOpen(at: $0) }
         return (state, closing)
+    }
+}
+
+/// Où en est le ticket du tour, et ses mots : les mêmes sur l'écran verrouillé, dans la Dynamic Island et pour VoiceOver.
+enum TourMoment: Equatable {
+    case next(TourState.Stop), paused, finished
+
+    /// `stale` : il vient de fermer, ou le tour a expiré. On ne propose plus rien, on garde seulement ce qui est fait.
+    init(_ state: TourState, stale: Bool) {
+        if state.isFinished { self = .finished } else if !stale, let next = state.next { self = .next(next) } else { self = .paused }
+    }
+
+    var stop: TourState.Stop? { if case .next(let stop) = self { return stop } else { return nil } }
+    /// Le mot énorme du ticket.
+    var title: String {
+        switch self {
+        case .next(let stop): return stop.name
+        case .paused: return "À suivre"
+        case .finished: return "Tour terminé"
+        }
+    }
+    /// La ligne calme au-dessus.
+    var caption: String {
+        switch self {
+        case .next: return "Prochain café"
+        case .paused: return "Voir la suite dans l’app"
+        case .finished: return "Ton ticket est complet"
+        }
+    }
+    var spoken: String {
+        switch self {
+        case .next(let stop): return "Prochain café : \(stop.name)"
+        case .paused: return caption
+        case .finished: return title
+        }
     }
 }
 

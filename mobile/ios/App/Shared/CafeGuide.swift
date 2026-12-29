@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics // CGSize comparable, sans SwiftUI
+#endif
 
 // Explorer et fiche natifs : décodage, état d'ouverture, filtres, liens. Sans interface, pour se prouver en ligne de commande
 // (mobile/ios/tests/guide-test.swift). Le métier reste au serveur : status(at:) reprend statusAt (src/lib/open-status.ts) pour la liste
@@ -96,15 +99,30 @@ extension Cafe {
             return kept
         }
     }
+    /// La minute où il ferme, comptée depuis minuit aujourd'hui (au-delà de 1440 : demain). nil : pas ouvert à cet instant, ou on ne sait pas.
+    private func closing(at now: Date, min: Int, today: [(Int, Int)]?) -> Int? {
+        let shifted = { (n: Int) -> [(Int, Int)] in
+            (self.slots(on: Cafe.calendar.date(byAdding: .day, value: n, to: now)!) ?? []).map { ($0.0 + n * 1440, $0.1 + n * 1440) }
+        }
+        let near: [(Int, Int)] = shifted(-1) + (today ?? []) + shifted(1)
+        guard var end = near.first(where: { $0.0 <= min && min < $0.1 })?.1 else { return nil }
+        for (a, b) in near where a <= end && b > end { end = b } // deux créneaux qui se touchent
+        return end
+    }
+    /// Les minutes qu'il reste avant la fermeture, d'après la même lecture que `status(at:)`. nil : il n'est pas ouvert (fermé, en pause, horaires
+    /// inconnus) ; on ne dit alors rien du temps qu'il reste.
+    func closesIn(at now: Date) -> Int? {
+        guard status != "temp_closed", status != "closed" else { return nil }
+        let c = Cafe.calendar.dateComponents([.hour, .minute], from: now), min = c.hour! * 60 + c.minute!
+        return closing(at: now, min: min, today: slots(on: now)).map { $0 - min }
+    }
     private func liveStatus(at now: Date) -> OpenStatus {
         if status == "temp_closed" { return .tempClosed }
         if status == "closed" { return .closedForGood }
         let cal = Cafe.calendar, c = cal.dateComponents([.hour, .minute], from: now), min = c.hour! * 60 + c.minute!
         let day = { (n: Int) in cal.date(byAdding: .day, value: n, to: now)! }
         let today = slots(on: now)
-        let near = (slots(on: day(-1)) ?? []).map { ($0.0 - 1440, $0.1 - 1440) } + (today ?? []) + (slots(on: day(1)) ?? []).map { ($0.0 + 1440, $0.1 + 1440) }
-        if var end = near.first(where: { $0.0 <= min && min < $0.1 })?.1 {
-            for (a, b) in near where a <= end && b > end { end = b } // deux créneaux qui se touchent
+        if let end = closing(at: now, min: min, today: today) {
             return end - min <= 30 && stale != true ? OpenStatus(state: .soon, lead: "Ouvert", rest: "Ferme dans \(end - min) min")
                 : OpenStatus(state: .open, lead: "Ouvert", rest: "jusqu’à \(Heure.label(end))")
         }
@@ -137,11 +155,24 @@ extension Cafe {
         }
     }
 
+    /// Les jours relevés aux heures habituelles : ouverts, confirmés, sans note. Semaine inconnue : rien n'est habituel.
+    private var usualDates: Set<String> {
+        let usual = Dictionary(week.map { ($0.day, $0.text) }, uniquingKeysWith: { a, _ in a })
+        return Set(Dictionary(grouping: exceptions ?? [], by: \.date).filter { date, slots in
+            guard let day = Heure.date(date), !slots.contains(where: { $0.closed || $0.unconfirmed == true || $0.note?.isEmpty == false }) else { return false }
+            let text = slots.sorted { ($0.opens ?? "") < ($1.opens ?? "") }
+                .map { e in "\(e.opens.flatMap(Heure.minutes).map(Heure.label) ?? "?")–\(e.closes.flatMap(Heure.minutes).map(Heure.label) ?? "?")" }.joined(separator: ", ")
+            return usual[Heure.jours[Heure.weekday(day)]] == text
+        }.keys)
+    }
+
     /// Jours particuliers à venir : jours fermés qui se suivent réunis (« du 25 au 31 décembre »), comme groupClosed (src/lib/hours.ts).
-    func specialDays(from now: Date) -> [(when: String, text: String, first: String, source: String?)] {
+    /// `changed` : seulement ceux qui changent quelque chose à la semaine.
+    func specialDays(from now: Date, changed: Bool = false) -> [(when: String, text: String, first: String, source: String?)] {
         let today = Heure.key(now)
         var out: [(first: String, last: String, text: String, source: String?)] = []
-        for e in (exceptions ?? []).filter({ $0.date >= today }).sorted(by: { $0.date < $1.date }) {
+        let usual = changed ? usualDates : []
+        for e in (exceptions ?? []).filter({ $0.date >= today && !usual.contains($0.date) }).sorted(by: { $0.date < $1.date }) {
             var text = "Horaires à confirmer"
             if e.unconfirmed == true { text = "Jour férié\u{00A0}: horaires à confirmer" }
             else if e.closed { text = "Fermé" }
@@ -163,23 +194,28 @@ extension Cafe {
         }
     }
 
-    /// Le prochain jour particulier, s'il tombe dans les deux semaines : « Jeudi 1er janvier : Fermé ». Il accompagne la ligne d'ouverture.
+    /// Le prochain jour qui change vraiment quelque chose, s'il tombe dans les deux semaines : « Jeudi 1er janvier : fermé ». Il accompagne la ligne
+    /// d'ouverture. Un jour relevé aux heures habituelles cacherait la fermeture d'après.
     func comingUp(from now: Date) -> String? {
-        guard let next = specialDays(from: now).first, let limit = Self.calendar.date(byAdding: .day, value: 14, to: now), next.first <= Heure.key(limit) else { return nil }
+        guard let next = specialDays(from: now, changed: true).first, let limit = Self.calendar.date(byAdding: .day, value: 14, to: now), next.first <= Heure.key(limit) else { return nil }
         let when = next.first == Heure.key(now) && !next.when.hasPrefix("du ") ? "aujourd’hui" : next.when
-        return "\(when.prefix(1).uppercased())\(when.dropFirst())\u{00A0}: \(next.text.replacingOccurrences(of: "Jour férié\u{00A0}: ", with: "").replacingOccurrences(of: "–", with: "\u{2060}–\u{2060}"))" // ni « : » ni « · » en tête de ligne, et l'horaire d'un seul tenant
+        let text = next.text.replacingOccurrences(of: "Jour férié\u{00A0}: ", with: "")
+        return "\(when.prefix(1).uppercased())\(when.dropFirst())\u{00A0}: \(text.prefix(1).lowercased())\(text.dropFirst().replacingOccurrences(of: "–", with: "\u{2060}–\u{2060}"))" // ni « : » ni « · » en tête de ligne, et l'horaire d'un seul tenant
     }
 }
 
 /// Ce que la pile de navigation retient d'une fiche : assez pour la retrouver après un passage en arrière-plan.
 struct CafeRoute: Hashable, Codable { var city: String; var slug: String }
 
-/// Une liste de résultats ouverte depuis une fiche : une envie (« Matcha ») ou un quartier (« Le Carré »). Les filtres d'Explorer n'y sont pour rien.
+/// Une liste de résultats ouverte depuis une fiche ou l'Accueil : une envie (« Matcha »), une rubrique d'Accueil (« Pour travailler ») ou un quartier
+/// (« Le Carré »). Les filtres d'Explorer n'y sont pour rien.
 struct ListFilter: Hashable, Codable {
     var tag: String?
     var quartier: String?
-    var title: String { quartier ?? tag.flatMap(Envies.label) ?? "" }
-    var filter: ExploreFilter { ExploreFilter(tags: tag.map { [$0] } ?? [], quartier: quartier) }
+    /// Le `slug` d'une rubrique d'Accueil (Envies.home). Facultatif : une pile enregistrée avant lui se relit.
+    var envie: String?
+    var title: String { quartier ?? Envies.home(envie)?.title ?? tag.flatMap(Envies.label) ?? "" }
+    var filter: ExploreFilter { ExploreFilter(tags: tag.map { [$0] } ?? [], quartier: quartier, envie: envie) }
 }
 
 /// Une page du site dans la pile : un numéro, et l'adresse par où elle s'est ouverte. Où elle en est ensuite (filtre, vue) vit dans Nav.at :
@@ -190,6 +226,8 @@ struct WebPage: Hashable, Codable { let id: Int; let path: String }
 enum Screen: Hashable, Codable {
     case cafe(CafeRoute)
     case list(ListFilter)
+    /// Tous les cafés, avec la recherche et les filtres, un geste après l'Accueil. Une seule fois dans la pile.
+    case catalogue
     /// Une page du site, écran de la pile comme un autre (V3, Nav.swift).
     case web(WebPage)
     /// Un écran natif de Moi (V3, App/Me/).
@@ -419,6 +457,23 @@ enum Envies {
         let opens = { (n: Int) in cafe.status == "published" && cafe.slots(on: Cafe.calendar.date(byAdding: .day, value: n, to: now)!)?.isEmpty == false }
         return switch tag { case "ouvert": opens(0); case "demain": opens(1); case unvisited: cafe.unvisited == true; default: cafe.tags?.contains(tag) == true }
     }
+    /// Une rubrique d'Accueil, « Selon l'envie » : ENVIES et inEnvie du site (src/domain/cafes.ts).
+    struct Home: Hashable, Identifiable {
+        let slug, tag, title: String
+        var id: String { slug }
+        /// « Pour travailler » est plus large que le filtre « Wi-Fi annoncé » : le Wi-Fi, ou un lieu qui se présente comme un endroit où travailler.
+        func holds(_ cafe: Cafe) -> Bool { cafe.tags?.contains(tag) == true || (slug == "travailler" && cafe.specialties?.contains("télétravail") == true) }
+    }
+    static let home = [
+        Home(slug: "torrefie-sur-place", tag: "torrefaction", title: "Torréfié sur place"), Home(slug: "specialite", tag: "specialty", title: "Pour le café de spécialité"),
+        Home(slug: "brunch", tag: "brunch", title: "Pour un brunch"), Home(slug: "matcha", tag: "matcha", title: "Matcha & co"),
+        Home(slug: "terrasse", tag: "terrasse", title: "Avec une terrasse"), Home(slug: "travailler", tag: "teletravail", title: "Pour travailler"),
+    ]
+    static func home(_ slug: String?) -> Home? { home.first { $0.slug == slug } }
+    /// Les rubriques à montrer et leur compte. Sous trois cafés, ce n'est pas une vraie sélection (MIN_ENVIE).
+    static func home(in cafes: [Cafe]) -> [(envie: Home, count: Int)] {
+        home.map { envie in (envie, cafes.filter(envie.holds).count) }.filter { $0.count >= 3 }
+    }
     /// Les envies que cette liste permet vraiment de filtrer, dans l'ordre du site.
     static func available(in cafes: [Cafe]) -> [String] {
         let present = Set(cafes.flatMap { $0.tags ?? [] })
@@ -432,9 +487,11 @@ struct ExploreFilter: Equatable, Codable {
     var openNow = false
     /// Un seul quartier à la fois, combinable avec les envies.
     var quartier: String?
+    /// La rubrique d'une liste (ListFilter.envie). Les filtres d'Explorer ne la posent jamais.
+    var envie: String?
     /// Ce que la feuille « Filtres » contient d'actif ; la recherche se voit déjà dans son champ.
     var active: Int { tags.count + (quartier == nil ? 0 : 1) + (openNow ? 1 : 0) }
-    var isEmpty: Bool { query.trimmingCharacters(in: .whitespaces).isEmpty && tags.isEmpty && !openNow && quartier == nil }
+    var isEmpty: Bool { query.trimmingCharacters(in: .whitespaces).isEmpty && tags.isEmpty && !openNow && quartier == nil && envie == nil }
 
     /// Sur le disque, rien de ce qui tient au passeport du membre.
     var saved: ExploreFilter { var f = self; f.tags.remove(Envies.unvisited); return f }
@@ -449,8 +506,9 @@ struct ExploreFilter: Equatable, Codable {
 
     /// Toutes les envies cochées à la fois ; la recherche lit le nom, l'adresse, le quartier et les envies.
     func apply(to cafes: [Cafe], now: Date) -> [Cafe] {
-        let words = Self.fold(query).split(separator: " ")
+        let words = Self.fold(query).split(separator: " "), home = Envies.home(envie)
         return cafes.filter { cafe in
+            if let home, !home.holds(cafe) { return false }
             guard tags.allSatisfy({ Envies.holds($0, cafe, now: now) }), quartier == nil || cafe.quartier == quartier else { return false }
             if openNow && !cafe.status(at: now).isOpen { return false }
             if words.isEmpty { return true }
@@ -491,7 +549,8 @@ enum SiteLink: Equatable {
             f.openNow = f.tags.remove("maintenant") != nil
             f.tags = f.tags.filter { Envies.label($0) != nil && $0 != Envies.unvisited } // une envie que l'app ne connaît pas viderait la liste : `unserved` le dit
             if items.contains(where: { $0.name == Envies.unvisited && $0.value == "1" }) { f.tags.insert(Envies.unvisited) }
-            f.query = items.first { $0.name == "q" }?.value ?? ""
+            // Le site écrit ses liens comme un formulaire (URLSearchParams) : « ?q=Le+Carré », où « + » vaut une espace. Lu tel quel, le quartier ne trouvait rien.
+            f.query = (items.first { $0.name == "q" }?.value ?? "").replacingOccurrences(of: "+", with: " ")
             self = parts[1] == "carte" ? .map(known.isEmpty ? nil : f) : .explore(known.isEmpty ? nil : f)
         } else if parts.count == 4, items.isEmpty, ClubScreen.countries.isEmpty || ClubScreen.countries.contains(parts[1]) {
             self = .cafe(CafeRoute(city: parts[2], slug: parts[3])) // à confirmer contre la liste : d'autres pages ont cette forme
@@ -653,7 +712,7 @@ extension Cafe {
         return Cafe(id: id, status: d.status ?? status, slug: slug, name: d.name, address: d.address ?? address, lat: d.lat ?? lat, lon: d.lon ?? lon,
                     citySlug: citySlug, countrySlug: countrySlug, hours: d.hours ?? hours, exceptions: sure ?? exceptions,
                     postalCode: d.postalCode ?? postalCode, cityName: d.cityName ?? cityName, quartier: d.quartier ?? quartier,
-                    tags: d.tags?.compactMap(\.tag) ?? tags, photo: photo)
+                    tags: d.tags?.compactMap(\.tag) ?? tags, photo: photo, badges: badges, specialties: specialties)
     }
 }
 
@@ -681,19 +740,114 @@ struct Grain: Equatable {
     mutating func open() { started = false; collapsed = false }
 }
 
-/// Où en est la barre, de ses onglets (0) au grain (1), et ce que chaque pièce en fait. Trois temps qui se chevauchent : pictos et mots s'éteignent,
-/// le papier se referme pendant que la pilule va au centre, le grain roule et se pose. À l'ouverture, les mêmes à rebours.
+/// Où en est la barre, de ses onglets (0) au grain (1), et ce que chaque pièce en fait. Le grain se range au bout droit de la capsule
+/// (`DockMetrics.shut`), plus au milieu : la fenêtre de `close` est aussi celle de ce trajet. Tout se lit dans `p`, à l'aller comme au retour : interrompue,
+/// la transformation repart de l'image affichée. Fenêtres de specs/barre-chrome.md, les mêmes que la maquette.
 struct Fold: Equatable {
     let p: Double
     private func span(_ a: Double, _ b: Double) -> Double { min(1, max(0, (p - a) / (b - a))) }
-    var tabs: Double { 1 - span(0.02, 0.16) }
-    /// Pleins avant la toute fin : le ressort s'y attarde. Dans la pilule : le mot sort, puis le grain entre, avant qu'elle parte. Jamais l'un sur l'autre.
-    var word: Double { 1 - span(0.02, 0.08) }
-    var bean: Double { span(0.07, 0.13) }
+    /// Les mots et les pictos descendent, coupés par le bord de la capsule.
+    var drop: Double { span(0.02, 0.22) }
+    /// Dans la pastille : l'onglet sort par le haut, le grain entre par le bas.
+    var out: Double { span(0, 0.2) }
+    var into: Double { span(0.05, 0.26) }
+    /// La capsule se referme vers son bout droit, qui ne bouge pas ; la pastille et le tampon la suivent, et le grain roule.
     var close: Double { span(0.08, 1) }
+    /// Le tampon rentre dans la barre.
     var dive: Double { span(0, 0.6) }
-    /// Le grain a quitté le milieu : le tampon, découvert, se touche. Avant, le second coup d'un doigt trop vif sur le grain l'aurait pris.
+    /// La barre est presque rouverte : le tampon et l'onglet du bout droit, découverts, se touchent. Avant, le second coup d'un doigt trop vif sur
+    /// le grain les aurait pris. C'est aussi l'échange des calques : la pastille passe au-dessus du tampon quand il est faux, avant qu'ils ne se touchent.
     var open: Bool { p < 0.15 }
+
+}
+
+/// Les cotes de la barre selon l'écran, en points, sans interface. Les abscisses partent du milieu de la barre ; les ordonnées, du milieu de la
+/// capsule ouverte, vers le bas. Le pied de la capsule ne bouge jamais, son bout droit non plus.
+///
+/// Le grain replié (décision du 29/12/2026, revue artistique) : au bout droit de la capsule, sur son pied, à 12 du bord comme elle. Au milieu de
+/// l'écran, il cachait une légende ou un titre au milieu de la colonne ; à droite, il est là où finissent les lignes alignées à gauche, et où le
+/// pouce le trouve. Rien d'autre ne change : même sol, même taille, même trajet lu dans `p`.
+///
+/// Le dessin (décision du 29/12/2026) : quatre mots en Cobalt sur le papier, une petite pastille Cobalt autour du seul picto de l'onglet ouvert, le
+/// tampon Miel au milieu. Autour du tampon, les cases gardent la marge qu'elles ont au bout de la capsule : d'un picto au bord, d'un picto au tampon,
+/// la même distance.
+struct DockMetrics: Equatable {
+    static let side: CGFloat = 12, height: CGFloat = 60, inset: CGFloat = 6, gap: CGFloat = 6, grain: CGFloat = 48, rise: CGFloat = 10, sole: CGFloat = 3, cut: CGFloat = 3
+    /// La pastille posée sur un onglet : elle n'entoure que le picto, 3 points au-dessus et dessous. Son milieu, et celui des pictos, est `lift` au-dessus
+    /// de celui de la capsule : son sommet reste à `inset` du bord.
+    static let lift: CGFloat = 9
+    /// `width` : la largeur de la capsule, et celle que prennent les actions d'un écran de décision.
+    let width, stamp, cell, foot: CGFloat
+    /// La pastille au repos. Sur un écran de 320, elle ne déborde pas de sa case.
+    var rest: CGSize { CGSize(width: min(cell, 46), height: 30) }
+
+    /// `home` : l'iPhone a un indicateur d'accueil.
+    init(screen: CGFloat, home: Bool) {
+        width = max(0, min(416, screen - Self.side * 2))
+        stamp = screen < 340 ? 48 : 56
+        cell = max(0, (width - Self.inset * 2 - stamp - Self.gap * 2) / 4)
+        foot = home ? 22 : 12
+    }
+    /// Le milieu du grain replié, depuis le milieu de la barre : son bord droit est celui de la capsule ouverte.
+    var shut: CGFloat { max(0, (width - Self.grain) / 2) }
+    /// La réserve en fin de page, au-dessus de la zone sûre. Constante : le repli n'y change rien.
+    func room(safeBottom: CGFloat) -> CGFloat { max(0, foot + Self.height + 20 - safeBottom) }
+    /// Du bord bas de l'écran au sommet de la barre ouverte : le haut du tampon, marge de vinyle comprise. Ce qui tient au-dessus se lit en entier.
+    /// La réserve de fin de page (`room`) passe toujours plus haut : un écran composé dans sa zone sûre ne met rien sous le tampon.
+    var crest: CGFloat { foot + Self.height / 2 + Self.rise + stamp / 2 + Self.cut }
+
+    /// Le milieu d'une place : 0 Accueil, 1 Carte, 2 sous le tampon, 3 Passeport, 4 Boutique. Entre deux places, en ligne droite.
+    func x(slot: Double) -> CGFloat {
+        let edge = width / 2 - Self.inset, mids = [cell / 2 - edge, cell * 1.5 - edge, 0, edge - cell * 1.5, edge - cell / 2]
+        let i = min(3, max(0, Int(slot.rounded(.down))))
+        return mids[i] + (mids[i + 1] - mids[i]) * CGFloat(slot - Double(i))
+    }
+    /// La place sous un doigt, entre 0 et 4.
+    private func slot(at x: CGFloat) -> Double {
+        let i = (0..<3).first { x < self.x(slot: Double($0 + 1)) } ?? 3, a = self.x(slot: Double(i)), b = self.x(slot: Double(i + 1))
+        return b > a ? min(4, max(0, Double(i) + Double((x - a) / (b - a)))) : 0
+    }
+    /// La place la plus proche. 2 : le doigt est sur le tampon, le lâcher là n'ouvre rien.
+    func nearest(to x: CGFloat) -> Int { Int(slot(at: x).rounded()) }
+    /// Où va la pastille sous le doigt : aimantée à la place la plus proche, elle ne penche que d'un cinquième vers lui.
+    func under(_ x: CGFloat) -> Double { let p = slot(at: x), n = p.rounded(); return n + (p - n) * 0.2 }
+    /// L'étirement de la pastille en route : fonction de la place seule, donc nul sur chaque onglet et sans saut si l'on change d'avis.
+    static func pull(_ slot: Double) -> CGFloat { let s = sin(.pi * (slot - slot.rounded(.down))); return CGFloat(0.24 * s * s) }
+
+    /// Une image du trajet.
+    struct Pose: Equatable {
+        /// La capsule, et ce dont son milieu est sous celui de la capsule ouverte : le grain garde le même sol. `shift` : ce dont son milieu est à
+        /// droite de celui de la barre ; son bout droit ne bouge pas. Le tampon, qui rentre dedans, a le même milieu.
+        var bar: CGSize, sink: CGFloat, shift: CGFloat = 0
+        /// La pastille : son milieu (depuis celui de la barre, pas de la capsule), sa taille, et l'angle du grain, en radians. Il roule sans
+        /// glisser, et arrive debout.
+        var pillX: CGFloat, pillY: CGFloat = 0, pill: CGSize, roll: Double
+        /// Le tampon : son échelle, son milieu, et la semelle qui dépasse dessous.
+        var stamp: CGFloat, stampY: CGFloat, sole: CGFloat
+    }
+    /// `press` : de 0 à 1, le tampon sous le doigt.
+    func pose(_ fold: Fold, slot: Double, press: Double = 0) -> Pose {
+        let k = CGFloat(fold.close), dive = CGFloat(fold.dive), press = CGFloat(press), pull = Self.pull(slot)
+        let to = { (a: CGFloat, b: CGFloat) in a + (b - a) * k }
+        let high = to(Self.height, Self.grain), sink = (Self.height - high) / 2, shift = shut * k, mid = x(slot: slot) * (1 - k) + shift
+        return Pose(bar: CGSize(width: to(width, Self.grain), height: high), sink: sink, shift: shift,
+                    // Elle descend au milieu avec les pictos qui se recentrent, sans changer de taille, puis grandit jusqu'au grain.
+                    pillX: mid, pillY: -Self.lift * CGFloat(1 - fold.drop),
+                    pill: CGSize(width: to(rest.width * (1 + pull), Self.grain), height: to(rest.height, Self.grain) * (1 - pull / 3)), roll: Double((mid - shut) / (Self.grain / 2)),
+                    stamp: 1 - (1 - (Self.grain - 4) / stamp) * dive, stampY: sink - Self.rise * (1 - dive) + 2 * press, sole: Self.sole * (1 - dive) * (1 - press * 0.67))
+    }
+}
+
+/// Qui occupe la barre d'un onglet, écran par écran. Le dernier arrivé se voit ; il s'en va, celui d'avant revient. Pendant un geste de retour annulé,
+/// iOS annonce l'écran du dessous puis son départ : par identifiant, rien ne se perd.
+struct Seats<Tab: Hashable, Item> {
+    private var rows: [Tab: [(id: AnyHashable, item: Item)]] = [:]
+    func top(_ tab: Tab) -> Item? { rows[tab]?.last?.item }
+    /// Déjà assis : il garde sa place.
+    mutating func set(_ item: Item, _ tab: Tab, _ id: AnyHashable) {
+        if let i = rows[tab]?.firstIndex(where: { $0.id == id }) { rows[tab]![i].item = item } else { rows[tab, default: []].append((id, item)) }
+    }
+    mutating func clear(_ tab: Tab, _ id: AnyHashable) { rows[tab]?.removeAll { $0.id == id } }
 }
 
 /// Comment une adresse arrive à la webview, et quand on la rejoue.
@@ -827,7 +981,7 @@ enum Stamp {
         }
     }
 
-    /// Ce que le site a dit d'aujourd'hui dans un café, pour la fiche (TodayTrace). Il ne vaut que ce jour-là.
+    /// Ce que le site a dit d'aujourd'hui dans un café, pour la fiche. Il ne vaut que ce jour-là.
     struct Trace: Equatable {
         let id: String, day: String, confirmed: Bool, at: Date?
         init?(_ day: Day?, now: Date) {
@@ -996,6 +1150,8 @@ enum Stamp {
         /// Le bon de ce café, à déclarer utilisé, et la question facultative du site.
         var bon: (id: String, title: String)?
         var question: Question?
+        /// La suite, sous le billet. nil : le serveur n'en dit pas, ou le ticket pose déjà une question (le bon, la question du site).
+        private(set) var then: Then?
         /// Stickers gagnés : le Passeport les collera, ou le ticket du site s'il est ouvert avant.
         var won: [String]
         var stickers: Int { won.count }
@@ -1030,6 +1186,39 @@ enum Stamp {
             wonBack = t["back"] as? Bool ?? false
             confirmedMs = visit["confirmedAt"] as? Double
             confirmedAt = confirmedMs.map { Date(timeIntervalSince1970: $0 / 1000) }
+            then = bon == nil && question == nil ? Then(t) : nil
+        }
+
+        /// « Et maintenant ? » (VisitTicket.astro), en une ligne et un lien : le sticker à portée, sinon la quête de la semaine encore ouverte, sinon l'avis.
+        /// Les phrases et les mots du lien sont ceux du serveur, qui ne nomme jamais un sticker secret. Un lien que l'app ne sait pas suivre chez elle,
+        /// ou dont elle n'appliquerait pas un filtre, ne s'affiche pas : la suite passe au suivant.
+        struct Then: Equatable {
+            /// `site` : une adresse du site qui a son écran ici. `review` : la feuille d'avis de ce café.
+            enum Way: Equatable { case site(String), review }
+            /// nil : le lien dit tout.
+            var text: String?
+            var cta: String
+            var way: Way
+
+            init?(_ t: [String: Any]) {
+                let told = { (k: String, text: String) -> (text: String, href: String, cta: String)? in
+                    guard let d = t[k] as? [String: Any], let text = d[text] as? String, !text.isEmpty, let href = d["href"] as? String, Self.native(href),
+                          let cta = d["cta"] as? String, !cta.isEmpty else { return nil }
+                    return (text, href, cta)
+                }
+                if let n = told("next", "text") { text = n.text; cta = n.cta; way = .site(n.href) }
+                else if let q = told("quest", "label") { text = "Quête de la semaine\u{00A0}: \(q.text)"; cta = q.cta; way = .site(q.href) }
+                else if let gain = t["review"] as? Int, gain > 0 { text = nil; cta = "Donner mon avis"; way = .review } // tant que le membre n'en a pas donné ici
+                else { return nil }
+            }
+            /// Explorer ou la Carte avec tous leurs filtres, ou un écran du Passeport. Jamais une autre origine.
+            static func native(_ href: String) -> Bool {
+                guard href.hasPrefix("/fr/"), let url = URL(string: href, relativeTo: Site.base)?.absoluteURL else { return false }
+                switch SiteLink(url) {
+                case .explore, .map: return SiteLink.unserved(url) == nil
+                case .cafe, .web: return PassportScreen(href) != nil
+                }
+            }
         }
 
         static func == (a: Ticket, b: Ticket) -> Bool { a.visitId == b.visitId && a.from == b.from && a.to == b.to && a.status == b.status }

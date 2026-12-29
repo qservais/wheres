@@ -4,7 +4,7 @@ import Foundation
 
 @main struct Check {
     static func main() {
-        liens(); qui(); connexion(); reglages(); suppression(); apple(); pauses(); bons()
+        liens(); qui(); connexion(); reglages(); suppression(); apple(); pauses(); bons(); choix()
         print("compte : ok")
     }
 
@@ -77,5 +77,32 @@ import Foundation
         precondition(Rappel.watch(fine) == "2 cafés sous surveillance." && Rappel.watch(fine.merging(["precise": false]) { $1 }).contains("approximative") && Rappel.watch([:]).contains("coupées"))
         precondition(IdentityField(refusal: "Ce pseudo est déjà pris.") == .handle && IdentityField(refusal: "Le nom public fait 40 caractères au plus.") == .name && IdentityField(refusal: "Le service ne répond pas.") == nil, "chaque refus sous son champ")
         precondition(Rappel.bons([bon("A", "2027-01-10T23:00:00.000Z")!, bon("B", "2027-01-10T23:00:00.000Z")!], now: now).map(\.title) == ["Tes bons se terminent bientôt"])
+    }
+
+    /// Les interrupteurs gardés par l'app : sus sans la page du site, recopiés quand elle revient, et la question du bon posée à bon escient.
+    static func choix() {
+        let keys = Rappel.allCases.map(\.flag), weekend = Rappel.weekend.flag, bons = Rappel.bons.flag
+        var c = Rappel.Choix()
+        precondition(c.on == nil && !Rappel.offersBons(on: c.on, asked: false, refused: false), "jamais su : on ne propose rien")
+        c.meet(page: [weekend: "1"], sent: c.toWrite, keys: keys) // la première réponse de la page : ce que l'app d'avant avait allumé
+        precondition(c.on == [.weekend] && c.owed.isEmpty)
+        precondition(Rappel.offersBons(on: c.on, asked: false, refused: false), "un bon arrive, le rappel est éteint : la question")
+        precondition(!Rappel.offersBons(on: c.on, asked: true, refused: false) && !Rappel.offersBons(on: c.on, asked: false, refused: true), "une seule fois, et jamais vers un refus d'iOS")
+
+        c.set(bons, "5 lea00000") // allumé sans la page : su tout de suite, et dû à la page
+        precondition(c.on == [.weekend, .bons] && c.toWrite.count == 1 && c.toWrite[bons] == .some("5 lea00000"))
+        precondition(!Rappel.offersBons(on: c.on, asked: false, refused: false), "déjà allumé : pas de question")
+        precondition(Rappel.Choix(c.stored) == c && Rappel.Choix(["flags": 3]) == nil, "relu tel quel au lancement suivant")
+
+        let sent = c.toWrite
+        c.set(bons, nil) // coupé pendant que la page écrivait l'ancienne décision
+        c.meet(page: [weekend: "1", bons: "5 lea00000"], sent: sent, keys: keys)
+        precondition(c.on == [.weekend] && c.toWrite.count == 1 && c.toWrite[bons] == .some(nil), "la dernière décision reste due")
+        c.meet(page: [weekend: "1"], sent: c.toWrite, keys: keys)
+        precondition(c.owed.isEmpty && c.on == [.weekend])
+
+        c.meet(page: ["wc:app:daily": "Mon Dec 28 2026"], sent: c.toWrite, keys: keys) // rien de dû : un interrupteur touché sur une page du site
+        precondition(c.on == [.daily])
+        precondition(Rappel.bonsQuestion == "Te prévenir 3 jours avant la fin\u{00A0}?" && Rappel.bonsAhead == 3, "la phrase et l'heure du rappel : le même nombre")
     }
 }

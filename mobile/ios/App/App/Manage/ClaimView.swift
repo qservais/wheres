@@ -17,19 +17,29 @@ struct ClaimView: View {
     @State private var picking = false
     @State private var fault: Fault?
     private var id: String? { store.cafe(route)?.id }
+    /// La page montre déjà une scène, avec son grain : la tête garde le titre seul.
+    private var staged: Bool {
+        if id == nil { return store.phase == .failed || !store.cafes.isEmpty }
+        if desk.absent { return true }
+        switch desk.heard.shown { case .guest, .failed: return true; default: return false }
+    }
     /// La demande à écrire : le café est au guide, et personne ne l'a encore demandé avec ce compte.
     private var open: ClaimState? { desk.absent || router.signedIn == false ? nil : desk.heard.value.flatMap { $0.state == .none ? $0 : nil } }
 
     var body: some View {
-        PageFrame(title: "Ton établissement", active: active, key: id ?? "", read: { if let id { await desk.follow("/api/claims/?cafeId=\(id)") } else { await store.refresh() } }, compact: true) {
+        DeskPage(title: "Ton établissement", active: active, key: id ?? "", read: { if let id { await desk.follow("/api/claims/?cafeId=\(id)") } else { await store.refresh() } }) {
+            let name = store.cafe(route)?.shortName
+            if staged { ShortHead(title: "Ton établissement", detail: name) }
+            else { ShortHead(title: "Ton établissement", detail: name, pose: desk.heard.value?.state == .pending ? .approved : .owner, side: 124) }
+        } content: {
             if id == nil {
-                if store.phase == .failed { Unavailable { Task { await store.refresh() } } } else if !store.cafes.isEmpty { Unavailable(cause: .gone) { EmptyView() } } else { Waiting(label: "Chargement").frame(height: 240) }
+                if store.phase == .failed { Unavailable { Task { await store.refresh() } }.padding(.horizontal, -T.s4) } else if !store.cafes.isEmpty { Unavailable(cause: .gone) { EmptyView() }.padding(.horizontal, -T.s4) } else { FormWaiting() }
             } else {
-                DeskGate(desk: desk, guest: "Connecte-toi pour revendiquer ta fiche. C’est gratuit.", absent: ("Fiche introuvable", "Ce café n’est plus sur Where’s Coffee?.")) { state in
+                DeskGate(desk: desk, guest: "Connecte-toi pour revendiquer ta fiche. C’est gratuit.", absent: ("Fiche introuvable", "Ce café n’est plus dans le guide.")) { state in
                     switch state.state {
                     case .manager:
                         SectionTitle(text: "Tu gères \(state.cafe.name)")
-                        SiteRow(title: "Ouvrir l’espace gérant", icon: "storefront", path: "/fr/proprietaire/\(state.cafe.id)/")
+                        SiteRow(title: "Ouvrir l’espace gérant", kit: .store, path: "/fr/proprietaire/\(state.cafe.id)/")
                     case .pending: ClaimSent(state: state)
                     case .none: form(state)
                     }
@@ -37,12 +47,7 @@ struct ClaimView: View {
             }
         }
         .modifier(FaultScroll(fault: $fault, filled: draft))
-        .actionFooter {
-            if let open {
-                Button { send(open) } label: { if desk.sending { ProgressView().tint(T.cobalt).accessibilityLabel("Envoi") } else { Text("Envoyer la demande") } }
-                    .buttonStyle(ActStyle(main: true)).disabled(desk.sending || loading && way == .document)
-            }
-        }
+        .actionFooter(actions)
         .fileImporter(isPresented: $picking, allowedContentTypes: [.pdf, .jpeg, .png]) { read($0) }
         .task(id: item) {
             guard let item else { loading = false; return }
@@ -57,6 +62,11 @@ struct ClaimView: View {
 
     // MARK: La demande
 
+    private var actions: [DockAction] {
+        guard let open else { return [] }
+        return [DockAction(title: "Envoyer la demande", main: true, busy: desk.sending, enabled: !(loading && way == .document)) { send(open) }]
+    }
+
     private static let proof = "Comment le prouver", document = "Document"
     private var draft: ClaimDraft { id.flatMap { model.drafts.claims[$0] } ?? ClaimDraft() }
     private var way: ClaimProof? { draft.proof.flatMap(ClaimProof.init) }
@@ -67,7 +77,7 @@ struct ClaimView: View {
     @ViewBuilder private func form(_ state: ClaimState) -> some View {
         VStack(alignment: .leading, spacing: T.s2) {
             SectionTitle(text: "Tu tiens \(state.cafe.name)\u{00A0}?")
-            Text("L’espace propriétaire est gratuit. Tu y tiens à jour tes horaires, tes coordonnées et tes photos, et tu réponds aux avis.").font(.body)
+            Text("L’espace gérant est gratuit. Tu y tiens à jour tes horaires, tes coordonnées et tes photos, et tu réponds aux avis.").font(.body)
         }
         .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
         DeskField(label: "Ton rôle", hint: "Gérant, propriétaire", text: field(\.role), limit: 80)
@@ -79,9 +89,9 @@ struct ClaimView: View {
         case .document:
             hint("Extrait BCE, facture d’énergie ou bail au nom du café. Examiné à la main, supprimé 90 jours après la décision.")
             VStack(alignment: .leading, spacing: T.s3) {
-                if loading { ProgressView().tint(T.cobalt).accessibilityLabel("Lecture de la photo") }
+                if loading { GrainTurn(side: 26).foregroundStyle(T.cobalt).accessibilityElement().accessibilityLabel("Lecture de la photo") }
                 if let paper {
-                    Label(paperName, systemImage: "checkmark.circle.fill").font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityLabel("Document choisi : \(paperName)")
+                    Label(paperName, kit: .checkCircle).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityLabel("Document choisi\u{00A0}: \(paperName)")
                     if paper.type.hasPrefix("image/") { Thumb(data: paper.data, whole: 200, label: "Aperçu du document") }
                 }
                 Flow(spacing: T.s2) {
@@ -137,13 +147,13 @@ private struct ClaimSent: View {
         }
         .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
         if let token = state.claim?.challengeToken, let domain = state.domain {
-            MeGroup(title: "Il reste une étape", note: "Pose ce code sur ton site, d’une façon ou de l’autre. Ton webmaster peut le faire.") {
+            DeskGroup(title: "Il reste une étape", note: "Pose ce code sur ton site, d’une façon ou de l’autre. Ton webmaster peut le faire.") {
                 CopyLine(label: "Le code", text: token)
                 CopyLine(label: "Enregistrement DNS de type TXT, au nom", text: "_wheres-coffee.\(domain)")
                 CopyLine(label: "Ou un fichier texte, à l’adresse", text: "https://\(domain)/.well-known/wheres-coffee.txt")
             }
         }
-        SiteRow(title: "Voir mes demandes", icon: "storefront", path: "/fr/proprietaire/")
+        SiteRow(title: "Voir mes demandes", kit: .store, path: "/fr/proprietaire/")
     }
 }
 private struct CopyLine: View {

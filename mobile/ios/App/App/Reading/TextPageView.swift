@@ -7,32 +7,32 @@ struct TextPageView: View {
     let active: Bool
     /// Dans une feuille (ReadingSheet) : une adresse du site s'y ouvre, ou rend faux ; l'écran dessous ne bouge pas.
     var follow: ((String) -> Bool)?
+    /// Dans une feuille : la croix qui la ferme, et le nom du texte d'où l'on vient quand on en a ouvert un autre.
+    var close: (() -> Void)?
+    var back: String?
     @StateObject private var shelf = Shelf<TextPage>()
     @EnvironmentObject private var router: AppRouter
     @State private var placed = false
+    /// La méthode se raconte : un dessin, un trait de feutre, des titres scotchés. Un texte légal a la même page, sans eux.
+    private var told: Bool { page == .method }
 
     var body: some View {
         ScrollViewReader { scroll in
-            PageFrame(title: page.bar, active: active, read: { await shelf.load("api/pages/\(page.rawValue).json") }, titled: false) {
-                ShelfGate(shelf: shelf) { text in
-                    VStack(alignment: .leading, spacing: T.s2) {
-                        PageTitle(text: text.title)
-                        if let updated = text.updated { Text(updated).font(.footnote).foregroundStyle(T.muted) }
-                    }
-                    .foregroundStyle(T.cobalt)
-                    VStack(alignment: .leading, spacing: T.s4) {
-                        ForEach(Array(text.blocks.enumerated()), id: \.offset) { i, block in // un texte ne se réordonne pas : la place suffit
-                            if let body = block.body { TextBlock(content: body).padding(.top, i > 0 && body.isHeading ? T.s4 : 0).id(block.id ?? "bloc-\(i)") }
-                        }
-                    }
-                    .textSelection(.enabled)
-                    .onAppear {
-                        guard let anchor, !placed else { return }
-                        placed = true
-                        Task { try? await Task.sleep(nanoseconds: 100_000_000); scroll.scrollTo(anchor, anchor: .top) } // la page se mesure d'abord
-                    }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    TextHead(title: shelf.value?.title ?? (told ? "Notre méthode" : page.bar), updated: shelf.value?.updated, told: told)
+                    VStack(alignment: .leading, spacing: T.s4) { ShelfGate(shelf: shelf) { text in blocks(text, scroll) } }
+                        .padding(.top, told ? T.s5 : T.s4)
                 }
+                .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s6)
+                .frame(maxWidth: .infinity, alignment: .leading).background(GrainProbe())
             }
+            .modifier(GrainScroll(active: active && close == nil)) // sous une feuille, la barre ne bouge pas
+            .refreshable { router.reread(); await read() }
+            .task(id: [active, router.signedIn, router.rereads] as [AnyHashable]) { if active { await read() } }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in if active { router.reread() } }
+            .background(T.crema.ignoresSafeArea())
+            .modifier(TextTop(title: page.bar, close: close, back: back))
             .onChange(of: anchor) { if let at = $0 { withAnimation(Motion.change) { scroll.scrollTo(at, anchor: .top) } } }
         }
         // Un lien du site s'ouvre dans l'app ; un autre, une adresse e-mail comprise, dehors.
@@ -42,6 +42,65 @@ struct TextPageView: View {
             router.visit(url)
             return .handled
         })
+    }
+    private func read() async { await shelf.load("api/pages/\(page.rawValue).json") }
+
+    private func blocks(_ text: TextPage, _ scroll: ScrollViewProxy) -> some View {
+        let heads = text.blocks.indices.filter { text.blocks[$0].body?.isHeading == true }
+        return VStack(alignment: .leading, spacing: T.s4) {
+            ForEach(Array(text.blocks.enumerated()), id: \.offset) { i, block in // un texte ne se réordonne pas : la place suffit
+                if let body = block.body {
+                    TextBlock(content: body, told: told, taped: (heads.firstIndex(of: i) ?? 0) % 3 == 0, lead: told && i == 0).padding(.top, i > 0 && body.isHeading ? T.s4 : 0).id(block.id ?? "bloc-\(i)")
+                }
+            }
+        }
+        .textSelection(.enabled)
+        .onAppear {
+            guard let anchor, !placed else { return }
+            placed = true
+            Task { try? await Task.sleep(nanoseconds: 100_000_000); scroll.scrollTo(anchor, anchor: .top) } // la page se mesure d'abord
+        }
+    }
+}
+
+/// Le haut du texte : dans un onglet, le retour ; dans une feuille, la croix, et le retour quand un texte en a ouvert un autre.
+private struct TextTop: ViewModifier {
+    let title: String
+    let close: (() -> Void)?
+    let back: String?
+    func body(content: Content) -> some View {
+        if let close {
+            if let back { content.screenTop(back: back, title: title) { shut(close) } }
+            else { content.screenTop(back: nil, title: title) { shut(close) }.accessibilityAction(.escape, close) }
+        } else { content.screenTop(title: title) }
+    }
+    private func shut(_ act: @escaping () -> Void) -> some View {
+        Button(action: act) { KitIcon(.close, size: 22).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }.accessibilityLabel("Fermer")
+    }
+}
+
+/// Le titre, en très grand, et sa date.
+private struct TextHead: View {
+    let title: String, updated: String?
+    let told: Bool
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.s3) {
+            PosterFit(title, cap: told ? 58 : 48).topTitle()
+            HStack(alignment: .top, spacing: T.s3) { // le grain a sa place sous le titre : il ne touche aucune lettre, quelle que soit la coupe
+                VStack(alignment: .leading, spacing: T.s3) {
+                    if told { Scribble(.underline, width: 196, tone: .crema, delay: 0.6).padding(.leading, 2) }
+                    if let updated { Text(updated).font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if told, !size.isAccessibilitySize { GrainView(.discover).frame(width: 116).accessibilityHidden(true) }
+            }
+        }
+        .padding(.top, told && !size.isAccessibilitySize ? T.s2 : 0)
+        .padding(.bottom, told && !size.isAccessibilitySize ? -T.s3 : 0) // le dessin a déjà sa marge en bas : le chapeau remonte dessous
+        // Le grain a un sol : un filet à la hauteur de ses pieds, d'une marge à l'autre. Sans lui, il flottait entre la date et la première section.
+        .overlay(alignment: .bottom) { if told, !size.isAccessibilitySize { Rectangle().fill(T.cobalt).frame(height: T.stroke).accessibilityHidden(true) } }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -54,15 +113,21 @@ struct ReadingSheet: View {
 
     var body: some View {
         NavigationStack(path: $stack) {
-            page(ClubScreen(path), top: stack.isEmpty)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() }.foregroundStyle(T.cobalt) } }
-                .navigationDestination(for: ClubScreen.self) { page($0, top: stack.last == $0) }
+            page(ClubScreen(path), top: stack.isEmpty, back: nil)
+                .navigationDestination(for: ClubScreen.self) { page($0, top: stack.last == $0, back: before($0)) }
         }
         .tint(T.cobalt)
-        .presentationDragIndicator(.visible)
+        .overlay(alignment: .top) { SheetHandle().padding(.top, T.s2) }
+        .presentationDragIndicator(.hidden).squareSheet()
     }
-    @ViewBuilder private func page(_ screen: ClubScreen?, top: Bool) -> some View {
-        if case .text(let name, let anchor) = screen { TextPageView(page: name, anchor: anchor, active: top, follow: follow) }
+    @ViewBuilder private func page(_ screen: ClubScreen?, top: Bool, back: String?) -> some View {
+        if case .text(let name, let anchor) = screen { TextPageView(page: name, anchor: anchor, active: top, follow: follow, close: { dismiss() }, back: back) }
+    }
+    /// Le nom du texte d'avant, dans cette pile.
+    private func before(_ screen: ClubScreen) -> String {
+        let n = stack.firstIndex(of: screen) ?? 0
+        guard case .text(let name, _)? = n > 0 ? stack[n - 1] : ClubScreen(path) else { return Previous.plain }
+        return name.bar
     }
     private func follow(_ path: String) -> Bool {
         guard let next = ClubScreen(path), case .text = next else { return false }
@@ -75,15 +140,24 @@ private extension TextPage.Body { var isHeading: Bool { if case .heading = self 
 
 private struct TextBlock: View {
     let content: TextPage.Body
+    let told: Bool
+    /// Un titre sur trois est scotché, les autres sont des onglets : jamais trois papiers de travers à la fois.
+    let taped: Bool
+    /// Le chapeau : la première phrase, plus grande.
+    let lead: Bool
+    /// Le point d'une liste suit la taille du texte.
+    @ScaledMetric(relativeTo: .body) private var dot: CGFloat = 7
     var body: some View {
         switch content {
-        case .heading(let spans): Text(spans.map(\.text).joined()).font(.title3.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-        case .text(let spans): Paragraph(spans: spans)
+        case .heading(let spans) where told && !taped: InkHead(spans.map(\.text).joined()) // l'intertitre de toute l'app ; le cartouche Cobalt doublait le titre scotché
+        case .heading(let spans) where told: TapedTitle(spans.map(\.text).joined(), size: .points(23))
+        case .heading(let spans): Text(spans.map(\.text).joined()).font(.section).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+        case .text(let spans): Paragraph(spans: spans, lead: lead)
         case .list(let items):
             VStack(alignment: .leading, spacing: T.s2) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                     HStack(alignment: .firstTextBaseline, spacing: T.s2) {
-                        Text("•").font(.body.bold()).foregroundStyle(T.tomate).accessibilityHidden(true)
+                        Circle().fill(T.cobalt).frame(width: dot, height: dot).alignmentGuide(.firstTextBaseline) { $0[.bottom] + dot * 3 / 7 }.accessibilityHidden(true)
                         Paragraph(spans: item)
                     }
                 }
@@ -96,8 +170,9 @@ private struct TextBlock: View {
 
 private struct Paragraph: View {
     let spans: [TextPage.Span]
+    var lead = false
     var body: some View {
-        Text(spans.reduce(into: AttributedString()) { $0 += $1.styled }).font(.body).lineSpacing(3).foregroundStyle(T.cobalt).tint(T.cobalt).fixedSize(horizontal: false, vertical: true)
+        Text(spans.reduce(into: AttributedString()) { $0 += $1.styled }).font(lead ? .title3.weight(.semibold) : .body).lineSpacing(lead ? 3 : 5).foregroundStyle(T.cobalt).tint(T.cobalt).fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -134,7 +209,7 @@ private struct TextTable: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
-                .padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Hairline() }
+                .padding(.vertical, T.s3).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .top) { T.cobalt.frame(height: 2) }
             }
         }
     }
@@ -153,8 +228,8 @@ private struct ConsentChoice: View {
         VStack(alignment: .leading, spacing: T.s3) {
             Text(said ?? "Ton choix se charge.").font(.body.bold()).foregroundStyle(T.cobalt)
             Flow(spacing: T.s2) {
-                Button("Refuser") { set(false) }.buttonStyle(SmallAct(main: choice == false)).accessibilityAddTraits(choice == false ? .isSelected : [])
-                Button("Accepter") { set(true) }.buttonStyle(SmallAct(main: choice == true)).accessibilityAddTraits(choice == true ? .isSelected : [])
+                FilterChip(label: "Refuser", on: choice == false) { set(false) }
+                FilterChip(label: "Accepter", on: choice == true) { set(true) }
             }
             .disabled(said == nil || failed || busy)
             if failed { Button("Réessayer") { busy = true; Task { show(await router.measure(nil)); busy = false } }.buttonStyle(SmallAct()).disabled(busy) }
@@ -163,7 +238,6 @@ private struct ConsentChoice: View {
     }
     private func set(_ ok: Bool) {
         busy = true
-        Haptic.choice()
         Task { show(await router.measure(ok)); busy = false; if let said { UIAccessibility.post(notification: .announcement, argument: said) } }
     }
     private func show(_ now: String?) {

@@ -64,7 +64,11 @@ final class AppRouter: NSObject, ObservableObject, Presenter, WKScriptMessageHan
     /// Ce qu'on écrit (App/Write/) : les brouillons et leur envoi.
     private(set) lazy var write = WriteModel(router: self)
     @Published var woffees: Int?
-    @Published var initial: String?
+    /// L'initiale du membre, gardée sur l'iPhone : sans réseau au lancement, la pastille « Moi » n'est pas un disque vide. Elle s'efface avec le
+    /// membre (déconnexion, autre compte), comme le reste.
+    @Published var initial: String? = UserDefaults.standard.string(forKey: "wc.moi.initiale") {
+        didSet { if initial != oldValue { UserDefaults.standard.set(initial, forKey: "wc.moi.initiale") } }
+    }
     @Published var wish: Wish?
     var activeAt = Date.distantPast
     /// Change quand il faut remonter en haut de l'écran affiché (onglet retouché à sa racine).
@@ -92,7 +96,7 @@ final class AppRouter: NSObject, ObservableObject, Presenter, WKScriptMessageHan
         let gone = next.learn(signedIn: signedIn, who: who)
         if next != account { account = next }
         if next.signedIn == false { if woffees != nil { woffees = nil }; if initial != nil { initial = nil } }
-        if gone { closeExport(); forgetMember() }
+        if gone { closeExport(); StickerSending.close(); forgetMember() }
         guard Self.isV3, signedIn != nil else { return }
         if gone, next.signedIn == true { login.found() } else { login.recheck() } // un autre compte que celui qu'on croyait : il se dit à l'écran
     }
@@ -556,7 +560,7 @@ struct NativeRoot: View {
                         switch screen {
                         case .cafe(let route): CafeView(route: route, member: router.member(route), store: router.store).id(route) // un autre café : un autre écran, sans l'état du précédent
                         case .list(let list): FilteredListView(list: list, store: router.store)
-                        case .web, .me, .passport, .shop, .club: EmptyView() // V3 seulement
+                        case .catalogue, .web, .me, .passport, .shop, .club: EmptyView() // V3 seulement
                         }
                     }
             }

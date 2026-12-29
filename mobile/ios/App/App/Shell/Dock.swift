@@ -1,5 +1,25 @@
 import SwiftUI
 
+/// Une action d'un écran de décision, telle que la barre la dessine (DockActions, Design/Controls.swift).
+struct DockAction: Identifiable, Equatable {
+    let title: String
+    var main = false
+    var busy = false
+    /// Une suppression ou un refus : Tomate foncé.
+    var danger = false
+    var enabled = true
+    /// Ce que dit VoiceOver quand le titre ne suffit pas.
+    var spoken: String?
+    /// Plusieurs issues derrière un seul bouton : un menu, et `act` ne sert pas.
+    var choices: [DockAction] = []
+    var act: () -> Void = {}
+    var id: String { title }
+    /// Ce qui se voit : deux actions de même visage ne redessinent pas la barre.
+    static func == (a: DockAction, b: DockAction) -> Bool {
+        a.title == b.title && a.main == b.main && a.busy == b.busy && a.danger == b.danger && a.enabled == b.enabled && a.spoken == b.spoken && a.choices == b.choices
+    }
+}
+
 /// L'état de la barre basse : repliée en grain ou ouverte, effacée pendant une saisie, un message bref au-dessus. À part du routeur : le repli
 /// change souvent, et ne doit réévaluer que la barre. Les seuils sont ceux du site (Grain, CafeGuide.swift).
 @MainActor
@@ -14,18 +34,50 @@ final class Dock: ObservableObject {
     @Published var online = true
     private var grain = Grain()
 
+    /// Très grand texte : la navigation a sa bande de papier sous le contenu, qui s'arrête au-dessus d'elle (DockRoom). Se replier ne rendrait aucune
+    /// place à la lecture : la barre reste ouverte, avec ses noms. C'est la barre qui le dit, à l'affichage et quand le réglage change.
+    @Published private(set) var apart = false
+    func set(apart on: Bool) {
+        guard apart != on else { return }
+        apart = on
+        if on { open() }
+    }
+
     func scrolled(to y: Double, end: Double) {
-        grain.scrolled(to: y, end: end, held: typing || UIAccessibility.isVoiceOverRunning) // VoiceOver garde ses onglets sous le doigt
+        // VoiceOver garde ses onglets sous le doigt ; une décision reste atteignable ; en très grand texte, rien à gagner.
+        grain.scrolled(to: y, end: end, held: typing || apart || UIAccessibility.isVoiceOverRunning || !actions(for: AppRouter.shared.nav.tab).isEmpty)
         if grain.collapsed != collapsed { collapsed = grain.collapsed }
     }
     func open() { grain.open(); if collapsed { collapsed = false } }
     #if DEBUG
-    func fold() { collapsed = true } // pilote : replier où que l'on soit, même en plein mouvement
+    func fold() { if !apart { collapsed = true } } // pilote : replier où que l'on soit, même en plein mouvement
     #endif
 
-    /// Les écrans affichés qui portent leur action en bas (ActionFooter), par onglet : la coupe est la leur, la tranche n'en trace pas une seconde.
+    // MARK: Les actions d'un écran, à la place des onglets
+
+    /// La barre dessine-t-elle `actions(for:)` ? Faux : chaque écran garde sa capsule d'actions, posée au-dessus de la barre. Un seul endroit à changer,
+    /// quand DockBar sait le faire ; c'est aussi le repli si les onglets doivent rester visibles.
+    static var takesActions = true
+    @Published private var seats = Seats<AppTab, [DockAction]>()
+    func actions(for tab: AppTab) -> [DockAction] { seats.top(tab) ?? [] }
+    func set(_ actions: [DockAction], for tab: AppTab, id: AnyHashable) {
+        guard !actions.isEmpty else { return clear(for: tab, id: id) }
+        let first = self.actions(for: tab).isEmpty
+        seats.set(actions, tab, id)
+        if first, tab == AppRouter.shared.nav.tab { open() } // arrivées pendant la lecture, elles ne restent pas cachées dans le grain
+    }
+    func clear(for tab: AppTab, id: AnyHashable) { seats.clear(tab, id) }
+
+    /// La zone de l'indicateur d'accueil ; zéro sur un iPhone à bouton. À lire à l'apparition : interrogée pendant le rendu, la fenêtre fige la barre.
+    static var safeBottom: CGFloat {
+        #if DEBUG
+        if UserDefaults.standard.object(forKey: "WCHeight") != nil { return 0 }
+        #endif
+        return UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.safeAreaInsets.bottom ?? 0
+    }
+
+    /// Les écrans affichés qui portent leur action en bas (ActionFooter), par onglet.
     @Published private var feet = Feet()
-    func footed(_ tab: AppTab) -> Bool { feet.on(tab) }
     /// Ce qu'il prend au-dessus de la barre ou du clavier : un message bref se pose plus haut.
     func footing(_ tab: AppTab) -> CGFloat { feet.height(tab) }
     func foot(_ tab: AppTab?, _ id: UUID, _ height: CGFloat) { if let tab, feet.height(id, tab) != height { feet.set(id, tab, height) } }

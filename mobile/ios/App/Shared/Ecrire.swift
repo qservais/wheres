@@ -30,7 +30,7 @@ enum Verdict: Equatable {
         case 200..<300: self = a.body["text"] == nil ? .done : .lost // une page au lieu d'une réponse : un site d'avant a redirigé, seul l'état relu le dira
         case 401: self = .guest
         case 404: self = .gone
-        case 429: self = .refused(a.body["message"] as? String ?? "Trop d’envois. Réessaie dans \(Int((a.retryAfter ?? 60).rounded(.up))) s.")
+        case 429: self = .refused(a.body["message"] as? String ?? "Trop d’envois. Réessaie dans \(Int((a.retryAfter ?? 60).rounded(.up)))\u{00A0}s.")
         case 400..<500: self = .refused(said ?? "Le site a refusé cet envoi.")
         default: self = .lost
         }

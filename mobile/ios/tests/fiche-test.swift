@@ -1,5 +1,5 @@
-// La fiche complète : avis lisibles, bon, journal, carte, position par vue. Sans simulateur. Depuis mobile/ :
-// swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche}.swift ios/tests/fiche-test.swift -o /tmp/fiche && /tmp/fiche
+// La fiche complète : avis lisibles, bon, journal, carte, position par vue, hauteur de la photo. Sans simulateur. Depuis mobile/ :
+// swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche}.swift ios/App/App/Fiche/HeroHeight.swift ios/tests/fiche-test.swift -o /tmp/fiche && /tmp/fiche
 import Foundation
 
 @main struct Check {
@@ -11,7 +11,7 @@ import Foundation
 
     @MainActor static func main() async {
         let now = at("2026-12-28T09:00:00Z") // lundi
-        detail(now); scroll(); avis(); relire(); await attente(); await lecture(); bon(); journal(now); carte()
+        detail(now); scroll(); avis(); relire(); await attente(); await lecture(); bon(); journal(now); carte(); hero()
         print("fiche : tout est bon")
     }
 
@@ -31,8 +31,14 @@ import Foundation
             try! JSONDecoder().decode(Cafe.self, from: Data(#"{"id":"a","status":"published","slug":"a","name":"A","address":"Rue","lat":50,"lon":5,"citySlug":"liege","countrySlug":"belgique","exceptions":[\#(exceptions)]}"#.utf8))
         }
         let c = cafe(#"{"date":"2026-12-28","closed":true,"opens":null,"closes":null,"source":"https://s.example"},{"date":"2027-01-01","closed":true,"opens":null,"closes":null,"note":"Nouvel An"}"#)
-        precondition(c.comingUp(from: now) == "Aujourd’hui\u{00A0}: Fermé" && c.specialDays(from: now).first?.source == "https://s.example")
-        precondition(c.comingUp(from: at("2026-12-29T09:00:00Z")) == "Vendredi 1er janvier\u{00A0}: Fermé\u{00A0}· Nouvel An")
+        precondition(c.comingUp(from: now) == "Aujourd’hui\u{00A0}: fermé" && c.specialDays(from: now).first?.source == "https://s.example")
+        precondition(c.comingUp(from: at("2026-12-29T09:00:00Z")) == "Vendredi 1er janvier\u{00A0}: fermé\u{00A0}· Nouvel An")
+        // Un jour relevé aux heures de la semaine ne change rien : il ne cache pas la fermeture d'après.
+        let feasts = Cafe(id: "a", status: "published", slug: "a", name: "A", address: "Rue", lat: 50, lon: 5, citySlug: "liege", countrySlug: "belgique",
+                          hours: [.init(weekday: 3, opens: "08:00", closes: "12:00"), .init(weekday: 3, opens: "13:00", closes: "18:00")],
+                          exceptions: [.init(date: "2026-12-31", closed: false, opens: "13:00", closes: "18:00"), .init(date: "2026-12-31", closed: false, opens: "08:00", closes: "12:00"), .init(date: "2027-01-01", closed: true, opens: nil, closes: nil)])
+        precondition(feasts.specialDays(from: now, changed: true).map(\.when) == ["vendredi 1er janvier"] && feasts.specialDays(from: now).count == 3)
+        precondition(feasts.comingUp(from: now) == "Vendredi 1er janvier\u{00A0}: fermé")
         precondition(cafe(#"{"date":"2027-01-12","closed":true,"opens":null,"closes":null}"#).comingUp(from: now) == nil, "au-delà de deux semaines : dans les horaires, pas sous l'état")
         precondition(cafe("").comingUp(from: now) == nil)
         // La liste connaît les fériés sans annonce, le détail non : la fiche les garde, sauf si le détail dit ce jour-là.
@@ -42,6 +48,74 @@ import Foundation
         precondition(said.specialDays(from: now).count == 1 && said.specialDays(from: now)[0].text.contains("–"), "le café l'a dit : son annonce seule")
         precondition(feast.merged(with: body("")).specialDays(from: now).count == 2, "détail sans exceptions (contrat plus ancien) : la liste")
         precondition(Heure.day(at("2026-12-20T12:00:00Z"), now: now) == "20 décembre" && Heure.day(at("2025-03-01T12:00:00Z"), now: now) == "1er mars 2025")
+    }
+
+    /// La photo de tête : son format et l'écran la décident, et ce qui se décide reste au-dessus de la barre.
+    static func hero() {
+        let tall = { (shape: HeroHeight, width: CGFloat, screen: CGFloat, name: CGFloat) in shape.visible(width: width, screen: screen, clock: 59, name: name) }
+        let up = HeroHeight(ratio: 0.75), square = HeroHeight(ratio: 1.1), wide = HeroHeight(ratio: 1.5)
+        precondition(tall(up, 393, 852, 77) == 307 && tall(square, 393, 852, 77) == 271 && tall(wide, 393, 852, 77) == 233, "debout, presque carrée, couchée")
+        precondition(tall(HeroHeight(), 393, 852, 77) == 307, "format inconnu : comme une photo debout, et elle n'en change pas ensuite")
+        precondition(tall(HeroHeight(bare: true), 393, 852, 77) == 231 && tall(HeroHeight(bare: true, closed: true), 393, 852, 77) == 241, "sans photo ; fermé pour de bon")
+        precondition(tall(up, 375, 812, 77) < 307 && tall(up, 440, 956, 77) > 307, "elle suit la largeur de l'écran")
+        for shape in [up, square, wide] {
+            for name in [77, 120, 126] as [CGFloat] { precondition(tall(shape, 393, 852, name) == tall(shape, 393, 852, 77), "sans bon, le nom ne lui prend rien") }
+            var held = shape
+            held.bon = true
+            precondition(tall(held, 393, 852, 77) == tall(shape, 393, 852, 77), "un bon, un nom d'une ligne : rien ne change")
+            precondition(tall(held, 393, 852, 126) == min(tall(shape, 393, 852, 126), 321 - 59), "un bon, un nom de plusieurs lignes : la photo rend ce qui manque")
+            precondition(tall(held, 393, 852, 300) == 240 - 59, "jamais sous 240")
+            for (width, screen) in [(375, 812), (393, 852), (440, 956)] as [(CGFloat, CGFloat)] {
+                for name in [77, 126] as [CGFloat] {
+                    let seam = 59 + tall(held, width, screen, name) - HeroHeight.tear
+                    let band = HeroHeight.tear + 46 + name + HeroHeight.foot, decide: CGFloat = 4 + 44 + 2 + 22 + 10 + 55 // l'état, l'adresse, les deux actions
+                    precondition(seam + band + decide < screen - 82 - 34, "les deux actions tiennent au-dessus de la barre, à \(width)")
+                    precondition(seam + band + decide + 2 + 18 + 10 + 73 <= screen - HeroHeight.dock + 1, "la note et le bon aussi, à \(width)")
+                }
+            }
+        }
+        precondition(up.visible(width: 375, screen: 667, clock: 20, name: 77) < 280, "un petit écran : elle se tasse")
+        precondition(up.visible(width: 393, screen: 852, clock: 59, name: 300, huge: true) == 293, "très grand texte : un cadre de 1,34 au plus large, la page défile")
+        precondition(393 / up.visible(width: 393, screen: 852, clock: 59, name: 300, huge: true) <= 1.345 && up.visible(width: 375, screen: 667, clock: 20, name: 300, huge: true) == 280)
+        precondition(up.visible(width: 852, screen: 393, clock: 0, name: 77, huge: true) == 176, "couché, très grand texte : jamais moins que la bande d'avant")
+        precondition(up.visible(width: 852, screen: 393, clock: 0, name: 77) <= 197, "couché : jamais plus de la moitié")
+        // Le cadrage de la première photo : une façade debout descend vers la rue sans passer son enseigne ; le reste est centré.
+        let window = up.visible(width: 393, screen: 852, clock: 59, name: 92), cut = up.focus(width: 393, visible: window), tall393: CGFloat = 393 / 0.75
+        precondition(cut > 0.6 && cut <= 2 / 3, "debout, à 393 : la fenêtre descend, deux tiers au plus (\(cut))")
+        precondition((tall393 - window) * cut <= tall393 * 0.3, "l'enseigne, à 30 % du haut, reste dans la fenêtre")
+        precondition(up.focus(width: 375, visible: 172) == 0.5, "fenêtre trop basse pour l'enseigne et le trottoir : centrée")
+        precondition(HeroHeight().focus(width: 393, visible: 296) > 0.5, "format inconnu : comme une photo debout")
+        precondition(square.focus(width: 393, visible: 271) == 0.5 && wide.focus(width: 393, visible: 233) == 0.5 && HeroHeight(bare: true).focus(width: 393, visible: 231) == 0.5, "carrée, couchée, dessin : centrées")
+        precondition(up.focus(width: 393, visible: 600) == 0.5 && up.focus(width: 0, visible: 0) == 0.5, "rien à couper, ou rien à mesurer")
+        // Sans point focal, le décalage reste léger et ne coupe jamais plus de 29 % du haut, quels que soient la photo debout et l'écran.
+        for ratio in stride(from: CGFloat(0.5), through: 0.94, by: 0.04) {
+            for (w, h) in [(CGFloat(320), CGFloat(568)), (375, 667), (393, 852), (430, 932), (744, 1133)] {
+                let shape = HeroHeight(ratio: ratio), seen = shape.visible(width: w, screen: h, clock: 59, name: 92), at = shape.focus(width: w, visible: seen)
+                let whole = w / ratio, top = max(0, whole - seen) * at / whole
+                precondition((0.5...2 / 3).contains(at), "centrée ou un peu plus bas, jamais plus haut (\(ratio), \(w) : \(at))")
+                precondition(at == 0.5 || top <= 0.29 + 0.0001, "elle ne descend que si le haut coupé reste sous 29 % (\(ratio), \(w) : \(top))")
+            }
+        }
+        // Le point focal du guide décide toujours, quel que soit le format, et se borne à la photo. Un dessin de repli n'en a pas.
+        precondition(HeroHeight(ratio: 0.75, focal: 0.2).focus(width: 393, visible: window) == 0.2, "une enseigne tout en haut : la fenêtre monte")
+        precondition(HeroHeight(ratio: 1.5, focal: 0.85).focus(width: 393, visible: 233) == 0.85 && HeroHeight(ratio: 0.75, focal: 0.5).focus(width: 393, visible: window) == 0.5)
+        precondition(HeroHeight(ratio: 0.75, focal: 1.4).focus(width: 393, visible: window) == 1 && HeroHeight(ratio: 0.75, focal: -1).focus(width: 393, visible: window) == 0)
+        precondition(HeroHeight(bare: true, focal: 0.9).focus(width: 393, visible: 231) == 0.5 && HeroHeight(ratio: 0.75, focal: .nan).focus(width: 393, visible: window) == cut)
+        // Les intercalaires : entiers au-dessus du tampon, ou sous le premier écran. 627 de place et 102 de réserve : un iPhone de 852.
+        precondition(HeroHeight.fold(block: 560, strip: 56, room: 627, below: 102) == nil, "sans bon : ils tiennent, rien ne bouge")
+        precondition(HeroHeight.fold(block: 577, strip: 56, room: 627, below: 102) == nil, "ils mordent de 6 sur la réserve, loin du tampon")
+        precondition(HeroHeight.fold(block: 578, strip: 56, room: 627, below: 102) == 729, "un point de plus : ils commencent au bord de l'écran")
+        precondition(HeroHeight.fold(block: 643, strip: 56, room: 627, below: 102) == 729, "avec un bon : sous le premier écran")
+        precondition(HeroHeight.push(top: 594, height: 83, room: 627, below: 102) == 135, "un bon que la barre couperait : il descend au bord de l'écran")
+        precondition(HeroHeight.push(top: 540, height: 83, room: 627, below: 102) == 0 && HeroHeight.push(top: 700, height: 83, room: 627, below: 102) == 0, "entier au-dessus, ou déjà dessous : il ne bouge pas")
+        precondition(HeroHeight.push(top: 852 - 123 - HeroHeight.dock - 83, height: 83, room: 627, below: 102) == 0, "là où la photo le pose (visible) : il reste")
+        // Hors de la fiche (Réglages, Moi, Mes bons, À visiter, Boutique) : la ligne est le bas de la zone sûre, au-dessus du sommet du tampon.
+        precondition(HeroHeight.push(top: 580, height: 60, room: 627, below: 102, clear: true) == 149, "une ligne que le tampon couperait : elle commence sous l'écran")
+        precondition(HeroHeight.push(top: 560, height: 60, room: 627, below: 102, clear: true) == 0, "entière dans la zone sûre : elle reste")
+        precondition(HeroHeight.push(top: 640, height: 60, room: 627, below: 102, clear: true) == 89, "son haut dépasserait de la capsule : elle descend aussi")
+        precondition(HeroHeight.push(top: 729, height: 60, room: 627, below: 102, clear: true) == 0, "déjà sous l'écran : elle ne bouge pas")
+        precondition(HeroHeight.push(top: 594, height: 0, room: 627, below: 102) == 0 && HeroHeight.push(top: 594, height: 83, room: 0, below: 0) == 0, "pas de pièce, ou pas encore de mesure")
+        precondition(HeroHeight.fold(block: 0, strip: 56, room: 627, below: 102) == nil && HeroHeight.fold(block: 900, strip: 0, room: 627, below: 102) == nil, "pas encore mesuré, ou pas d'intercalaires")
     }
 
     static func scroll() {

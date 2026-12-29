@@ -1,187 +1,102 @@
 import SwiftUI
-import UIKit
 
-// Le passeport ouvert : ses derniers cachets sur une vraie page, une place libre pour le prochain, et les pages d'avant qu'on tourne du doigt.
+// La page des tampons : un mois par page, six places au plus, ses cachets, et sur la plus récente la place du prochain.
 
-struct PassportBook: View {
-    let recent: [Passport.Visit]
-    @ObservedObject var passport: PassportModel
-    @StateObject private var journal = JournalModel(filter: JournalFilter())
-    @State private var at = 0
-    @State private var wide: CGFloat = 0
+struct TamponsPage: View {
+    /// Les passages d'un même mois : une page ne mélange jamais deux mois (`Livret.parMois`).
+    let visits: [Passport.Visit]
+    /// La page la plus récente : le prochain tampon y a sa place.
+    let first: Bool
+    /// La largeur du contenu de la page, et la hauteur de la page entière.
+    let room: CGFloat, high: CGFloat
+    /// Le pied : le mois, et la page parmi celles de ce mois (« Décembre · 1/3 »).
+    var foot = "Mes tampons"
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dynamicTypeSize) private var size
 
-    /// La page ouverte vient du Passeport ; les pages d'avant, du journal, lu tranche après tranche.
-    private var pages: [[Passport.Visit]] {
-        let all = Folio.pages(recent)
-        guard let log = journal.heard.value, log.visits.prefix(recent.count).map(\.id) == recent.map(\.id) else { return all }
-        return Folio.pages(log.visits)
-    }
-    private struct Key: Equatable { let round: Int, life: Int }
-
     var body: some View {
-        let pages = pages, now = min(at, pages.count - 1)
-        VStack(spacing: 0) {
-            if size.isAccessibilitySize { leaf(Array(pages[0].suffix(2)), first: true) } else {
-                leaf(pages[now], first: now == 0).hidden().accessibilityHidden(true) // elle donne sa taille au livre
-                    .overlay { Leaves(count: pages.count, at: $at) { i in leaf(pages[min(i, pages.count - 1)], first: i == 0).environmentObject(router) } }
-                    .background { if now < pages.count - 1 { T.paperHi.overlay(Rectangle().strokeBorder(T.hairline, lineWidth: 1)).offset(x: 3, y: 4) } } // les pages dessous
-                    .accessibilityElement(children: .contain).accessibilityLabel("Page \(now + 1) sur \(pages.count)")
-                if pages.count > 1 || recent.count == Folio.places - 1 { turn(pages, now) } // le journal arrive après : sa ligne est déjà là
+        let big = size.isAccessibilitySize, shown = big ? Array(visits.suffix(2)) : visits
+        // Seule la page en cours a des places à remplir. Un mois passé ne montre que ses cachets : un ou deux, en grand, au milieu de la page.
+        let blank = big || !first ? 0 : max(0, Folio.places - visits.count - 1), columns = big || lone ? 1 : 2
+        Feuillet(foot: foot) {
+            VStack(alignment: .leading, spacing: T.s2) {
+                FeuilleTitle(text: "Mes tampons", note: months)
+                if !first, !big { Spacer(minLength: 0) }
+                Rangs(columns: columns, gap: T.s2, rowGap: big ? T.s4 : lone ? T.s3 : T.s1) {
+                    ForEach(shown) { v in TamponCell(visit: v, side: side) { router.go(v.place.path) } }
+                    if first { NextTampon(virgin: visits.isEmpty, side: side) { router.stampHere() } }
+                    ForEach(0..<blank, id: \.self) { _ in TamponSpot(side: side, name: " ") { EmptySlot(.rect).frame(width: side * 0.86, height: side * 0.5).opacity(0.5) }.accessibilityHidden(true) }
+                }
+                if !first, !big { Spacer(minLength: 0); Spacer(minLength: 0) } // un peu au-dessus du milieu, comme on tamponne
             }
+            .frame(maxHeight: big ? nil : .infinity, alignment: .top)
         }
-        .background { GeometryReader { g in Color.clear.onAppear { wide = g.size.width }.onChange(of: g.size.width) { wide = $0 } } }
-        .task(id: Key(round: passport.round, life: passport.life)) { if !recent.isEmpty { journal.sync(router, round: passport.round, life: passport.life) } }
-        .onChange(of: passport.life) { _ in at = 0 }
-        .onChange(of: at) { i in if i >= pages.count - 2, journal.heard.value?.next != nil { journal.more(router) } }
-        #if DEBUG
-        .onChange(of: router.anchor) { a in if a == "page:avant" { at = Folio.step(at, 1, of: pages.count); router.anchor = nil } else if a == "page:apres" { at = Folio.step(at, -1, of: pages.count); router.anchor = nil } }
-        #endif
+        .frame(height: big ? nil : high) // la page ne grandit jamais : le livret garde sa hauteur quand on la tourne
     }
-
-    private func leaf(_ visits: [Passport.Visit], first: Bool) -> some View {
-        Leaf(visits: visits, first: first, wide: wide) { router.go($0.place.path) } stamp: { router.stampHere() }
-    }
-
-    /// Les mêmes pages, sans glisser : au bouton, et pour VoiceOver.
-    private func turn(_ pages: [[Passport.Visit]], _ now: Int) -> some View {
-        HStack {
-            arrow("chevron.left", "Page d’avant", on: now < pages.count - 1) { at = Folio.step(at, 1, of: pages.count) }
-            Text(Folio.span(pages[now]) ?? "Sans date").font(.subheadline.weight(.semibold)).foregroundStyle(T.muted).multilineTextAlignment(.center).frame(maxWidth: .infinity)
-            arrow("chevron.right", "Page d’après", on: now > 0) { at = Folio.step(at, -1, of: pages.count) }
-        }
-    }
-    private func arrow(_ icon: String, _ label: String, on: Bool, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) { Image(systemName: icon).font(.subheadline.bold()).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }
-            .buttonStyle(PressStyle()).opacity(on ? 1 : 0).disabled(!on).accessibilityHidden(!on).accessibilityLabel(label)
+    /// Un mois passé à un ou deux tampons : une colonne, en plus grand.
+    private var lone: Bool { !first && visits.count <= 2 }
+    private var months: String? { Livret.mois(visits, year: Cafe.calendar.component(.year, from: Clock.now())) }
+    /// Les cachets prennent toute la hauteur que laissent le titre et les noms, sans quitter leur colonne.
+    private var side: CGFloat {
+        if size.isAccessibilitySize { return min(200, room * 0.9) }
+        let cells = first ? Folio.places : visits.count, per = lone ? 1 : 2, rows = CGFloat(max(1, (cells + per - 1) / per))
+        let fit = lone ? min(208, room * 0.74) : (room - T.s2) / 2 / 1.06
+        let noted = stride(from: 0, to: visits.count, by: per).filter { i in visits[i..<min(i + per, visits.count)].contains { $0.status != .confirmed } }.count
+        // Le titre compte avec sa note au feutre, plus haute que lui (38, ou 56 sur deux lignes) ; un statut ajoute une ligne et son écart à sa rangée.
+        let title: CGFloat = FeuilleTitle.short(months) ? 38 : 56, words = rows * 18 + CGFloat(noted) * 20
+        let row = (high - T.tap - T.s4 - title - T.s2 - (lone ? T.s3 : T.s1) * (rows - 1) - words) / rows
+        return max(90, min(lone ? 208 : 168, fit, (row - 6) / 0.69)) // 0,69 : la boîte d'un cachet de travers, voir `tall` ; 6 : ses deux points d'encre, l'arrondi et l'écart du nom
     }
 }
 
-/// Une page : six places, chacune son cachet, posé un peu de travers et un peu à côté, toujours au même endroit.
-struct Leaf: View {
-    let visits: [Passport.Visit]
-    /// La page ouverte : le prochain tampon y a sa place.
-    let first: Bool
-    let wide: CGFloat
-    let open: (Passport.Visit) -> Void
-    let stamp: () -> Void
+/// Une place. Le cachet garde toute sa hauteur, coins compris quand il est de travers : le nom dessous ne le touche jamais.
+private struct TamponSpot<Mark: View>: View {
+    let side: CGFloat
+    let name: String
+    var note: String?
+    @ViewBuilder let mark: Mark
+    /// La boîte d'une matrice tournée de 6°, le plus grand angle qu'un cachet prenne, et un point d'encre de chaque côté.
+    private var tall: CGFloat { (side * (CachetView.ratio * cos(.pi / 30) + sin(.pi / 30))).rounded(.up) + 2 }
     @Environment(\.dynamicTypeSize) private var size
-    /// Le site n'a pas encore répondu : la page, ses six places, aucun passage.
-    var waiting = false
-    private var virgin: Bool { visits.isEmpty && !waiting }
-    /// Sur un petit écran, les cachets rapetissent : deux ne se recouvrent jamais. Seul sur une page vierge, le premier prend le milieu.
-    private var side: CGFloat { virgin ? 128 : size.isAccessibilitySize || wide == 0 ? 92 : min(92, (wide - T.s2 * 2 - T.s1 * 2) / 3 * 0.84) }
-
     var body: some View {
-        let big = size.isAccessibilitySize, blank = big || virgin || waiting ? 0 : Folio.places - visits.count - (first ? 1 : 0)
-        Rangs(columns: big || virgin ? 1 : 3, gap: T.s1, rowGap: big ? T.s4 : T.s1) {
-            if waiting { ForEach(0..<(big ? 2 : Folio.places), id: \.self) { _ in place(name: "Un café") { Circle().fill(T.paperLo).frame(width: side - 8, height: side - 8) } } }
-            ForEach(visits) { v in
-                let lean = Encre(v.id).lean
-                Button { open(v) } label: {
-                    place(name: v.place.shortName) { CachetView(id: v.id, day: v.day, side: side, pale: v.status != .confirmed).offset(x: cos(lean) * 5, y: sin(lean) * 6) }
-                }
-                .buttonStyle(PressStyle()).accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(v.place.shortName), \(Jour.full(v.day)), \(v.status.label)").accessibilityHint("Ouvre le café").accessibilityAddTraits(.isButton)
-            }
-            if first {
-                Button(action: stamp) {
-                    place(name: visits.isEmpty ? "Ton premier tampon" : "Le prochain") {
-                        ZStack {
-                            Circle().strokeBorder(T.cobalt.opacity(0.4), lineWidth: T.stroke)
-                            Circle().inset(by: 6).strokeBorder(T.cobalt.opacity(0.25), lineWidth: 1)
-                            Image("NavStamp").resizable().frame(width: 34, height: 34).foregroundStyle(T.cobalt)
-                        }
-                        .frame(width: side - 8, height: side - 8)
-                    }
-                }
-                .buttonStyle(PressStyle()).accessibilityElement(children: .ignore).accessibilityLabel(visits.isEmpty ? "Prendre ton premier tampon" : "Prendre ton prochain tampon").accessibilityAddTraits(.isButton)
-            }
-            ForEach(0..<max(0, blank), id: \.self) { _ in place(name: " ") { Color.clear } .accessibilityHidden(true) }
+        VStack(spacing: 2) {
+            mark.frame(width: side, height: tall)
+            Text(name).font(.footnote.bold()).lineLimit(size.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.85).multilineTextAlignment(.center)
+            if let note { Text(note).font(.footnote) }
         }
-        .padding(.horizontal, T.s2).padding(.vertical, virgin ? T.s5 : T.s3)
-        .frame(maxWidth: .infinity, alignment: .top)
-        .background { T.paperHi.overlay(alignment: .leading) { PageFold() } }
-    }
-    private func place<Mark: View>(name: String, @ViewBuilder _ mark: () -> Mark) -> some View {
-        VStack(spacing: T.s1) {
-            mark().frame(width: side, height: side + 4)
-            Text(name).font(.footnote.weight(.semibold)).foregroundStyle(T.cobalt).multilineTextAlignment(.center).lineLimit(size.isAccessibilitySize ? nil : 2, reservesSpace: !size.isAccessibilitySize)
-        }
-        .frame(maxWidth: .infinity)
+        .foregroundStyle(T.cobalt).frame(maxWidth: .infinity, alignment: .top)
     }
 }
 
-private extension View {
-    @ViewBuilder func lineLimit(_ n: Int?, reservesSpace: Bool) -> some View { if let n, reservesSpace { lineLimit(n, reservesSpace: true) } else { fixedSize(horizontal: false, vertical: true) } }
+private struct TamponCell: View {
+    let visit: Passport.Visit
+    let side: CGFloat
+    let open: () -> Void
+    var body: some View {
+        let sure = visit.status == .confirmed
+        Button(action: open) {
+            TamponSpot(side: side, name: visit.place.shortName, note: sure ? nil : visit.status.label) { CachetView(id: visit.id, day: visit.day, side: side, pale: !sure) }
+        }
+        .buttonStyle(PressStyle()).accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(visit.place.shortName), \(Jour.full(visit.day)), \(visit.status.label)").accessibilityHint("Ouvre le café").accessibilityAddTraits(.isButton)
+    }
 }
 
-/// Les pages qu'on tourne : la courbure du système, qui suit le doigt. La page 0 est la plus récente ; les autres sont avant elle.
-private struct Leaves<Page: View>: UIViewControllerRepresentable {
-    let count: Int
-    @Binding var at: Int
-    @ViewBuilder let page: (Int) -> Page
-    @Environment(\.accessibilityReduceMotion) private var still
-
-    func makeCoordinator() -> Hand { Hand(self) }
-    func makeUIViewController(context: Context) -> UIPageViewController {
-        let book = UIPageViewController(transitionStyle: .pageCurl, navigationOrientation: .horizontal)
-        book.dataSource = context.coordinator; book.delegate = context.coordinator
-        for g in book.gestureRecognizers { if g is UITapGestureRecognizer { g.isEnabled = false } else { g.delegate = context.coordinator } } // un toucher ouvre un café, il ne tourne pas la page
-        book.view.backgroundColor = .clear; book.view.clipsToBounds = false
-        book.setViewControllers([context.coordinator.leaf(at)], direction: .forward, animated: false)
-        return book
-    }
-    func updateUIViewController(_ book: UIPageViewController, context: Context) {
-        context.coordinator.book = self
-        context.coordinator.follow(book)
-    }
-
-    final class Sheet: UIHostingController<Page> { var index = 0 }
-
-    final class Hand: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate, UIGestureRecognizerDelegate {
-        var book: Leaves
-        private var turn: Folio.Turn
-        init(_ book: Leaves) { self.book = book; turn = Folio.Turn(book.at) }
-        /// Va à la page demandée ; celle qui tourne finit d'abord, puis on regarde si une autre a été demandée depuis.
-        func follow(_ p: UIPageViewController) {
-            let from = turn.shown
-            guard let wanted = turn.go(to: book.at, of: book.count) else {
-                if !turn.busy, let shown = p.viewControllers?.first as? Sheet { shown.rootView = book.page(shown.index) }
-                return
-            }
-            if book.still {
-                let fade = CATransition(); fade.type = .fade; fade.duration = DesignTokens.tChange
-                p.view.layer.add(fade, forKey: "fondu")
-            }
-            p.setViewControllers([leaf(wanted)], direction: wanted < from ? .forward : .reverse, animated: !book.still) { [weak self, weak p] _ in
-                self?.turn.land(on: wanted)
-                DispatchQueue.main.async { if let self, let p { self.follow(p) } } // jamais depuis la fin de l'autre : le système s'y perd
+/// La place libre : un contour à remplir, et le tampon de la barre.
+private struct NextTampon: View {
+    let virgin: Bool
+    let side: CGFloat
+    let act: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        Button(action: act) {
+            TamponSpot(side: side, name: virgin ? "Ton premier tampon" : "Le prochain") {
+                EmptySlot(.rect).frame(width: side * 0.92, height: side * 0.54)
+                    .overlay { Image(decorative: "NavStamp").resizable().frame(width: 34, height: 34).foregroundStyle(T.cobalt) }
+                    .rotationEffect(.degrees(size.isAccessibilitySize ? 0 : 3))
             }
         }
-        func leaf(_ i: Int) -> Sheet {
-            let s = Sheet(rootView: book.page(i))
-            s.index = i; s.view.backgroundColor = UIColor(T.paperHi)
-            if #available(iOS 16.4, *) { s.safeAreaRegions = [] } // sous la barre, son contenu ne se décale pas
-            return s
-        }
-        /// Jamais nil : la courbure du système plante si le doigt tire vers une page absente. Au bout du livre, le geste ne part pas (`under`).
-        func pageViewController(_ p: UIPageViewController, viewControllerBefore c: UIViewController) -> UIViewController? { (c as? Sheet).map { leaf(min($0.index + 1, max($0.index, book.count - 1))) } }
-        func pageViewController(_ p: UIPageViewController, viewControllerAfter c: UIViewController) -> UIViewController? { (c as? Sheet).map { leaf(max(0, $0.index - 1)) } }
-        func pageViewController(_ p: UIPageViewController, willTransitionTo next: [UIViewController]) { turn.grab() }
-        func pageViewController(_ p: UIPageViewController, didFinishAnimating done: Bool, previousViewControllers: [UIViewController], transitionCompleted: Bool) {
-            guard let s = p.viewControllers?.first as? Sheet else { return }
-            turn.land(on: s.index)
-            guard transitionCompleted else { return follow(p) }
-            Haptic.choice()
-            book.at = s.index
-        }
-        /// Un geste de côté tourne la page ; de haut en bas, l'écran défile. « Réduire les animations » : les flèches suffisent.
-        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
-            guard let pan = g as? UIPanGestureRecognizer else { return true }
-            let v = pan.velocity(in: pan.view)
-            return !book.still && abs(v.x) > abs(v.y) * 1.2 && turn.under(finger: v.x, of: book.count) != nil
-        }
+        .buttonStyle(PressStyle()).accessibilityElement(children: .ignore)
+        .accessibilityLabel(virgin ? "Prendre ton premier tampon" : "Prendre ton prochain tampon").accessibilityAddTraits(.isButton)
     }
 }

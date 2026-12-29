@@ -38,6 +38,26 @@ import Foundation
         // Après minuit : le créneau de la veille court encore.
         let bar = cafe(hours: #"[{"weekday":0,"opens":"18:00","closes":"02:00"}]"#)
         eq(bar.status(at: at("2026-12-22T00:10:00Z")), "Ouvert", "jusqu’à 2\u{202F}h", "bar après minuit")
+        // Le temps qu'il reste avant la fermeture : la même lecture que l'état. Rien quand il n'est pas ouvert, ou qu'on ne sait pas.
+        precondition(c.closesIn(at: at("2026-12-21T16:45:00Z")) == 15 && c.closesIn(at: at("2026-12-21T09:00:00Z")) == 480 && copie.closesIn(at: at("2026-12-21T16:54:00Z")) == 6)
+        precondition(c.closesIn(at: at("2026-12-21T06:00:00Z")) == nil && c.closesIn(at: at("2026-12-21T17:00:00Z")) == nil && cafe(hours: "[]").closesIn(at: at("2026-12-21T09:00:00Z")) == nil)
+        precondition(bar.closesIn(at: at("2026-12-22T00:10:00Z")) == 50 && bar.closesIn(at: at("2026-12-21T17:30:00Z")) == 450, "après minuit, et la veille au soir")
+        precondition(cafe(status: "temp_closed").closesIn(at: at("2026-12-21T09:00:00Z")) == nil && cafe(status: "closed").closesIn(at: at("2026-12-21T09:00:00Z")) == nil)
+        precondition(cafe(exceptions: #"[{"date":"2026-12-21","closed":true,"opens":null,"closes":null,"unconfirmed":true}]"#).closesIn(at: at("2026-12-21T09:00:00Z")) == nil, "férié non confirmé")
+        precondition(cafe(hours: #"[{"weekday":0,"opens":"08:00","closes":"12:00"},{"weekday":0,"opens":"12:00","closes":"18:00"}]"#).closesIn(at: at("2026-12-21T10:50:00Z")) == 370, "deux créneaux qui se touchent")
+        for minute in stride(from: 0, to: 3 * 1440, by: 7) { // ouvert, et un temps avant la fermeture : toujours ensemble
+            let t = at("2026-12-20T00:00:00Z").addingTimeInterval(Double(minute) * 60)
+            for one in [c, bar, copie] { precondition(one.status(at: t).isOpen == (one.closesIn(at: t) != nil) && (one.closesIn(at: t) ?? 1) > 0) }
+        }
+        // Le point focal d'une photo (`focal`, docs/api-mobile.md) : lu de 0 à 1. Absent, null ou illisible : la photo et le café restent, sans point.
+        func shot(_ focal: String) -> Cafe? {
+            try? JSONDecoder().decode(Cafe.self, from: Data(#"{"id":"p","status":"published","slug":"p","name":"P","address":"Rue P","lat":50.6,"lon":5.5,"citySlug":"liege","countrySlug":"belgique","photo":{"url":"/media/cafes/p/1.webp","thumb":"/media/cafes/p/1.w320.webp"\#(focal)}}"#.utf8))
+        }
+        precondition(shot(#","focal":{"x":0.25,"y":0}"#)?.photo?.focal == Cafe.Focal(x: 0.25, y: 0) && shot(#","focal":{"x":1,"y":1}"#)?.photo?.focal?.y == 1)
+        for odd in ["", #","focal":null"#, #","focal":{"x":0.5}"#, #","focal":"haut""#, #","focal":{"x":1.2,"y":0.5}"#, #","focal":{"x":0.5,"y":-0.1}"#, #","focal":[0.5,0.5]"#] {
+            precondition(shot(odd)?.photo?.thumb == "/media/cafes/p/1.w320.webp" && shot(odd)?.photo?.focal == nil, "point focal « \(odd) » : la photo reste, centrée")
+        }
+        precondition(Cafe.Focal(x: .nan, y: 0.5) == nil && Cafe.Focal(x: 0.5, y: .infinity) == nil)
         eq(bar.status(at: at("2026-12-22T02:00:00Z")), "Fermé", "Rouvre lundi", "bar fermé")
         precondition(cafe(hours: #"[{"weekday":0,"opens":"18:00","closes":"00:00"}]"#).status(at: at("2026-12-21T20:00:00Z")).rest == "jusqu’à minuit")
         precondition(cafe(status: "temp_closed").status(at: Date()).lead == "Temporairement fermé")
@@ -93,9 +113,9 @@ import Foundation
         g.scrolled(to: 400, end: 2000); g.scrolled(to: 430, end: 2300); precondition(!g.collapsed, "on repart d'où l'écran se trouve")
         g.scrolled(to: 445, end: 2600); precondition(g.collapsed, "la hauteur estimée d'une liste qui se construit n'empêche pas le repli")
 
-        // Le tampon ne se touche qu'une fois la barre posée ; le mot de l'onglet y est déjà plein.
+        // Le tampon ne se touche qu'une fois la barre posée ; les mots y sont déjà revenus.
         precondition(Fold(p: 0).open && Fold(p: 0.1).open && [0.15, 0.3, 0.5, 1].allSatisfy { !Fold(p: $0).open }, "un double toucher sur le grain n'ouvre pas le tampon")
-        precondition(Fold(p: 0.019).word == 1 && Fold(p: 0.08).word == 0 && Fold(p: 0.05).bean == 0 && Fold(p: 1).close == 1)
+        precondition(Fold(p: 0.02).drop == 0 && Fold(p: 0.22).drop == 1 && Fold(p: 0.2).out == 1 && Fold(p: 0.05).into == 0 && Fold(p: 0.26).into == 1 && Fold(p: 0.6).dive == 1 && Fold(p: 0.08).close == 0 && Fold(p: 1).close == 1)
 
         // Vues de la fiche : selon le menu et la connexion.
         precondition(FicheTab.available(closed: false, signedIn: false) == [.infos, .prix], "invité : pas de journal ; sans carte, la vue des prix le dit")
@@ -156,6 +176,26 @@ import Foundation
         stack.removeLast(); precondition(stack == [.cafe(here)] && root == ExploreFilter(query: "c", tags: ["brunch"]), "retour à la fiche d'où l'on vient")
         let kept = try JSONDecoder().decode([Screen].self, from: JSONEncoder().encode([Screen.cafe(here), .list(ListFilter(quartier: "Le Carré"))]))
         precondition(kept == [.cafe(here), .list(ListFilter(quartier: "Le Carré"))], "la pile se retrouve après un arrêt en arrière-plan")
+
+        // Le catalogue : un écran de la pile comme un autre. Une pile écrite avant lui, et avant `envie`, se relit.
+        precondition(Screen.catalogue.cafe == nil && StampTarget.resolve(top: .catalogue, status: known) == .picker)
+        let avant = #"[{"list":{"_0":{"tag":"matcha"}}},{"cafe":{"_0":{"city":"liege","slug":"a"}}}]"#
+        let relue = try JSONDecoder().decode([Screen].self, from: Data(avant.utf8))
+        precondition(relue == [.list(ListFilter(tag: "matcha")), .cafe(here)], "une ancienne pile se relit")
+        let neuve: [Screen] = [.catalogue, .list(ListFilter(envie: "travailler")), .cafe(here)], rendue = try JSONDecoder().decode([Screen].self, from: JSONEncoder().encode(neuve))
+        precondition(rendue == neuve)
+        let filtre = try JSONDecoder().decode(ExploreFilter.self, from: Data(#"{"query":"a","tags":["matcha"],"openNow":false}"#.utf8))
+        precondition(filtre == ExploreFilter(query: "a", tags: ["matcha"]), "un ancien filtre aussi")
+
+        // Les rubriques d'Accueil : les six du site ; « Pour travailler » compte aussi les lieux où travailler ; aucune sous trois cafés.
+        precondition(Envies.home.map(\.slug) == ["torrefie-sur-place", "specialite", "brunch", "matcha", "terrasse", "travailler"])
+        var bureau = cafe("bureau"); bureau.specialties = ["télétravail"]
+        let wifi = cafe("wifi", tags: #"["teletravail"]"#), autre = cafe("autre", tags: #"["brunch"]"#), lieux = [bureau, wifi, autre]
+        precondition(ListFilter(envie: "travailler").filter.apply(to: lieux, now: monday).map(\.slug) == ["bureau", "wifi"] && ListFilter(envie: "travailler").title == "Pour travailler")
+        precondition(ListFilter(tag: "teletravail").filter.apply(to: lieux, now: monday).map(\.slug) == ["wifi"], "le filtre « Wi-Fi annoncé » reste plus étroit")
+        precondition(ListFilter(envie: "partie").filter.apply(to: lieux, now: monday).count == 3 && ListFilter(envie: "partie").title.isEmpty, "une rubrique retirée ne vide pas la liste")
+        precondition(Envies.home(in: lieux).isEmpty && Envies.home(in: lieux + [wifi]).map { "\($0.envie.slug) \($0.count)" } == ["travailler 3"])
+        precondition(!ListFilter(envie: "brunch").filter.isEmpty && ExploreFilter().isEmpty)
 
         // Navigation web : pont ou chargement, rattrapage, fin d'un détour par la connexion.
         let u = { (s: String) in URL(string: "https://wheres.coffee" + s)! }, site = "wheres.coffee", offline = URL(string: "capacitor://localhost/offline.html")
@@ -257,7 +297,7 @@ import Foundation
         precondition(Stamp.linkCloses(busy: false) && !Stamp.linkCloses(busy: true), "un lien reçu ferme la feuille, sauf pendant un envoi")
         precondition(!Detour(cafe: c, from: nil, endsOnCafe: true).reopensStamp(after: .backToFiche, top: .cafe(c.route), showsWeb: false), "connexion pour le signet : pas de feuille")
         // Ticket : seulement ce que la réponse contient.
-        let stamped = Stamp.Ticket(answer(#"{"visit":{"id":"01JVISIT","cafeId":"a","visitedOn":"2026-12-28","confirmation":"confirmed","confirmedAt":1798450000000},"back":false,"newBadges":["first-sip","premier-tampon"],"woffees":130,"confirmed":true,"secrets":0,"ticket":{"status":"confirmed","from":1798450000000,"to":1798450002000,"lines":[{"label":"Nouveau café confirmé sur place","amount":30},{"label":"Sticker First Sip","amount":50}],"total":80,"back":false,"context":["Ton 1er café à Liège, nouvelle ville au passeport."],"week":[],"quest":null,"next":null,"review":20,"visitsHere":1,"visit":{"id":"01JVISIT","drink":null}}}"#))!
+        let stamped = Stamp.Ticket(answer(#"{"visit":{"id":"01JVISIT","cafeId":"a","visitedOn":"2026-12-28","confirmation":"confirmed","confirmedAt":1798450000000},"back":false,"newBadges":["first-sip","premier-tampon"],"woffees":130,"confirmed":true,"secrets":0,"ticket":{"status":"confirmed","from":1798450000000,"to":1798450002000,"lines":[{"label":"Nouveau café confirmé sur place","amount":30},{"label":"Sticker First Sip","amount":50}],"total":80,"back":false,"context":["Liège entre dans ton passeport."],"week":[],"quest":null,"next":null,"review":20,"visitsHere":1,"visit":{"id":"01JVISIT","drink":null}}}"#))!
         precondition(stamped.status == .confirmed && stamped.title == "Tamponné\u{00A0}!" && stamped.woffees == 130 && stamped.lines.count == 2 && stamped.lines[0].amount == 30 && stamped.visitsHere == 1 && stamped.stickers == 2 && stamped.context.count == 1 && stamped.confirmedAt != nil)
         precondition(stamped.fresh && !stamped.back, "confirmée par cette requête : cachet et vibration")
         // Tampon du jour déjà confirmé (heure du premier tampon, hors de la fenêtre) : le serveur répond « confirmed », rien de nouveau.
@@ -281,6 +321,35 @@ import Foundation
         precondition(Stamp.Ticket(answer(#"{"visit":{"id":"01JV3"},"woffees":10,"confirmed":false,"ticket":{"status":"declared","from":1,"to":2}}"#))?.title == "Visite notée")
         precondition(Stamp.Ticket(answer(#"{"visit":{"id":"x"},"ticket":{"status":"gagné","from":1,"to":2}}"#)) == nil && Stamp.Ticket(answer(#"{"ok":true}"#)) == nil, "réponse inattendue : pas de ticket deviné")
         precondition(Stamp.Ticket(answer(#"{"visit":{"id":"x&next=//mal"},"ticket":{"status":"confirmed","from":1,"to":2}}"#)) == nil, "un identifiant qui n'en est pas un ne finit pas dans une adresse")
+        // La suite, sous le billet : ce que le serveur dit, dans l'ordre du site, et seulement un lien que l'app sait suivre chez elle.
+        ClubScreen.countries = ["belgique"]; ClubScreen.cities = ["liege"]
+        let suite = { (rest: String) in Stamp.Ticket(answer(#"{"visit":{"id":"01JV4"},"woffees":30,"confirmed":true,"ticket":{"status":"confirmed","from":1,"to":2,"# + rest + "}}"))!.then }
+        let goal = #""next":{"text":"Plus qu’un café à Liège pour décrocher le sticker Bronze !","href":"/fr/belgique/liege/?nonvisites=1#toutes","cta":"Voir les cafés qui comptent"}"#
+        let quest = #""quest":{"label":"Retourne dans un café de ton passeport.","href":"/fr/passport/journal/?vue=cafes","cta":"Voir mes cafés"}"#
+        let first = suite(goal + "," + quest + #","review":20"#)
+        precondition(first?.text == "Plus qu’un café à Liège pour décrocher le sticker Bronze !" && first?.cta == "Voir les cafés qui comptent" && first?.way == .site("/fr/belgique/liege/?nonvisites=1#toutes"), "le sticker à portée d'abord, avec les mots du serveur")
+        let second = suite(#""next":null,"# + quest + #","review":20"#)
+        precondition(second?.text == "Quête de la semaine\u{00A0}: Retourne dans un café de ton passeport." && second?.cta == "Voir mes cafés" && second?.way == .site("/fr/passport/journal/?vue=cafes"), "puis la quête encore ouverte")
+        let third = suite(#""next":null,"quest":null,"review":20"#)
+        precondition(third?.text == nil && third?.cta == "Donner mon avis" && third?.way == .review, "puis l'avis")
+        precondition(suite(#""next":null,"quest":null,"review":null"#) == nil && suite(#""lines":[]"#) == nil && suite(#""review":0"#) == nil, "rien à dire : rien")
+        precondition(stamped.then?.way == .review && far.then == nil)
+        // Un lien sans écran dans l'app, d'une autre origine, ou dont un filtre ne s'appliquerait pas : il ne s'affiche pas, le suivant prend sa place.
+        for href in ["/fr/belgique/namur/?nonvisites=1#toutes", "https://ailleurs.example/fr/explore/", "//ailleurs.example/fr/explore/", "/fr/explore/?tag=inconnu&nonvisites=1", "/fr/classement/", "/fr/boutique/", ""] {
+            let other = suite(#""next":{"text":"Encore 2 pour Tour de Liège.","href":""# + href + #"","cta":"Explorer"},"# + quest)
+            precondition(other?.way == .site("/fr/passport/journal/?vue=cafes"), "pas d'écran natif : \(href)")
+            precondition(suite(#""next":{"text":"Encore 2 pour Tour de Liège.","href":""# + href + #"","cta":"Explorer"},"quest":null,"review":null"#) == nil, "et rien d'autre à dire : rien, \(href)")
+        }
+        for href in ["/fr/explore/", "/fr/explore/?tag=specialty&nonvisites=1", "/fr/explore/?q=Outremeuse&nonvisites=1", "/fr/belgique/liege/?tag=matcha&nonvisites=1#toutes", "/fr/passport/journal/?vue=cafes"] {
+            precondition(Stamp.Ticket.Then.native(href), "un écran de l'app : \(href)")
+        }
+        precondition(suite(#""next":{"text":"","href":"/fr/explore/","cta":"Explorer"},"review":20"#)?.way == .review && suite(#""quest":{"label":"Tamponne un café.","href":"/fr/explore/"},"review":20"#)?.way == .review, "une phrase ou un lien sans ses mots ne s'invente pas")
+        // Le ticket pose déjà une question : le bon à déclarer, la question du site. La suite attend.
+        let all = goal + "," + quest + #","review":20,"#
+        precondition(suite(all + #""bon":{"id":"b1","title":"Un filtre offert"}"#) == nil, "le bon d'abord")
+        precondition(suite(all + #""question":{"field":"terrace","cafeId":"a","weekday":1}"#) == nil, "la question d'abord")
+        precondition(suite(all + #""question":{"field":"inconnu","cafeId":"a","weekday":1}"#)?.way == first?.way, "une question que l'app ne pose pas ne retient rien")
+        ClubScreen.countries = []; ClubScreen.cities = []
         // Cafés proches du tampon central : même règle que /api/nearby.
         let dist = ["a": 40.0, "b": 120.0, "z": 600.0, "ferme": 10.0]
         let around = [c, cafe("b"), cafe("z"), cafe("ferme", status: "closed")]
@@ -309,6 +378,7 @@ import Foundation
         precondition(link("https://wheres.coffee/fr/explore/?tag=matcha&tag=maintenant&q=carr%C3%A9") == .explore(ExploreFilter(query: "carré", tags: ["matcha"], openNow: true)))
         precondition(link("https://wheres.coffee/fr/explore/?tag=ouvert") == .explore(ExploreFilter(tags: ["ouvert"])) && link("https://wheres.coffee/fr/explore/?tag=matcha&tag=demain") == .explore(ExploreFilter(tags: ["matcha", "demain"])))
         precondition(link("https://wheres.coffee/fr/explore/?tri=likes&utm_source=x") == .explore(nil) && link("https://wheres.coffee/fr/explore/?q=a&nonvisites=1") == .explore(ExploreFilter(query: "a", tags: ["nonvisites"])))
+        precondition(link("https://wheres.coffee/fr/explore/?q=Le+Carr%C3%A9&nonvisites=1") == .explore(ExploreFilter(query: "Le Carré", tags: ["nonvisites"])), "le « + » d'un lien du site est une espace")
         precondition(link("https://wheres.coffee/fr/explore/?tag=inconnu&tag=matcha") == .explore(ExploreFilter(tags: ["matcha"])) && link("https://wheres.coffee/fr/passport/") == .web)
         let unserved = { (s: String) in SiteLink.unserved(URL(string: "https://wheres.coffee/fr/" + s)!) }
         precondition(unserved("explore/?tag=inconnu") != nil && unserved("carte/?tag=inconnu&tag=matcha") != nil && unserved("explore/?tri=likes") != nil && unserved("explore/?tag=maintenant&tag=demain&nonvisites=1&q=a") == nil && unserved("explore/") == nil, "ce qui n'est pas appliqué se dit")

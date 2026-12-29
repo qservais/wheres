@@ -11,13 +11,18 @@ struct ReviewSheet: View {
 
     var body: some View {
         let page = router.signedIn == false ? nil : heard.value
-        WriteFrame(title: "Ton avis", detail: spot.name) {
-            if router.signedIn == false { guest } else {
+        WriteFrame(title: "Ton avis", detail: spot.name, pose: step == .failed ? nil : .review, step: step.rawValue, bare: scene) {
+            if router.signedIn == false { guest.transition(.nextStep) } else {
                 switch heard.shown {
-                case .waiting: Waiting(label: "Chargement", atOnce: true).frame(height: 240)
-                case .guest: guest
-                case .failed: Unavailable(kept: "Rien n’est perdu.") { heard.retrying(); Task { await load() } }
-                case .ready(let page): if page.canWrite { form(page) } else { confirm }; if page.mine != nil { remove }
+                case .waiting: FormWaiting().transition(.nextStep)
+                case .guest: guest.transition(.nextStep)
+                case .failed: Unavailable(kept: "Rien n’est perdu.") { heard.retrying(); Task { await load() } }.padding(.horizontal, -T.s4).transition(.nextStep)
+                case .ready(let page):
+                    VStack(alignment: .leading, spacing: T.s5) {
+                        if page.canWrite { form(page) } else { confirm }
+                        if page.mine != nil { remove.padding(.horizontal, scene ? T.s4 : 0) }
+                    }
+                    .transition(.nextStep)
                 }
             }
         } foot: {
@@ -30,6 +35,17 @@ struct ReviewSheet: View {
             Button("Supprimer", role: .destructive) { if let id = page?.mine?.id { Task { if await model.erase(review: id, spot) { dismiss(); router.say("Avis supprimé.") } } } }
             Button("Garder", role: .cancel) {}
         } message: { Text("Il disparaît de la fiche, et les woffees qu’il t’a donnés aussi.") }
+    }
+    /// Ce que montre la feuille : quand il change, la suite se découvre.
+    private enum Step: String { case scene, waiting, failed, form }
+    private var step: Step {
+        if scene { return .scene }
+        switch heard.shown { case .waiting: return .waiting; case .failed: return .failed; default: return .form }
+    }
+    /// Rien à écrire ici : pas de compte, ou pas encore de visite confirmée. La feuille devient une scène.
+    private var scene: Bool {
+        if router.signedIn == false { return true }
+        switch heard.shown { case .guest: return true; case .ready(let page): return !page.canWrite; default: return false }
     }
     private func load() async {
         let a = await model.reviews(spot.id)
@@ -53,13 +69,13 @@ struct ReviewSheet: View {
     private func put(_ change: (inout ReviewDraft) -> Void) { var d = draft; change(&d); model.drafts.reviews[spot.id] = d }
 
     private var guest: some View {
-        StateMessage(title: "Un avis, un passage", text: "Connecte-toi pour donner ton avis. Seuls ceux qui ont confirmé leur visite sur place ont la parole.") {
+        SceneState(tone: .praline, title: "Un avis, un passage", text: "Connecte-toi pour donner ton avis. Seuls ceux qui ont confirmé leur visite sur place ont la parole.", pose: .review, top: 76) {
             Button("Me connecter") { router.signIn(toWrite: .review(spot)) }.buttonStyle(ActStyle(main: true))
         }
     }
-    private var remove: some View { Button("Supprimer mon avis") { asking = true }.buttonStyle(DangerStyle()).disabled(model.busy) }
+    private var remove: some View { Button { asking = true } label: { Label("Supprimer mon avis", kit: .trash) }.buttonStyle(DangerStyle()).disabled(model.busy) }
     private var confirm: some View {
-        StateMessage(title: "D’abord, un café", text: "Confirme une visite sur place pour donner ton avis.") {
+        SceneState(tone: .praline, title: "D’abord, un café", text: "Confirme une visite sur place pour donner ton avis.", pose: .coffeeBreak, top: 76) {
             if let cafe = router.store.cafes.first(where: { $0.id == spot.id }) { Button("Tamponner") { router.afterClose(own: true) { router.stamp(cafe) } }.buttonStyle(ActStyle(main: true)) }
         }
     }
@@ -79,8 +95,8 @@ struct ReviewSheet: View {
             }
         }
         VStack(alignment: .leading, spacing: T.s2) {
-            Label { Text("Tout le monde verra ton avis, le mois de ta publication et «\u{00A0}Visite vérifiée\u{00A0}». Ton pseudo aussi, si ton profil est public\u{00A0}; sinon, «\u{00A0}Membre\u{00A0}».") } icon: { Image(systemName: "eye").frame(width: 24) }
-            Label { Text("Ta note et ta photo de passage restent pour toi.") } icon: { Image(systemName: "lock").frame(width: 24) }
+            Label { Text("Tout le monde verra ton avis, le mois de ta publication et «\u{00A0}Visite confirmée\u{00A0}». Ton pseudo aussi, si ton profil est public\u{00A0}; sinon, «\u{00A0}Membre\u{00A0}».") } icon: { KitIcon(.eye, size: 20) }
+            Label { Text("Ta note et ta photo de passage restent pour toi.") } icon: { KitIcon(.lock, size: 20) }
         }
         .font(.subheadline).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
     }
@@ -98,9 +114,9 @@ struct AboutReviewSheet: View {
     @State private var done: (title: String, text: String)?
 
     var body: some View {
-        WriteFrame(title: "Cet avis", detail: "\(author), \(spot.name)") {
-            if let done { WriteDone(title: done.title, text: done.text) } else if own {
-                StateMessage(title: "C’est ton avis", text: "Tu peux le changer ou le supprimer.") { Button("Modifier mon avis") { router.write(.review(spot)) }.buttonStyle(ActStyle(main: true)) }
+        WriteFrame(title: "Cet avis", detail: "\(author), \(spot.name)", pose: .message, step: done != nil ? "fait" : own ? "le mien" : "", bare: done != nil || own) {
+            if let done { WriteDone(title: done.title, text: done.text).transition(.nextStep) } else if own {
+                SceneState(tone: .praline, title: "C’est ton avis", text: "Tu peux le changer ou le supprimer.", pose: .review, top: 76) { Button("Modifier mon avis") { router.write(.review(spot)) }.buttonStyle(ActStyle(main: true)) }.transition(.nextStep)
             } else {
                 if manages { answer }
                 WritePart(title: "Signaler", hint: "Les signalements sont examinés sous 24 heures.") {

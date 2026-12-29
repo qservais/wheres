@@ -1,0 +1,90 @@
+import CoreGraphics
+
+// La hauteur de la photo en tête d'une fiche : décidée une fois, avant la première image, et jamais reprise ensuite. L'état, l'adresse et les deux
+// actions doivent tenir au-dessus de la barre. Aucune interface ici : le calcul se vérifie seul (mobile/ios/tests/fiche-test.swift).
+
+struct HeroHeight: Equatable {
+    /// Largeur sur hauteur de la photo. nil : pas encore connue, on la prend debout, comme la plupart.
+    var ratio: CGFloat?
+    /// Pas de photo du tout : le dessin de repli.
+    var bare = false
+    /// Fermé pour de bon : rien à décider dessous.
+    var closed = false
+    /// Un bon à présenter prend sa part de l'écran. Il arrive souvent après la photo : vrai dès qu'il peut y en avoir un.
+    var bon = false
+    /// Le point focal de la première photo, de 0 (son haut) à 1 (son bas) : la donnée du guide (`focal.y` du contrat, docs/api-mobile.md). nil : le
+    /// guide n'en a pas posé ; on ne le devine jamais, et `focus` garde alors son repli léger.
+    var focal: CGFloat?
+
+    /// Ce que les commandes du haut réservent sous l'heure (`screenTop`) : la photo passe dessous, elles flottent sur elle.
+    static let bar: CGFloat = 64
+    /// La déchirure du bandeau mord d'autant sur le bas de la photo.
+    static let tear: CGFloat = 12
+    /// Le Cobalt sous le nom.
+    static let foot: CGFloat = 16
+    /// La hauteur la plus grande d'un nom d'une ligne.
+    static let line: CGFloat = 92
+    /// Ce qui suit la photo sans compter le nom : le bandeau (62), puis l'état, l'adresse et ses deux notes, les deux actions, le ticket (258).
+    static let under: CGFloat = 46 + foot + 258
+    /// La barre basse et ce qui la porte.
+    static let dock: CGFloat = 85
+    /// L'écran de référence des maquettes.
+    private static let sheet: CGFloat = 393
+
+    /// Du haut de l'écran à la couture, à 393 de large.
+    private var full: CGFloat {
+        if closed { return 300 }
+        if bare { return 290 }
+        let shape = ratio ?? 0.8
+        return shape < 0.95 ? 366 : shape <= 1.25 ? 330 : 292
+    }
+
+    /// Ce qu'on voit de la photo, sous la bande de l'heure (`clock`). `name` : la hauteur du nom dans le bandeau ; `huge` : très grand texte.
+    func visible(width: CGFloat, screen: CGFloat, clock: CGFloat, name: CGFloat, huge: Bool = false) -> CGFloat {
+        // Très grand texte : la page défile, la photo garde un cadre de la maison, le plus large permis (1,34) et jamais plus de 42 % de l'écran. À 176 pt
+        // de haut, elle faisait 2,2 de large et sciait le sujet ; en 4:5 entier, elle chasserait l'état et « Tamponner » du premier écran.
+        if huge { return max(176, min(width / 1.34, screen * 0.42)).rounded() }
+        let k = width / Self.sheet
+        var tall = full * k
+        if screen < 700 { tall *= 0.8 }
+        if bon, !closed { tall = min(tall, max(240 * k, screen - Self.dock - Self.under - name)) } // le ticket tient au-dessus de la barre
+        tall = min(tall, screen / 2) // un écran large et bas : la photo n'en prend jamais plus de la moitié
+        return max(120, (tall - clock).rounded())
+    }
+
+    /// Ce qu'une photo debout peut perdre par le haut, en part de sa hauteur : l'enseigne d'une façade est sous cette ligne, le rez-de-chaussée dessous.
+    private static let sign: CGFloat = 0.29
+    /// Le plus bas que la fenêtre descend sans point focal : deux tiers, un décalage léger (38 pt sur une photo de 524 à 393 de large).
+    private static let lowest: CGFloat = 2 / 3
+    /// Règle : le point focal du guide décide toujours ; sans lui, seule une photo debout descend, d'un sixième au plus, et jamais en coupant plus de 29 % de son haut.
+    /// Rend où tombe la première photo dans sa fenêtre, de 0 (son haut) à 1 (son bas), comme `object-position` sur le site. Centrée, une photo debout
+    /// garde les étages et scie ce qui est posé sur le trottoir : la fenêtre descend donc vers la rue. Une fenêtre trop basse pour garder à la fois
+    /// l'enseigne et la rue reste centrée : rien ne dit lequel des deux est le sujet. Le reste (carrée, couchée, dessin) aussi.
+    func focus(width: CGFloat, visible: CGFloat) -> CGFloat {
+        if let focal, !bare, focal.isFinite { return min(1, max(0, focal)) }
+        let shape = ratio ?? 0.8
+        guard !bare, shape < 0.95, width > 0, visible > 0 else { return 0.5 }
+        let share = visible * shape / width // la part de la photo qu'on voit
+        guard share < 1 else { return 0.5 }
+        return min(Self.lowest, max(0.5, Self.sign / (1 - share)))
+    }
+
+    /// Les intercalaires au premier écran : entiers au-dessus du tampon de la barre, ou pas du tout. `block` : la photo, le nom et ce qui se décide ;
+    /// `strip` : les intercalaires ; `room` : la place entre les commandes du haut et la réserve de la barre ; `below` : cette réserve, jusqu'au bord.
+    /// Rend la hauteur que le bloc doit prendre pour que les intercalaires commencent sous l'écran ; nil : ils tiennent, rien ne bouge.
+    static func fold(block: CGFloat, strip: CGFloat, room: CGFloat, below: CGFloat) -> CGFloat? {
+        guard block > 0, strip > 0, block + strip > room + air else { return nil }
+        return room + below
+    }
+    /// Une pièce du premier écran (le bon, l'empreinte du jour) : entière au-dessus du tampon, ou sous l'écran, jamais coupée par la barre. `top` : son
+    /// haut, compté depuis celui de la page. Rend ce dont elle doit descendre ; 0 : elle tient, ou elle est déjà dessous.
+    /// `clear` : hors de la fiche, la ligne est le bas de la zone sûre (`room`), au-dessus du sommet du tampon.
+    static func push(top: CGFloat, height: CGFloat, room: CGFloat, below: CGFloat, clear: Bool = false) -> CGFloat {
+        let limit = clear ? room : room + below - dock + 1 // sur la fiche : la même ligne que celle où `visible` pose le bas du bon
+        // Hors de la fiche, une pièce qui commence dans la bande de la barre descend aussi : son haut dépasserait de la capsule.
+        guard height > 0, room > 0, top < (clear ? room + below : limit), top + height > limit else { return 0 }
+        return room + below - top
+    }
+    /// Ce dont les intercalaires peuvent mordre sur la réserve de la barre sans toucher le sommet du tampon.
+    static let air: CGFloat = 6
+}

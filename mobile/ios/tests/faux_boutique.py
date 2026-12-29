@@ -18,8 +18,8 @@ P = "/brand/stickers/png/"
 SERIE = [("premium-solo", "Solo", 75, "Un seul. Pour commencer.", None), ("premium-doppio", "Doppio", 150, "J’avais dit un seul café. Pas un seul shot.", "premium-solo"),
          ("premium-turbo", "Turbo", 300, "J’entends les couleurs.", "premium-doppio"), ("premium-terrasse", "En terrasse", 120, "Même quand il fait 8 degrés.", None),
          ("premium-oat-couture", "Oat Couture", 180, "Le supplément avoine, c’est du luxe.", None), ("premium-chevaliere", "La chevalière 999", 999, "Pour qui compte ses cafés.", None)]
-RAYON = [("lait-avoine", "Lait d’avoine", 60, "20-lait-avoine"), ("pas-de-deca", "Pas de déca", 60, "41-pas-de-deca"), ("cafe-velo", "Café vélo", 60, "33-cafe-velo"),
-         ("moka", "Moka", 90, "16-moka"), ("flat-white", "Flat white", 90, "38-flat-white")]
+RAYON = [("lait-avoine", "Lait d’avoine", 60, "20-lait-avoine"), ("pas-de-deca", "Pas de déca", 60, "41-pas-de-deca"), ("cafe-velo", "Café à vélo", 60, "33-cafe-velo"),
+         ("moka", "Moka", 90, "16-moka"), ("flat-white", "Flat White", 90, "38-flat-white")]
 PRICES = {s[0]: s[2] for s in SERIE + RAYON}
 NAMES = {s[0]: s[1] for s in SERIE + RAYON}
 REQUIRES = {s[0]: s[4] for s in SERIE if s[4]}
@@ -116,6 +116,7 @@ class Boutique:
     def shop(self, guest=False, new=False):
         bons = [] if guest or new else [self.line(b) for b in reversed(self.bons)]
         return {"signedIn": not guest, "woffees": None if guest else self.balance, "rules": [{"woffees": n, "label": t} for n, t in RULES],
+                "firstStamp": {"woffees": 130, "line": "Ton premier tampon confirmé sur place rapporte 130\u00a0woffees, les points de la maison."},
                 "rulesNote": "Un café rapporte au plus une fois par jour. Un « j’aime » ne rapporte rien. Supprimer une visite ou un avis annule ses woffees.",
                 "bons": [b for b in bons if b["state"] == "active"] + [b for b in bons if b["state"] != "active"],
                 "sections": [{"id": "serie", "title": "Série du mois", "intro": "Mauvaises habitudes, douze stickers. Solo, Doppio et Turbo s’obtiennent l’un après l’autre, et tu les gardes tous.", "items": [self.sticker_view(i, n, p, l, f"{P}premium/{i}.png", guest) for i, n, p, l, _ in SERIE]},
