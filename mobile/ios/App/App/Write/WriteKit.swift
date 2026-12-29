@@ -15,7 +15,7 @@ struct ShortHead<Art: View>: View {
     /// Du haut de la page au titre : la place des commandes.
     var top: CGFloat = 72
     @ViewBuilder let art: Art
-    @State private var wide = UIScreen.main.bounds.width
+    private let wide = UIScreen.main.bounds.width
     @Environment(\.dynamicTypeSize) private var type
     /// La taille des titres de formulaire.
     static var size: CGFloat { 36 }
@@ -36,7 +36,7 @@ struct ShortHead<Art: View>: View {
     var body: some View {
         let (cut, beside) = fold(wide - T.s4 * 2)
         VStack(alignment: .leading, spacing: T.s3) {
-            if type.isAccessibilitySize { PosterFit(title, tone: .praline, cap: Self.size); words }
+            if type.isAccessibilitySize { PosterFit(title, tone: .praline, cap: 48); words }
             else if beside {
                 HStack(alignment: .bottom, spacing: 0) {
                     VStack(alignment: .leading, spacing: T.s3) { name(cut); words }.padding(.bottom, T.s5)
@@ -52,7 +52,6 @@ struct ShortHead<Art: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background { Tone.praline.ground.clipShape(TornEdge(.bottom, depth: 10, seed: TornEdge.seed("formulaire"))) }
         .background(alignment: .top) { Tone.praline.ground.frame(height: 600).offset(y: -590).accessibilityHidden(true) } // tirée vers le bas, la page reste Praline
-        .background { GeometryReader { g in Color.clear.onAppear { wide = g.size.width }.onChange(of: g.size.width) { wide = $0 } }.accessibilityHidden(true) }
         .zIndex(1)
     }
     private func name(_ cut: HouseCut) -> some View {

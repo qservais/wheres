@@ -362,24 +362,40 @@ private struct OtherCafe: View {
 private struct ChosenCard: View {
     let cafe: Cafe, status: OpenStatus, place: String
     let leave: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        VStack(alignment: .leading, spacing: T.s3) {
-            HStack(alignment: .top) {
-                PrintedPhoto(cafe.photo, key: cafe.slug, width: 480, ratio: PhotoFrame.portrait).source(of: cafe.route).frame(width: 120).accessibilityHidden(true)
-                Spacer(minLength: 0)
-                LeaveButton(act: leave)
-            }
-            VStack(alignment: .leading, spacing: T.s2) {
-                PosterFit(cafe.shortName, cap: 34, slams: false).accessibilityAddTraits(.isSelected)
-                if !place.isEmpty { Text(place).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true) }
-                OpenLine(status: status, stacked: true)
-            }
-            .foregroundStyle(T.cobalt)
-            NavigationLink(value: Screen.cafe(cafe.route)) { Text("Voir le café") }.buttonStyle(ActStyle(main: true))
-        }
-        .padding(.horizontal, T.s4).padding(.bottom, T.s4).frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .bottom) { Hairline().padding(.horizontal, T.s4) }
+        VStack(alignment: .leading, spacing: T.s3) { if size.isAccessibilitySize { huge } else { grown } }
+            .padding(.horizontal, T.s4).padding(.bottom, T.s4).frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .bottom) { Hairline().padding(.horizontal, T.s4) }
     }
+    /// Très grand texte : le nom se lit d'abord, dès la mi-hauteur ; la photo vient après l'action, sur toute la largeur.
+    @ViewBuilder private var huge: some View {
+        HStack(alignment: .top, spacing: T.s2) { name(48).frame(maxWidth: .infinity, alignment: .leading); LeaveButton(act: leave) }
+        facts
+        see
+        PrintedPhoto(cafe.photo, key: cafe.slug, width: 1080, ratio: PhotoFrame.portrait).source(of: cafe.route).frame(maxWidth: .infinity).accessibilityHidden(true)
+    }
+    @ViewBuilder private var grown: some View {
+        HStack(alignment: .top) {
+            PrintedPhoto(cafe.photo, key: cafe.slug, width: 480, ratio: PhotoFrame.portrait).source(of: cafe.route).frame(width: 120).accessibilityHidden(true)
+            Spacer(minLength: 0)
+            LeaveButton(act: leave)
+        }
+        VStack(alignment: .leading, spacing: T.s2) {
+            name(34)
+            facts
+        }
+        see
+    }
+    private func name(_ cap: CGFloat) -> some View { PosterFit(cafe.shortName, cap: cap, slams: false).accessibilityAddTraits(.isSelected) }
+    private var facts: some View {
+        VStack(alignment: .leading, spacing: T.s2) {
+            if !place.isEmpty { Text(place).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true) }
+            OpenLine(status: status, stacked: true)
+        }
+        .foregroundStyle(T.cobalt)
+    }
+    private var see: some View { NavigationLink(value: Screen.cafe(cafe.route)) { Text("Voir le café") }.buttonStyle(ActStyle(main: true)) }
 }
 
 private struct LeaveButton: View {
@@ -412,6 +428,7 @@ private struct RowsWaiting: View {
 /// Les crédits du fond de carte, exigés par leurs licences. Toujours lisibles : ils se tiennent au-dessus du panneau, à toutes ses hauteurs.
 private struct MapCredits: View {
     @State private var licences = false
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         Menu {
             Link("OpenStreetMap", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
@@ -427,7 +444,7 @@ private struct MapCredits: View {
             .padding(.horizontal, T.s1).background(T.crema).padding(.bottom, T.s1) // au ras de la déchirure, sans cacher d'épingle
             .frame(minHeight: T.tap, alignment: .bottomLeading).contentShape(Rectangle())
         }
-        .dynamicTypeSize(...DynamicTypeSize.xLarge) // deux lignes au plus (MapRoom.credits) ; l'appui ouvre la liste en grand
+        .dynamicTypeSize(...(size.isAccessibilitySize ? DynamicTypeSize.large : .xLarge)) // en très grand texte, une ligne : elle cachait des épingles. Sinon deux lignes au plus (MapRoom.credits) ; l'appui ouvre la liste en grand
         .accessibilityLabel("Crédits de la carte\u{00A0}: OpenStreetMap, OpenMapTiles, OpenFreeMap")
         .sheet(isPresented: $licences) { MapLicences() }
     }

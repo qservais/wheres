@@ -23,18 +23,20 @@ struct GuestHero: View {
 
     private var words: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Le guide indépendant des cafés de spécialité").font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: big ? .infinity : 210, minHeight: 52, alignment: .topLeading)
-                .padding(.top, big ? 64 : 11).padding(.trailing, big ? 0 : 102) // les commandes sont à droite, sur 320 aussi ; en très grand texte, au-dessus : un mot n'y tiendrait pas
-            PosterFit("Trouve ton\nprochain\ncafé préféré.", slams: false).slam(when: lit, em: 60).padding(.top, T.s2)
+            if !big {
+                kind.frame(maxWidth: 210, minHeight: 52, alignment: .topLeading).padding(.top, 11).padding(.trailing, 102) // les commandes sont à droite, sur 320 aussi
+            }
+            PosterFit("Trouve ton\nprochain\ncafé préféré.", slams: false).slam(when: lit, em: 60).padding(.top, big ? 72 : T.s2) // en très grand texte, sous les commandes
             ViewThatFits(in: .horizontal) { stroke(300); stroke(250) } // sur 320, un trait de 300 élargirait toute la page
             Text(lede).font(.body).fixedSize(horizontal: false, vertical: true).padding(.top, T.s3).padding(.bottom, T.s4)
             actions
+            if big { kind.padding(.top, T.s5) } // le titre et l'action d'abord : au-dessus, ces quatre lignes les chassaient de l'écran
             if let note { HomeNote(text: note).padding(.top, T.s4).transition(.unveil(.top)) }
         }
         .foregroundStyle(T.cobalt).frame(maxWidth: .infinity, alignment: .leading)
         .animation(still ? nil : Motion.change, value: note)
     }
+    private var kind: some View { Text("Le guide indépendant des cafés de spécialité").font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true) }
     private func stroke(_ width: CGFloat) -> some View { Scribble(.underline, width: width, delay: 0.6, when: lit).padding(.leading, T.s1) }
     private var lede: String {
         edition.total == 0 ? "À \(edition.city) pour commencer." : "À \(edition.city) pour commencer\u{00A0}: \(HomeEdition.cafes(edition.total)) \(edition.total == 1 ? "choisi" : "choisis")."
@@ -59,9 +61,10 @@ struct GuestHero: View {
 /// La seule action Miel de l'écran.
 struct HomeMain: View {
     let title: String
+    @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         Button { HomeDoor.catalogue() } label: {
-            HStack(spacing: T.s2) { Text(title); KitIcon(.chevronRight, size: 20) }
+            HStack(spacing: T.s2) { Text(title); if !type.isAccessibilitySize { KitIcon(.chevronRight, size: 20) } } // très grand texte : la place va aux mots
         }
         .buttonStyle(ActStyle(main: true)).accessibilityLabel(title)
     }
@@ -164,22 +167,26 @@ struct MemberHero: View {
     let lit: Bool
     let now: Date
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
+        let big = type.isAccessibilitySize // l'action passe alors avant les nouvelles : après elles, elle serait deux écrans plus bas
         let read = passport.heard.value, city = read?.active?.name ?? edition.city
         VStack(alignment: .leading, spacing: 0) {
             MemberCount(tally: HomeTally(passport.heard), city: city, total: edition.total, lit: lit)
             VStack(alignment: .leading, spacing: 0) {
                 HomeSearch().padding(.top, -MemberCount.under) // à cheval sur la couture
                 if let note { HomeNote(text: note).padding(.top, T.s4).transition(.unveil(.top)) }
+                if big { door.padding(.top, T.s4) }
                 if let next = read?.next?.text { Text(next).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).padding(.top, T.s4) }
                 if let last = read?.recent.first { LastVisit(visit: last, photo: photo(of: last), now: now).padding(.top, T.s4) }
-                HomeMain(title: edition.door(edition.all)).padding(.top, T.s5)
+                if !big { door.padding(.top, T.s5) }
             }
             .padding(.horizontal, T.s4)
             .animation(still ? nil : Motion.change, value: note)
         }
     }
+    private var door: some View { HomeMain(title: edition.door(edition.all)) }
     private func photo(of visit: Passport.Visit) -> Cafe.Photo? { store.cafes.first { $0.id == visit.place.id }?.photo }
 }
 
@@ -213,7 +220,7 @@ private struct MemberCount: View {
     /// Sans nombre à montrer, la ville tient l'affiche d'une marge à l'autre, et une phrase en Miel prend la place des grains.
     private func named(_ line: String?) -> some View {
         VStack(alignment: .leading, spacing: T.s5) {
-            PosterFit(city, tone: .cobalt, cap: 124, slams: false).slam(when: lit, em: 90)
+            PosterFit(city, tone: .cobalt, cap: 124, slams: false).dynamicTypeSize(.large).slam(when: lit, em: 90) // un dessin, comme le nombre : d'une marge à l'autre à toutes les tailles de texte
             if let line { PosterFit(line, tone: .cobalt, cap: words, ink: T.miel, slams: false).accessibilityRemoveTraits(.isHeader) }
         }
         .padding(.top, 80)
@@ -248,11 +255,12 @@ private struct MemberCount: View {
 
 /// Le champ du catalogue, montré d'avance : le toucher y mène.
 private struct HomeSearch: View {
+    @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         Button { HomeDoor.search() } label: {
             HStack(spacing: T.s2) {
                 KitIcon(.search).foregroundStyle(T.cobalt)
-                Text("Café, rue, quartier…").font(.body).foregroundStyle(T.muted).multilineTextAlignment(.leading)
+                Text(type.isAccessibilitySize ? "Chercher" : "Café, rue, quartier…").font(.body).foregroundStyle(T.muted).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, T.s4).padding(.vertical, T.s1).frame(minHeight: DesignTokens.fieldH)
@@ -281,7 +289,7 @@ private struct LastVisit: View {
                     PosterFit(place.shortName, cap: name, lines: 1...2, slams: false)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                KitIcon(.chevronRight, size: 24).foregroundStyle(T.cobalt)
+                if !big { KitIcon(.chevronRight, size: 24).foregroundStyle(T.cobalt) }
             }
             .frame(minHeight: T.tap).contentShape(Rectangle())
         }

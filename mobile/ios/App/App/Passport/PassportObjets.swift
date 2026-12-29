@@ -169,11 +169,12 @@ private struct PochetteRow<Sign: View>: View {
             HStack(spacing: T.s3) {
                 if !size.isAccessibilitySize { sign.frame(width: 52).accessibilityHidden(true) }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title.poster).font(.custom("BowlbyOne-Regular", size: 16, relativeTo: .headline))
+                    if size.isAccessibilitySize { CarnetName(title) } // aucun mot coupé, « portefeuille » compris
+                    else { Text(title.poster).font(.custom("BowlbyOne-Regular", size: 16, relativeTo: .headline)) }
                     if let detail { Text(detail).font(.footnote.weight(.semibold)) }
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                KitIcon(.chevronRight, size: 18).foregroundStyle(T.cobalt)
+                if !size.isAccessibilitySize { KitIcon(.chevronRight, size: 18).foregroundStyle(T.cobalt) } // très grand texte : la largeur va aux mots
             }
             .foregroundStyle(T.espresso).padding(.vertical, T.s2).frame(minHeight: 66)
             .overlay(alignment: .bottom) { if !last { T.cobalt.frame(height: T.stroke) } }

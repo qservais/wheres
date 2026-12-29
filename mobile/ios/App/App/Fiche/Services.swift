@@ -33,7 +33,7 @@ struct FoundList: View {
     private var more: some View {
         VStack(alignment: .leading, spacing: T.s2) {
             Text((items.isEmpty ? "" : "Et aussi ") + found.joined(separator: ", ") + ".").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
-            if cited != nil { Annotation("cité par la rédaction", arrow: .bent, toward: .leading).padding(.leading, T.s6) }
+            if cited != nil { Annotation("cité par la rédaction", arrow: .bent, toward: .leading).padding(.leading, size.isAccessibilitySize ? 0 : T.s6) }
         }
     }
 }
@@ -41,6 +41,7 @@ struct FoundList: View {
 /// Un service. Une envie que l'app sait filtrer mène à ses cafés ; une autre se lit, sans chevron.
 struct ServiceRow: View {
     let tag: String?, label: String, big: Bool
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         if let tag, Envies.label(tag) != nil {
             NavigationLink(value: Screen.list(ListFilter(tag: tag))) { face(leads: true) }
@@ -48,10 +49,12 @@ struct ServiceRow: View {
         } else { face(leads: false).accessibilityElement(children: .combine) }
     }
     private func face(leads: Bool) -> some View {
-        HStack(spacing: big ? T.s4 : T.s2) {
+        let huge = size.isAccessibilitySize // le premier service passe sous son dessin, et les flèches laissent la place aux mots
+        let row = huge && big ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(spacing: big ? T.s4 : T.s2))
+        return row {
             KitIcon(Self.icon(tag), size: big ? 64 : 30).dynamicTypeSize(...DynamicTypeSize.accessibility1).accessibilityHidden(true)
             PosterText(text: label, font: .fiche(big ? 29 : 15, big ? .title : .subheadline)).multilineTextAlignment(.leading).minimumScaleFactor(0.7)
-            if leads { KitIcon(.chevronRight, size: big ? 18 : 12).accessibilityHidden(true) }
+            if leads, !huge { KitIcon(.chevronRight, size: big ? 18 : 12).accessibilityHidden(true) }
         }
         .foregroundStyle(T.cobalt).frame(maxWidth: .infinity, minHeight: big ? 72 : 46, alignment: .leading).contentShape(Rectangle())
     }

@@ -423,7 +423,8 @@ struct CafeRow: View {
     private var framing: PhotoFrame { large ? .card(PhotoMark.first(of: cafe.badges), key: cafe.slug) : .scissors(for: cafe.slug) }
     private var photo: some View {
         let tall: CGFloat = large ? 104 : 76, wide: CGFloat = !large ? 76 : cafe.shape >= FeedShape.lying ? 132 : 96
-        return PrintedPhoto(cafe.photo, key: cafe.slug, width: large ? 640 : 320, ratio: wide / tall, framing: framing)
-            .source(of: zoom ? cafe.route : nil).frame(width: wide, height: tall)
+        let full = size.isAccessibilitySize // une bande sur toute la largeur : une vignette flotterait au-dessus d'un nom géant
+        return PrintedPhoto(cafe.photo, key: cafe.slug, width: full ? 1080 : large ? 640 : 320, ratio: full ? nil : wide / tall, framing: full && !large ? .edge : framing)
+            .source(of: zoom ? cafe.route : nil).frame(width: full ? nil : wide, height: full ? 132 : tall).frame(maxWidth: full ? .infinity : nil)
     }
 }

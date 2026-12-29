@@ -108,12 +108,11 @@ struct SpiritPair: View {
 
 /// Le pied de la fiche : un damier, l'aplat Cobalt et le grain qui dit au revoir. Décoratif.
 struct FicheFoot: View {
-    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         VStack(spacing: 0) {
             Checker(side: 8)
-            HStack(spacing: T.s4) {
-                if !size.isAccessibilitySize { card }
+            SideBySide(alignment: .center, gap: T.s4, stacked: T.s5) {
+                card
                 PosterText(text: "Le prochain café est peut-être tout près.", font: .fiche(20, .title3)).foregroundStyle(T.crema)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }

@@ -378,14 +378,17 @@ private struct Walk: View {
     let stops: [CityGuide.Stop]
     let seen: Set<String>?
     let store: ExploreStore
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
+        let big = size.isAccessibilitySize // le repère passe au-dessus des mots, qui prennent toute la largeur
+        let line = big ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: T.s3))
         TimelineView(.everyMinute) { tick in
             VStack(spacing: 0) {
                 ForEach(Array(stops.enumerated()), id: \.element.id) { i, stop in
-                    HStack(alignment: .top, spacing: T.s3) {
+                    line {
                         VStack(spacing: T.s1) {
                             InkStep(number: i + 1, done: seen?.contains(stop.id) == true)
-                            if i < stops.count - 1 { Trail().stroke(T.cobalt.opacity(0.5), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [1, 7])).frame(width: 14).frame(maxHeight: .infinity).padding(.bottom, T.s1) }
+                            if !big, i < stops.count - 1 { Trail().stroke(T.cobalt.opacity(0.5), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [1, 7])).frame(width: 14).frame(maxHeight: .infinity).padding(.bottom, T.s1) }
                         }
                         WalkStop(stop: stop, place: i + 1, cafe: store.cafes.first { $0.id == stop.id }, seen: seen?.contains(stop.id) == true, now: Clock.now(tick.date))
                             .padding(.bottom, i < stops.count - 1 ? T.s5 : 0)

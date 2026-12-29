@@ -70,7 +70,7 @@ struct CafePiece: View {
     }
     private var ratio: CGFloat {
         switch role {
-        case .column: PhotoFrame.portrait
+        case .column: PhotoFrame.square // très grand texte : en 4:5, elle remplissait l'écran et le nom passait sous la barre
         case .cover: FeedShape.frame(cafe.shape, in: .cover)
         case .wide, .solo: FeedShape.frame(cafe.shape, in: .wide)
         case .neighbour, .big, .small: FeedShape.frame(cafe.shape, in: .pair)

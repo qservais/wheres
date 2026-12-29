@@ -10,12 +10,11 @@ struct StatusLine: View {
     /// Ce qui se dit après l'état : un férié qui vient, d'où sortent les horaires.
     let notes: [String]
     let open: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         Button(action: open) {
             HStack(alignment: .center, spacing: T.s2) {
-                if let status { StatusWords(status: status) } else { PosterText(text: "Horaires", font: .fiche(23, .title2)).foregroundStyle(T.cobalt) }
-                Spacer(minLength: T.s2)
-                if !closed { KitIcon(.chevronDown, size: 18).foregroundStyle(T.cobalt).accessibilityHidden(true) }
+                if let status, size.isAccessibilitySize { tall(status) } else { usual }
             }
             .frame(minHeight: T.tap).contentShape(Rectangle())
         }
@@ -24,18 +23,35 @@ struct StatusLine: View {
         .accessibilityLabel(([status?.spoken ?? "Horaires"] + notes).joined(separator: ". ")).accessibilityHint(closed ? "" : "Affiche les horaires")
         .accessibilityAddTraits(closed ? [] : .isButton)
     }
+    /// Très grand texte : le signe et la flèche tiennent au mot de l'état, l'heure prend toute la ligne d'après.
+    private func tall(_ status: OpenStatus) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 9) {
+                StatusSign(status: status)
+                PosterText(text: status.lead, font: .fiche(23, .title2)).foregroundStyle(StatusWords.ink(status)).frame(maxWidth: .infinity, alignment: .leading)
+                arrow
+            }
+            if let rest = status.rest, !rest.isEmpty { Text(rest).font(.body).foregroundStyle(T.cobalt) }
+        }
+        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).padding(.vertical, T.s1).frame(maxWidth: .infinity, alignment: .leading)
+    }
+    @ViewBuilder private var arrow: some View { if !closed { KitIcon(.chevronDown, size: 18).foregroundStyle(T.cobalt).accessibilityHidden(true) } }
+    @ViewBuilder private var usual: some View {
+        if let status { StatusWords(status: status) } else { PosterText(text: "Horaires", font: .fiche(23, .title2)).foregroundStyle(T.cobalt) }
+        Spacer(minLength: T.s2)
+        arrow
+    }
 }
 
 private struct StatusWords: View {
     let status: OpenStatus
-    @Environment(\.dynamicTypeSize) private var size
-    private var shut: Bool { [.closed, .tempClosed, .closedForGood].contains(status.state) && !status.saved }
-    private var ink: Color { shut ? T.tomateText : T.cobalt }
+    static func ink(_ status: OpenStatus) -> Color { [.closed, .tempClosed, .closedForGood].contains(status.state) && !status.saved ? T.tomateText : T.cobalt }
+    private var ink: Color { Self.ink(status) }
     private var rest: String? { status.rest.flatMap { $0.isEmpty ? nil : $0 } }
     var body: some View {
         HStack(alignment: .center, spacing: 9) {
             StatusSign(status: status)
-            if size.isAccessibilitySize { stacked } else { ViewThatFits(in: .horizontal) { row; stacked } }
+            ViewThatFits(in: .horizontal) { row; stacked }
         }
     }
     private var row: some View {
@@ -47,7 +63,7 @@ private struct StatusWords: View {
     /// L'heure ne tient pas à côté : elle passe dessous.
     private var stacked: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PosterText(text: status.lead, font: .fiche(size.isAccessibilitySize ? 23 : 21, .title2)).foregroundStyle(ink)
+            PosterText(text: status.lead, font: .fiche(21, .title2)).foregroundStyle(ink)
             if let rest { Text(rest).font(.body).foregroundStyle(T.cobalt) }
         }
         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).padding(.vertical, T.s1)

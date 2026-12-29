@@ -9,6 +9,7 @@ struct LoginSheet: View {
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.dynamicTypeSize) private var size
     @FocusState private var typing: Bool
     /// À part : le champ de l'adresse, en partant, reprenait au code le clavier qu'il venait d'avoir.
     @FocusState private var coding: Bool
@@ -118,9 +119,7 @@ struct LoginSheet: View {
     }
 
     @ViewBuilder private var start: some View {
-        if model.confirming != nil { text(model.reason.ask) } else {
-            text(aim != nil ? "Ouvre ou crée ton passeport\u{00A0}: on revient juste après là où tu en étais. Pas de mot de passe à retenir." : "Ouvre ou crée ton passeport\u{00A0}: tamponne tes visites au comptoir, gagne des stickers et des woffees. Pas de mot de passe à retenir.")
-        }
+        if model.confirming != nil { text(model.reason.ask) } else if !size.isAccessibilitySize { pitch } // très grand texte : il remplissait la feuille, il passe après les boutons
         if let error = model.error { Problem(text: error) }
         VStack(spacing: T.s3) {
             AppleButton { model.apple() }.frame(height: T.actionH).accessibilityHidden(model.doing == .apple).overlay { if model.doing == .apple { appleBusy } }
@@ -129,7 +128,7 @@ struct LoginSheet: View {
             }
             .buttonStyle(ActStyle(busy: model.doing == .google))
         }
-        HStack(spacing: T.s3) { Hairline(); Text("ou par e-mail").font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(); Hairline() }.accessibilityElement(children: .combine)
+        HStack(spacing: T.s3) { Hairline(); Text("ou par e-mail").font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: !size.isAccessibilitySize, vertical: true).layoutPriority(1); Hairline() }.accessibilityElement(children: .combine)
         Field(label: "Adresse e-mail", focused: typing) {
             TextField("", text: $model.email, prompt: Text("toi@exemple.be").foregroundColor(T.muted))
                 .textContentType(.emailAddress).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -138,7 +137,11 @@ struct LoginSheet: View {
         Button("Recevoir un code") { typing = false; model.sendCode() }
             .buttonStyle(ActStyle(main: true, busy: model.doing == .code)).disabled(model.email.isEmpty)
         if model.full { Button("Taper le dernier code reçu") { typing = false; model.useLastCode() }.buttonStyle(SmallAct()).disabled(model.doing != nil) }
+        if model.confirming == nil, size.isAccessibilitySize { pitch }
         legal
+    }
+    private var pitch: some View {
+        text(aim != nil ? "Ouvre ou crée ton passeport\u{00A0}: on revient juste après là où tu en étais. Pas de mot de passe à retenir." : "Ouvre ou crée ton passeport\u{00A0}: tamponne tes visites au comptoir, gagne des stickers et des woffees. Pas de mot de passe à retenir.")
     }
 
     private var legal: some View {

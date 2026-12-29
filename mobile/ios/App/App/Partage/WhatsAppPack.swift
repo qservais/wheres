@@ -184,7 +184,7 @@ private struct LotPouch: View {
     var body: some View {
         VStack(spacing: 0) {
             SideBySide(alignment: .firstTextBaseline) {
-                Text(lot.title.poster).frame(maxWidth: .infinity, alignment: .leading)
+                Group { if type.isAccessibilitySize { PosterText(text: lot.title, font: .poster) } else { Text(lot.title.poster) } }.frame(maxWidth: .infinity, alignment: .leading)
                 Text("\(lot.stickers.count)").foregroundStyle(T.espresso)
             }
             .font(.poster).minimumScaleFactor(0.6).foregroundStyle(T.cobalt)

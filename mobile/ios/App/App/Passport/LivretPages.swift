@@ -49,6 +49,7 @@ private struct VilleEnCours: View {
     let next: (goal: Passport.Goal, text: String)?
     let open: (Passport.Slot) -> Void
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         PageFace(inset: false) {
@@ -66,7 +67,7 @@ private struct VilleEnCours: View {
             Button { router.go(city.path + "?nonvisites=1#toutes") } label: { Label("Continuer à explorer", kit: .explore) }.buttonStyle(ActStyle(main: true))
                 .accessibilityLabel("Explorer \(city.name), les cafés pas encore visités").accessibilityInputLabels(["Continuer à explorer", "Explorer \(city.name)"])
         }
-        .padding(.leading, T.s5).padding(.trailing, T.s4).padding(.top, T.s3).frame(maxHeight: .infinity)
+        .padding(.leading, T.s5).padding(.trailing, T.s4).padding(.top, T.s3).padding(.bottom, size.isAccessibilitySize ? T.s4 : 0).frame(maxHeight: .infinity)
     }
 }
 
@@ -128,7 +129,8 @@ struct NextSticker: View {
         Button { open(.toWin(goal)) } label: {
             line {
                 StickerSlot(art: goal.art, id: goal.id, side: side).frame(width: side, height: side)
-                Text(text).font(.body.weight(.heavy)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Text(size.isAccessibilitySize ? text.replacingOccurrences(of: "\u{00A0}· ", with: "\n").replacingOccurrences(of: " · ", with: "\n") : text) // empilé : pas de point seul en bout de ligne
+                    .font(.body.weight(.heavy)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(T.cobalt).frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading)
         }
@@ -149,7 +151,7 @@ private struct VilleDepart: View {
             Spacer(minLength: T.s2)
             Button { router.choose(.home) } label: { Label("Trouver un café", kit: .explore) }.buttonStyle(ActStyle(main: true))
         }
-        .padding(.leading, T.s5).padding(.trailing, T.s4).padding(.top, T.s3).frame(maxHeight: .infinity)
+        .padding(.leading, T.s5).padding(.trailing, T.s4).padding(.top, T.s3).padding(.bottom, size.isAccessibilitySize ? T.s4 : 0).frame(maxHeight: .infinity)
     }
 }
 
@@ -190,7 +192,7 @@ private struct VilleComplete: View {
                 Spacer(minLength: 0)
                 foot(big)
             }
-            .padding(.leading, T.s5).padding(.trailing, T.s4).padding(.top, T.s4).frame(maxHeight: .infinity)
+            .padding(.leading, T.s5).padding(.trailing, T.s4).padding(.top, T.s4).padding(.bottom, big ? T.s4 : 0).frame(maxHeight: .infinity)
             .background { ZStack { T.miel; Trame(.grain, tone: .miel) } }
         }
     }
@@ -271,6 +273,7 @@ private struct QuartierCell: View {
 struct SemainePage: View {
     let streak: Passport.Streak?
     let quest: Passport.Quest?
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         PageFace(tone: T.miel, corner: T.cobalt, inset: false) {
             VStack(alignment: .leading, spacing: T.s2) {
@@ -279,7 +282,7 @@ struct SemainePage: View {
                 Spacer(minLength: 0)
                 if let quest { Quete(quest: quest) }
             }
-            .padding(.leading, T.s5).padding(.trailing, T.s4).padding(.top, T.s4).frame(maxHeight: .infinity)
+            .padding(.leading, T.s5).padding(.trailing, T.s4).padding(.top, T.s4).padding(.bottom, size.isAccessibilitySize ? T.s4 : 0).frame(maxHeight: .infinity)
             .background { ZStack { T.miel; Trame(.grain, tone: .miel) } }
         }
     }

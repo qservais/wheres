@@ -109,7 +109,10 @@ struct FichePrix: View {
 
     @ViewBuilder private func notes(_ menu: CafeDetail.Menu?) -> some View {
         let said = [menu?.priced == true ? nil : "On ne connaît pas encore les prix.", menu?.delivery == true ? "Prix en livraison." : nil, detail?.cafe.priceNote].compactMap { $0 }.filter { !$0.isEmpty }
-        if !said.isEmpty { Text(said.joined(separator: " ")).font(.footnote).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
+        let words = Text(said.joined(separator: " ")).fixedSize(horizontal: false, vertical: true)
+        if menu?.priced != true, !size.isAccessibilitySize {
+            HStack(alignment: .center, spacing: T.s4) { words.font(.body).foregroundStyle(T.cobalt); Spacer(minLength: 0); GrainView(.waiting).frame(width: 148) }.padding(.top, T.s4)
+        } else if !said.isEmpty { words.font(.footnote).foregroundStyle(T.muted) }
     }
 
     /// Pas de carte relevée : on le dit, et on montre où elle se trouve si le café a une page.

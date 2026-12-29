@@ -196,7 +196,7 @@ struct Affiche<Below: View>: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: T.s3) { if type.isAccessibilitySize { column } else { head; foot } }
                 .foregroundStyle(tone.ink)
-                .padding(.top, top).padding(.horizontal, T.s4).padding(.bottom, edge == .torn ? 10 : 0)
+                .padding(.top, type.isAccessibilitySize && top >= 64 ? max(top, 80) : top).padding(.horizontal, T.s4).padding(.bottom, edge == .torn ? 10 : 0)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background { ground.ignoresSafeArea(edges: .top) }
                 .zIndex(1) // le disque passe devant le damier

@@ -72,7 +72,7 @@ struct VisitCard: View {
             photo.frame(height: picture).modifier(Unveil(p: laid ? 0 : 1, from: .top)).accessibilityHidden(true)
         }
     }
-    private var picture: CGFloat { cafe.photo == nil ? min(120, fit.photo) : fit.photo }
+    private var picture: CGFloat { cafe.photo == nil || big ? min(120, fit.photo) : fit.photo } // très grand texte : la place du tampon se voit en entier
     @ViewBuilder private var photo: some View {
         if cafe.photo == nil { T.miel.overlay { Trame(.grain, tone: .miel) } } // aucune image inventée
         else { PrintedPhoto(cafe.photo, key: cafe.slug, width: 640, ratio: nil) }

@@ -179,12 +179,14 @@ struct Dashes: View {
 struct OutRow: View {
     let title: String, icon: KitIcon.Name
     let url: URL
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
+        let big = size.isAccessibilitySize // très grand texte : les dessins laissent la ligne aux mots, « Instagram » s'y couperait
         Link(destination: url) {
             HStack(spacing: T.s3) {
-                KitIcon(icon, size: 24).accessibilityHidden(true)
+                if !big { KitIcon(icon, size: 24).accessibilityHidden(true) }
                 Text(title).font(.body.bold()).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                KitIcon(.arrowUpRight, size: 16).accessibilityHidden(true)
+                if !big { KitIcon(.arrowUpRight, size: 16).accessibilityHidden(true) }
             }
             .foregroundStyle(T.cobalt).padding(.vertical, T.s2).frame(minHeight: T.rowH).contentShape(Rectangle())
             .overlay(alignment: .bottom) { Hairline() }

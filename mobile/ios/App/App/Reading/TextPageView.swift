@@ -142,6 +142,8 @@ private struct TextBlock: View {
     let taped: Bool
     /// Le chapeau : la première phrase, plus grande.
     let lead: Bool
+    /// Le point d'une liste suit la taille du texte.
+    @ScaledMetric(relativeTo: .body) private var dot: CGFloat = 7
     var body: some View {
         switch content {
         case .heading(let spans) where told && !taped: InkTab(spans.map(\.text).joined())
@@ -152,7 +154,7 @@ private struct TextBlock: View {
             VStack(alignment: .leading, spacing: T.s2) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                     HStack(alignment: .firstTextBaseline, spacing: T.s2) {
-                        Circle().fill(T.cobalt).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }.accessibilityHidden(true)
+                        Circle().fill(T.cobalt).frame(width: dot, height: dot).alignmentGuide(.firstTextBaseline) { $0[.bottom] + dot * 3 / 7 }.accessibilityHidden(true)
                         Paragraph(spans: item)
                     }
                 }

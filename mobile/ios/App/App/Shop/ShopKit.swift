@@ -30,7 +30,7 @@ struct ShopPage<Content: View>: View {
     @State private var online = AppRouter.shared.dock.online
 
     var body: some View {
-        PageScroll(active: active, read: read) {
+        PageScroll(active: active, lazy: false, read: read) {
             VStack(alignment: .leading, spacing: 0) { if lost { LostScene(kept: kept, online: online, retry: retry) } else { content } }
                 .modifier(EdgeToEdge(tone: ground))
         }

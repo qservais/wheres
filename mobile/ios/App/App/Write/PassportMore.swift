@@ -87,18 +87,20 @@ private extension PassportDocument {
 
 private struct DocumentCover: View {
     let document: PassportDocument
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
+        let big = size.isAccessibilitySize
         BookCover {
             VStack(spacing: T.s4) {
                 Text("Passeport café").font(.subheadline.bold())
                 Spacer(minLength: T.s2)
                 AmeArt.wQuestion.image.resizable().scaledToFit().frame(maxWidth: 148, maxHeight: 148)
                 PosterFit("Mon passeport", tone: .cobalt, cap: 40, lines: 1...2, slams: false)
-                if let h = document.handle { Text("@\(h)").font(.body.bold()) }
+                if let h = document.handle { Text("@\(h)").font(.body.bold()).lineLimit(big ? 1 : nil).minimumScaleFactor(big ? 0.5 : 1) } // un pseudo ne se coupe pas
                 Spacer(minLength: T.s2)
                 if let month = document.month { Text("Membre depuis \(month)").font(.subheadline) }
             }
-            .padding(.vertical, T.s3)
+            .padding(.vertical, T.s3).dynamicTypeSize(...DynamicTypeSize.accessibility3) // au-delà, les mots touchent le filet du cadre
         }
         .accessibilityElement(children: .combine)
     }
@@ -324,6 +326,7 @@ struct FillScreen: View {
     @State private var added: WriteModel.Added?
     @State private var foot = UUID()
     @Environment(\.shellTab) private var tab
+    @Environment(\.dynamicTypeSize) private var size
     @FocusState private var typing: Bool
 
     private var draft: PastDraft { model.drafts.past[city] ?? PastDraft() }
@@ -428,7 +431,7 @@ struct FillScreen: View {
         } label: {
             Label("Quand\u{00A0}? \(picked.isEmpty ? "Je ne sais plus" : Jour.full(picked))", kit: .calendar).font(.subheadline.bold()).foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle())
         }
-        .disabled(model.busy).padding(.leading, 34).accessibilityLabel("Quand, \(c.name)").accessibilityValue(picked.isEmpty ? "Je ne sais plus" : Jour.full(picked))
+        .disabled(model.busy).padding(.leading, size.isAccessibilitySize ? 0 : 34).accessibilityLabel("Quand, \(c.name)").accessibilityValue(picked.isEmpty ? "Je ne sais plus" : Jour.full(picked))
     }
 }
 
@@ -449,8 +452,8 @@ private struct FillRow: View {
     let cafe: Cafe, on: Bool
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        HStack(spacing: T.s3) {
-            KitTick(on: on, size: 24).frame(width: 26).accessibilityHidden(true)
+        SideBySide(alignment: .center, gap: T.s3) {
+            KitTick(on: on, size: 24).frame(width: size.isAccessibilitySize ? nil : 26).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(cafe.name).font(.body.bold())
                 Text(cafe.address).font(.subheadline).foregroundStyle(T.muted)

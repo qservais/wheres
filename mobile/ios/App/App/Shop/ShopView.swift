@@ -16,7 +16,7 @@ struct ShopView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            PageScroll(active: active, read: model.follow) {
+            PageScroll(active: active, lazy: false, read: model.follow) {
                 VStack(alignment: .leading, spacing: 0) {
                     if lost { LostScene(kept: "Rien n’est perdu.", online: online) { model.retry() } } else { head; rest }
                 }
@@ -192,7 +192,8 @@ private struct SerieScene: View {
     let now: Date
     /// L'ordre se fixe à l'arrivée : un sticker qu'on vient d'échanger garde sa place.
     @State private var order: [String] = []
-    @State private var wide: CGFloat = 393
+    /// La largeur de l'écran, jamais celle de la vue : son contenu en dépend, et se mesurer soi-même la redessinait sans fin.
+    private let wide = UIScreen.main.bounds.width
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dynamicTypeSize) private var size
 
@@ -216,7 +217,6 @@ private struct SerieScene: View {
             }
             .foregroundStyle(T.crema)
         }
-        .background { GeometryReader { g in Color.clear.onAppear { wide = g.size.width }.onChange(of: g.size.width) { wide = $0 } } }
         .onAppear { sort() }.onChange(of: section.items.map(\.id)) { _ in sort() }
     }
     private func sort() { if Set(order) != Set(section.items.map(\.id)) { order = Shop.window(section.items) } }
@@ -345,7 +345,7 @@ private struct Coupon: View {
     }
     /// Pas de valeur à détacher : le titre prend toute la largeur ; dessous, le sticker ou la photo, et le café à côté.
     @ViewBuilder private func whole(_ until: String?) -> some View {
-        PosterFit(CouponTitle.cut(offer.title), tone: .miel, cap: 38, slams: false)
+        PosterFit(CouponTitle.cut(offer.title), tone: .miel, cap: big ? 48 : 38, slams: false)
         HStack(spacing: T.s3) {
             if !big { picture(over: false) }
             place(until).frame(maxWidth: .infinity, alignment: .leading)
@@ -555,12 +555,13 @@ struct BonsView: View {
 /// Le comptoir Miel où les bons sont posés, déchiré en bas.
 private struct BonsHead<Content: View>: View {
     @ViewBuilder let content: Content
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         VStack(alignment: .leading, spacing: T.s4) {
             PosterFit("Mes bons", tone: .miel, cap: 72, lines: 1...1).topTitle()
             content
         }
-        .padding(.horizontal, T.s4).padding(.top, 64).padding(.bottom, T.s6).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, T.s4).padding(.top, size.isAccessibilitySize ? 76 : 64).padding(.bottom, T.s6).frame(maxWidth: .infinity, alignment: .leading)
         .background { T.miel.clipShape(TornEdge(.bottom, depth: 10, seed: TornEdge.seed("Mes bons"))) }
     }
 }

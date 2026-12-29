@@ -119,7 +119,7 @@ struct CafeView: View {
             DispatchQueue.main.async { bring(id, proxy) }
             return
         }
-        let under = UnitPoint(x: 0, y: size.isAccessibilitySize ? 0 : Double(segRoom + T.s3) / Double(max(1, scroll.view.map { $0.bounds.height - $0.adjustedContentInset.top - $0.adjustedContentInset.bottom } ?? 700)))
+        let under = UnitPoint(x: 0, y: Double((size.isAccessibilitySize ? 0 : segRoom) + T.s3) / Double(max(1, scroll.view.map { $0.bounds.height - $0.adjustedContentInset.top - $0.adjustedContentInset.bottom } ?? 700)))
         if still { proxy.scrollTo(id, anchor: under) } else { withAnimation(Motion.morph) { proxy.scrollTo(id, anchor: under) } }
     }
 

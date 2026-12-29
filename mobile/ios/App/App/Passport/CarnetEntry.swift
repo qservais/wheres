@@ -108,7 +108,7 @@ struct CarnetEntry: View {
         VStack(alignment: .leading, spacing: T.s1) {
             Text(Carnet.day(visit.day)).font(Annotation.font(20, relativeTo: .title3)).foregroundStyle(T.tomateText)
             CarnetName(name)
-            if !facts.isEmpty { Text(facts.joined(separator: "\u{00A0}· ")).font(.subheadline.weight(.semibold)) }
+            if !facts.isEmpty { Text(facts.joined(separator: big ? "\n" : "\u{00A0}· ")).font(.subheadline.weight(.semibold)) }
             if visit.status != .confirmed { Label(visit.status.label, kit: visit.status == .declared ? .visitDeclared : .visitMemory, size: 16).font(.subheadline) }
         }
         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)

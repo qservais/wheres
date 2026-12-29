@@ -82,13 +82,19 @@ struct FicheHero: View {
                 .frame(minHeight: 46)
                 extras
             }
-            PosterFit(detail?.cafe.shortName ?? cafe.shortName, tone: .cobalt, budget: Self.budget(cafe.shortName), slams: !settled)
+            name
                 .frame(maxWidth: .infinity, alignment: .leading).accessibilitySortPriority(3)
         }
         .padding(.horizontal, T.s4).padding(.top, HeroHeight.tear).padding(.bottom, HeroHeight.foot)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background { T.cobalt.torn(.top, depth: HeroHeight.tear, seed: TornEdge.seed(cafe.id)) }
         .accessibilityElement(children: .contain)
+    }
+    /// En très grand texte, un nom d'un seul mot reste un dessin, d'une marge à l'autre : il y est toujours plus grand qu'au fil du texte.
+    @ViewBuilder private var name: some View {
+        let said = detail?.cafe.shortName ?? cafe.shortName
+        let title = PosterFit(said, tone: .cobalt, budget: Self.budget(cafe.shortName), slams: !settled)
+        if huge, !said.contains(" ") { title.dynamicTypeSize(.large) } else { title }
     }
     /// Les distinctions que l'étiquette ne dit pas.
     @ViewBuilder private var extras: some View {

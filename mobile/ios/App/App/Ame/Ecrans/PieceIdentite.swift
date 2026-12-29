@@ -69,7 +69,7 @@ struct IdentityPage: View {
             } else {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Pseudo").font(.footnote).foregroundStyle(T.muted)
-                    PosterFit(Self.cut(name), cap: 28, lines: 1...2, slams: false)
+                    PosterFit(Self.cut(name), cap: type.isAccessibilitySize ? 48 : 28, lines: 1...2, slams: false)
                 }
                 if let since {
                     VStack(alignment: .leading, spacing: 0) {

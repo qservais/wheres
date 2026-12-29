@@ -9,10 +9,12 @@ struct HomePicks: View {
     let edition: HomeEdition
     let member: Bool
     let now: Date
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
+        let bind = type.isAccessibilitySize ? "\u{00A0}" : " " // très grand texte : « À » ne reste pas seul sur sa ligne
         VStack(alignment: .leading, spacing: 34) { // l'écart du catalogue entre deux gabarits
-            TapedTitle(member ? "À découvrir" : "À découvrir\nà \(edition.city)", size: .points(26)).padding(.horizontal, T.s4).padding(.bottom, T.s2 - 34) // la première photo commence sous le papier
+            TapedTitle("À\(bind)découvrir" + (member ? "" : "\nà\(bind)\(edition.city)"), size: .points(26)).padding(.horizontal, T.s4).padding(.bottom, T.s2 - 34) // la première photo commence sous le papier
             if let closed = edition.closed {
                 Text(closed).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s4 - 34)
             }
@@ -221,7 +223,7 @@ struct HomeEnd: View {
 
     var body: some View {
         Group {
-            if type.isAccessibilitySize { line.padding(.horizontal, T.s4).padding(.top, 80) } else {
+            if type.isAccessibilitySize { VStack(alignment: .leading, spacing: T.s5) { grain; line }.padding(.horizontal, T.s4) } else { // en bout de page, le grain ne prend la place d'aucun mot
                 ViewThatFits(in: .horizontal) { // sur 320, les mots passent dessous : à côté, ils seraient trop petits pour du Cobalt sur Praline
                     HStack(alignment: .top, spacing: T.s2) { grain; line.frame(minWidth: 150, idealWidth: 150, maxWidth: .infinity, alignment: .leading).padding(.top, 64) } // 24 sous la couture
                         .padding(.leading, T.s1).padding(.trailing, T.s4)
@@ -238,7 +240,7 @@ struct HomeEnd: View {
         .onSight(0.6) { seen = $0 }
         .accessibilityElement(children: .ignore).accessibilityLabel("À bientôt\u{00A0}! Le prochain café est peut-être tout près.")
     }
-    private var line: some View { PosterFit("Le prochain\ncafé est\npeut-être\ntout près.", tone: .praline, cap: type.isAccessibilitySize ? 34 : 22, lines: 1...4, slams: false) }
+    private var line: some View { PosterFit("Le prochain\ncafé est\npeut-être\ntout près.", tone: .praline, cap: type.isAccessibilitySize ? 48 : 22, lines: 1...4, slams: false) }
     /// Les mots du panneau font partie du dessin : ils gardent sa taille.
     private var grain: some View {
         GrainPlayer(.wave, playing: seen).frame(width: 190)

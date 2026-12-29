@@ -34,6 +34,7 @@ struct ExchangeSheet: View {
             }
             .background { GeometryReader { g in Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { tall = $0 } } }
         }
+        .modifier(HeldActions(on: size.isAccessibilitySize) { held })
         .overlay(alignment: .top) { Capsule().fill(handle).frame(width: 48, height: 5).padding(.top, 10).allowsHitTesting(false).accessibilityHidden(true) }
         .background(T.crema.ignoresSafeArea())
         .onReceive(model.$shop) { if let item = $0?.item(id) { last = item } }
@@ -70,9 +71,13 @@ struct ExchangeSheet: View {
             if item.state != .owned { Ledger(lines: lines(item.price, balance, possible: why == nil)) }
             if case .offer(let o) = item { terms(o, now: now) }
             if let said = problem ?? why { Text(said).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityFocused($spoken) }
-            VStack(spacing: T.s3) { actions(item, blocked: why != nil) }
+            if !size.isAccessibilitySize { VStack(spacing: T.s3) { actions(item, blocked: why != nil) } }
         }
         .padding(.horizontal, T.s4).padding(.top, T.s4)
+    }
+    /// Très grand texte : l'action, son prix compris, reste en bas ; ce qu'elle engage défile au-dessus, et la question du système le redit.
+    @ViewBuilder private var held: some View {
+        if got == nil, let shop = model.shop, let item = shop.item(id) ?? last { actions(item, blocked: why != nil) }
     }
     private func lines(_ price: Int, _ balance: Int?, possible: Bool) -> [Ledger.Line] {
         var all = [Ledger.Line(label: "Prix", woffees: price)]
@@ -188,6 +193,15 @@ struct ExchangeSheet: View {
             PosterFit("Ton bon est prêt", tone: .miel, cap: 60, lines: 1...2, slams: false)
             TornTicket(title: o.title, cafe: o.cafe.name, until: bon?.said(now: Clock.now()))
         }
+    }
+}
+
+/// Les actions dans la capsule du bas, sur demande ; sinon la feuille reste telle quelle.
+private struct HeldActions<Actions: View>: ViewModifier {
+    let on: Bool
+    @ViewBuilder let actions: Actions
+    func body(content: Content) -> some View {
+        if on { content.actionFooter { actions }.environment(\.shellTab, nil) } else { content }
     }
 }
 

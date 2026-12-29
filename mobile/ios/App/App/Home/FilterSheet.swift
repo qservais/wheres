@@ -29,6 +29,7 @@ struct FilterSheet: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Button(count == 0 ? "Aucun café" : count == 1 ? "Voir le café" : "Voir les \(count) cafés") { dismiss() }
                 .buttonStyle(ActStyle(main: true, on: .cobalt)).disabled(count == 0)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2) // au-delà, le bouton prendrait la place des filtres
                 .padding(.horizontal, T.s4).padding(.top, T.s3).padding(.bottom, T.s2).background(T.cobalt.ignoresSafeArea())
         }
         .modifier(TornSheet())
@@ -125,14 +126,19 @@ private struct CheckLine: View {
     let toggle: () -> Void
     @ScaledMetric(relativeTo: .title3) private var side: CGFloat = 26
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         Button(action: toggle) {
             HStack(spacing: T.s3) {
                 box
-                Text(label.poster).font(.custom("BowlbyOne-Regular", size: 20, relativeTo: .title3)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if let count { Text("\(count)").font(.body.weight(.semibold).monospacedDigit()) }
+                if size.isAccessibilitySize { // aucun mot coupé : le compte passe dessous, le nom a toute la ligne
+                    VStack(alignment: .leading, spacing: T.s1) {
+                        PosterFit(label, tone: .cobalt, slams: false)
+                        if let count { Text(HomeEdition.cafes(count)).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true) }
+                    }
+                    .padding(.vertical, T.s2).frame(maxWidth: .infinity, alignment: .leading)
+                } else { line }
             }
             .foregroundStyle(T.crema).padding(.vertical, T.s2).frame(minHeight: 55).contentShape(Rectangle())
             .overlay(alignment: .bottom) { T.crema.opacity(0.35).frame(height: 1) }
@@ -140,6 +146,11 @@ private struct CheckLine: View {
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityValue(count.map(HomeEdition.cafes) ?? "")
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton).accessibilityInputLabels([label])
+    }
+    @ViewBuilder private var line: some View {
+        Text(label.poster).font(.custom("BowlbyOne-Regular", size: 20, relativeTo: .title3)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        if let count { Text("\(count)").font(.body.weight(.semibold).monospacedDigit()) }
     }
     private var box: some View {
         Rectangle().fill(on ? T.miel : .clear).overlay { Rectangle().strokeBorder(on ? T.miel : T.crema, lineWidth: T.stroke) }

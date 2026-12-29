@@ -138,11 +138,11 @@ struct PaperHead: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: T.s2) {
-            PosterFit(title, cap: cap, lines: 1...2).padding(.bottom, T.s5)
+            PosterFit(title, cap: type.isAccessibilitySize ? 48 : cap, lines: 1...2).padding(.bottom, T.s5)
             Spacer(minLength: 0)
             if let pose, !type.isAccessibilitySize { GrainView(pose).frame(width: 112).padding(.top, -T.s4).padding(.trailing, -T.s2) }
         }
-        .padding(.top, 64).padding(.horizontal, T.s4).padding(.bottom, 10).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, type.isAccessibilitySize ? 76 : 64).padding(.horizontal, T.s4).padding(.bottom, 10).frame(maxWidth: .infinity, alignment: .leading)
         .background { T.paperLo.clipShape(TornEdge(.bottom, depth: 10, seed: TornEdge.seed(title))).ignoresSafeArea(edges: .top) }
         .background { GeometryReader { g in Color.clear.preference(key: LowPast.self, value: g.frame(in: .named(LowPast.space)).maxY < 0) } }
     }
@@ -225,14 +225,18 @@ struct MeStale: View {
 struct PageScroll<Content: View>: View {
     let active: Bool
     var key = ""
+    /// Faux pour une page d'un seul tenant : une pile paresseuse n'y gagne rien, et réestimer sa hauteur peut la redessiner sans fin (la Boutique se figeait).
+    var lazy = true
     let read: () async -> Void
     var title: String?
     @ViewBuilder let content: Content
     @EnvironmentObject private var router: AppRouter
 
+    @ViewBuilder private var pile: some View { if lazy { LazyVStack(alignment: .leading, spacing: T.s5) { content } } else { VStack(alignment: .leading, spacing: T.s5) { content } } }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: T.s4) { if let title { PageTitle(text: title) }; LazyVStack(alignment: .leading, spacing: T.s5) { content } }
+            VStack(alignment: .leading, spacing: T.s4) { if let title { PageTitle(text: title) }; pile }
                 .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s5)
                 .background(GrainProbe())
         }

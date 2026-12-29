@@ -45,16 +45,16 @@ struct RankingView: View {
             Checker()
         }
     }
-    private var chips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: T.s2) {
-                chip("Global", RankingFilter())
-                chip("Ce mois-ci", RankingFilter(month: true))
-                ForEach(cities, id: \.slug) { chip($0.name, RankingFilter(city: $0.slug)) }
-            }
-            .padding(.horizontal, T.s4)
+    /// En très grand texte, l'une sous l'autre : une seule tenait à l'écran, la suivante était coupée.
+    @ViewBuilder private var chips: some View {
+        if big { Flow(spacing: T.s2) { choices } } else {
+            ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: T.s2) { choices }.padding(.horizontal, T.s4) }.padding(.horizontal, -T.s4)
         }
-        .padding(.horizontal, -T.s4)
+    }
+    @ViewBuilder private var choices: some View {
+        chip("Global", RankingFilter())
+        chip("Ce mois-ci", RankingFilter(month: true))
+        ForEach(cities, id: \.slug) { chip($0.name, RankingFilter(city: $0.slug)) }
     }
     private func chip(_ label: String, _ wanted: RankingFilter) -> some View { FilterChip(label: label, on: filter == wanted) { filter = wanted } }
 
@@ -144,7 +144,7 @@ private struct Leader: View {
         SideBySide(alignment: .top, gap: T.s3, stacked: T.s2) {
             Digit(n: row.rank, size: 178, ink: T.espresso).unveil() // il monte, une fois
             VStack(alignment: .leading, spacing: T.s2) {
-                HandlePoster(handle: name, tone: .miel, cap: 27, ink: T.espresso, most: 7)
+                HandlePoster(handle: name, tone: .miel, cap: big ? 48 : 27, ink: T.espresso, most: 7)
                 Text(plural(row.cafes, "café", "cafés")).font(.bowlby(20))
                 Text(row.detail).font(.subheadline)
             }
@@ -193,7 +193,7 @@ private struct Podium: View {
         SideBySide(alignment: .top, gap: T.s3, stacked: T.s1) {
             Digit(n: row.rank, size: second ? 58 : 48).unveil().frame(minWidth: 58, alignment: .leading)
             VStack(alignment: .leading, spacing: T.s1) {
-                HandlePoster(handle: row.me ? "Toi" : row.handle, cap: second ? 24 : 22)
+                HandlePoster(handle: row.me ? "Toi" : row.handle, cap: size.isAccessibilitySize ? 40 : second ? 24 : 22)
                 Text(row.detail).font(.subheadline).foregroundStyle(row.me ? T.cobalt : T.muted)
             }
             .fixedSize(horizontal: false, vertical: true).padding(.top, size.isAccessibilitySize ? 0 : T.s2).frame(maxWidth: .infinity, alignment: .leading)

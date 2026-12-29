@@ -201,7 +201,7 @@ struct FicheInfos: View {
                     if let on = r.createdAt.flatMap({ Heure.date(String($0.prefix(10))) }) { Text("Le \(Heure.day(on, now: Clock.now()))").font(.footnote).foregroundStyle(T.muted) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading) // toute la ligne : sinon le nom se décale et l'étiquette passe sur deux lignes
-                Button { router.write(.about(spot, review: r.id, author: r.author)) } label: { Image(systemName: "ellipsis").font(.body.bold()).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }
+                Button { router.write(.about(spot, review: r.id, author: r.author)) } label: { Image(systemName: "ellipsis").font(.body.bold()).dynamicTypeSize(...DynamicTypeSize.accessibility1).foregroundStyle(T.cobalt).frame(width: T.tap, height: T.tap).contentShape(Rectangle()) }
                     .buttonStyle(PressStyle()).padding(.trailing, -T.s3).accessibilityLabel("Répondre à l’avis de \(r.author), le signaler ou bloquer") // les points s'alignent sur la marge
             }
             if let body = r.body, !body.isEmpty { Text(body).font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
@@ -222,9 +222,9 @@ struct FicheInfos: View {
     /// Un membre : son profil s'il est public, son nom sinon. `big` : la Couronne, en affiche.
     @ViewBuilder private func who(_ name: String, _ url: String?, big: Bool = false) -> some View {
         if let url = url.flatMap(URL.init(string:)) {
-            Button { router.visit(url) } label: { if big { CrownName(name: name, leads: true) } else { MoreText(text: name) } }
+            Button { router.visit(url) } label: { if big { CrownName(name: name, leads: true) } else { MoreText(text: name).modifier(WholeName()) } }
                 .buttonStyle(PressStyle()).padding(.vertical, big ? 0 : -T.s2).accessibilityHint("Ouvre son profil")
-        } else if big { CrownName(name: name, leads: false) } else { Text(name).font(.body.bold()).foregroundStyle(T.cobalt) }
+        } else if big { CrownName(name: name, leads: false) } else { Text(name).font(.body.bold()).foregroundStyle(T.cobalt).modifier(WholeName()) }
     }
 
     static func days(_ n: Int) -> String { n == 1 ? "1 visite" : "\(n) visites" }
@@ -234,11 +234,16 @@ struct FicheInfos: View {
             CrownBoard(crown: crown) { who($0, $1, big: true) }
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(rows.filter { $0.handle != crown?.handle }, id: \.handle) { r in
-                    HStack(spacing: T.s3) {
-                        Text("\(r.rank ?? 0)").font(.fiche(17)).foregroundStyle(T.cobalt).frame(minWidth: 28, alignment: .leading)
-                        who(r.handle, r.url)
-                        Spacer(minLength: T.s2)
-                        Text(Self.days(r.days)).font(.body.monospacedDigit()).foregroundStyle(T.cobalt)
+                    Group {
+                        if size.isAccessibilitySize { // le nom d'abord, ses visites dessous
+                            VStack(alignment: .leading, spacing: 0) {
+                                HStack(spacing: T.s3) { rank(r); who(r.handle, r.url) }
+                                visits(r)
+                            }
+                            .padding(.vertical, T.s2).frame(maxWidth: .infinity, alignment: .leading)
+                        } else {
+                            HStack(spacing: T.s3) { rank(r); who(r.handle, r.url); Spacer(minLength: T.s2); visits(r) }
+                        }
                     }
                     .frame(minHeight: T.tap).overlay(alignment: .bottom) { Hairline() }
                 }
@@ -248,6 +253,9 @@ struct FicheInfos: View {
         }
         .background(alignment: .top) { Color.clear.frame(height: 1).id("habitues") }
     }
+
+    private func rank(_ r: CafeDetail.Regular) -> some View { Text("\(r.rank ?? 0)").font(.fiche(17)).foregroundStyle(T.cobalt).frame(minWidth: 28, alignment: .leading) }
+    private func visits(_ r: CafeDetail.Regular) -> some View { Text(Self.days(r.days)).font(.body.monospacedDigit()).foregroundStyle(T.cobalt) }
 
     // MARK: Où sinon ?
 
@@ -319,11 +327,12 @@ struct FicheInfos: View {
 private struct WeekLine: View {
     let day: String, text: String
     let today: Bool
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         if today {
             SideBySide(alignment: .firstTextBaseline, stacked: 2) {
                 PosterText(text: "Aujourd’hui", font: .fiche(20, .title3)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
-                PosterText(text: text, font: .fiche(20, .title3)).multilineTextAlignment(.trailing).minimumScaleFactor(0.7)
+                PosterText(text: text, font: .fiche(20, .title3)).multilineTextAlignment(size.isAccessibilitySize ? .leading : .trailing).minimumScaleFactor(0.7)
             }
             .foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, T.s4).padding(.vertical, T.s2).background(T.miel).padding(.vertical, T.s1)
@@ -359,6 +368,12 @@ private struct CrownBoard<Who: View>: View {
     }
 }
 
+/// Un pseudo est un seul mot : en très grand texte, il se réduit plutôt que de se couper au milieu.
+private struct WholeName: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var size
+    func body(content: Content) -> some View { if size.isAccessibilitySize { content.lineLimit(1).minimumScaleFactor(0.45) } else { content } }
+}
+
 private struct CrownName: View {
     let name: String, leads: Bool
     var body: some View {
@@ -366,6 +381,7 @@ private struct CrownName: View {
             Text(name).font(.fiche(31, .title)).lineLimit(1).minimumScaleFactor(0.6)
             if leads { KitIcon(.chevronRight, size: 18).accessibilityHidden(true) }
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1) // déjà en affiche : au-delà, un long pseudo finirait en points de suspension
         .foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle())
     }
 }

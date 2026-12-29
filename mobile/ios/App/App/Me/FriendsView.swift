@@ -65,7 +65,7 @@ struct FriendsView: View {
         }
     }
     @ViewBuilder private func asker(_ r: Friends.Request) -> some View {
-        let name = PosterFit(r.name, tone: .miel, cap: 30, slams: false)
+        let name = PosterFit(r.name, tone: .miel, cap: size.isAccessibilitySize ? 48 : 30, slams: false)
         if let url = r.url { Button { router.visit(url) } label: { name.frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading) }.buttonStyle(PressStyle()).accessibilityHint("Ouvre sa page") } else { name }
     }
 
@@ -156,7 +156,7 @@ struct FriendsView: View {
     /// Le pseudo mène à la page publique, s'il y en a une.
     @ViewBuilder private func friend(_ f: Friends.Friend) -> some View {
         let said = VStack(alignment: .leading, spacing: 2) {
-            PosterFit(f.name, cap: 26, slams: false)
+            PosterFit(f.name, cap: size.isAccessibilitySize ? 48 : 26, slams: false)
             if let n = f.cafes { Text(n < 2 ? "\(n) café tamponné" : "\(n) cafés tamponnés").font(.subheadline).foregroundStyle(T.muted) }
         }
         .foregroundStyle(T.cobalt).frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading)
@@ -192,7 +192,7 @@ private struct FriendsHead: View {
             if !size.isAccessibilitySize { GrainView(.shareGuide).frame(width: 150, height: 150).padding(.top, -26).padding(.bottom, -18).padding(.trailing, -T.s4).frame(maxWidth: .infinity, alignment: .trailing) }
             PosterFit("Mes amis", tone: .praline, cap: 66)
         }
-        .padding(.top, size.isAccessibilitySize ? 64 : 10).padding(.horizontal, T.s4).padding(.bottom, T.s5 + 10).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, size.isAccessibilitySize ? 76 : 10).padding(.horizontal, T.s4).padding(.bottom, T.s5 + 10).frame(maxWidth: .infinity, alignment: .leading)
         .background { Tone.praline.ground.clipShape(TornEdge(.bottom, depth: 10, seed: TornEdge.seed("mes amis"))).ignoresSafeArea(edges: .top) }
         .topTitle()
     }

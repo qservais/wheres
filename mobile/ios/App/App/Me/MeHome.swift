@@ -66,7 +66,7 @@ struct MeHome: View {
     private func asked(_ n: Int) -> some View {
         Button { router.open(.friends) } label: {
             HStack(spacing: T.s3) {
-                PosterFit(n == 1 ? "Une demande d’ami" : "\(n) demandes d’amis", tone: .miel, cap: 28, slams: false).frame(maxWidth: .infinity, alignment: .leading)
+                PosterFit(n == 1 ? "Une demande d’ami" : "\(n) demandes d’amis", tone: .miel, cap: size.isAccessibilitySize ? 48 : 28, slams: false).frame(maxWidth: .infinity, alignment: .leading)
                 KitIcon(.arrowRight, size: 24)
             }
             .foregroundStyle(T.cobalt).padding(.horizontal, T.s4).padding(.bottom, T.s3).frame(minHeight: T.rowH).background(T.miel)

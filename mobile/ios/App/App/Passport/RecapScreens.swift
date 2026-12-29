@@ -125,9 +125,13 @@ private struct MonthSheet: View {
 
     private func count(_ f: MonthRecap.Figure) -> some View {
         VStack(alignment: .leading, spacing: T.s1) {
-            Digits.text(f.value, big ? 72 : 118).font(.custom("BowlbyOne-Regular", size: big ? 72 : 118, relativeTo: .largeTitle)).lineLimit(1).minimumScaleFactor(0.4)
-                .padding(.top, big ? 0 : -T.s5).padding(.bottom, big ? 0 : -40).padding(.leading, big ? 0 : Digits.start(f.value, 118))
-                .frame(maxWidth: big ? .infinity : 186, alignment: .leading).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            if big { // déjà une affiche : sa taille ne bouge plus, et ses chiffres restent serrés
+                Digits.text(f.value, 96).font(.custom("BowlbyOne-Regular", fixedSize: 96)).lineLimit(1).minimumScaleFactor(0.4)
+                    .padding(.top, -96 * Digits.above).padding(.bottom, -96 * Digits.below).padding(.leading, Digits.start(f.value, 96)).frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                Digits.text(f.value, 118).font(.custom("BowlbyOne-Regular", size: 118, relativeTo: .largeTitle)).lineLimit(1).minimumScaleFactor(0.4)
+                    .padding(.top, -T.s5).padding(.bottom, -40).padding(.leading, Digits.start(f.value, 118)).frame(maxWidth: 186, alignment: .leading)
+            }
             Text(f.unit).font(.title3.weight(.heavy))
             if !others.isEmpty { Text("Et \(others).").font(.subheadline) }
         }

@@ -257,7 +257,7 @@ private struct RouteStop: View {
             .accessibilityHidden(true)
         } else { // hors de la liste du guide : ce que le site en sait encore
             VStack(alignment: .leading, spacing: T.s1) {
-                PosterFit(row.item.name, cap: 34, slams: false)
+                PosterFit(row.item.name, cap: big ? 48 : 34, slams: false)
                 Text(row.item.address).font(.subheadline).foregroundStyle(T.muted)
             }
             .fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)

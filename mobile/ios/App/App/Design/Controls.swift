@@ -280,12 +280,14 @@ struct FilterChip: View {
     /// Un pictogramme quand la pastille n'est pas cochée (« Filtres »).
     var icon: String?
     @Environment(\.dynamicTypeSize) private var size
+    @ScaledMetric(relativeTo: .subheadline) private var glyph: CGFloat = 18
     let toggle: () -> Void
+    private var side: CGFloat { size.isAccessibilitySize ? min(glyph, 40) : 18 }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: size.isAccessibilitySize ? T.s5 : T.tap) } // sur deux lignes, un bout rond mangerait les lettres
     var body: some View {
         Button { Haptic.choice(); toggle() } label: {
             HStack(spacing: 6) {
-                if let icon { Image(icon).resizable().frame(width: 18, height: 18).accessibilityHidden(true) }
+                if let icon { Image(icon).resizable().frame(width: side, height: side).accessibilityHidden(true) }
                 else if on { KitIcon(.check, size: 16, relativeTo: .subheadline) }
                 Text(label).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
             }

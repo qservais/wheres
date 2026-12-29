@@ -77,9 +77,12 @@ struct GuestPassport: View {
     }
 
     private var book: some View {
-        ZStack(alignment: .top) {
-            if !size.isAccessibilitySize { slipped }
-            cover.padding(.top, size.isAccessibilitySize ? 0 : 52)
+        VStack(alignment: .leading, spacing: T.s4) {
+            ZStack(alignment: .top) {
+                if !size.isAccessibilitySize { slipped }
+                cover.padding(.top, size.isAccessibilitySize ? 0 : 52)
+            }
+            if size.isAccessibilitySize { label(0) } // sous la couverture : posée dessus, elle cacherait l'emblème
         }
         .padding(.bottom, T.s4)
     }
@@ -95,7 +98,7 @@ struct GuestPassport: View {
     private var cover: some View {
         BookCover {
             VStack(alignment: .leading, spacing: T.s3) {
-                Text("Where’s Coffee?").font(.subheadline.bold())
+                Text("Where’s Coffee?").font(.subheadline.bold()).fixedSize(horizontal: false, vertical: true)
                 PosterFit("Ton\npasseport\ncafé", tone: .cobalt, cap: 46, lines: 3...3) // un seul titre : ses trois lignes ont le même jour
                 Spacer(minLength: T.s2)
                 Image(decorative: "WQuestion").resizable().scaledToFit().frame(maxWidth: 200, maxHeight: 150).frame(maxWidth: .infinity)
@@ -105,8 +108,9 @@ struct GuestPassport: View {
         }
         .frame(height: size.isAccessibilitySize ? nil : min(tall, 560))
         .background { T.espresso.opacity(0.2).offset(y: 5) }
-        .overlay(alignment: .bottomTrailing) { TapedTitle("Passeport d’exemple", tilt: -3, size: .points(16)).offset(x: -T.s2, y: 18) }
+        .overlay(alignment: .bottomTrailing) { if !size.isAccessibilitySize { label(-3).offset(x: -T.s2, y: 18) } }
     }
+    private func label(_ tilt: Double) -> some View { TapedTitle("Passeport d’exemple", tilt: tilt, size: .points(16)) }
 }
 
 /// Un écran du Passeport, posé sur n'importe quelle pile.
