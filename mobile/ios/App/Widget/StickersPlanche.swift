@@ -92,11 +92,12 @@ struct MiniPlanche: View {
     private func planche(_ s: CGSize) -> some View {
         ZStack(alignment: .topLeading) {
             ForEach(Array(Self.places(format).enumerated()).reversed(), id: \.offset) { i, place in
-                let cote = place.cote * (format == .moyen ? s.height : s.width)
-                Group {
-                    if entry.colles.indices.contains(i) { colle(entry.colles[i].image) } else { emplacement(cote) }
-                }
-                .frame(width: cote, height: cote).rotationEffect(.degrees(place.angle)).offset(x: place.x * s.width - cote / 2, y: place.y * s.height - cote / 2)
+                let pris = entry.colles.indices.contains(i), serre = format == .grand && !pris
+                let cote = place.cote * (format == .moyen ? s.height : s.width) * (serre ? 0.72 : 1)
+                // Au grand, un emplacement vide reste au-dessus du papier déchiré : un sticker peut le chevaucher, un pointillé non.
+                let y = serre ? min(place.y * s.height, s.height - Self.pied - cote * 0.42 - 4) : place.y * s.height
+                Group { if pris { colle(entry.colles[i].image) } else { emplacement(cote) } }
+                    .frame(width: cote, height: cote).rotationEffect(.degrees(place.angle)).offset(x: place.x * s.width - cote / 2, y: y - cote / 2)
             }
             compte(s)
             if entry.exemple, !rendu.monochrome { ruban } // en une encre, le ruban se perdrait sur le dessin : le mot remplace la légende
