@@ -22,7 +22,7 @@ struct StickersEntry: TimelineEntry {
         guard total > 0 else { return ("Ta planche t’attend", nil) }
         guard let next else { return (String(total), legende) }
         // Unité inconnue (collection écrite avant `cafe`) : on ne la devine pas.
-        return (next.name, next.cafe != true ? "Encore \(next.left)" : next.left > 1 ? "\(next.left)\u{00A0}cafés restants" : "\(next.left)\u{00A0}café restant")
+        return (next.name, next.cafe != true ? "Encore \(next.left)" : next.left > 1 ? "Encore \(next.left)\u{00A0}cafés" : "Encore \(next.left)\u{00A0}café") // « 2 cafés restants » ne tient pas dans le rectangle de l'écran verrouillé
     }
     var lu: String {
         if exemple { return "Exemple de planche de stickers" }
