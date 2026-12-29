@@ -25,7 +25,7 @@ extension AppRouter {
     }
 
     /// Recette des surfaces (SurfacesGalerie.swift) : la planche inventée reste, l'app n'écrit pas celle du compte par-dessus.
-    private static var plancheInventee: Bool {
+    nonisolated static var plancheInventee: Bool {
         #if DEBUG
         UserDefaults.standard.string(forKey: "WCPlanche") != nil
         #else

@@ -157,7 +157,6 @@ struct MiniPlanche: View {
         let mot = vide ? "Ouvre ton passeport" : format == .petit ? "Tes dessins arrivent" : "Tes dessins arrivent avec le réseau."
         return ZStack(alignment: .topLeading) {
             if format == .grand { emplacement(104).rotationEffect(.degrees(-8)).cadre(m, s.height * 0.70, 104, 104, .center) }
-            if format == .moyen { emplacement(80).rotationEffect(.degrees(-8)).cadre(s.width * 0.53, s.height - 58, 80, 80, .center) }
             Personnage(pose: "Collection", rendu: rendu).cadre(s.width - grain - (format == .petit ? 4 : 10), s.height - grain - 5, grain, grain, .bottom)
             TitreCale(text: vide ? "Ta planche t’attend" : String(entry.total), plafond: format == .grand ? 104 : 72).foregroundStyle(encre).widgetAccentable().cadre(m, m + 1, place, haut)
             Text(mot).font((format == .petit ? Font.caption : .footnote).weight(.semibold)).foregroundStyle(rendu.texte)
