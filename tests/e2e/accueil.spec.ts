@@ -102,6 +102,7 @@ test.describe('habitué', () => {
     const une = page.locator('[data-une="dhab"]'), h1 = page.getByRole('heading', { level: 1 });
     test.skip(await une.count() === 0, 'l’habitude du compte de test ne vaut pas à cette heure');
     await expect(h1).toHaveText(/Comme\s*d’hab \?/);
+    await page.locator('.id-photo').evaluate((e) => Promise.all(e.getAnimations().map((x) => x.finished))); // la photo finit de se poser avant la mesure
     const cadre = () => page.locator('.id-photo .cadre').boundingBox(), avant = await cadre();
     const cafe = () => page.locator('.id-infos [data-on] h2').innerText(), premier = await cafe();
     const autre = page.locator('.id-gestes [data-on] button[data-envie]').last();
