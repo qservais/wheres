@@ -233,8 +233,11 @@ enum Cafes {
     }
 
     /// « 120 m », « 1,2 km ».
+    /// Dans une phrase : « à 120 m », ou « tout près ».
+    static func at(meters: Double) -> String { (meters < 20 ? "" : "à ") + label(meters: meters) }
     static func label(meters: Double) -> String {
-        if meters < 995 { return "\(Swift.max(10, Int((meters / 10).rounded()) * 10))\u{00A0}m" }
+        if meters < 20 { return "tout près" } // à la porte, un nombre de mètres ne dit rien (src/lib/pres.ts)
+        if meters < 995 { return "\(Int((meters / 10).rounded()) * 10)\u{00A0}m" }
         return String(format: "%.1f\u{00A0}km", locale: Locale(identifier: "fr_BE"), meters / 1000)
     }
 }

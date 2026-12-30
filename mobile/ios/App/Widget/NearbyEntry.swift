@@ -81,7 +81,7 @@ struct NearbyEntry: TimelineEntry {
         return message.text
     }
     /// Ce que lit VoiceOver, d'un trait.
-    var lu: String { spot.map { "\($0.name), à \($0.distance). \(detail)" } ?? "\(message.text). \(detail)" }
+    var lu: String { spot.map { "\($0.name), \(Cafes.at(meters: $0.meters)). \(detail)" } ?? "\(message.text). \(detail)" }
 
     static let exemple = NearbyEntry(spot: .init(name: "Le café du coin", address: "À deux rues d’ici", meters: 120, url: URL(string: "https://wheres.coffee/fr/carte/")!), message: .pasLoin)
 

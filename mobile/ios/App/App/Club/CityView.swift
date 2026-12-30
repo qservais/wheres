@@ -340,6 +340,48 @@ struct ThemeView: View {
     }
 }
 
+/// Une sélection de la rédaction : la même liste que la page du site, dans le même ordre. Finie, ou d'un site qui ne donne pas la liste, son thème la remplace.
+struct SelectionView: View {
+    let city: String
+    let id: String
+    let active: Bool
+    @ObservedObject var store: ExploreStore
+    @StateObject private var shelf = Shelf<Accueil.Edition>()
+    @State private var seen: Set<String>?
+
+    var body: some View {
+        let now = Clock.now(), selection = shelf.value?.selection.flatMap { $0.id == id && $0.holds(at: now) ? $0 : nil }
+        if let selection, selection.list == nil, let theme = selection.theme {
+            ThemeView(city: city, path: "cafes/\(theme)", first: [], active: active, store: store)
+        } else {
+            GuidePage(title: selection?.title ?? "Sélection", active: active, tone: .crema, read: { await shelf.load("api/accueil/\(city).json") }) {
+                GuideName(text: selection?.title ?? "Sélection")
+            } content: {
+                ShelfGate(shelf: shelf) { _ in
+                    if let selection {
+                        let ids = selection.list ?? selection.cafes, cafes = ids.compactMap { id in store.cafes.first { $0.id == id } }
+                        if let intro = selection.intro, !intro.isEmpty { Text(intro).font(.body).lineSpacing(3).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
+                        TimelineView(.everyMinute) { tick in
+                            VStack(spacing: 0) {
+                                ForEach(cafes, id: \.id) { cafe in
+                                    VStack(alignment: .leading, spacing: 0) {
+                                        NavigationLink(value: Screen.cafe(cafe.route)) { CafeRow(cafe: cafe, status: cafe.status(at: Clock.now(tick.date)), distance: store.distance(to: cafe)) }.buttonStyle(.plain).padding(.horizontal, -T.s4)
+                                        if seen?.contains(cafe.id) == true { Label("Dans ton passeport", kit: .check, size: 16).font(.subheadline.bold()).foregroundStyle(T.cobalt).padding(.bottom, T.s3) }
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { InkDashes() }
+                                }
+                            }
+                        }
+                    } else {
+                        StateMessage(title: "Cette sélection n’est plus là", text: "Le guide a changé depuis.", pose: .lookout) { Button("Explorer") { AppRouter.shared.nav.push(.catalogue) }.buttonStyle(ActStyle(main: true)) }
+                    }
+                }
+            }
+            .modifier(Visited(seen: $seen, active: active))
+        }
+    }
+}
+
 /// La tête d'un quartier : le même cadre que sa ville, avec son sticker à la place du plan. Il prend ses couleurs une fois gagné ; un invité le voit tel quel.
 private struct QuartierHead: View {
     let page: CityGuide.Page

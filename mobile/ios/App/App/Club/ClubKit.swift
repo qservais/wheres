@@ -11,6 +11,7 @@ struct ClubDestination: View {
         case .ranking(let filter): RankingView(filter: filter, active: active)
         case .text(let page, let anchor): TextPageView(page: page, anchor: anchor, active: active)
         case .city(let city): CityView(city: city, active: active).onAppear { AppRouter.shared.accueil.follow(city) }
+        case .theme(let city, let path, _) where path.hasPrefix("selections/"): SelectionView(city: city, id: String(path.dropFirst(11)), active: active, store: store).onAppear { AppRouter.shared.accueil.follow(city) }
         case .theme(let city, let path, let first): ThemeView(city: city, path: path, first: first ?? [], active: active, store: store).onAppear { AppRouter.shared.accueil.follow(city) }
         case .openDay(let city, let day): OpenDayView(day: day, active: active, store: store).onAppear { AppRouter.shared.accueil.follow(city) }
         case .owner: OwnerHomeView(active: active)

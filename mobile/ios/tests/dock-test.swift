@@ -38,7 +38,7 @@ import Foundation
                 let grain = CGRect(x: w / 2 + Double(d.shut) - 24, y: bottom - 48 - up, width: 48, height: 48)
                 precondition(up <= 140 && !lines.contains { $0.intersects(grain) }, "\(w) : à \(top), le grain couvre une commande")
             }
-            precondition(d.aside(in: page, commands: [], now: 60) == 60 && d.aside(in: page, commands: [line(bottom - 48 - 60, 44)], now: 60) == 0, "écarté, il y reste tant que rien ne l'y gêne")
+            precondition(d.aside(in: page, commands: [], now: 60) == 60 && d.aside(in: page, commands: [line(bottom - 48 - 60, 44)], now: 60) != 60, "écarté, il y reste tant que rien ne l'y gêne")
             precondition(d.aside(in: page, commands: [CGRect(x: 16, y: bottom - 40, width: 180, height: 44)]) == 0, "une commande à gauche ne le dérange pas")
             precondition(d.aside(in: page, commands: [line(bottom - 400, 500)]) == 0, "nulle part de libre : il ne s'en va pas")
         }

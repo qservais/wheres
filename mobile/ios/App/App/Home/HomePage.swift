@@ -23,6 +23,7 @@ struct HomePage: View {
     let member: Bool
     let active: Bool
     let up: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var still
     /// L'intro est partie : le trait de feutre peut se tracer.
     @State private var lit = !LaunchIntro.shared.isUp
     @State private var head: CGFloat = 0
@@ -36,7 +37,8 @@ struct HomePage: View {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     UneHeader(model: model, tone: front.tone)
-                    if let note { OfflineBanner(text: note).padding(.top, T.s2) }
+                    // Il descend de sous l’en-tête et y remonte, bord net.
+                    ZStack { if let note { OfflineBanner(text: note).padding(.top, T.s2).transition(still ? .identity : .move(edge: .top)) } }.clipped().animation(still ? nil : Motion.change, value: note)
                 }
                 .background(front.tone.ground.padding(.top, -900)).id(HomeView.topID).zIndex(1)
                 .background(GeometryReader { g in Color.clear.onAppear { head = g.size.height }.onChange(of: g.size.height) { head = $0 } })

@@ -250,7 +250,7 @@ struct MapList {
     /// « Autour de moi » : le café trouvé le plus proche. `frame` faux : trop loin des villes du guide pour bouger la carte.
     static func nearest(_ cafes: [Cafe], to here: CLLocation) -> (cafe: Cafe, said: String, frame: Bool)? {
         guard let (cafe, m) = cafes.map({ ($0, $0.meters(from: here)) }).min(by: { $0.1 < $1.1 }) else { return nil }
-        return (cafe, "Le plus proche : \([cafe.shortName, cafe.branch].compactMap { $0 }.joined(separator: ", ")), à \(Cafes.label(meters: m)).", m <= Cafes.reach)
+        return (cafe, "Le plus proche : \([cafe.shortName, cafe.branch].compactMap { $0 }.joined(separator: ", ")), \(Cafes.at(meters: m)).", m <= Cafes.reach)
     }
 }
 

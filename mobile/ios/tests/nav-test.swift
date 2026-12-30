@@ -223,8 +223,8 @@ import Foundation
         let files = (FileManager.default.enumerator(atPath: root.path)?.compactMap { $0 as? String } ?? []).filter { $0.hasSuffix(".astro") && !$0.hasPrefix("dev/") }
         precondition(files.count > 30, "les pages du site sont introuvables : \(root.path)")
         // Un fragment que la page d'accueil du Passeport charge, et un lien de courriel qui porte un jeton : décision attendue.
-        // La page d'une sélection et sa Gestion (30/12/2026) : l'app montre la page du site, comme avant.
-        let left: Set<String> = ["/fr/passport/apercu/invite/", "/fr/desabonnement/", "/fr/belgique/liege/selections/", "/fr/profil/gestion/selections/"]
+        // La Gestion des sélections (30/12/2026) : l'app montre la page du site, comme avant.
+        let left: Set<String> = ["/fr/passport/apercu/invite/", "/fr/desabonnement/", "/fr/profil/gestion/selections/"]
         var web: Set<String> = []
         for file in files {
             var path = "/fr/" + file.dropLast(6)

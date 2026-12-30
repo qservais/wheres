@@ -20,7 +20,7 @@ import Foundation
             ("/fr/belgique/liege/", .city("liege")), ("/fr/belgique/liege/quartier/carre/", .theme(city: "liege", path: "quartier/carre")), ("/fr/belgique/liege/cafes/brunch/?dabord=mapa,slow-now", .theme(city: "liege", path: "cafes/brunch", first: ["mapa", "slow-now"])),
             ("/fr/proprietaire/", .owner), ("/fr/proprietaire/01CAFE/", .managed("01CAFE")),
             ("/fr/profil/gestion/contributions/", .queue(QueueFilter())), ("/fr/profil/gestion/contributions/01X/", .proposal("01X")), ("/fr/profil/gestion/historique/", .decisions),
-            ("/fr/france/lille/", .city("lille")), ("/fr/france/lille/cafes/ouverts-aujourdhui/?jour=2026-12-29", .openDay(city: "lille", day: "2026-12-29")),
+            ("/fr/france/lille/", .city("lille")), ("/fr/belgique/liege/selections/01X/", .theme(city: "liege", path: "selections/01X")), ("/fr/france/lille/cafes/ouverts-aujourdhui/?jour=2026-12-29", .openDay(city: "lille", day: "2026-12-29")),
             ("/fr/membres/lea-cafe/?utm_source=x", .member("lea-cafe")), ("/fr/conditions/?fbclid=x#donnees", .text(.terms, anchor: "donnees")), ("/fr/proprietaire/01CAFE/?ok=1", .managed("01CAFE")), ("/fr/belgique/liege/?utm_source=x", .city("liege")),
         ] { precondition(ClubScreen(path) == screen, "\(path) : \(String(describing: ClubScreen(path)))") }
         precondition(ClubScreen.lead(["a", "b", "c", "d"], with: ["d", "inconnu", "b"]) { $0 } == ["d", "b", "a", "c"], "les adresses de l'Accueil d'abord")
