@@ -141,7 +141,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   {!user && plusieurs && !asked && <VilleInvite villes={liste} ici={ville!.slug} />}
   <div class="explore wrap" data-explore data-keep data-lang={lang} data-ville-param={param}>
     <header class="ex-head">
-      <Filters action={`/${lang}/explore/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} quickOpen ville={param} suggest={toSuggestData(guide, cities, lang, suggestEnvies(all))}>
+      <Filters action={`/${lang}/explore/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} quickOpen ville={param} suggest={toSuggestData(guide, cities, lang, suggestEnvies(all), param)}>
         <div slot="lead" class:list={['tete', { villes: param }]}>
           <h1>Explorer</h1>
           {param && <button type="button" class="ville" popovertarget="villes" aria-haspopup="dialog"><span class="visually-hidden">Ville : </span>{ville!.name}<span class="visually-hidden">. Changer de ville</span><Icon name="chevron-down" size={22} /></button>}
@@ -523,6 +523,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   function keepSort(tri: string) {
     if (!root.isConnected) return;
     const u = new URL(location.href);
+    if (tri && root.dataset.villeParam) u.searchParams.set('ville', root.dataset.villeParam);
     if (tri) u.searchParams.set('tri', tri); else u.searchParams.delete('tri');
     history.replaceState(history.state, '', u.pathname + u.search + u.hash);
   }

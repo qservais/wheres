@@ -18,3 +18,8 @@
 @media (min-width: 64rem) {
   .ac-feuille:not(.haut) { inset: 0; margin: auto; height: fit-content; border: 2px solid var(--ink); }
 }
+/* La liste des propositions descend une fois la feuille posée, jamais avant elle. */
+@media (prefers-reduced-motion: no-preference) {
+  .ac-feuille.haut .sbox-list { animation: feuille-liste .24s .3s var(--ease-out) backwards; }
+}
+@keyframes feuille-liste { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }

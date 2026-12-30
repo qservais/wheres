@@ -1,38 +1,22 @@
 ---
-// Une sélection telle que l'Accueil la montre, en petit : son titre, deux photos, le nombre d'adresses au bout du lien. Rien ne s'ouvre d'ici.
-import { focus, photoUrl } from '../../domain/cafes';
-import type { AccueilCafe } from '../../domain/accueil';
+// Une sélection telle que l'Accueil la montre : le même composant et les mêmes styles, dans la largeur de la colonne. Rien ne s'ouvre d'ici.
+import '../../styles/accueil.css';
+import LaSelection from '../accueil/LaSelection.astro';
+import type { AccueilCafe, Ville } from '../../domain/accueil';
 import type { Selection } from '../../lib/selections';
 
-interface Props { s: Selection<AccueilCafe> | null }
-const { s } = Astro.props;
+interface Props { s: Selection<AccueilCafe> | null; ville: Ville; id?: string }
+const { s, ville, id } = Astro.props;
 ---
 {s ? (
   <div class="sel-card">
-    <div class="cover"><h3>{s.title}</h3><img src="/brand/mascots/20-cups.svg" alt="" width="88" height="88" /></div>
-    {s.intro && <p>{s.intro}</p>}
-    <ul role="list">
-      {s.apercu.map((c) => <li><span class="ph"><img src={photoUrl(c.photo!, 320)} style={focus(c.photo!)} alt="" width="320" height="352" decoding="async" /></span><strong>{c.name}</strong>{c.quartier && <small>{c.quartier}</small>}</li>)}
-    </ul>
-    <p class="more">{s.lien === 'paire' ? 'Deux liens directs vers les fiches' : `Voir les ${s.n} adresses`}</p>
+    <div class="ac" inert><LaSelection lang="fr" ville={ville} selection={s} titreId={id} /></div>
+    <p class="more">{s.lien === 'paire' ? 'Deux liens directs vers les fiches' : `La page montre ${s.n} adresses`}</p>
   </div>
 ) : <p class="lede">Rubrique masquée : pas assez d’adresses à montrer.</p>}
 
 <style>
-  /* Deux tirages scotchés sur la page, comme sur l'Accueil : ni cadre ni fond. */
-  .sel-card { display: grid; max-width: 28rem; gap: var(--s-3); min-width: 0; }
-  .cover { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
-  .cover img { flex: none; }
-  .cover h3 { min-width: 0; }
-  h3 { font-size: var(--fs-lg); overflow-wrap: anywhere; }
-  p { margin: 0; font-size: var(--fs-sm); }
-  ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); margin: var(--s-2) 0 0; padding: 0; list-style: none; }
-  li { position: relative; min-width: 0; }
-  li::before { content: ''; position: absolute; z-index: 1; top: -8px; left: 34%; width: 32%; height: 16px; background: color-mix(in oklab, var(--miel) 45%, var(--paper)); rotate: 4deg; }
-  .ph { display: block; margin-bottom: var(--s-3); border: 4px solid var(--paper-hi); rotate: -1.5deg; }
-  li:nth-child(2) .ph { rotate: 1.5deg; }
-  .ph img { width: 100%; height: auto; aspect-ratio: 1 / 1.1; object-fit: cover; }
-  strong, small { display: block; font-size: var(--fs-sm); line-height: 1.35; overflow-wrap: anywhere; }
-  small { font-size: var(--fs-xs); color: var(--muted); }
-  .more { font-weight: 700; }
+  .sel-card { max-width: 28rem; min-width: 0; padding-top: var(--s-2); }
+  .sel-card :global(.selection) { width: 100%; margin: 0; }
+  .more { margin: var(--s-4) 0 0; font-size: var(--fs-sm); font-weight: 700; }
 </style>

@@ -4,10 +4,10 @@ import Icon from '../Icon.astro';
 import Scribble from '../Scribble.astro';
 import Pose from './Pose.astro';
 import { splitCafeName } from '../../lib/names';
-import type { AccueilMembre, Ville } from '../../domain/accueil';
+import { timbreDe, type AccueilMembre, type Ville } from '../../domain/accueil';
 interface Props { lang: string; ville: Ville; tampon: NonNullable<AccueilMembre['tampon']> }
 const { lang, ville, tampon: t } = Astro.props;
-const nom = splitCafeName(t.name).main, [sticker] = t.stickers;
+const nom = splitCafeName(t.name).main, [sticker] = t.stickers, timbre = timbreDe(ville.slug);
 ---
 <section class="une carnet" data-une="carnet" aria-labelledby="une-titre">
   <div class="car-tete">
@@ -17,7 +17,7 @@ const nom = splitCafeName(t.name).main, [sticker] = t.stickers;
   </div>
   <div class="feuillet">
     <p class="f-haut"><span>Visite confirmée</span><time>{t.heure}</time></p>
-    <h2>{nom}</h2>
+    <h2 style={`--n:${Math.max(...nom.split(' ').map((m) => m.length))}`}>{nom}</h2>
     <p class="f-lieu">{[t.quartier, ville.name].filter(Boolean).join(' · ')}</p>
     <div class="f-bas">
       <div>
@@ -25,7 +25,8 @@ const nom = splitCafeName(t.name).main, [sticker] = t.stickers;
         <p class="f-fait">{t.premier ? `Premier passage chez ${nom}.` : `${t.passages}e passage chez ${nom}.`}</p>
         {sticker && <p class="f-fait">Nouveau sticker : {sticker.name}.</p>}
       </div>
-      {sticker?.src && <img src={sticker.src} alt="" width="512" height="512" />}
+      {/* Le sticker gagné à cette visite ; sinon le timbre de la ville, jamais un sticker qu'on n'a pas. */}
+      {sticker?.src ? <img src={sticker.src} alt="" width="512" height="512" /> : <img class="f-timbre" src={timbre.file} alt="" width={timbre.width} height={timbre.height} />}
     </div>
   </div>
   <div class="car-bas">

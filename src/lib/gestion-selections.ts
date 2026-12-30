@@ -71,7 +71,7 @@ function instant(champ: Faute['champ'], c: Champ, v: { name: string; timezone: s
 /** Les dates tapées, à l'heure de la ville. `depuis` : la sélection est déjà à l'affiche, son début ne bouge plus. */
 export function lireDates(form: FormData, v: { name: string; timezone: string }, now: Date, depuis: Date | null): Dates {
   const lu = (c: string): Champ => ({ jour: readDay(form, c), heure: toTime(String(form.get(`${c}-heure`) ?? '')), fois: /^[12]$/.exec(String(form.get(`${c}-fois`)))?.[0] ?? '' });
-  const repris = /^(\d+)-(\d*)$/.exec(String(form.get('creneau') ?? '')); // le créneau libre proposé, repris d'un geste
+  const repris = /^(\d{1,14})-(\d{0,14})$/.exec(String(form.get('creneau') ?? '')); // le créneau libre proposé, repris d'un geste
   return resoudre({
     quand: depuis ? 'garder' : !repris && form.get('quand') === 'maintenant' ? 'maintenant' : 'date',
     debut: repris ? champDe(new Date(+repris[1]), v.timezone) : lu('debut'), fin: repris ? champDe(repris[2] ? new Date(+repris[2]) : null, v.timezone) : lu('fin'),

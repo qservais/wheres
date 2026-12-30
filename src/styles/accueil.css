@@ -31,7 +31,7 @@
 .ac .scribble { display: block; height: auto; }
 .ac .scribble path { stroke-width: clamp(4px, 1.15cqw, 6px); stroke-opacity: 1; }
 /* Le timbre garde la marge blanche dentelée d'une vraie planche : le papier de l'illustration a la couleur de la page. */
-.esc-timbre, .poste img { padding: var(--p); background: var(--paper-hi); mask: radial-gradient(circle closest-side, transparent 62%, #000 66%) calc(var(--p) / -2) calc(var(--p) / -2) / var(--p) var(--p) round, linear-gradient(#000 0 0) center / calc(100% - var(--p)) calc(100% - var(--p)) no-repeat; }
+.esc-timbre, .f-timbre, .poste img { padding: var(--p); background: var(--paper-hi); mask: radial-gradient(circle closest-side, transparent 62%, #000 66%) calc(var(--p) / -2) calc(var(--p) / -2) / var(--p) var(--p) round, linear-gradient(#000 0 0) center / calc(100% - var(--p)) calc(100% - var(--p)) no-repeat; }
 .ac .act.fleche { position: relative; width: 100%; padding-inline: 3rem; }
 .ac .act.fleche > .icon { position: absolute; right: 1.35rem; }
 .ac .lien { display: inline-flex; align-items: center; gap: .85rem; min-height: var(--tap); font: 700 var(--fs-sm)/1.2 var(--font-ui); text-decoration: none; }
@@ -76,13 +76,13 @@ button.vb-ville { cursor: pointer; }
 .magazine { width: var(--col); margin-inline: auto; padding-top: 1.35rem; }
 .magazine h1 { line-height: 0; }
 .magazine h1 img { width: 103.1%; max-width: none; height: auto; margin-left: -1.5%; }
-.filets { display: flex; justify-content: space-between; gap: .5rem; margin-top: .75rem !important; padding-block: .5rem; border-block: 2px solid var(--ink); font: 800 clamp(.5938rem, 3.15cqw, .8125rem)/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+.filets { display: flex; justify-content: space-between; gap: .5rem; margin-top: .75rem !important; padding-block: .5rem; border-block: 2px solid var(--ink); font: 800 clamp(.6875rem, 3.15cqw, .8125rem)/1.2 var(--font-ui); letter-spacing: clamp(.02em, calc((100cqw - 20rem) * .02), .1em); text-transform: uppercase; white-space: nowrap; }
 .mag-lead { display: none; }
 .mag-photo { position: relative; display: block; margin: 1.1rem -6px 0; text-decoration: none; }
 .mag-photo .tirage { rotate: -1.2deg; }
 .mag-photo .cadre { aspect-ratio: 1; }
 .mag-photo .etiq.tomate { left: 4%; top: -.35em; rotate: -5deg; font-size: 1.4rem; }
-.mag-photo .etiq.papier { left: 0; bottom: 1.5%; rotate: -2.5deg; max-width: 66%; padding: .3em .85em .3em .5em; font-size: clamp(1.3rem, 58cqw / (var(--n) * .82), 2.6rem); white-space: normal; line-height: 1.05; }
+.mag-photo .etiq.papier { left: 0; bottom: 1.5%; rotate: -2.5deg; max-width: 66%; padding: .3em .85em .3em max(.5em, .95rem); font-size: clamp(1.3rem, 58cqw / (var(--n) * .82), 2.6rem); white-space: normal; line-height: 1.05; }
 .mag-photo .etiq .nom { display: block; }
 .mag-photo .etiq .scribble { width: min(100%, 4.4em); margin-top: -.02em; }
 .mag-pose { position: absolute !important; z-index: 3; right: -1%; bottom: -5%; width: 33% !important; }
@@ -124,6 +124,7 @@ button.vb-ville { cursor: pointer; }
 .id-gestes > div.seule { grid-template-columns: 1fr; }
 .id-gestes > div:not(.seule) .voir { display: none; }
 .id-gestes .act { padding-inline: var(--s-2); }
+@media (max-width: 22.49rem) { .id-gestes .act { font-size: var(--fs-sm); white-space: nowrap; } }
 .id-gestes .act:not(.act-main) { background: transparent; }
 .sous { width: var(--col); margin: .7rem auto 0; }
 .masquer button { min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--muted); font: 600 var(--fs-xs)/1.2 var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
@@ -172,14 +173,15 @@ button.vb-ville { cursor: pointer; }
 .carnet h1 span { display: block; }
 .carnet h1 .grand { font-size: 1.12em; }
 .car-tete .scribble { width: 54%; }
-.car-pose { position: absolute !important; right: -3%; top: -.9rem; width: 38% !important; }
+.car-pose { position: absolute !important; right: -3%; top: -.9rem; width: min(38%, 9.4rem) !important; }
 .feuillet { margin: 1.9rem -6px 0; padding: 1.6rem 1.35rem 1.5rem; background: var(--paper-hi); rotate: -.8deg; }
 .f-haut { display: flex; justify-content: space-between; gap: var(--s-3); padding-bottom: .65rem; border-bottom: 1.5px solid var(--ink); font: 800 .8125rem/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
 .f-haut time { font-size: var(--fs-sm); letter-spacing: 0; }
-.feuillet h2 { margin-top: 1.1rem; font-size: clamp(1.75rem, 9.4cqw, 2.6rem); line-height: 1.08; }
+.feuillet h2 { margin-top: 1.1rem; font-size: clamp(1.6rem, 64cqw / (var(--n, 6) * .82), min(12.4cqw, 3.6rem)); overflow-wrap: anywhere; line-height: 1.08; }
 .f-lieu { margin-top: .2rem !important; }
 .f-bas { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--s-3); margin-top: 1.7rem; }
 .f-bas img { width: min(36cqw, 11rem); height: auto; }
+.f-bas .f-timbre { width: min(34cqw, 10.5rem); --p: 6px; rotate: 5deg; }
 .f-compte { line-height: 1.35; }
 .f-compte strong { display: block; font: var(--display-weight) 1.9rem/1.15 var(--font-display); text-transform: uppercase; }
 .f-fait { margin-top: .8rem !important; color: var(--espresso); font-size: var(--fs-sm); line-height: 1.45; }
@@ -205,7 +207,7 @@ button.vb-ville { cursor: pointer; }
 .s-tete .scribble { width: 38%; margin-top: .15rem; }
 .s-tete .lien { display: none; }
 .s-intro { max-width: 60%; margin-top: .5rem !important; font-size: var(--fs-sm); line-height: 1.4; color: var(--espresso); }
-.s-pose { position: absolute !important; right: 0; bottom: -1.2rem; width: 30% !important; }
+.s-pose { position: absolute !important; right: 0; bottom: -1.2rem; width: min(30%, 7.4rem) !important; }
 .s-photos { list-style: none; display: grid; grid-template-columns: 1.2fr 1fr; align-items: end; gap: .6rem; margin: 1.5rem 0 0; padding: 0; --sw: 3.6rem; --sh: 1.15rem; }
 .s-photos a { display: block; text-decoration: none; }
 .s-photos .cadre { aspect-ratio: 1.14; }
@@ -221,7 +223,7 @@ button.vb-ville { cursor: pointer; }
 .quartiers, .quartier, .themes { background: repeating-linear-gradient(90deg, var(--ink) 0 7px, transparent 7px 14px) left top / 100% 1.5px no-repeat; }
 .quartier { display: grid; grid-template-columns: minmax(0, 1fr) 34cqw; gap: 1rem; align-items: center; padding: 1.7rem 0 1.4rem; }
 .quartier h2 { font-size: clamp(1.45rem, 7cqw, 2rem); line-height: 1.12; }
-.quartier h2 a { text-decoration: none; }
+.quartier h2 a { display: inline-flex; align-items: center; min-height: var(--tap); text-decoration: none; }
 .quartier p { margin-top: .6rem; color: var(--espresso); line-height: 1.4; }
 .q-bas { display: flex; align-items: center; gap: .8rem; margin-top: .5rem; }
 .q-bas img { width: 5.1rem; height: auto; margin-left: -.4rem; }
@@ -276,12 +278,12 @@ button.vb-ville { cursor: pointer; }
 
   .idees .aplat { width: var(--w); grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr); grid-template-rows: auto auto 1fr; column-gap: 3rem; padding: 2.6rem 2.4rem 2.8rem 3.1rem; background: var(--ink); color: var(--paper); }
   .idees .aplat::before { display: none; }
-  .id-tete { height: auto; grid-template-columns: minmax(0, 1fr) 9.6rem; align-items: center; padding: 0; }
+  .id-tete { height: auto; grid-template-columns: minmax(0, 1fr) 11.2rem; align-items: center; padding: 0; }
   .id-tete .salut { font-size: 1.2rem; }
-  .id-tete :is(h1, .titre) { margin-top: 1rem; font-size: min(6.1rem, 7.4cqw); line-height: .98; }
-  .id-tete .long { font-size: .86em; line-height: 1.13; }
+  .id-tete :is(h1, .titre) { margin-top: 1rem; font-size: min(5.6rem, 6.7cqw); line-height: .98; }
+  .id-tete .long { font-size: .8em; line-height: 1.21; }
   .id-tete .long .miel { font-size: 1em; line-height: inherit; }
-  .id-pose { align-self: center; width: 100%; margin: 1rem 0 0; }
+  .id-pose { align-self: center; width: 100%; max-width: none; margin: 1rem 0 0; }
   .id-photo { grid-column: 2; grid-row: 1 / 4; align-self: center; margin: 0; --sw: 7rem; --sh: 2rem; }
   .id-photo .cadre { aspect-ratio: 1.31; }
   .id-infos { margin-top: 1.6rem; }
@@ -382,7 +384,7 @@ button.vb-ville { cursor: pointer; }
   .id-pose [data-on] > [src*='02-explore'] { animation: ac-marche .9s .1s linear backwards; }
   .esc-timbre { animation: ac-pose .45s .15s var(--bond) both; }
   [data-idee] { transition: opacity .12s ease, translate .12s ease, visibility 0s .12s; translate: 0 -5px; }
-  [data-idee][data-on] { transition: opacity .2s .08s ease, translate .32s .08s var(--ease-out), visibility 0s .08s; translate: 0 0; }
+  [data-idee][data-on] { transition: opacity .2s .08s ease, translate .32s .08s var(--ease-out), visibility 0s; translate: 0 0; } /* visible tout de suite : le foyer s'y pose */
   .id-pose [data-idee] { translate: 10px 0; rotate: 3deg; transition-property: opacity, translate, rotate, visibility; }
   .id-pose [data-idee][data-on] { rotate: 0deg; }
   .id-photo [data-idee] { translate: 0 0; scale: 1.05; transition: opacity .22s ease, scale .45s var(--ease-out), visibility 0s .22s; }

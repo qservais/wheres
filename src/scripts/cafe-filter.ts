@@ -174,16 +174,17 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
     if (count) count.textContent = countLabel(shown.reduce((n, li) => n + addrsOf(li).filter((a) => addrMatches(a, s)).length, 0), shown.length) + (count.dataset.suffix ?? '');
     activeN.textContent = chips.filter((c) => c.getAttribute('aria-pressed') === 'true').map((c) => c.dataset.label).join(', ') || 'Recherche en cours';
     const params = new URLSearchParams();
-    const had = new URLSearchParams(location.search), tri = had.get('tri'), ville = had.get('ville'); // ni le tri ni la ville ne sont des filtres : ils restent
-    if (ville) params.set('ville', ville);
+    const had = new URLSearchParams(location.search), tri = had.get('tri'), ville = had.get('ville') ?? root.dataset.villeParam; // ni le tri ni la ville ne sont des filtres : ils restent
     if (s.q) params.set('q', input!.value.trim()); // un mot qui nomme un filtre part en `tag`, comme la pastille
     for (const t of s.tags) params.append('tag', t);
     if (s.unvisited) params.set('nonvisites', '1');
     if (tri) params.set('tri', tri);
+    if (ville && (had.has('ville') || params.size)) params.set('ville', ville); // une adresse nue le reste tant que rien n'est choisi
     const qs = params.toString();
     if (root.isConnected) history.replaceState(history.state, '', `${location.pathname}${qs ? `?${qs}` : ''}${location.hash}`);
     // « Voir sur la carte » garde les filtres (la carte ne cherche pas par texte).
     params.delete('q'); params.delete('tri');
+    if (ville) params.set('ville', ville);
     root.querySelectorAll<HTMLAnchorElement>('[data-to-map]').forEach((a) => {
       const u = new URL(a.href); u.search = params.toString(); a.href = `${u.pathname}${u.search}`;
     });

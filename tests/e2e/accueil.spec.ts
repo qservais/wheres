@@ -107,6 +107,7 @@ test.describe('habitué', () => {
     const autre = page.locator('.id-gestes [data-on] button[data-envie]').last();
     const envie = await autre.getAttribute('data-envie');
     await autre.click();
+    await expect(page.locator('.id-gestes [data-on] button').first()).toBeFocused(); // le bouton touché s'efface : le foyer suit
     await expect(page.locator('.id-infos [data-on]')).toHaveAttribute('data-idee', envie!);
     expect(await cafe()).not.toBe(premier);
     await page.waitForTimeout(500);

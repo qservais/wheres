@@ -48,7 +48,10 @@ export async function showRanking(): Promise<boolean> {
 /** Les villes publiées, pour les liens du pied de page et des fiches : mêmes règles que le trophée. En dev, toujours relues. */
 let guide: { at: number; villes: Ville[] } = { at: 0, villes: [] };
 export async function villesDuGuide(): Promise<Ville[]> {
-  if (import.meta.env.DEV || Date.now() - guide.at > 300_000) guide = { at: Date.now(), villes: await villes(getDb(env)).catch(() => []) };
+  if (!import.meta.env.DEV && Date.now() - guide.at <= 300_000) return guide.villes;
+  // Une lecture en panne ne se garde pas : la dernière liste connue sert, et la page suivante relit.
+  const lues = await villes(getDb(env)).catch(() => null);
+  if (lues) guide = { at: Date.now(), villes: lues };
   return guide.villes;
 }
 /** L'adresse d'un écran du guide, ouvert sur une ville : nue tant qu'il n'y en a qu'une. */

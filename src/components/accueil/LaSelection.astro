@@ -9,14 +9,14 @@ import { splitCafeName } from '../../lib/names';
 import { streetOf } from '../../lib/search-suggest';
 import type { Selection } from '../../lib/selections';
 import type { AccueilCafe, Ville } from '../../domain/accueil';
-interface Props { lang: string; ville: Ville; selection: Selection<AccueilCafe> }
-const { lang, ville, selection: s } = Astro.props;
+interface Props { lang: string; ville: Ville; selection: Selection<AccueilCafe>; /** L'aperçu de la Gestion en montre trois. */ titreId?: string }
+const { lang, ville, selection: s, titreId = 'sel-t' } = Astro.props;
 const lien = lienSelection(ville, s);
 ---
-<section class:list={['selection', { paire: !lien }]} aria-labelledby="sel-t">
+<section class:list={['selection', { paire: !lien }]} aria-labelledby={titreId}>
   <div class="s-tete">
     <p class="sur filet"><span>La sélection</span></p>
-    <h2 id="sel-t">{lien ? <a href={lien}>{s.title}</a> : s.title}</h2>
+    <h2 id={titreId}>{lien ? <a href={lien}>{s.title}</a> : s.title}</h2>
     <Scribble kind="underline" />
     {s.intro && <p class="s-intro">{s.intro}</p>}
     {lien && <a class="lien" href={lien}>Voir la sélection<Icon name="arrow-right" size={20} /></a>}

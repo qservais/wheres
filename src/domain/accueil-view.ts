@@ -10,9 +10,10 @@ export const villeView = (v: Ville) => ({
   slug: v.slug, name: v.name, countrySlug: v.countrySlug, countryName: v.countryName, lat: v.lat, lon: v.lon, timezone: v.timezone, cafeCount: v.cafes,
   url: cheminVille(v), stamp: stampPng(v.slug), map: planDe(v.slug),
 });
-/** Où mène « Voir la sélection ». Deux adresses seulement : pas de page, les deux fiches suffisent. */
+/** Où mène « Voir la sélection ». Deux adresses seulement : pas de page, les deux fiches suffisent.
+ *  La page d'un thème garde son adresse et son ordre ; venue de l'Accueil, elle commence par les deux adresses montrées (`?dabord=`). */
 export const lienSelection = (v: Ville, s: Selection<AccueilCafe>) =>
-  (s.lien === 'paire' ? null : s.lien === 'theme' ? `${cheminVille(v)}cafes/${s.theme}/` : `${cheminVille(v)}selections/${s.id}/`);
+  (s.lien === 'paire' ? null : s.lien === 'theme' ? `${cheminVille(v)}cafes/${s.theme}/?dabord=${s.apercu.map((c) => c.slug).join(',')}` : `${cheminVille(v)}selections/${s.id}/`);
 const selection = (v: Ville, s: Selection<AccueilCafe> | null) => s && {
   id: s.id, theme: s.theme, title: s.title, intro: s.intro, featured: s.featured, cafes: s.apercu.map((c) => c.id), count: s.n, url: lienSelection(v, s), until: s.until?.toISOString() ?? null,
 };

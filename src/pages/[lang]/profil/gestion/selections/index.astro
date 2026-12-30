@@ -36,7 +36,7 @@ const groupes = x ? [['Programmées', x.prevues], ['Brouillons', x.brouillons]] 
             : !sel ? 'Rien à l’affiche' : <>Choix automatique{next ? `, jusqu’au ${enClair(next.startsAt!, v.timezone)}` : ', il change chaque lundi'}</>}
         </p>
         {x.enCours && (auto || !sel) && <p class="msg err"><Icon name="alert" size={20} /><span>« {x.enCours.title} » est en cours, mais l’Accueil ne peut pas la montrer aujourd’hui : hors de la une, il lui reste moins de deux adresses.</span></p>}
-        <Selection s={sel ?? null} />
+        <Selection s={sel ?? null} ville={v} />
         {x.enCours && <a class="act" href={`${SELECTIONS_PATH}${x.enCours.id}/`}><Icon name="edit" size={20} />Modifier ou retirer</a>}
       </section>
       <div class="gst-see">

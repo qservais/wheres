@@ -60,7 +60,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
         <h1>La carte des cafés</h1>
         <p class="count" data-count aria-live="polite">{shownN} café{shownN > 1 ? 's' : ''}</p>
       </div>
-      <Filters action={`/${lang}/carte/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} idPrefix="carte" ville={param} suggest={toSuggestData(guide, cities, lang, suggestEnvies(all))} />
+      <Filters action={`/${lang}/carte/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} idPrefix="carte" ville={param} suggest={toSuggestData(guide, cities, lang, suggestEnvies(all), param)} />
 
       <ol class="ribbon" role="list" data-ribbon aria-label="Cafés">
         {all.map((c) => (
@@ -161,7 +161,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   .ph img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .ph.none { display: grid; place-items: center; background: var(--praline); font: var(--display-weight) 2.5rem/1 var(--font-display); }
   .bd { display: grid; align-content: space-between; min-width: 0; }
-  .nm { margin: 0; font: var(--display-weight) 1rem/1.1 var(--font-display); text-transform: uppercase; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .nm { margin: -.2em 0 0; padding-top: .2em; /* l'accent d'une capitale dépasse la ligne */ font: var(--display-weight) 1rem/1.1 var(--font-display); text-transform: uppercase; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .nm a { color: inherit; text-decoration: none; }
   .nm a::after { content: ' →'; }
   .qt, .ad { margin: 2px 0 0; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -169,7 +169,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   .carte:is([data-ready='error'], [data-fond='absent']) .qt:has(+ .ad) { display: none; }
   .carte:is([data-ready='error'], [data-fond='absent']) .ad { display: block; }
   /* Pastille et bouton tiennent chacun sur une ligne ; sur une carte trop étroite pour les deux (320 px, connecté), ils s'empilent. */
-  .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-2); }
+  .row { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-2); }
   .st { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border: var(--rule); font: 700 var(--fs-2xs)/1 var(--font-ui); white-space: nowrap; }
   .st.done { border-color: var(--tomate); background: var(--tomate); color: var(--paper-hi); }
   .empty { position: absolute; z-index: 2; left: var(--s-3); right: var(--s-3); bottom: calc(var(--tabbar-h) + 24px + var(--safe-bottom)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); margin: 0; padding: var(--s-2) var(--s-3); border: var(--rule); background: var(--paper-hi); }

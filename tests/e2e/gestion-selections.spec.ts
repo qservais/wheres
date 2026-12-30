@@ -51,8 +51,8 @@ test('composer, programmer, buter sur une collision, reprendre le créneau libre
     await expect(page.getByRole('button', { name: `Monter ${a}` })).toBeFocused();
     const total = Number(/\d+/.exec((await page.locator('[data-moment=pendant] .more').textContent())!)![0]);
     await add(page, 'ecarte', 1);
-    await expect(page.locator('[data-moment=pendant] .more')).toHaveText(`Voir les ${total - 1} adresses`);
-    await expect(page.locator('[data-moment=pendant] h3')).toHaveText('Essai de juin');
+    await expect(page.locator('[data-moment=pendant] .more')).toHaveText(`La page montre ${total - 1} adresses`);
+    await expect(page.locator('[data-moment=pendant] h2')).toHaveText('Essai de juin');
     for (const x of await page.locator('.sel-form :is(.tools button, .act, select):visible, .sel-tabs label').all()) expect((await x.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
     await date(page, 'debut', 2, 6, '9h');
@@ -112,7 +112,7 @@ test('sans JavaScript, à 320 px : dossier libre, ordre, brouillon, sans débord
   await page.getByRole('button', { name: `Monter ${c}` }).click();
   expect(await names(page)).toEqual([a, c, b]);
   await expect(page.locator('[name=titre]')).toHaveValue('Trois adresses');
-  await expect(page.locator('[data-moment=pendant] .more')).toHaveText('Voir les 3 adresses');
+  await expect(page.locator('[data-moment=pendant] .more')).toHaveText('La page montre 3 adresses');
   expect(await wide(page)).toBeLessThanOrEqual(0);
   await page.getByRole('button', { name: 'Garder en brouillon' }).click();
   await expect(page.locator('.msg.ok')).toHaveText('Enregistré.');

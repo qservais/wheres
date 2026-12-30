@@ -97,7 +97,7 @@ mount('[data-accueil]', (root, gone) => {
       if (!root.isConnected) return;
       if (deuxPas(true)) { if (une.dataset.une !== 'escale') scrollTo({ top: 0, behavior: reduit() ? 'auto' : 'smooth' }); return; }
       go(a.href); // rien à soi tout près : la liste de la ville, au plus proche d'abord
-    }, (err) => { fini(); put(indice, locateMessage(err?.code)); });
+    }, (err) => { fini(); put(indice, locateMessage(err?.code)); indice?.scrollIntoView({ block: 'center', behavior: reduit() ? 'auto' : 'smooth' }); });
   }, true);
 
   // ── Les heures ── À l'arrivée, chaque minute et au retour : aucune promesse d'ouverture périmée. Les distances s'effacent avec la position.

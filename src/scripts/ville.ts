@@ -7,10 +7,14 @@ const VUES = 'wc:villes'; // villes dont l'affiche de bienvenue a déjà été v
 const vues = (): string[] => { try { return JSON.parse(localStorage.getItem(VUES) ?? '[]'); } catch { return []; } };
 export const vue = (slug: string) => { try { localStorage.setItem(VUES, JSON.stringify([...new Set([...vues(), slug])])); } catch { /* stockage refusé : l'affiche reviendra */ } };
 
-/** Les trois entrées du guide mènent à la ville choisie ; un filtre laissé dans une autre ville ne la suit pas. */
+/** Les trois entrées du guide mènent à la ville choisie. Recherche, filtres et tri restent, sauf laissés dans une autre ville. */
 function onglets(slug: string) {
   for (const a of document.querySelectorAll<HTMLAnchorElement>(':is(.site-header, body > .dock) a[href]')) {
-    if (/^\/[a-z]{2}\/(explore\/|carte\/)?$/.test(a.pathname) && new URLSearchParams(a.search).get(VILLE_PARAM) !== slug) a.href = `${a.pathname}?${VILLE_PARAM}=${slug}${a.hash}`;
+    if (!/^\/[a-z]{2}\/(explore\/|carte\/)?$/.test(a.pathname)) continue;
+    const sp = new URLSearchParams(a.search), la = sp.get(VILLE_PARAM);
+    if (la === slug) continue;
+    if (!la) sp.set(VILLE_PARAM, slug);
+    a.href = `${a.pathname}?${la ? `${VILLE_PARAM}=${slug}` : sp}${a.hash}`;
   }
 }
 function choisir(slug: string) {
