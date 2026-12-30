@@ -127,7 +127,7 @@ section.sel-form { display: grid; }
 .sel-mode { padding: 0; }
 .gst .sel-mode { display: flex; flex-wrap: wrap; gap: 0 var(--s-5); }
 .sel-mode legend { margin-bottom: var(--s-2); }
-.sel-mode .check, .sel-form > .check { align-items: center; }
+.sel-mode .check, .sel-avant .check { align-items: center; }
 .sel-date { display: grid; gap: var(--s-2); }
 .sel-date .t { font-size: var(--fs-sm); font-weight: 600; }
 .sel-date em, .sel-form .field em { font-style: normal; font-weight: 400; color: var(--muted); }
@@ -140,18 +140,25 @@ section.sel-form { display: grid; }
 .sel-send { display: grid; gap: var(--s-3); }
 @media (scripting: enabled) { .gst .sel-nojs { display: none; } .sel-add { grid-template-columns: minmax(0, 1fr); } }
 
-/* Avant, Pendant, Après : les trois sont dans la page, un seul se voit. Même piste que Seg. */
+/* Avant, Pendant, Après, et le lecteur : tout est dans la page, un seul aperçu se voit. Même piste que Seg. */
 .gst .sel-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border-radius: var(--radius-seg); background: var(--paper-lo); }
+.gst .sel-qui { grid-template-columns: 1fr 1fr 1.75fr; }
 .sel-tabs label { position: relative; cursor: pointer; }
 .sel-tabs input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .sel-tabs span { display: grid; place-items: center; min-height: var(--tap); border-radius: var(--radius-seg); font-weight: 700; }
 .sel-tabs :checked + span { background: var(--ink); color: var(--paper); }
 .sel-tabs :focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
+.sel-qui span { padding-inline: 4px; font-size: min(var(--fs-sm), 4vw); line-height: 1.15; text-align: center; }
 .sel-panel { display: none; gap: var(--s-3); }
 .sel-see:has([value='avant']:checked) [data-moment='avant'], .sel-see:has([value='pendant']:checked) [data-moment='pendant'], .sel-see:has([value='apres']:checked) [data-moment='apres'] { display: grid; }
+.sel-see:has([value='invite']:checked) [data-lecteur]:not([data-lecteur='invite']), .sel-see:has([value='membre']:checked) [data-lecteur]:not([data-lecteur='membre']), .sel-see:has([value='bon']:checked) [data-lecteur]:not([data-lecteur='bon']) { display: none; }
+.sel-panel h3 { margin: var(--s-4) 0 0; }
+.sel-avant { display: grid; gap: var(--s-2); }
+.sel-avant .hint { margin: 0; }
+.sel-avant:has(:checked) .non, .sel-avant:not(:has(:checked)) .oui { display: none; }
 .sel-more { display: grid; gap: var(--s-3); }
 .sel-more .act { width: 100%; }
-@media (prefers-reduced-motion: no-preference) { .sel-tabs:has(:active, :focus-within) ~ .sel-panel { animation: unveil-up .28s var(--ease-out) both; } }
+@media (prefers-reduced-motion: no-preference) { .sel-tabs:has(:active, :focus-within) ~ .sel-panel .sel-card { animation: unveil-up .28s var(--ease-out) both; } }
 
 @media (min-width: 64rem) {
   .sel-date { grid-template-columns: minmax(0, 1fr) auto; }
@@ -159,5 +166,6 @@ section.sel-form { display: grid; }
   .sel-send { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
   .sel-send > :is(.gst-lock, .hint) { grid-column: 1 / -1; }
   .sel-cols .sel-see { position: sticky; top: 72px; }
+  .sel-avant .sel-jump { display: none; }
   .gst-see > .act-main { justify-self: start; }
 }

@@ -6,13 +6,14 @@ import DateSelect from '../DateSelect.astro';
 import Icon from '../Icon.astro';
 import TimeField from '../TimeField.astro';
 import Selection from './Selection.astro';
+import Sommaire from './Sommaire.astro';
 import type { Ville } from '../../domain/accueil';
 import type { SelectionRow } from '../../domain/selections';
 import type { EcranSelection } from '../../domain/selections-gestion';
 import { confirmUrl } from '../../auth/guards';
 import { SELECTIONS_PATH, when } from '../../lib/gestion';
 import { actorName } from '../../lib/gestion-contributions';
-import { actionSelection, ETAT, fautesVues, fuseau, LIBRE, periode } from '../../lib/gestion-selections';
+import { actionSelection, ETAT, fautesVues, fuseau, LECTEURS, LIBRE, periode } from '../../lib/gestion-selections';
 import { enClair, heureLocale } from '../../lib/heure-ville';
 import { longDate } from '../../lib/open-status';
 import { INTRO_MAX, themeOf, TITRE_MAX } from '../../lib/selections';
@@ -25,12 +26,15 @@ const libre = !s.theme, theme = themeOf(s.theme), live = vue === 'live', planned
 const get = { formmethod: 'get', formaction: page, formnovalidate: true } as const;
 const fautes = fautesVues(d), c = x.conflit;
 const moments = [
-  { id: 'avant', label: 'Avant', s: apercu.avant, band: span && d.quand !== 'maintenant' ? `Jusqu’au ${enClair(span.startsAt, tz)}` : 'En ce moment' },
-  { id: 'pendant', label: 'Pendant', s: apercu.pendant, band: span ? periode(span, tz) : d.quand === 'maintenant' ? 'Dès maintenant' : 'Dates à choisir' },
-  { id: 'apres', label: 'Après', s: apercu.apres, band: span?.endsAt ? `Dès le ${enClair(span.endsAt, tz)}` : 'Pas de fin choisie' },
+  { id: 'avant', label: 'Avant', a: apercu.avant, band: span && d.quand !== 'maintenant' ? `Jusqu’au ${enClair(span.startsAt, tz)}` : 'En ce moment' },
+  { id: 'pendant', label: 'Pendant', a: apercu.pendant, band: span ? periode(span, tz) : d.quand === 'maintenant' ? 'Dès maintenant' : 'Dates à choisir' },
+  { id: 'apres', label: 'Après', a: apercu.apres, band: span?.endsAt ? `Dès le ${enClair(span.endsAt, tz)}` : 'Pas de fin choisie' },
 ];
+// Le moment et le lecteur choisis restent choisis quand la page se recharge avec la saisie.
+const vu = (k: string, ids: readonly string[], sinon: string) => ids.find((id) => id === Astro.url.searchParams.get(k)) ?? sinon;
+const moment = vu('moment', moments.map((m) => m.id), 'pendant'), lecteur = vu('lecteur', LECTEURS.map((l) => l.id), 'invite');
 const maj = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-const source = (m: (typeof moments)[number]) => (!m.s?.id ? 'Choix automatique' : m.id === 'pendant' ? 'Ta sélection' : 'Autre sélection de la rédaction');
+const source = (m: (typeof moments)[number]) => (!m.a?.selection?.id ? 'Choix automatique' : m.id === 'pendant' ? 'Ta sélection' : 'Autre sélection de la rédaction');
 ---
 <header class="gst-head">
   <p>{ville.name} · <span class="tag">{row ? ETAT[vue] : 'Nouvelle'}</span></p>
@@ -109,7 +113,11 @@ const source = (m: (typeof moments)[number]) => (!m.s?.id ? 'Choix automatique' 
           </>
         )}
       </section>
-      <label class="check"><input type="checkbox" name="avant" checked={s.featured} /><span>Mettre en avant, avant l’objectif du passeport</span></label>
+      <div class="sel-avant">
+        <label class="check"><input type="checkbox" name="avant" checked={s.featured} aria-describedby="avant-n" /><span>Mettre en avant, juste sous la une</span></label>
+        <p class="hint" id="avant-n"><span class="non">Pour l’instant, elle suit le rappel du passeport.</span><span class="oui">Elle passe avant le rappel du passeport. Un bon qui finit reste devant.</span></p>
+        <a class="sel-jump" href="#h-apercu">Voir l’aperçu</a>
+      </div>
 
       <section aria-labelledby="quand" class="sel-when">
         <h2 id="quand">Quand ?</h2>
@@ -186,17 +194,21 @@ const source = (m: (typeof moments)[number]) => (!m.s?.id ? 'Choix automatique' 
     {x.modifie && <p class="hint">Pas encore enregistré.{row && <> <a href={page}>Revenir à la version enregistrée</a></>}</p>}
     <fieldset class="sel-tabs">
       <legend class="visually-hidden">Moment de l’aperçu</legend>
-      {moments.map((m) => <label><input type="radio" name="moment" value={m.id} checked={m.id === 'pendant'} /><span>{m.label}</span></label>)}
+      {moments.map((m) => <label><input type="radio" name="moment" value={m.id} form="sel" checked={m.id === moment} /><span>{m.label}</span></label>)}
+    </fieldset>
+    <fieldset class="sel-tabs sel-qui">
+      <legend class="visually-hidden">Qui ouvre l’Accueil</legend>
+      {LECTEURS.map((l) => <label><input type="radio" name="lecteur" value={l.id} form="sel" checked={l.id === lecteur} /><span>{l.label}</span></label>)}
     </fieldset>
     {moments.map((m) => (
       <div class="sel-panel" data-moment={m.id}>
         <p class="sel-band">{maj(m.band)}</p>
         {m.id === 'apres' && !span?.endsAt ? <p class="lede">Elle reste à l’affiche jusqu’à ce que tu la retires. L’Accueil reprend alors son choix automatique.</p> : (
           <>
-            <p class="sel-src">{source(m)}{m.s?.id && ` · ${m.s.featured ? 'juste sous la une' : 'sous l’objectif du passeport'}`}</p>
+            <p class="sel-src">{source(m)}</p>
             {m.id === 'pendant' && x.souci && <p class="msg"><Icon name="info" size={20} /><span>{x.souci}</span></p>}
-            {!(m.id === 'pendant' && x.souci) && <Selection s={m.s} ville={ville} id={`sel-${m.id}`} />}
-            {m.id === 'pendant' && m.s?.id && !x.souci && <details class="sel-all"><summary>Les {m.s.n} adresses, dans l’ordre<Icon name="chevron-down" size={20} /></summary><ol>{m.s.cafes.map((y) => <li>{y.name}</li>)}</ol></details>}
+            {!(m.id === 'pendant' && x.souci) && <><Sommaire a={m.a!} ville={ville} /><h3>La rubrique en grand</h3><Selection s={m.a!.selection} ville={ville} id={`sel-${m.id}`} /></>}
+            {m.id === 'pendant' && m.a!.selection?.id && !x.souci && <details class="sel-all"><summary>Les {m.a!.selection.n} adresses, dans l’ordre<Icon name="chevron-down" size={20} /></summary><ol>{m.a!.selection.cafes.map((y) => <li>{y.name}</li>)}</ol></details>}
           </>
         )}
       </div>

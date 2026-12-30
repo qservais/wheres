@@ -3,7 +3,7 @@ import type { Etat, Saisie } from '../domain/selections';
 import { enClair, heureLocale, instantDe } from './heure-ville';
 import { longDate } from './open-status';
 import { readDay, toTime } from './saisie';
-import { themeOf } from './selections';
+import { devant, themeOf } from './selections';
 
 export const ETAT: Record<Etat, string> = { draft: 'Brouillon', planned: 'Programmée', live: 'À l’affiche', over: 'Terminée', withdrawn: 'Retirée' };
 const ACTION: Record<string, string> = { 'selection.created': 'Brouillon créé', 'selection.edited': 'Corrigée', 'selection.planned': 'Programmée', 'selection.published': 'Mise à l’affiche', 'selection.withdrawn': 'Retirée' };
@@ -14,6 +14,18 @@ export const actionSelection = (x: { action: string; at: Date; before?: unknown 
 export const periode = (s: { startsAt: Date; endsAt: Date | null }, tz: string) => (s.endsAt ? `du ${enClair(s.startsAt, tz)} au ${enClair(s.endsAt, tz)}` : `dès le ${enClair(s.startsAt, tz)}, sans date de fin`);
 /** « Heure de Liège (Europe/Brussels) » */
 export const fuseau = (v: { name: string; timezone: string }) => `Heure de ${v.name} (${v.timezone})`;
+
+// ── Aperçu ──
+/** Les trois lecteurs de l'aperçu, et le rappel qu'ils ont sous la une. Des exemples : jamais le passeport d'un vrai membre. */
+export const LECTEURS = [
+  { id: 'invite', label: 'Invité', qui: 'un invité', rappel: 'premier', nom: 'le rappel du premier tampon' },
+  { id: 'membre', label: 'Membre', qui: 'un membre', rappel: 'objectif', nom: 'le rappel de son objectif' },
+  { id: 'bon', label: 'Membre avec un bon', qui: 'un membre avec un bon', rappel: 'bon', nom: 'son bon qui finit' },
+] as const;
+export type Lecteur = (typeof LECTEURS)[number];
+/** « Pour un invité : juste sous la une, avant le rappel du premier tampon. » Affichée sous l'aperçu et dite aux lecteurs d'écran. */
+export const place = (s: { featured: boolean }, l: Lecteur) =>
+  `Pour ${l.qui} : ${devant(s, l.rappel) ? `juste sous la une, avant ${l.nom}` : `sous ${l.nom}${s.featured ? ', le seul à passer devant' : ''}`}.`;
 
 // ── Contenu ──
 export const LIBRE = 'libre';

@@ -100,6 +100,44 @@ test('composer, programmer, buter sur une collision, reprendre le créneau libre
   } finally { await withdraw(page, baseURL!, ids); await ctx.close(); }
 });
 
+test('aperçu : les rubriques dans leur ordre réel pour trois lecteurs, sans rien enregistrer', async ({ browser, baseURL }) => {
+  test.skip(!admin, 'ADMIN_COOKIE absent');
+  for (const javaScriptEnabled of [true, false]) {
+    const ctx = await as(browser, baseURL!, admin!, { viewport: { width: 320, height: 640 }, javaScriptEnabled }), page = await ctx.newPage(), posts: string[] = [];
+    page.on('request', (r) => { if (r.method() !== 'GET' && r.url().includes('/selections/')) posts.push(r.url()); });
+    const liste = async () => (await (await ctx.request.get(`${S}?ville=liege`)).text()).match(/selections\/\w+\//g);
+    const avant = await liste();
+    await page.goto(`${S}nouvelle/`);
+    const rubs = () => page.locator('[data-rub]:visible').evaluateAll((l) => l.map((x) => (x as HTMLElement).dataset.rub)), box = page.locator('[name=avant]');
+    const lecteur = (name: string) => page.locator('.sel-qui label').filter({ hasText: new RegExp(`^${name}$`) }).click();
+    const cocher = async (on: boolean) => { await box.setChecked(on); if (!javaScriptEnabled) await page.getByRole('button', { name: 'Actualiser l’aperçu' }).click(); };
+    const sous = ['une', 'rappel', 'selection', 'quartiers'], haut = ['une', 'selection', 'rappel', 'quartiers'];
+    for (const [on, noms] of [[true, ['Invité', 'Membre']], [false, []]] as const) {
+      await cocher(on);
+      for (const [name, rappel] of [['Invité', 'Ton premier tampon'], ['Membre', 'Encore 2 cafés'], ['Membre avec un bon', 'Un bon t’attend']]) {
+        await lecteur(name);
+        await expect.poll(rubs, `${name}, ${on}`).toEqual((noms as readonly string[]).includes(name) ? haut : sous);
+        await expect(page.locator('[data-rub=rappel]:visible')).toContainText(rappel);
+        await expect(page.locator('[data-rub=rappel]:visible .ex')).toHaveText('Exemple');
+      }
+    }
+    // Le lecteur choisi reste choisi, et la nouvelle place est dite.
+    await lecteur('Membre');
+    await cocher(true);
+    await expect(page.locator('[name=lecteur]:checked')).toHaveValue('membre');
+    await expect(page.locator('.place:visible')).toHaveText('Pour un membre : juste sous la une, avant le rappel de son objectif.');
+    if (javaScriptEnabled) await expect(page.locator('[data-dit]')).toHaveText('Pour un membre : juste sous la une, avant le rappel de son objectif.');
+    // Avant elle, la case ne change rien.
+    await page.locator('.sel-tabs label', { hasText: 'Avant' }).click();
+    expect(await rubs()).toEqual(sous);
+    for (const x of await page.locator('.sel-tabs label').all()) expect((await x.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await wide(page)).toBeLessThanOrEqual(0);
+    expect(posts).toEqual([]);
+    expect(await liste()).toEqual(avant);
+    await ctx.close();
+  }
+});
+
 test('sans JavaScript, à 320 px : dossier libre, ordre, brouillon, sans débordement', async ({ browser, baseURL }) => {
   test.skip(!admin, 'ADMIN_COOKIE absent');
   const ctx = await as(browser, baseURL!, admin!, { viewport: { width: 320, height: 640 }, javaScriptEnabled: false }), page = await ctx.newPage();

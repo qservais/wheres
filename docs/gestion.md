@@ -105,7 +105,8 @@ Elles se gèrent sur le site, pas avec `wc` : Moi, Club, Gestion, Sélections. S
 
 - **Dossier** : un thème, avec deux adresses épinglées au plus et des adresses écartées ; ou un dossier libre de 2 à 12 adresses de la ville. Rien ne change sur les fiches ni dans leur classement.
 - **Dates** : à l'heure de la ville, début inclus, fin exclue. Une seule sélection à la fois par ville. Un créneau pris est refusé, avec un créneau libre à reprendre ; rien n'est jamais écrasé. Sans fin, la sélection reste jusqu'à son retrait.
-- **Aperçu** : avant, pendant et après, tel qu'un invité verra l'Accueil. Un brouillon ne sort jamais.
+- **Aperçu** : les rubriques de l'Accueil en réduit, dans leur ordre réel, avant, pendant et après, pour un invité, un membre et un membre avec un bon qui finit. Les rappels montrés sont des exemples. Rien n'est enregistré, un brouillon ne sort jamais.
+- **Mettre en avant** : la sélection passe juste sous la une, avant le rappel du passeport. Un bon qui finit reste devant.
 - **Retirer** : le choix automatique revient aussitôt. Une sélection retirée ou terminée ne repart pas : la dupliquer.
 - La une passe d'abord : le jour où elle montre une adresse du dossier, il doit en rester deux autres avec photo, sinon l'Accueil garde son choix automatique. L'aperçu prévient.
 - Chaque geste demande une connexion de moins de 24 h et reste dans l'Historique.

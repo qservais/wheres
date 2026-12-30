@@ -32,6 +32,7 @@ import { suggestEnvies } from '../../lib/explore-filters';
 import { isPublishedLang } from '../../lib/i18n';
 import { isOpen, local, statusAt, TEMP_CLOSED } from '../../lib/open-status';
 import { toSuggestData } from '../../lib/search-suggest';
+import { devant as passeDevant } from '../../lib/selections';
 import { jsonLdWebSite } from '../../lib/seo';
 import { avecVille } from '../../lib/ville';
 
@@ -63,7 +64,7 @@ const choisie = idees.find((x) => x.id === sp.get('envie'))?.id ?? 'dhab';
 const vueLe = user && readState(Astro.cookies, user.id).last === local(now).day ? now.toDateString() : undefined;
 
 const rappel = m ? (une === 'escale' ? null : m.rappel) : { kind: 'premier' as const, woffees: FIRST_STAMP_WOFFEES };
-const devant = !!selection?.featured && rappel?.kind !== 'bon';
+const devant = !!selection && passeDevant(selection, rappel?.kind);
 const explorer = avecVille(`/${lang}/explore/`, ville.slug, plusieurs), guide = cheminVille(ville, lang);
 const themes = enviesFor(e.cafes).map((x) => ({ title: x.title, href: `${guide}${e.pages.find((p) => p.kind === 'cafes' && p.tag === x.tag)?.path ?? `#${x.slug}`}` }));
 const initiale = user ? ((user.publicName || user.name || '').trim()[0]?.toUpperCase() ?? null) : null;
