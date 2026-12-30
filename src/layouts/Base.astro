@@ -270,7 +270,7 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
   .hors[data-on] p { padding: var(--s-2) var(--s-4); }
   .hors[data-refus] { background: var(--ink); color: var(--paper); }
   /* L'Accueil au téléphone n'a pas d'en-tête : le bandeau prend la zone sûre, la ville la rend. */
-  @media (max-width: 63.99rem) { body:has(:global([data-accueil])) .hors[data-on] p { padding-top: calc(var(--s-2) + env(safe-area-inset-top)); } .hors[data-on] ~ main :global(.ville-bar) { padding-top: 0; } }
+  @media (max-width: 63.99rem) { :global(html:not([data-app])) body:has(:global([data-accueil])) .hors[data-on] p { padding-top: calc(var(--s-2) + env(safe-area-inset-top)); } .hors[data-on] ~ main :global(.ville-bar) { padding-top: 0; } }
   .net[data-part] { clip-path: inset(-4px -4px calc(100% + 4px)); }
   @media (prefers-reduced-motion: no-preference) { .net:not(:empty) { animation: net-in .28s var(--ease-out); } }
   @keyframes net-in { from { clip-path: inset(-4px -4px calc(100% + 4px)); } }

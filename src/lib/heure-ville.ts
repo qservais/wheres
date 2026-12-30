@@ -29,4 +29,4 @@ export function instantDe(text: string, tz = BRUXELLES): Instant {
 }
 
 /** « vendredi 2 janvier à 08:00 » */
-export const enClair = (at: Date, tz = BRUXELLES) => `${at.toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: tz })} à ${heureLocale(at, tz).slice(11)}`;
+export const enClair = (at: Date, tz = BRUXELLES) => `${at.toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: format(tz).resolvedOptions().timeZone })} à ${heureLocale(at, tz).slice(11)}`;

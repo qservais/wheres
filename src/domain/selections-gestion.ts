@@ -29,7 +29,7 @@ export async function ecranSelection(db: Db, ville: Ville, r: SelectionRow | nul
   // Terminée ou retirée : l'aperçu montre son créneau d'alors.
   const span = fini && r!.startsAt ? { startsAt: r!.startsAt, endsAt: r!.endsAt } : dates.span, start = span?.startsAt ?? now;
   // Déjà à l'affiche : l'aperçu est celui de maintenant, pas du premier jour.
-  const vu = span && span.startsAt < now && (!span.endsAt || span.endsAt > now) ? now : start;
+  const vu = !fini && span && span.startsAt < now && (!span.endsAt || span.endsAt > now) ? now : start;
   /** Sans elle : à ces instants, son ancien créneau ne compte plus. */
   const lire = async (at: Date) => { const e = await lireEdition(db, ville, at); if (r && e.edition?.id === r.id) e.edition = null; return e; };
 

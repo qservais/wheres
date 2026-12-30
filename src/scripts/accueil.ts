@@ -127,9 +127,9 @@ mount('[data-accueil]', (root, gone) => {
   }
   let timer = 0;
   // « Dans ton carnet » dure deux heures, page restée ouverte comprise : la suivante se relit au serveur.
-  // Hors ligne, un lien au foyer ou un téléphone en avance : la relecture n'a rien changé, elle se retente à la minute suivante, vingt fois au plus.
+  // Un lien au foyer ou un téléphone en avance : la relecture n'a rien changé, elle se retente à la minute suivante, vingt fois au plus, sans compter le temps hors ligne.
   let essais = 0;
-  const passee = () => { const fin = une.dataset.jusqua; return !document.hidden && !!fin && Date.now() >= Date.parse(fin) && essais++ < 20; };
+  const passee = () => { const fin = une.dataset.jusqua; return !document.hidden && navigator.onLine && !!fin && Date.now() >= Date.parse(fin) && essais++ < 20; };
   const tour = () => { if (root.isConnected) { if (passee()) document.dispatchEvent(new Event('wc:relire')); heures(); if (pres && (!pres.hidden || zone?.dataset.pres !== undefined)) deuxPas(); vue(); } };
   const tick = () => { tour(); timer = window.setTimeout(tick, 60_050 - (Date.now() % 60_000)); };
   // L'horloge figée des tests ne vaut que pour le serveur : le premier passage ne réécrit que ce qui a changé depuis.

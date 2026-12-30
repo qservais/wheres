@@ -141,6 +141,17 @@ test('hors ligne : un bandeau le dit, il pousse l’Accueil sans rien couvrir, e
   await expect(bandeau).toHaveText('');
 });
 
+test('hors ligne, sur la carte : le bandeau reste lisible, la carte commence dessous', async ({ page, context }) => {
+  await page.goto('/fr/carte/');
+  await expect(page.locator('[data-carte]')).toBeVisible();
+  await context.setOffline(true);
+  const bandeau = page.locator('[data-hors]');
+  await expect(bandeau).toHaveText(/Hors ligne/);
+  await expect.poll(async () => { const [a, b] = [(await bandeau.boundingBox())!, (await page.locator('[data-carte]').boundingBox())!]; return a.height > 30 && b.y >= a.y + a.height - 1; }).toBe(true);
+  await context.setOffline(false);
+  await expect.poll(async () => (await bandeau.boundingBox())!.height).toBe(0);
+});
+
 test('hors ligne : l’avis ne couvre pas le bouton touché, puis s’en va', async ({ page, context }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/fr/');
@@ -214,6 +225,16 @@ test.describe('habitué', () => {
       await page.goto('/fr/');
       await expect.poll(() => sousLaBarre(page), { message: `${width} × ${height}` }).toEqual([]);
       for (const sel of ['.voir-nom', '.phrase', '[data-statut]']) await expect(page.locator(`.id-infos [data-on] ${sel}`)).toBeInViewport({ ratio: 1 });
+      // Changer d'envie ne déplace rien et ne coupe rien : la place est celle de la phrase la plus longue.
+      const y = (await page.locator('.id-gestes').boundingBox())!.y;
+      for (const envie of ['different', 'surprise']) {
+        const b = page.locator(`.id-gestes [data-on] [data-envie="${envie}"]`);
+        if (!(await b.count())) continue;
+        await b.evaluate((x: HTMLElement) => x.click());
+        await expect.poll(() => dessins(page), { message: `${envie} ${width} × ${height}` }).toEqual([]);
+        await expect.poll(() => sousLaBarre(page), { message: `${envie} ${width} × ${height}` }).toEqual([]);
+        expect((await page.locator('.id-gestes').boundingBox())!.y).toBeCloseTo(y, 0);
+      }
     }
   });
 

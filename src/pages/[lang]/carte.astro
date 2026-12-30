@@ -225,6 +225,8 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
 
   // La carte survit aux changements d'écran : construite une fois, elle revient telle quelle. `gone` : elle ne reviendra pas.
   mount('[data-carte]', (root, gone) => {
+    // Le bandeau « Hors ligne » (router.ts) reste lisible : la carte commence dessous.
+    document.addEventListener('wc:hors', () => { const b = document.querySelector('[data-hors]'); if (root.isConnected && b) root.style.setProperty('--hdr', `${Math.round(b.getBoundingClientRect().bottom)}px`); }, { signal: gone });
 
   const mapEl = root.querySelector<HTMLElement>('[data-map]')!;
   const ribbon = root.querySelector<HTMLOListElement>('[data-ribbon]')!;

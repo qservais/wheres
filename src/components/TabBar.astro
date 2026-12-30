@@ -164,8 +164,8 @@ const parent = sub ? { path: `/${lang}/${toMoi ? 'profil' : 'passport'}/`, name:
         if ((y - lastY) * (lastY - turn) < 0) turn = lastY;
         lastY = y;
         // Toujours ouverte en haut de page ; ailleurs il faut descendre franchement pour replier, remonter un peu suffit à rouvrir.
-        if (y < 80 || y - turn < -12) setCollapsed(false);
-        else if (y - turn > 40 && !occupied()) setCollapsed(true);
+        if (y < 48 || y - turn < -12) setCollapsed(false);
+        else if (y - turn > 32 && !occupied()) setCollapsed(true);
       });
     }, { passive: true, signal: gone });
     // Nouvel écran : la barre est ouverte, d'où qu'on vienne.
