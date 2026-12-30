@@ -662,7 +662,10 @@ extension AppRouter {
             guard let day else { if Self.isV3 { nav.path = Stack.onTop(.cafe(cafe.route), in: nav.path) }; return say(dock.online ? "\(Trouble.silent.title) encore. Touche «\u{00A0}Tamponner\u{00A0}» pour reprendre." : StampTrouble.notice) } // l'intention n'est pas perdue en silence
             switch Self.isV3 ? Stamp.shell(closed: cafe.status == "closed", day: day) : Stamp.path(native: Self.nativeStamp, closed: cafe.status == "closed", day: day) {
             case .sheet, .back: show(.stamp(cafe, day, mine))
-            default: break
+            case let path:
+                guard Self.isV3 else { return }
+                nav.path = Stack.onTop(.cafe(cafe.route), in: nav.path)
+                say(path == .closed ? "Ce café est fermé pour de bon\u{00A0}: il ne se tamponne plus." : "Ta connexion n’est pas encore reconnue. Touche «\u{00A0}Tamponner\u{00A0}» pour reprendre.")
             }
         }
     }

@@ -96,8 +96,8 @@ struct UneView: View {
         column {
             if model.masks(on: now), !big { undo.padding(.horizontal, T.s4).padding(.top, T.s2) }
             VStack(spacing: 7) {
-                // Le dessin fait 720 × 120, marges vides comprises : on rogne ses marges, jamais ses proportions.
-                Color.clear.aspectRatio(720 / 96, contentMode: .fit).overlay { AmeArt.enseigne.image.resizable().scaledToFill() }.frame(maxWidth: .infinity).accessibilityElement().accessibilityLabel("Where’s Coffee ?").accessibilityAddTraits(.isHeader).accessibilityFocused($titled)
+                // L'encre occupe 698,6 des 720 de large du dessin : agrandi d'autant, il touche les deux bords des filets. Ses proportions ne changent pas.
+                Color.clear.aspectRatio(698.6 / 96, contentMode: .fit).overlay { AmeArt.enseigne.image.resizable().scaledToFill().scaleEffect(720 / 698.6) }.frame(maxWidth: .infinity).accessibilityElement().accessibilityLabel("Where’s Coffee ?").accessibilityAddTraits(.isHeader).accessibilityFocused($titled)
                 VStack(spacing: 6) {
                     Rectangle().fill(T.cobalt).frame(height: T.stroke)
                     SideBySide(alignment: .firstTextBaseline) {
@@ -135,8 +135,10 @@ struct UneView: View {
             Button { move { model.unhide() }; titled = true } label: { Text("La revoir").font(.subheadline.weight(.bold)).underline().frame(minWidth: T.tap, minHeight: T.tap).contentShape(Rectangle()) }.buttonStyle(PressStyle()).accessibilityHint("Remet la suggestion")
         }
     }
+    /// La mesure du site : la ligne la plus longue tient dans 66 % de la photo, sur deux lignes au plus, à toutes les largeurs.
     private func name(_ cafe: Cafe) -> some View {
-        NameTag(cafe.shortName, size: cafe.shortName.count > 12 ? 24 : 32, foot: 8)
+        let rows = cafe.shortName.count > 12 ? SelectionBlock.cut(cafe.shortName) : [cafe.shortName], wide = min(UIScreen.main.bounds.width, 600) - 2 * T.s4
+        return NameTag(rows.joined(separator: "\n"), size: min(38, max(18, wide * 0.65 / (CGFloat(rows.map(\.count).max() ?? 1) * 0.76 + 1.4))), foot: 8)
             .overlay(alignment: .bottomLeading) { Scribble(.underline, width: 128, delay: 0.6, when: lit).offset(x: 18, y: -6) }
             .rotationEffect(.degrees(-2.5))
     }
@@ -296,9 +298,8 @@ struct UneView: View {
                     if !big { TirageUne(tilt: -2, border: 0) { PrintedPhoto(cafe.photo, key: cafe.slug, width: 320, ratio: 1.35).frame(width: 84) }.overlay(alignment: .top) { Scotch(width: 40, tilt: -2).offset(y: -5) } }
                     VStack(alignment: .leading, spacing: 4) {
                         Text(cafe.shortName).font(.title3.weight(.bold))
-                        ViewThatFits(in: .horizontal) { // sur une ligne, ou une ligne chacun : jamais un point seul en bout de ligne
-                            Text(line).lineLimit(1)
-                            VStack(alignment: .leading, spacing: 2) { ForEach(big ? line.replacingOccurrences(of: "\u{00A0}· ", with: " · ").components(separatedBy: " · ") : [why, when].filter { !$0.isEmpty }, id: \.self) { Text($0) } }
+                        VStack(alignment: .leading, spacing: 2) { // le motif, puis l'horaire : jamais « Fermé · » seul en bout de ligne
+                            ForEach(big ? line.replacingOccurrences(of: "\u{00A0}· ", with: " · ").components(separatedBy: " · ") : [why, when].filter { !$0.isEmpty }, id: \.self) { Text($0) }
                         }
                         .font(.subheadline).multilineTextAlignment(.leading)
                     }
@@ -313,7 +314,7 @@ struct UneView: View {
     }
     private var elsewhere: some View {
         column {
-            UneTitle(spoken: "Escale à \(model.name)", lines: [.init(text: "Escale à", cap: 43), .init(text: model.name, cap: 48)], kicker: model.ville?.countryName, kickerSmall: true, underline: true, lit: lit) { GrainView(.explore).frame(width: 96, height: 96) }.padding(.horizontal, T.s4).padding(.top, T.s4) // un nom long rapetisse, il ne se coupe pas
+            UneTitle(spoken: "Escale à \(model.name)", lines: [.init(text: "Escale à\n\(model.name)", cap: 48)], kicker: model.ville?.countryName, kickerSmall: true, underline: true, lit: lit) { GrainView(.explore).frame(width: 96, height: 96) }.padding(.horizontal, T.s4).padding(.top, T.s4) // un nom long rapetisse, il ne se coupe pas
             // Une ville sans timbre porte le visa de la maison, comme sur le site : jamais un papier vide.
             Retrait(least: big ? 1 : model.ville?.stamp == nil ? 0.68 : 0.88) { // un timbre large garde sa taille : c'est « Mes villes » qui passe dessous
                 TirageUne(tilt: -2, border: 12, perforated: true) { if let stamp = model.ville?.stamp { Timbre(path: stamp).frame(maxWidth: .infinity) } else { Image(decorative: "Visa-city-generic").resizable().scaledToFit() } }
@@ -405,6 +406,8 @@ struct Timbre: View {
     /// Un membre était là : sa une arrive, le magazine ne passe pas devant.
     case waiting
 
+    /// « À deux pas » s'y montre : en une, ou à la ligne de l'escale.
+    var nearby: Bool { switch self { case .close, .escale: true; default: false } }
     var tone: Tone { switch self { case .idea, .close: .cobalt; default: .crema } }
 
     static func pick(_ model: AccueilModel, _ store: ExploreStore, now: Date) -> Une {

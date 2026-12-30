@@ -100,11 +100,15 @@ struct HeroHeight: Equatable {
         }
         var top: CGFloat = 0
         return rows.indices.map { i in
-            if rows[i].command { top += push(top: from + top, height: heights[i], room: room, below: below, clear: true) }
+            let behind = room + capsule - heights[i] / 2
+            if rows[i].minor, room > 0, heights[i] <= 48.5, top + from + heights[i] > room, top + from <= behind { top = behind - from } // tout entière derrière la capsule : la page ne se troue pas
+            else if rows[i].command { top += push(top: from + top, height: heights[i], room: room, below: below, clear: true) }
             defer { top += heights[i] }
             return (top, heights[i])
         }
     }
+    /// Du bas de la zone sûre au milieu de la capsule.
+    static let capsule: CGFloat = 42
     /// Le bas de la une, pour que la barre ne coupe jamais le premier mot du bloc suivant : sa tête (`head`) se lit entière au-dessus, ou elle commence
     /// sous l'écran, et l'on ne voit que sa couleur. `end` : où finit la une ; `tail` : de là au premier mot.
     static func foot(end: CGFloat, from: CGFloat, room: CGFloat, below: CGFloat, tail: CGFloat, head: CGFloat = 64) -> CGFloat {

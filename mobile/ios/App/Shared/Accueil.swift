@@ -95,7 +95,7 @@ enum Accueil {
         }
     }
 
-    /// GET /api/me/accueil/ : ce que ce membre voit. AccueilModel la garde jusqu'au soir, sans rappel ni adresses proches.
+    /// GET /api/me/accueil/ : ce que ce membre voit. AccueilModel en garde `kept` jusqu'au soir.
     struct Mine: Decodable, Equatable {
         let city: String, day: String, front: Front, firstName: String?, cover: Cover?, suggestion: Suggestion?, stamp: Stamp?
         private(set) var reminder: Reminder?
@@ -123,6 +123,25 @@ enum Accueil {
         init?(_ body: [String: Any]) {
             guard let data = try? JSONSerialization.data(withJSONObject: body), let read = try? JSONDecoder().decode(Mine.self, from: data) else { return nil }
             self = read
+        }
+        /// Ce que le téléphone garde pour la prochaine ouverture : les mots et les cafés de la une, rien d'autre (ni boisson, ni visite, ni sticker, ni
+        /// progression, ni bon, ni adresses proches). nil : rien à garder, « Dans ton carnet » dirait une visite.
+        static func kept(_ body: [String: Any]) -> [String: Any]? {
+            guard let front = body["front"] as? String, front != Front.carnet.rawValue else { return nil }
+            func only(_ any: Any?, _ keys: [String]) -> [String: Any]? { (any as? [String: Any])?.filter { keys.contains($0.key) && !($0.value is NSNull) } }
+            var une = only(body, ["city", "day", "front", "hidden", "until"])!
+            une["cover"] = only(body["cover"], ["cafe", "angle"])
+            guard front == Front.dhab.rawValue, let ideas = body["suggestion"] as? [String: Any], var usual = only(ideas["usual"], ["cafe", "reason", "line"]) else { return une }
+            if let line = usual.removeValue(forKey: "line") { usual["reason"] = line } // la phrase affichée, une seule
+            var said: [String: Any] = ["usual": usual]
+            said["different"] = only(ideas["different"], ["cafe", "reason"]); said["surprise"] = only(ideas["surprise"], ["cafe", "reason"])
+            une["suggestion"] = said; une["firstName"] = only(body, ["firstName"])?["firstName"]
+            return une
+        }
+        /// Les mêmes cafés proposés : la copie du téléphone en sait moins que le site, sans être une autre suggestion.
+        func suggests(like other: Mine?) -> Bool {
+            let ids = { (s: Suggestion?) in [s?.usual.cafe, s?.different?.cafe, s?.surprise?.cafe] }
+            return ids(suggestion) == ids(other?.suggestion)
         }
         /// Sans le rappel d'un bon fini.
         func valid(at now: Date) -> Mine { guard let bonEnds, bonEnds.date <= now else { return self }; var m = self; m.reminder = nil; return m }

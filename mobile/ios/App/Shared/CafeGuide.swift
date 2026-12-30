@@ -22,7 +22,7 @@ struct OpenStatus: Equatable {
     /// « Ouvert jusqu’à 18 h » se lit d'un trait ; « Rouvre à 8 h » est une autre phrase : un point les sépare.
     func between(_ space: String = " ") -> String { rest?.first?.isUppercase == true ? "\u{00A0}· " : space }
     var line: String { rest.map { lead + between() + $0 } ?? lead }
-    var spoken: String { [lead, rest].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ") }
+    var spoken: String { [lead, rest].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: saved ? " " : ", ") }
 
     static let unsure = OpenStatus(state: .unsure, lead: "Horaires à confirmer")
     static let tempClosed = OpenStatus(state: .tempClosed, lead: "Temporairement fermé")
@@ -99,8 +99,8 @@ extension Cafe {
         case .open, .soon, .closed:
             var kept = live
             let rest = live.rest.map { $0.prefix(1).lowercased() + $0.dropFirst() }
-            kept.saved = true; kept.lead = "Horaire enregistré"
-            kept.rest = live.isOpen ? "ouvert " + (rest ?? "") : rest ?? "fermé"
+            kept.saved = true; kept.lead = "Horaire enregistré\u{00A0}:"
+            kept.rest = live.isOpen ? "ouvert " + (rest ?? "") : rest.map { "fermé, " + $0 } ?? "fermé"
             return kept
         }
     }

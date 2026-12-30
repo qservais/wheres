@@ -19,13 +19,13 @@ struct PassportPanel: View {
             return Said(kicker: "Ton bon", title: "Jusqu’au \(Heure.day(last, now: Clock.now()))", text: "\(title), chez \(cafe).", link: "Voir le bon", pose: .coffeeBreak) { router.nav.push(.shop(.bon(id))) }
         case .goal(let id, let name, let left, let sticker, let cafe):
             let missing = cafe.flatMap { id in store.cafes.first { $0.id == id } }
-            return Said(kicker: "Ton passeport", title: left == 1 ? "Encore\nun café !" : "Encore\n\(left) cafés", text: id.hasPrefix("quartier:") ? "Pour finir \(QuartierNom.colle(QuartierNom.avecArticle(name)))." : "Pour gagner le sticker « \(name) ».", link: missing == nil ? "Ouvrir mon passeport" : "Voir le café manquant", sticker: sticker) { if let missing { HomeDoor.cafe(missing.route) } else { open() } }
+            return Said(kicker: "Ton passeport", title: left == 1 ? "Encore\nun café !" : "Encore\n\(left) cafés", text: id.hasPrefix("quartier:") ? "Pour finir \(QuartierNom.colle(QuartierNom.avecArticle(name)))." : "Pour gagner le sticker « \(name.replacingOccurrences(of: " · ", with: "\u{00A0}· ")) ».", link: missing == nil ? "Ouvrir mon passeport" : "Voir le café manquant", sticker: sticker) { if let missing { HomeDoor.cafe(missing.route) } else { open() } }
         case .first, nil:
             if member, reminder == nil {
                 let p = model.mine?.progress.flatMap { $0.visited > 0 ? $0 : nil }
                 return Said(kicker: "Ton passeport", title: p.map { "\($0.visited) sur \($0.total)" } ?? "Tes tampons,\ntes stickers", text: p.map { "\($0.visited == 1 ? "Café visité" : "Cafés visités") à \(model.name)." } ?? "Tout ce que tu as gagné.", link: "Ouvrir mon passeport", pose: .collection, act: open)
             }
-            return Said(kicker: member ? model.mine?.firstName.map { "Bienvenue, \($0)" } ?? "Bienvenue" : "Le passeport", title: "Ton premier\ntampon", text: "Au comptoir, tamponne ta visite\u{00A0}: ton passeport garde la trace du café.", link: member ? "Ouvrir mon passeport" : "Découvrir le passeport", pose: .checkIn, tone: .miel, stamp: true, act: open)
+            return Said(kicker: member ? model.mine?.firstName.map { "Bienvenue, \($0)" } ?? "Bienvenue" : "Le passeport", title: "Ton premier\ntampon", text: "Au comptoir, tamponne ta visite\u{00A0}: ton passeport garde la trace\u{00A0}du\u{00A0}café.", link: member ? "Ouvrir mon passeport" : "Découvrir le passeport", pose: .checkIn, tone: .miel, stamp: true, act: open)
         }
     }
     var body: some View {

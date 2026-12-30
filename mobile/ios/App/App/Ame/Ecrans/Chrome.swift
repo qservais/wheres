@@ -52,17 +52,17 @@ struct StatusPaper: View {
     var tone = Tone.crema
     var covered = false
     @Environment(\.accessibilityReduceMotion) private var still
-    /// Le ton sous l'heure : elle ne passe en clair qu'une fois le Cobalt arrivé jusqu'à elle.
+    /// Le ton sous l'heure : elle change quand le bord de l'aplat la croise, à l'aller comme au retour.
     @State private var reached: Tone?
     var body: some View {
         ZStack {
-            Rideau(tone: tone, wait: 0.18) { $0.ground }
+            Rideau(tone: tone, wait: 0.14, leaving: { reached = tone }) { $0.ground }
             if tone != .crema { T.crema.modifier(Unveil(p: covered ? 1 : 0, from: .bottom)).animation(still ? nil : Motion.change, value: covered).transition(.identity) }
         }
         .ignoresSafeArea(edges: .top).frame(height: 0)
-        .background { if tone == .cobalt { ClockInk(light: !covered && reached ?? tone == .cobalt) } }
+        .background { if tone == .cobalt || reached == .cobalt { ClockInk(light: !covered && reached ?? tone == .cobalt) } }
         .task(id: tone) {
-            if reached != nil, tone == .cobalt, !still { do { try await Task.sleep(nanoseconds: 260_000_000) } catch { return } }
+            if reached != nil, reached != tone, !still { do { try await Task.sleep(nanoseconds: 500_000_000) } catch { return } } // le bord l'a déjà dit, sauf mouvement coupé
             reached = tone
         }
         .allowsHitTesting(false).accessibilityHidden(true)
@@ -118,6 +118,7 @@ private struct ClockAsk: UIViewRepresentable {
 @MainActor private enum LightClock {
     private static let askers = NSHashTable<UIView>.weakObjects()
     private static var window: UIWindow?
+    private static let edge = IntroEdge()
 
     static func ask(_ view: UIView, _ on: Bool) {
         if on { askers.add(view) } else { askers.remove(view) }
@@ -131,6 +132,35 @@ private struct ClockAsk: UIViewRepresentable {
         top.rootViewController = Root()
         top.isHidden = false // jamais `makeKey` : la fenêtre de l'app garde le clavier et les feuilles
         window = top
+        edge.watch(scene)
+    }
+    /// L'intro a sa barre d'état, sombre sur Crema, et sa fenêtre passe devant : dès que son bas découvre l'heure, celle-ci prend le dessus.
+    /// Lu image par image, le temps de l'intro seulement.
+    @MainActor private final class IntroEdge: NSObject {
+        private weak var scene: UIWindowScene?
+        private var link: CADisplayLink?
+        private var asleep: NSObjectProtocol?
+        func watch(_ scene: UIWindowScene) {
+            self.scene = scene
+            // Au retour après une pause, l'intro rejoue par-dessus une page déjà Cobalt.
+            if asleep == nil { asleep = NotificationCenter.default.addObserver(forName: UIWindow.didBecomeVisibleNotification, object: nil, queue: .main) { [weak self] note in MainActor.assumeIsolated { if (note.object as? UIWindow)?.windowLevel == .normal + 1 { self?.start() } } } }
+            start()
+        }
+        private func start() {
+            guard link == nil, LaunchIntro.shared.isUp || scene?.windows.contains(where: { $0.windowLevel == .normal + 1 && !$0.isHidden }) == true else { return }
+            level(0.5)
+            link = CADisplayLink(target: self, selector: #selector(look)); link?.add(to: .main, forMode: .common)
+        }
+        @objc private func look() {
+            guard let intro = scene?.windows.first(where: { $0.windowLevel == .normal + 1 && !$0.isHidden }) else { return stop() }
+            let bottom = intro.rootViewController?.view.layer.sublayers?.first?.presentation()?.frame.maxY ?? .infinity
+            if bottom < intro.safeAreaInsets.top { level(1.5) }
+        }
+        private func stop() { link?.invalidate(); link = nil; level(0.5) }
+        private func level(_ over: CGFloat) {
+            let wanted = UIWindow.Level(rawValue: UIWindow.Level.normal.rawValue + over)
+            if let window = LightClock.window, window.windowLevel != wanted { window.windowLevel = wanted; window.rootViewController?.setNeedsStatusBarAppearanceUpdate() }
+        }
     }
     private final class Root: UIViewController { override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent } }
 }

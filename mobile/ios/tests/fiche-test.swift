@@ -128,7 +128,7 @@ import Foundation
         }
         precondition(une(240, 300, 0).map(\.top) == [0, 80, 320, 380], "très grand texte : la barre a sa bande")
         let minor = HeroHeight.column([.init(height: 80), .init(height: 300, least: 150), .init(height: 60, command: true), .init(height: 44, command: true, minor: true)], from: 100, room: 520, below: 92)
-        precondition(minor.map(\.height) == [80, 280, 60, 44] && minor[3].top + 100 == 612, "« Masquer » ne prend rien à la photo : elle passe entière sous l'écran")
+        precondition(minor.map(\.height) == [80, 280, 60, 44] && minor[3].top + 100 + 22 == 520 + HeroHeight.capsule, "« Masquer » ne prend rien à la photo : elle attend, entière, derrière la capsule")
         for from in stride(from: CGFloat(60), through: 900, by: 7) { // le premier mot du bloc d'après : entier au-dessus de la barre, ou sous l'écran
             let word = from + HeroHeight.foot(end: 400, from: from, room: 575, below: 92, tail: 48) + 48
             precondition(word + 64 <= 575 || word >= 667, "\(from) : la barre coupe le titre suivant")

@@ -77,6 +77,7 @@ extension AppRouter {
 
     /// La connexion, posée sur l'écran d'où l'on vient ; l'action reprend dessus (signedInAgain).
     /// Tampon demandé hors d'une fiche (Accueil, Carte) : la feuille monte seule, son café gardé dans l'intention ; celle du tampon la remplace.
+    /// L'app fermée pendant qu'il lit son code dans Mail : `keep` a posé la fiche de ce café, elle revient.
     func shellSignIn(_ wanted: Wish) {
         learned(signedIn: false) // session expirée : le départ du membre se règle avant l'intention, qu'il effacerait sinon à l'arrivée de la page
         openLogin(.sheet(next: nil), follow: false)
@@ -131,6 +132,8 @@ extension AppRouter {
     private static let key = "wc.v3.resume"
     func keep(top: String?) {
         if let page = nav.page, page == stage.owner, let y = web.webView?.scrollView.contentOffset.y { stage.ys[page.id] = Double(y) }
+        var nav = nav
+        if case .stamp(let cafe) = wish { nav.path = Stack.onTop(.cafe(cafe.route), in: nav.path) } // l'intention ne s'écrit pas, son café si
         let saved = Resume(nav: nav, filter: filter, top: top, ys: stage.ys, savedAt: Date(), map: map.context).clean // ni jeton ni membre sur le disque
         UserDefaults.standard.set(try? JSONEncoder().encode(saved), forKey: Self.key)
     }

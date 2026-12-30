@@ -2,8 +2,8 @@ import CoreLocation
 import CryptoKit
 import SwiftUI
 
-/// L'Accueil côté app : la ville consultée, son édition (gardée sur le disque, avec sa date) et ce que le site dit au membre (gardé pour la journée, chiffré
-/// quand l'iPhone est verrouillé, sans position ni bon : l'ouverture suivante montre sa une tout de suite). Une réponse partie pour une ville quittée entre-temps se jette. Les règles sont dans Shared/Accueil.swift.
+/// L'Accueil côté app : la ville consultée, son édition (gardée sur le disque, avec sa date) et ce que le site dit au membre (sa une seule, gardée pour la
+/// journée, chiffrée quand l'iPhone est verrouillé : l'ouverture suivante la montre tout de suite ; `Accueil.Mine.kept` dit ce qui s'écrit). Une réponse partie pour une ville quittée entre-temps se jette. Les règles sont dans Shared/Accueil.swift.
 @MainActor final class AccueilModel: ObservableObject {
     enum Mood: Equatable { case usual, different, surprise }
     struct Close: Equatable { let route: CafeRoute, near: Accueil.Near, meters: Double, readAt: Date; var bon: Bool { near.bon } }
@@ -31,6 +31,8 @@ import SwiftUI
     private var masked: (mine: Accueil.Mine, mood: Mood)?
     /// Le rang du dernier masquage ou de la dernière annulation : la relecture d’un plus ancien ne le défait pas.
     private var kept = 0
+    /// Le masquage n'est pas arrivé jusqu'au site : il repart à la prochaine lecture réussie, une fois par lecture.
+    private var owed = false
     var hidden: Bool { maskedOn != nil && maskedOn == mine?.day }
     /// La une dit qu'elle est masquée et propose de la revoir : le site le confirme, ou l'app attend encore sa réponse.
     func masks(on now: Date) -> Bool { mine(on: now).map { $0.hidden == true || hidden && ($0.front == .dhab || $0.hidden == nil) } ?? false }
@@ -73,6 +75,7 @@ import SwiftUI
 
     init() {
         cities = (try? Data(contentsOf: Self.villes)).flatMap { try? JSONDecoder().decode(Ville.Page.self, from: $0).cities } ?? []
+        owed = maskedOn != nil // l'app s'est peut-être fermée avant la réponse
         recall()
         hearCities()
         recallMine()
@@ -81,8 +84,9 @@ import SwiftUI
     /// Celle d'aujourd'hui, dans cette ville ; d'hier, ou finie, elle s'efface. Illisible (téléphone verrouillé) : elle reste, sans se montrer.
     private func recallMine() {
         guard let data = try? Data(contentsOf: Self.mineFile) else { return }
-        guard let kept = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let account = kept["compte"] as? String,
-              var read = (kept["une"] as? [String: Any]).flatMap(Accueil.Mine.init) else { return eraseMine() }
+        guard let kept = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let account = kept["compte"] as? String else { return eraseMine() }
+        guard let une = kept["une"] as? [String: Any] else { keptFor = account; return } // après un tampon : le compte seul
+        guard var read = Accueil.Mine(une) else { return eraseMine() }
         read.timezone = kept["fuseau"] as? String
         guard !read.isOld(at: Clock.now()) else { return eraseMine() }
         keptFor = account; keptOver = { [read] in !read.isToday($0) }
@@ -91,9 +95,10 @@ import SwiftUI
     private func keepMine(_ body: [String: Any]) {
         if var read = Accueil.Mine(body) { read.timezone = timezone; keptOver = { [read] in !read.isToday($0) } }
         guard let who = AppRouter.shared.who, !who.isEmpty else { unkept = body; return }
+        if let keptFor, keptFor != Self.mark(who) { maskedOn = nil; masked = nil; owed = false } // le masquage d'un autre ne part pas au nom de celui-ci
         unkept = nil; keptFor = Self.mark(who)
-        var kept: [String: Any] = ["compte": Self.mark(who), "une": body.filter { !["reminder", "nearby"].contains($0.key) }]
-        kept["fuseau"] = timezone
+        var kept: [String: Any] = ["compte": Self.mark(who)]
+        kept["une"] = Accueil.Mine.kept(body); kept["fuseau"] = timezone
         guard let data = try? JSONSerialization.data(withJSONObject: kept), (try? data.write(to: Self.mineFile, options: [.atomic, .completeFileProtection])) != nil else { return eraseMine() }
     }
     private func eraseMine() { unkept = nil; keptFor = nil; keptOver = nil; try? FileManager.default.removeItem(at: Self.mineFile) }
@@ -102,7 +107,7 @@ import SwiftUI
         guard let who else { return }
         if who.isEmpty { if mine != nil || keptFor != nil || waiting { forget() } else { eraseMine() } } // un fichier illisible, téléphone verrouillé, part aussi
         else if let keptFor, keptFor != Self.mark(who) { forget(); Task { await readMine() } }
-        else if let unkept { keepMine(unkept); sure = true }
+        else if let unkept { keepMine(unkept); sure = true; settle() }
     }
     /// Personne n'a répondu à temps : le magazine.
     func late() { if waiting { glide { waiting = false } } }
@@ -118,7 +123,7 @@ import SwiftUI
     func refreshIfOld() async {
         let now = Clock.now(), old = Date().timeIntervalSince(readAt) > 300 || edition?.isOld(at: now) ?? false || since != nil
         if old, readAt != .distantPast { escale = false } // vue : la page du jour reprend. Une ville qu'on vient de choisir n'a encore rien lu
-        if old { await refresh() } else if Date().timeIntervalSince(mineAt) > 300 || mine?.isOld(at: now) ?? false { await readMine() }
+        if old { await refresh() } else if owed || Date().timeIntervalSince(mineAt) > 300 || mine?.isOld(at: now) ?? false { await readMine() }
     }
     func refresh() async {
         await readCities()
@@ -181,14 +186,21 @@ import SwiftUI
         new.timezone = timezone
         mineAt = Date()
         keepMine(answer.body)
-        if new != mine || waiting { glide { if new.suggestion != mine?.suggestion { mood = .usual }; mine = new; waiting = false } }
+        if new != mine || waiting { glide { if !new.suggests(like: mine) { mood = .usual }; mine = new; waiting = false } }
         if !sure, unkept == nil { sure = true } // son compte est dit : un geste peut partir en son nom
+        settle()
+    }
+    /// Le site répond de nouveau : ce qu'il n'a pas su se renvoie, sauf s'il le sait déjà ou si le jour a changé.
+    private func settle() {
+        guard owed, sure, let mine else { return }
+        owed = false
+        if maskedOn == mine.day, mine.front == .dhab, mine.hidden != true { keep([:]) }
     }
     /// Un tampon vient d'être posé : le site a une autre une.
     func stamped() { escale = false; close = nil; Task { await readMine() } }
     /// Une page d'une autre ville que celle choisie : la ville la suit, sinon ses cafés seraient ceux d'ailleurs.
     func follow(_ slug: String?) { if let slug, slug != city, cities.contains(where: { $0.slug == slug }) { go(slug) } }
-    func forget() { maskedOn = nil; masked = nil; mine = nil; mineAt = .distantPast; mood = .usual; close = nil; told = ""; waiting = false; sure = false; era += 1; eraseMine() }
+    func forget() { maskedOn = nil; owed = false; masked = nil; mine = nil; mineAt = .distantPast; mood = .usual; close = nil; told = ""; waiting = false; sure = false; era += 1; eraseMine() }
 
     // MARK: Changer de ville
 
@@ -254,13 +266,15 @@ import SwiftUI
         keep(["action": "annuler"])
     }
     private func keep(_ form: [String: String]) {
-        kept += 1
+        kept += 1; owed = false
         let before = telling, turn = kept, send = send(form)
         telling = Task {
             await before?.value
             let done = await send()
             guard turn == kept else { return }
-            if let done, done.status < 400 { await readMine() } else if mine?.front != .dhab { say(Trouble.now.title) } // rien n’a bougé à l’écran : le dire
+            if let done, done.status < 400 { return await readMine() }
+            owed = maskedOn != nil
+            if mine?.front != .dhab { say(Trouble.now.title) } // rien n’a bougé à l’écran : le dire
         }
     }
 

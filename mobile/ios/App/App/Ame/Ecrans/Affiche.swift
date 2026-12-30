@@ -91,9 +91,11 @@ private final class PosterSheet {
         case .flow(let size, let most): made = PosterCut.flow(plan.text, width: width, size: size, most: most, measure: measure)
         }
         let gap = plan.gap.map { $0 * (made.first?.size ?? 0) } ?? PosterCut.gap
+        let tight: Bool // un nom d'une seule taille garde le jour de ses accents ; une étiquette et un titre calé restent serrés
+        if case .flow = plan.mode { tight = !plan.roof && plan.gap != nil } else { tight = !plan.roof }
         lines = made
-        baselines = PosterCut.baselines(made, gap: gap, roof: plan.roof, even: plan.even)
-        size = CGSize(width: made.map { $0.size * measure($0.text) }.max() ?? 0, height: PosterCut.height(made, gap: gap, roof: plan.roof, even: plan.even))
+        baselines = PosterCut.baselines(made, gap: gap, roof: plan.roof, even: plan.even, tight: tight)
+        size = CGSize(width: made.map { $0.size * measure($0.text) }.max() ?? 0, height: PosterCut.height(made, gap: gap, roof: plan.roof, even: plan.even, tight: tight))
     }
 }
 

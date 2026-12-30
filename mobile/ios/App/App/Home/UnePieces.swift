@@ -95,7 +95,7 @@ struct Retrait: Layout {
 
 /// La une, pièce sous pièce. À l'arrivée, aucune commande n'est à moitié sous la barre : la photo cède d'abord, puis la ligne passe sous l'écran.
 struct UneColumn: Layout {
-    /// `fold` : le pointillé qui se pose dans le blanc laissé sous la barre quand une ligne est passée dessous. Sans blanc, il ne se voit pas.
+    /// `fold` : le pointillé qui se pose juste au-dessus de la ligne passée sous la barre : à l'arrivée, il est caché avec elle. Sans blanc, il ne se voit pas.
     enum Part { case plain, photo, command, minor, fold }
     struct Key: LayoutValueKey { static let defaultValue = Part.plain }
     /// La hauteur de l'en-tête, au-dessus.
@@ -120,7 +120,7 @@ struct UneColumn: Layout {
         let gap = zip(all, all.dropFirst()).map { (end: $0.top + $0.height, room: $1.top - $0.top - $0.height) }.max { $0.room < $1.room }
         for v in subviews where v[Key.self] == .fold {
             let shown = gap.map { $0.room > 1 } ?? false
-            v.place(at: CGPoint(x: b.minX + T.s4, y: b.minY + (gap.map { $0.end + $0.room / 2 } ?? 0)), anchor: .leading, proposal: ProposedViewSize(width: shown ? b.width - 2 * T.s4 : 0, height: nil))
+            v.place(at: CGPoint(x: b.minX + T.s4, y: b.minY + (gap.map { $0.end + $0.room + 6 } ?? 0)), anchor: .leading, proposal: ProposedViewSize(width: shown ? b.width - 2 * T.s4 : 0, height: nil))
         }
         for (v, row) in zip(parts, all) { v.place(at: CGPoint(x: b.minX, y: b.minY + row.top), proposal: ProposedViewSize(width: b.width, height: row.height)) }
     }
@@ -155,13 +155,15 @@ extension AnyTransition {
 struct Rideau<C: View>: View {
     let tone: Tone
     let wait: Double
+    /// Le bord part : ce qui se lit dessus change de couleur. iOS met une image ou deux à repeindre l'heure.
+    var leaving: () -> Void = {}
     @ViewBuilder let content: (Tone) -> C
     @State private var old: Tone?
     @State private var p = 1.0
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         content(tone)
-            .overlay { if let old { content(old).modifier(Unveil(p: p, from: .top)).allowsHitTesting(false).accessibilityHidden(true).transition(.identity) } }
+            .overlay { if let old { content(old).modifier(Unveil(p: p, from: .top)).modifier(Depart(p: p, act: leaving)).allowsHitTesting(false).accessibilityHidden(true).transition(.identity) } }
             .onChange(of: tone) { [tone] _ in
                 guard !still else { return }
                 old = tone; p = 1
@@ -172,6 +174,14 @@ struct Rideau<C: View>: View {
                 old = nil
             }
     }
+}
+
+/// Lu dans le mouvement lui-même : un minuteur à côté ne tombe jamais sur la bonne image.
+private struct Depart: ViewModifier, Animatable {
+    var p: Double
+    let act: () -> Void
+    var animatableData: Double { get { p } set { p = newValue } }
+    func body(content: Content) -> some View { content.onChange(of: p < 0.95) { if $0 { act() } } }
 }
 
 /// Un mot en affiche sur un papier déchiré.
@@ -292,7 +302,7 @@ struct UneTitle<Side: View>: View {
                     ForEach(lines.indices, id: \.self) { UnePoster(lines[$0].text, cap: lines[$0].cap, tone: tone, lines: 1...1, ink: lines[$0].ink) }
                 }
                 .accessibilityElement(children: .ignore).accessibilityLabel(spoken).accessibilityAddTraits(.isHeader)
-                if underline { Scribble(.underline, width: mark, tone: tone, delay: 0.5, when: lit).padding(.top, -2) }
+                if underline { Scribble(.underline, width: mark, tone: tone, delay: 0.5, when: lit).padding(.top, 3) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if !type.isAccessibilitySize { side }

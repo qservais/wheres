@@ -58,7 +58,7 @@ struct HomePage: View {
 
     var body: some View {
         TimelineView(.everyMinute) { tick in // un écran resté ouvert : « Ouvert » devient « Fermé » à l'heure
-            let now = Clock.now(max(tick.date, Date())), front = Une.pick(model, store, now: now), selection = selection(now), first = selection?.0.featured == true && !coupon
+            let now = Clock.now(max(tick.date, Date())), front = Une.pick(model, store, now: now), selection = selection(now, front), first = selection?.0.featured == true && !coupon
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     Bandeau(text: note)
@@ -108,14 +108,20 @@ struct HomePage: View {
     /// Un bon à utiliser passe avant une sélection mise en avant.
     private var coupon: Bool { if case .bon = model.mine(on: Clock.now())?.reminder { return true } else { return false } }
     /// Expirée, elle ne se montre plus : la relecture en apporte une autre. Il lui faut deux adresses de la liste.
-    private func selection(_ now: Date) -> (Accueil.Selection, [Cafe])? {
+    /// L'adresse « À deux pas » ne s'y répète pas : une autre du dossier prend sa place, comme sur le site.
+    private func selection(_ now: Date, _ front: Une) -> (Accueil.Selection, [Cafe])? {
         let mine = model.mine(on: now)
-        guard let s = mine != nil ? mine?.selection : model.edition?.selection, s.holds(at: now) else { return nil }
-        let cafes = s.cafes.compactMap { id in store.cafes.first { $0.id == id } }
+        guard let s = mine != nil && model.sure ? mine?.selection : model.edition?.selection, s.holds(at: now) else { return nil }
+        let by = { (id: String) in store.cafes.first { $0.id == id } }
+        var cafes = s.cafes.compactMap(by)
+        if front.nearby, let near = model.near(store, now: now)?.cafe, let k = cafes.prefix(2).firstIndex(where: { $0.id == near.id }),
+           let other = (s.list ?? s.cafes).compactMap(by).first(where: { c in c.photo != nil && !cafes.prefix(2).contains { $0.id == c.id || $0.shortName == c.shortName } }) {
+            cafes.removeAll { $0.id == other.id }; cafes.remove(at: k); cafes.insert(other, at: min(1, cafes.count))
+        }
         return cafes.count < 2 ? nil : (s, cafes)
     }
     @ViewBuilder private func quartiers(_ now: Date) -> some View {
-        let mine = model.mine(on: now), week = mine != nil ? mine?.quartier : model.edition?.quartier
+        let mine = model.mine(on: now), week = mine != nil && model.sure ? mine?.quartier : model.edition?.quartier
         VStack(alignment: .leading, spacing: 0) {
             Pointille()
             UneLink(title: "Explorer les quartiers", spread: true) { AppRouter.shared.nav.push(.club(.city(model.city))) }.padding(.vertical, T.s4)

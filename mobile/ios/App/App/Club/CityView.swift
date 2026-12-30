@@ -374,7 +374,7 @@ struct SelectionView: View {
         if let intro = selection.intro, !intro.isEmpty { Text(intro).font(.body).lineSpacing(3).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
         if cafes.isEmpty {
             if store.phase == .failed { Unavailable(kept: "La liste n’est pas encore chargée.") { Task { await store.refresh() } } } else { FormWaiting() }
-        }
+        } else { TapedTitle(cafes.count == 1 ? "L’adresse" : "Les \(cafes.count) adresses", tilt: 1.5, size: .points(23)).padding(.top, T.s3) }
         TimelineView(.everyMinute) { tick in
             VStack(spacing: 0) {
                 ForEach(Array(cafes.enumerated()), id: \.element.id) { n, cafe in

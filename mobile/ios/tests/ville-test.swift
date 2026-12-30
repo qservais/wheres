@@ -48,10 +48,11 @@ enum Trouble { static var now: (title: String, Void) { ("Pas de réseau", ()) } 
     func relay(_ path: String) async -> SiteAnswer? {
         let s = String(path.split(separator: "=")[1].prefix { $0 != "&" })
         await API.pass("moi-" + s)
-        return SiteAnswer(status: 200, body: ["city": s, "day": API.day, "front": "magazine", "firstName": s, "reminder": ["kind": "bon", "id": "b1", "title": "Un café", "cafeName": "Essai", "endsAt": "2099-01-01T00:00:00.000Z"], "nearby": [["cafe": s, "bon": true]]])
+        return SiteAnswer(status: 200, body: ["city": s, "day": API.day, "front": front, "hidden": hidden, "firstName": s, "suggestion": ["usual": ["cafe": s, "reason": "Ton café", "line": "Ton café du mardi", "drink": "flat white", "closed": false], "different": ["cafe": "autre", "reason": "Pas encore vu"]], "progress": ["visited": 3, "total": 9], "stamp": ["visit": "visite1", "cafe": ["slug": s, "name": s], "time": "10:36", "first": true, "count": 1, "stickers": [["name": "secret"]]], "reminder": ["kind": "bon", "id": "b1", "title": "Un café", "cafeName": "Essai", "endsAt": "2099-01-01T00:00:00.000Z"], "nearby": [["cafe": s, "bon": true]]])
     }
+    var front = "dhab", hidden = false, up = false
     var sent: [(by: String?, form: [String: String])] = []
-    func write(_ r: Route, by: String?, _ f: [String: String], stales: Bool) async -> SiteAnswer? { sent.append((by, f)); return nil }
+    func write(_ r: Route, by: String?, _ f: [String: String], stales: Bool) async -> SiteAnswer? { sent.append((by, f)); return up ? SiteAnswer(status: 200, body: [:]) : nil }
     func learned(signedIn s: Bool?) { signedIn = s }
     func show(_ s: Sheet) { shown.append(s) }
     func choose(_ t: AppTab) {}
@@ -121,7 +122,7 @@ typealias ExploreStore = AppRouter.Store
         let zone = ["Pacific/Kiritimati", "Pacific/Midway"].first { Parution.key(Date(), in: Cafe.calendar(in: $0)) != Parution.key(Date()) }!
         API.zone = zone; API.day = Parution.key(Date(), in: Cafe.calendar(in: zone)); await m.refresh()
         precondition(m.calendar.timeZone.identifier == zone && m.mine?.timezone == zone && m.mine(on: Date()) != nil && m.edition?.isOld(at: Date()) == false && m.mine?.isOld(at: Date()) == false)
-        API.zone = nil; API.day = Parution.key(Date()); await m.refresh()
+        API.zone = nil; API.day = Parution.key(Date()); await m.refresh(); await m.refresh() // la réponse du membre peut arriver avant l'édition, encore à l'ancien fuseau
         precondition(m.calendar == Cafe.calendar && m.mine(on: Date()) != nil, "sans fuseau : Bruxelles")
 
         // Une ville que le guide ne connaît pas ne se choisit pas.
@@ -160,12 +161,37 @@ typealias ExploreStore = AppRouter.Store
         precondition(there(), "le compte est connu : elle se garde")
         let text = String(decoding: try! Data(contentsOf: file), as: UTF8.self)
         precondition(!text.contains("camille1") && !text.contains("reminder") && !text.contains("nearby") && !text.contains("b1"), "ni repère du compte, ni bon, ni adresses proches")
+        let une = (try! JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any])["une"] as! [String: Any], ideas = une["suggestion"] as! [String: [String: Any]]
+        precondition(Set(une.keys) == ["city", "day", "front", "hidden", "firstName", "suggestion"], "la une, rien d'autre : \(une.keys)")
+        precondition(ideas.allSatisfy { Set($0.value.keys) == ["cafe", "reason"] } && ideas["usual"]!["reason"] as? String == "Ton café du mardi", "un café et sa phrase")
+        precondition(Set(Accueil.Mine.kept(["city": "liege", "day": "x", "front": "magazine", "firstName": "a", "cover": ["cafe": "c", "angle": "b"], "suggestion": ["usual": ["cafe": "c", "reason": "r"]]])!.keys) == ["city", "day", "front", "cover"], "le magazine ne dit pas qui")
+        precondition(Accueil.Mine.kept(["city": "liege", "day": "x", "front": "carnet"]) == nil, "une visite ne s'écrit pas")
         router.signedIn = nil; router.who = nil
         let again = AccueilModel()
         precondition(again.mine?.firstName == "liege" && !again.waiting && !again.sure && again.mine?.reminder == nil && again.mine?.nearby.isEmpty == true)
         again.tell("touche"); await settle()
         precondition(router.sent.isEmpty, "rien ne part avant que le site ait reconnu le membre")
         again.heard("camille1"); precondition(again.mine != nil && there(), "le même compte : elle reste")
+
+        // Masquée sans réseau : le site l'apprend à la lecture suivante, une seule fois.
+        router.signedIn = true; router.who = "camille1"; await m.readMine(); router.sent = []
+        m.hide(); await until("envoi raté") { router.sent.count == 1 }; await settle()
+        precondition(m.hidden, "elle reste masquée ici")
+        router.up = true; await m.refreshIfOld(); await until("renvoi") { router.sent.count == 2 }
+        router.hidden = true; await m.readMine(); await settle(); await m.refreshIfOld(); await settle()
+        precondition(router.sent.count == 2 && router.sent[1].form.isEmpty, "renvoyée une fois")
+        router.up = false; router.hidden = false; router.sent = []
+
+        // « Dans ton carnet » ne se garde pas, et le compte reste connu.
+        router.front = "carnet"; await m.readMine()
+        let seul = (try! JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any])
+        precondition(m.mine?.front == .carnet && Set(seul.keys).isSubset(of: ["compte", "fuseau"]) && AccueilModel().mine == nil && there(), "une visite ne reste pas sur le téléphone")
+        // Masquée sans réseau par l'un, relue par l'autre : rien ne part au nom du second.
+        router.front = "dhab"; await m.readMine(); m.hide(); await settle(); router.sent = []; router.up = true
+        let autre = AccueilModel(); router.who = "autre123"; await autre.readMine(); await settle()
+        precondition(router.sent.isEmpty && !autre.hidden, "le masquage d'un autre")
+        router.up = false; router.who = "camille1"; m.forget(); await m.readMine()
+        router.front = "dhab"
 
         // Un autre compte, un invité, une déconnexion : plus rien, à l'écran ni sur le disque.
         again.heard("autre123"); precondition(again.mine == nil && !there(), "un autre compte")

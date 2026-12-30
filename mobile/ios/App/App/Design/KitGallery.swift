@@ -12,7 +12,7 @@ struct KitGallery: View {
     private let states: [OpenStatus] = [
         OpenStatus(state: .open, lead: "Ouvert", rest: "jusqu’à 18 h"), OpenStatus(state: .soon, lead: "Ouvert", rest: "Ferme dans 12 min"),
         OpenStatus(state: .closed, lead: "Fermé", rest: "Rouvre demain à 8 h 30"), .unsure, .tempClosed, .closedForGood,
-        OpenStatus(state: .open, lead: "Horaire enregistré", rest: "ouvert jusqu’à 18 h", saved: true),
+        OpenStatus(state: .open, lead: "Horaire enregistré\u{00A0}:", rest: "ouvert jusqu’à 18 h", saved: true),
     ]
 
     var body: some View {
