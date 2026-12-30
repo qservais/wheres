@@ -60,7 +60,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
         <h1>La carte des cafés</h1>
         <p class="count" data-count aria-live="polite">{shownN} café{shownN > 1 ? 's' : ''}</p>
       </div>
-      <Filters action={`/${lang}/carte/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} idPrefix="carte" ville={param} suggest={toSuggestData(guide, cities, lang, suggestEnvies(all), param)} />
+      <Filters action={`/${lang}/carte/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} idPrefix="carte" ville={param} lieu={ville} suggest={toSuggestData(guide, cities, lang, suggestEnvies(all), param)} />
 
       <ol class="ribbon" role="list" data-ribbon aria-label="Cafés">
         {all.map((c) => (

@@ -7,7 +7,7 @@ import { activityDays, cafes, favoriteAdds, reviews, secretStickers, userBadges,
 import { SCC, SECRET_STICKERS, type SecretId } from '../secret/scc/catalog';
 import { secretExplanation, secretLabel } from '../secret/scc/i18n';
 
-export const TZ = 'Europe/Brussels'; // fuseau de référence du projet (visited_on est déjà un jour civil de Bruxelles)
+export const TZ = 'Europe/Brussels'; // fuseau de référence du projet : règles des stickers, séries, quêtes, bons. `visited_on`, lui, est le jour civil de la ville du café
 /** Stickers de départ, exclus du Jackpot (décision de Quentin du 21/12/2026) : sinon toute première visite confirmée le déclencherait. */
 export const JACKPOT_EXCLUDED = ['bonjour-cafe', 'first-sip', 'premier-tampon',
   // Les Éclaireurs : attribués par une décision de la rédaction, pas par un passage au café.
@@ -17,7 +17,7 @@ export interface AdmissibleVisit {
   cafeId: string;
   cityId: string;
   quartier: string | null;
-  visitedOn: string; // AAAA-MM-JJ, jour civil de Bruxelles
+  visitedOn: string; // AAAA-MM-JJ, jour civil de la ville du café
   confirmedAt: Date | null; // null : heure exacte inconnue (visites antérieures au 21/12/2026)
   createdAt: Date;
 }

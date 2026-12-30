@@ -2,7 +2,7 @@
 import { feries } from '../../lib/jours-feries';
 import { and, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client';
-import { auditLog, businessClaims, cafeGroupMembers, cafeMedia, cafes, cities, collectionItems, collections, contributions, editRequests, fieldSources, offers, openingExceptions, openingHours, redemptions, userBadges } from '../../db/schema';
+import { auditLog, businessClaims, cafeGroupMembers, cafeMedia, cafes, cities, collectionItems, collections, contributions, countries, editRequests, fieldSources, offers, openingExceptions, openingHours, redemptions, userBadges } from '../../db/schema';
 import { haversineMeters } from '../../lib/geo';
 import { badgeArtSrc } from '../../lib/stickers';
 import { BADGE_RULES, badgeKind } from '../badges';
@@ -94,12 +94,13 @@ export async function anomalies(db: Db, now: Date): Promise<Anomalie[]> {
   }
   for (const c of list) if (c.status === 'draft' && +now - +c.createdAt > BROUILLON_JOURS * DAY) add('brouillon', 5, c.slug, `créé le ${c.createdAt.toISOString().slice(0, 10)}`, c.slug);
 
-  const year = Number(today.slice(0, 4)), known = new Set(dates.map((d) => `${d.cafeId} ${d.date}`));
-  for (const [date, name] of [...feries(year), ...feries(year + 1)]) {
+  const year = Number(today.slice(0, 4)), known = new Set(dates.map((d) => `${d.cafeId} ${d.date}`)), pays = await db.select({ id: countries.id, slug: countries.slug }).from(countries), chez = new Map(towns.map((t) => [t.id, t.countryId]));
+  // Chaque pays a ses fériés : le 27 avril se vérifie à Maastricht, pas à Liège.
+  for (const [date, name, country] of pays.flatMap((p) => [...feries(year, p.slug), ...feries(year + 1, p.slug)].map((f) => [...f, p.id] as const))) {
     if (date < today || date > addDays(today, FERIE_JOURS)) continue;
     const weekday = (new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7;
     // Un café déjà fermé ce jour de la semaine ne trompe personne.
-    const silent = open.filter((c) => !known.has(`${c.id} ${date}`) && hoursOf.get(c.id)?.some((h) => h.weekday === weekday));
+    const silent = open.filter((c) => chez.get(c.cityId) === country && !known.has(`${c.id} ${date}`) && hoursOf.get(c.id)?.some((h) => h.weekday === weekday));
     for (const c of silent) add('ferie', 1, `${date}:${c.slug}`, `${name}, ${date}`, c.slug);
   }
 

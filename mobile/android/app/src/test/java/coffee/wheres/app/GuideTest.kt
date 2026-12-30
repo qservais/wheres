@@ -60,6 +60,21 @@ class GuideTest {
         eq("veille d'un jour incertain : pas de reprise annoncée", on("""{"date":"2026-12-22","closed":true,"opens":null,"closes":null,"unconfirmed":true}""", "2026-12-21T18:00:00Z"), "Fermé", null)
     }
 
+    /** Le téléphone reste à Bruxelles, le café non : lundi 21 décembre, 23:30Z, il est 18 h 30 à New York et déjà mardi 8 h 30 à Tokyo. */
+    @Test fun fuseauDeLaVille() {
+        val soir = at("2026-12-21T23:30:00Z")
+        fun ville(tz: String, exceptions: String = "[]") = Cafe.parse(JSONObject("""{"id":"a","status":"published","slug":"a","name":"A","address":"R","lat":1.0,"lon":1.0,"citySlug":"v","countrySlug":"p","timezone":"$tz","hours":$week,"exceptions":$exceptions}"""))!!
+        eq("New York, lundi soir", ville("America/New_York").status(soir), "Fermé", "Rouvre demain à 8\u202Fh\u202F30")
+        eq("Tokyo, mardi matin", ville("Asia/Tokyo").status(soir), "Ouvert", "jusqu’à 18\u202Fh")
+        val lundi = """[{"date":"2026-12-21","closed":true,"opens":null,"closes":null}]"""
+        assertEquals("jour particulier encore à venir à New York", 1, ville("America/New_York", lundi).specialDays(soir).size)
+        assertEquals("déjà passé à Tokyo", 0, ville("Asia/Tokyo", lundi).specialDays(soir).size)
+        assertEquals("fuseau illisible : Bruxelles", c.zone, ville("Mars/Olympus").zone)
+        val d = CafeDetail.parse("""{"timezone":"Asia/Tokyo","cafe":{"id":"a","slug":"a","name":"A","address":"R","lat":1,"lon":1,"citySlug":"v","countrySlug":"p","timezone":"Asia/Tokyo"}}""")!!
+        assertEquals("fiche seule", "Asia/Tokyo", d.standalone!!.zone.id)
+        assertEquals("liste d'avant le champ, complétée par la fiche", "Asia/Tokyo", c.merged(d).zone.id)
+    }
+
     @Test fun apresMinuit() {
         val bar = cafe(hours = """[{"weekday":0,"opens":"18:00","closes":"02:00"}]""")
         eq("bar après minuit", bar.status(at("2026-12-22T00:10:00Z")), "Ouvert", "jusqu’à 2\u202Fh")

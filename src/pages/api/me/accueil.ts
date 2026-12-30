@@ -11,5 +11,5 @@ import { env } from 'cloudflare:workers';
 export const GET: APIRoute = async ({ locals, cookies, url }) => {
   const now = clock(cookies), ville = locals.user && (await villes(getDb(env))).find((v) => v.slug === url.searchParams.get('ville'));
   if (locals.user && !ville) return memberError(404, 'ville');
-  return memberJson(locals.user, async (db, me) => { const e = await lireEdition(db, ville!, now); return membreView(e, await accueilMembre(db, me, e, reglages(cookies, me.id, now), url.searchParams.has('escale'))); });
+  return memberJson(locals.user, async (db, me) => { const e = await lireEdition(db, ville!, now); return membreView(e, await accueilMembre(db, me, e, reglages(cookies, me.id, now, ville!.timezone), url.searchParams.has('escale'))); });
 };

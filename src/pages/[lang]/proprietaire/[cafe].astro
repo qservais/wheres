@@ -9,7 +9,7 @@ import Base from '../../../layouts/Base.astro';
 import { HttpError, loginUrl, requireCafeManager } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
 import { loadOwned } from '../../../domain/owner';
-import { todayInBrussels } from '../../../domain/secret-stickers';
+import { jourDuCafe } from '../../../domain/cafes';
 import { offerText } from '../../../lib/offers';
 import { isPublishedLang } from '../../../lib/i18n';
 import '../../../styles/account.css';
@@ -21,7 +21,7 @@ try { await requireCafeManager(Astro, cafeId); } catch (e) { if (e instanceof Ht
 Astro.response.headers.set('cache-control', 'private, no-store');
 
 const db = getDb(env);
-const today = todayInBrussels();
+const today = await jourDuCafe(db, cafeId);
 const owned = await loadOwned(db, cafeId, today);
 if (!owned) return new Response(null, { status: 404 });
 const { cafe, hours, exceptions, pending, reviews, seen } = owned;

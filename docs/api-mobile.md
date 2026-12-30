@@ -20,14 +20,15 @@ Tout statut autre que 200, ou une réponse qui n'est pas du JSON (le site sert u
 
 ## Liste des cafés
 
-`{ "v": 1, "cafes": [ … ] }`. Un café porte `id`, `slug`, `name`, `address`, `postalCode`, `cityName`, `citySlug`, `countrySlug`, `quartier`, `lat`, `lon`, `status`, `toConfirm`, `specialties`, `hours` et `exceptions`, comme dans le détail, avec ces différences :
+`{ "v": 1, "cafes": [ … ] }`. Un café porte `id`, `slug`, `name`, `address`, `postalCode`, `cityName`, `citySlug`, `countrySlug`, `timezone`, `quartier`, `lat`, `lon`, `status`, `toConfirm`, `specialties`, `hours` et `exceptions`, comme dans le détail, avec ces différences :
 
 | Champ | Règle |
 |---|---|
 | `tags` | Les codes seuls (`terrasse`), sans libellé. |
 | `badges` | Les distinctions du guide, par priorité : `new`, `institution`, `popular`. Une carte ne montre que la première. Liste vide le plus souvent. Dans le détail : `distinctions`, avec leur libellé. |
 | `photo` | La première photo, ou `null` : `url`, `thumb` (320 px de large), `author`, `platform`, `focal`. Ni `alt`, ni dimensions : l'app retient le format d'une photo quand elle l'a décodée. `focal` : comme dans le détail. |
-| `exceptions` | `unconfirmed` vrai : jour férié sans annonce du café, à dire « à confirmer ». |
+| `exceptions` | `unconfirmed` vrai : jour férié du pays du café, sans annonce de sa part, à dire « à confirmer ». |
+| `timezone` | Fuseau de sa ville (`Europe/Brussels`, `America/New_York`). `hours`, `exceptions`, « aujourd'hui » et « demain » se lisent à cette heure-là, jamais à celle du téléphone. Absent (liste gardée d'avant ce champ) : `Europe/Brussels`. |
 | `distance_m` | Seulement avec `near`. |
 
 ## Détail d'un café
@@ -48,6 +49,7 @@ Tout statut autre que 200, ou une réponse qui n'est pas du JSON (le site sert u
     "cityName": "Liège",
     "citySlug": "liege",
     "countrySlug": "belgique",
+    "timezone": "Europe/Brussels",
     "quartier": "Hors-Château",
     "lat": 50.6466,
     "lon": 5.5786,
@@ -85,7 +87,7 @@ Tout statut autre que 200, ou une réponse qui n'est pas du JSON (le site sert u
 |---|---|
 | `v` | Version du contrat. Aujourd'hui `1`. |
 | `generatedAt` | Heure du calcul, en UTC. `open` vaut pour cet instant. |
-| `timezone` | Fuseau des horaires. Toutes les heures de `hours` et `exceptions` sont locales à ce fuseau. |
+| `timezone` | Fuseau de la ville du café, à la racine et dans `cafe` (la même valeur, comme dans la liste). Toutes les heures de `hours` et `exceptions` sont locales à ce fuseau. |
 | `name`, `shortName`, `branch` | Nom complet, titre sans l'antenne, antenne entre parenthèses ou `null`. |
 | `status` | `published`, `temp_closed` ou `closed`. |
 | `toConfirm` | Fiche sans date de vérification : informations à confirmer. |
@@ -98,7 +100,7 @@ Tout statut autre que 200, ou une réponse qui n'est pas du JSON (le site sert u
 | `addresses` | Toutes les adresses de la même maison, celle-ci comprise (`current`), ou vide si elle est seule. `label` et `detail` : les deux lignes de la carte d'adresse. Chaque adresse reste un café distinct, avec ses propres visites. |
 | `hours` | `weekday` : 0 pour lundi, 6 pour dimanche. Heures en `HH:MM`. Une fermeture avant l'ouverture veut dire après minuit. |
 | `hoursVerifiedAt` | Vérification la plus ancienne de la semaine, ou `null` sans horaires. |
-| `exceptions` | Jours particuliers validés, à partir d'aujourd'hui. `closed` vrai : fermé ce jour. `opens` et `closes` à `null` : heures non précisées. |
+| `exceptions` | Jours particuliers validés, à partir d'aujourd'hui dans la ville du café. `closed` vrai : fermé ce jour. `opens` et `closes` à `null` : heures non précisées. |
 | `hoursSource` | Page publique où les horaires ont été relevés, ou `null` (donnés par le gérant, ou sans source en ligne). `exceptions[].source` : pareil pour l'annonce d'un jour particulier. |
 | `regulars` | « Les habitués » vus par un invité : cinq lignes au plus, seulement les membres qui ont choisi d'apparaître. `crown` : la Couronne du comptoir, ou `null` (elle est à prendre). `days` : jours de visite confirmée. `url` : `null` si le profil n'est pas public. |
 | `reviews` | Avis publiés, vingt au plus, du plus récent au plus ancien. `author` vaut « Membre » si le profil n'est pas public. `liked` : « Ce que les membres ont aimé ». `reply` : la réponse du café, ou `null`. Un membre peut avoir bloqué un auteur : l'app connectée ne montre que les `id` présents dans `GET /api/reviews/?cafeId=`. Si cette lecture échoue, elle ne montre aucun avis et propose de réessayer : jamais ceux d'un auteur peut-être bloqué. |
@@ -110,7 +112,7 @@ Tout statut autre que 200, ou une réponse qui n'est pas du JSON (le site sert u
 
 ### `open`
 
-Le serveur fait le calcul avec la règle du site (`src/lib/open-status.ts`) : fuseau de Bruxelles, jours particuliers, jours fériés.
+Le serveur fait le calcul avec la règle du site (`src/lib/open-status.ts`) : fuseau de la ville du café, jours particuliers, jours fériés de son pays.
 
 | `state` | `lead` | `rest` |
 |---|---|---|
@@ -159,7 +161,7 @@ Ces routes existent pour le site et servent aussi aux apps, avec la session du s
 - `GET /api/favorites/?ids=a,b` → `{ signedIn, favorites }` : l'état « À visiter » du membre courant ; sans session, `signedIn` est faux et la liste est vide.
 - `POST /api/favorites/` (`cafeId`, en-tête `Accept: application/json`) → `{ favorite }`. Sans session : redirection vers la connexion.
 - `GET /api/visits/?cafeId=<id>` → `{ signedIn, today, visits }` : le passage du jour du membre dans ce café (`today` : `{ id, confirmation, confirmedAt }` ou `null`, un souvenir ne compte pas) et son nombre de passages. Sert à dire « Tamponné » et à vérifier un tampon dont la réponse s'est perdue, avant de proposer un nouvel envoi.
-- `POST /api/visits/` : le tampon. Voir `src/pages/api/visits.ts` ; la réponse porte aussi `stickers`, les gains de ce geste nommés et dessinés comme au Passeport, sans les secrets ; une seule visite par café et par jour, le serveur décide seul si elle est confirmée.
+- `POST /api/visits/` : le tampon. Voir `src/pages/api/visits.ts` ; la réponse porte aussi `stickers`, les gains de ce geste nommés et dessinés comme au Passeport, sans les secrets ; une seule visite par café et par jour, le serveur décide seul si elle est confirmée. `visitedOn` est le jour civil de la ville du café ; vide, le serveur prend celui d'aujourd'hui là-bas. Mieux vaut le laisser vide que l'envoyer au jour du téléphone.
 
 ## Écrans d'un membre
 
@@ -455,7 +457,7 @@ Trois lectures, une seule logique (`src/domain/accueil.ts`) : le site mobile, le
 
 L'app garde ces réponses **par ville** et jette celle d'une ville quittée entre-temps. Une ville inconnue répond 404 : revenir au choix de ville, jamais à Liège.
 
-Le jour, les horaires et les fériés se calculent à l'heure de Bruxelles : toutes les villes prévues ont le même décalage. Une ville d'un autre fuseau demande d'abord de passer `cities.timezone` à `src/lib/open-status.ts`.
+Le jour, le numéro, la une, la sélection de la semaine, les horaires et les habitudes suivent l'heure de la ville (`timezone`), les fériés son pays (`src/lib/jours-feries.ts`). Un pays sans liste n'a aucun férié : sa liste s'ajoute avant de publier sa première ville. Les bornes d'une sélection programmée sont des instants.
 
 ## Carte
 
