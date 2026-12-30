@@ -268,7 +268,7 @@ final class WebStage: NSObject, ObservableObject, WKScriptMessageHandler {
         #endif
         if let me { router.learned(signedIn: !me.isEmpty, who: me.isEmpty ? nil : me) }
         if let woffees = (body["woffees"] as? String).flatMap({ Int($0.filter(\.isNumber)) }), router.signedIn == true, woffees != router.woffees { router.woffees = woffees }
-        if router.signedIn == true, router.initial == nil { Task { await router.readMe() } }
+        if router.signedIn == true, router.initial == nil || !router.met { router.met = true; Task { await router.readMe() } } // l'initiale gardée se relit une fois par lancement
         router.prime()
         if let queued { return queued() }
         guard let page = owner else { return }

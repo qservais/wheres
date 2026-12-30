@@ -67,6 +67,8 @@ final class AppRouter: NSObject, ObservableObject, Presenter, WKScriptMessageHan
     @Published var woffees: Int?
     /// L'initiale du membre, gardée sur l'iPhone : sans réseau au lancement, la pastille « Moi » n'est pas un disque vide. Elle s'efface avec le
     /// membre (déconnexion, autre compte), comme le reste.
+    /// L'initiale a été relue depuis le lancement.
+    var met = false
     @Published var initial: String? = UserDefaults.standard.string(forKey: "wc.moi.initiale") {
         didSet { if initial != oldValue { UserDefaults.standard.set(initial, forKey: "wc.moi.initiale") } }
     }
