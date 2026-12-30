@@ -60,7 +60,7 @@ final class Dock: ObservableObject {
         settling = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 160_000_000)
             guard !Task.isCancelled, let self, self.collapsed, let screen = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.bounds else { return }
-            let up = DockMetrics(screen: screen.width, home: Self.safeBottom > 0).aside(in: screen, commands: GrainAside.frames(on: AppRouter.shared.nav.tab))
+            let up = DockMetrics(screen: screen.width, home: Self.safeBottom > 0).aside(in: screen, commands: GrainAside.frames(on: AppRouter.shared.nav.tab), now: self.aside)
             if up != self.aside { self.aside = up }
         }
     }

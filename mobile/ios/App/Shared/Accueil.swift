@@ -80,7 +80,16 @@ enum Accueil {
             }
         }
     }
-    struct Near: Codable, Equatable { let cafe: String, bon: Bool, ends: Moment? }
+    struct Near: Codable, Equatable {
+        let cafe: String, bon: Bool, ends: Moment?
+        /// L'adresse est aussi « À visiter ».
+        var saved: Bool? = nil
+        /// Ce qu'il en reste à cette heure : son bon fini, elle ne tient plus que par « À visiter ».
+        func at(_ now: Date) -> Near? {
+            guard bon, let ends, ends.date <= now else { return self }
+            return saved == true ? Near(cafe: cafe, bon: false, ends: nil, saved: true) : nil
+        }
+    }
 
     /// GET /api/me/accueil/ : ce que ce membre voit. En mémoire seulement : ses habitudes ne s'écrivent pas sur le téléphone.
     struct Mine: Decodable, Equatable {
@@ -89,16 +98,18 @@ enum Accueil {
         /// La fin, exclue, du bon rappelé.
         let bonEnds: Moment?
         let progress: Progress?, selection: Selection?, quartier: Quartier?, until: Moment?, nearby: [Near]
+        /// « Comme d’hab ? » est masquée jusqu’à minuit. nil : un site d’avant ce champ.
+        let hidden: Bool?
         /// Le fuseau de sa ville, posé par AccueilModel : cette réponse ne le dit pas.
         var timezone: String? = nil
-        private enum K: String, CodingKey { case city, day, front, firstName, cover, suggestion, stamp, reminder, progress, selection, quartier, until, nearby }
+        private enum K: String, CodingKey { case city, day, front, firstName, cover, suggestion, stamp, reminder, progress, selection, quartier, until, nearby, hidden }
         /// Une rubrique que cette version ne sait pas lire manque ; la page reste.
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: K.self)
             func maybe<V: Decodable>(_ k: K) -> V? { (try? c.decodeIfPresent(V.self, forKey: k)) ?? nil }
             city = try c.decode(String.self, forKey: .city); day = try c.decode(String.self, forKey: .day)
             firstName = maybe(.firstName); cover = maybe(.cover); suggestion = maybe(.suggestion); stamp = maybe(.stamp); reminder = maybe(.reminder)
-            progress = maybe(.progress); selection = maybe(.selection); quartier = maybe(.quartier); until = maybe(.until); nearby = maybe(.nearby) ?? []
+            progress = maybe(.progress); selection = maybe(.selection); quartier = maybe(.quartier); until = maybe(.until); nearby = maybe(.nearby) ?? []; hidden = maybe(.hidden)
             struct End: Decodable { let endsAt: Moment }
             bonEnds = (maybe(.reminder) as End?)?.endsAt
             // Une une sans son contenu n'a rien à montrer.
@@ -165,8 +176,8 @@ enum Accueil {
     static func nearest(_ near: [Near], in cafes: [Cafe], lat: Double, lon: Double, readAt: Date, now: Date) -> (near: Near, cafe: Cafe, meters: Double)? {
         guard now.timeIntervalSince(readAt) <= fresh else { return nil }
         let by = Dictionary(cafes.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        return near.compactMap { n -> (near: Near, cafe: Cafe, meters: Double)? in
-            guard let cafe = by[n.cafe], n.ends.map({ $0.date > now }) ?? true else { return nil }
+        return near.compactMap { $0.at(now) }.compactMap { n -> (near: Near, cafe: Cafe, meters: Double)? in
+            guard let cafe = by[n.cafe] else { return nil }
             let status = cafe.status(at: now), m = meters(cafe.lat, cafe.lon, lat, lon)
             return m <= radius && status.state == .open && !status.saved ? (n, cafe, m) : nil
         }

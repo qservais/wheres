@@ -134,12 +134,13 @@ def get(reel, path, query, s, dhab=True):
     if here and not new:
         left = os.environ.get("WC_BON_FINIT")
         ends = dates.setdefault("bon", now() + float(left)) if left else None
-        near = [{"cafe": pick(reel, "corta-coffee"), "bon": bool(ends), "ends": iso(ends) if ends else None}] if not ends or now() < ends else []  # fini, le site ne le donne plus
+        near = [{"cafe": pick(reel, "corta-coffee"), "bon": bool(ends) and now() < ends, "ends": iso(ends) if ends and now() < ends else None, "saved": True}]  # fini, il reste « À visiter »
     return 200, {
         "signedIn": True, "v": 1, "city": v[0], "day": str(today.date()), "front": front, "firstName": "Camille", "cover": None, "suggestion": suggestion,
         "stamp": {"visit": "01DEMOVISITE", "cafe": {"slug": "grain-liege", "name": "Grain", "quartier": "Saint-Jacques / Avroy"}, "time": local(at, v[6]).strftime("%H:%M"), "until": iso(at + 7200), "first": True, "count": 1, "progress": progress,
                   "stickers": [{"name": "Saint-Jacques", "art": "/brand/stickers/png/quartiers/saint-jacques-avroy.png"}] if s != "timbre" else []} if front == "carnet" else None,
-        "reminder": reminder, "progress": progress, "selection": choice, "quartier": week, "until": soon(9), "nearby": near}, {}
+        "reminder": reminder, "progress": progress, "selection": choice, "quartier": week, "until": soon(9), "nearby": near,
+        "hidden": s in ("habitue", "objectif", "bon") and here and dhab and masque["jour"] == str(local(now()).date())}, {}
 
 
 def post(path, raw, s):
@@ -207,7 +208,7 @@ if __name__ == "__main__":  # la forme des réponses et ce qu'elles promettent, 
     b = mine("tampon")
     assert b["stamp"]["until"] == iso(now() + 60) and b["nearby"][0]["bon"] and b["nearby"][0]["ends"] == iso(now() + 30)
     time.time = lambda: 1798414200 + 101 * 60
-    assert mine("tampon")["front"] == "magazine" and mine("tampon")["nearby"] == []
+    assert mine("tampon")["front"] == "magazine" and (mine("tampon")["nearby"][0]["bon"], mine("tampon")["nearby"][0]["saved"]) == (False, True)
 
     # Masquer jusqu'à demain, annuler ; le réglage permanent est autre chose
     say = lambda body: post("/api/comme-dhab/", body, "habitue")

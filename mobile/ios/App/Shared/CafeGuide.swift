@@ -828,10 +828,11 @@ struct DockMetrics: Equatable {
     }
     /// Le milieu du grain replié, depuis le milieu de la barre : son bord droit est celui de la capsule ouverte.
     var shut: CGFloat { max(0, (width - Self.grain) / 2) }
-    /// Ce dont le grain replié monte pour ne toucher aucune commande : le moins possible, et jamais plus de `most`. Nulle part de libre : il reste.
-    func aside(in screen: CGRect, commands: [CGRect], most: CGFloat = 140) -> CGFloat {
+    /// Ce dont le grain replié monte pour ne toucher aucune commande : le moins possible, et jamais plus de `most`. `now` : où il est ;
+    /// tant que rien ne l’y gêne, il y reste, un bouton qui se promène ne se retrouve pas. Nulle part de libre : il rentre.
+    func aside(in screen: CGRect, commands: [CGRect], now: CGFloat = 0, most: CGFloat = 140) -> CGFloat {
         let home = CGRect(x: screen.midX + shut - Self.grain / 2, y: screen.maxY - foot - Self.grain, width: Self.grain, height: Self.grain).insetBy(dx: -Self.cut, dy: -Self.cut)
-        return ([0] + commands.map { home.maxY - $0.minY + 4 }).filter { (0...most).contains($0) }.sorted()
+        return ([now] + ([0] + commands.map { home.maxY - $0.minY + 4 }).filter { (0...most).contains($0) }.sorted())
             .first { up in !commands.contains { $0.intersects(home.offsetBy(dx: 0, dy: -up)) } } ?? 0
     }
     /// La réserve en fin de page, au-dessus de la zone sûre. Constante : le repli n'y change rien.

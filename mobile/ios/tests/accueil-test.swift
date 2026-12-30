@@ -86,6 +86,9 @@ import Foundation
         precondition(ask(near(["loin"], [], nil), 0) == nil && ask(near(["bord"], [], nil), 0) == "bord")
         precondition(ask(near(["bord", "pres"], [], nil), 0) == "pres" && ask(near(["bord", "pres"], ["bord"], nil), 0) == "bord", "un bon passe devant")
         precondition(ask(near(["bord", "pres"], ["bord"], noon), 0) == "pres", "un bon fini ne compte plus")
+        let both = Accueil.Near(cafe: "pres", bon: true, ends: .init(noon), saved: true)
+        precondition(both.at(noon - 1) == both && both.at(noon) == Accueil.Near(cafe: "pres", bon: false, ends: nil, saved: true), "le bon fini, l'adresse à visiter reste")
+        precondition(ask([both], 0) == "pres" && mine(#""front":"magazine","hidden":true"#)!.hidden == true && mine(#""front":"magazine""#)!.hidden == nil)
         precondition(ask(near(["ferme", "bientot", "ailleurs"], [], nil), 0) == nil && ask(near(["pres"], [], nil), 301) == nil && ask(near(["pres"], [], nil), 300) == "pres")
         var kept2 = spots; for i in kept2.indices { kept2[i].stale = true }
         precondition(Accueil.nearest(near(["pres"], [], nil), in: kept2, lat: 50.64, lon: 5.57, readAt: noon, now: noon) == nil, "un horaire enregistré n'affirme rien")

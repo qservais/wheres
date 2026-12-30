@@ -85,7 +85,7 @@ struct UneView: View {
 
     private func magazine(_ cover: Accueil.Cover) -> some View {
         column {
-            if model.undoable { undo.padding(.horizontal, T.s4).padding(.top, T.s2) }
+            if model.masks(on: now) { undo.padding(.horizontal, T.s4).padding(.top, T.s2) }
             VStack(spacing: 7) {
                 AmeArt.enseigne.image.resizable().aspectRatio(720 / 88, contentMode: .fill).frame(maxWidth: .infinity).accessibilityElement().accessibilityLabel("Where’s Coffee ?").accessibilityAddTraits(.isHeader)
                 VStack(spacing: 6) {
@@ -97,7 +97,7 @@ struct UneView: View {
                     Rectangle().fill(T.cobalt).frame(height: T.stroke)
                 }
             }
-            .padding(.horizontal, T.s4).padding(.top, model.undoable && !big ? T.s2 : T.s4)
+            .padding(.horizontal, T.s4).padding(.top, model.masks(on: now) && !big ? T.s2 : T.s4)
             if let cafe = store.cafes.first(where: { $0.id == cover.cafe }) {
                 CafeDoor(cafe: cafe, status: cafe.status(at: now)) {
                     VStack(alignment: .leading, spacing: T.s2) {
@@ -117,11 +117,11 @@ struct UneView: View {
             doors.padding(.top, T.s3).part(.command)
         }
     }
-    /// La suggestion vient d'être masquée : le dire, et pouvoir revenir dessus.
+    /// La suggestion est masquée : le dire, et pouvoir revenir dessus toute la journée, comme sur le site.
     private var undo: some View {
         SideBySide(alignment: .center) {
-            Text("Suggestion masquée jusqu’à demain.").font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            Button { move { model.unhide() } } label: { Text("Annuler").font(.subheadline.bold()).underline().frame(minWidth: T.tap, minHeight: T.tap).contentShape(Rectangle()) }.buttonStyle(PressStyle()).accessibilityHint("Remet la suggestion")
+            Text("«\u{00A0}Comme d’hab\u{00A0}?\u{00A0}» revient demain.").font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            Button { move { model.unhide() } } label: { Text("La revoir").font(.subheadline.bold()).underline().frame(minWidth: T.tap, minHeight: T.tap).contentShape(Rectangle()) }.buttonStyle(PressStyle()).accessibilityHint("Remet la suggestion")
         }
     }
     private func name(_ cafe: Cafe) -> some View {
@@ -374,7 +374,8 @@ struct Timbre: View {
             if let s = mine?.suggestion, let usual = by(s.usual.cafe) {
                 let different = by(s.different?.cafe), surprise = by(s.surprise?.cafe)
                 let has: [AccueilModel.Mood] = [.usual] + (different == nil ? [] : [.different]) + (surprise == nil ? [] : [.surprise]), mood = has.contains(model.mood) ? model.mood : .usual
-                let line = mood == .usual ? s.usual.line ?? s.usual.reason : mood == .different ? s.different!.reason : s.surprise!.reason
+                let said = mood == .usual ? s.usual.line ?? s.usual.reason : mood == .different ? s.different!.reason : s.surprise!.reason
+                let line = said.last?.isLetter == true ? said + "." : said // les raisons du site viennent sans point
                 return .idea(Idea(mood: mood, cafe: mood == .usual ? usual : mood == .different ? different! : surprise!, line: line, others: has.filter { $0 != mood }))
             }
         default: break

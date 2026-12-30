@@ -7,6 +7,7 @@ enum UIAccessibility { enum Notification { case announcement }; static func post
 enum Clock { static let fixed: Date? = nil; static func now() -> Date { Date() } }
 enum MapCanvas { static let start = MapContext.Camera(lat: 50.64, lon: 5.57, zoom: 12) }
 
+enum Trouble { static var now: (title: String, Void) { ("Pas de réseau", ()) } }
 @MainActor enum API {
     nonisolated static let cityKey = "wc.ville"
     static var city: String { UserDefaults.standard.string(forKey: cityKey) ?? "liege" }
