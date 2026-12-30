@@ -92,12 +92,15 @@ struct CatalogueView: View {
     }
     /// La rangée où se trouve ce café, ou ce quartier. nil : la première (la tête reste alors visible), ou plus dans la liste.
     private func row(of id: String) -> String? {
-        let now = Clock.now(), laid = CafeFeed.lay(items(filter.apply(to: store.cafes, now: now), now), results: !filter.isEmpty)
+        let now = Clock.now(), laid = CafeFeed.lay(items(filter.apply(to: store.cafes, now: now), now), results: flat)
         guard let n = laid.firstIndex(where: { $0.id == id || $0.cafes.contains { $0.id == id } }), n > 0 else { return nil }
         return laid[n].id
     }
+    /// Une ligne par café : des résultats, ou un ordre demandé.
+    private var flat: Bool { !filter.isEmpty || filter.tri != nil }
     private func items(_ shown: [Cafe], _ now: Date) -> [Feed.Item] {
-        Feed.items(shown, grouped: filter.isEmpty, now: now, sortedAt: sortedAt, meters: store.meters(to:))
+        if let tri = filter.tri { return tri.sorted(shown, mine: store.passages, meters: store.meters(to:)).map { .row([$0]) } } // l'ordre demandé, tel quel
+        return Feed.items(shown, grouped: filter.isEmpty, now: now, sortedAt: sortedAt, meters: store.meters(to:))
     }
 
     /// « recherche » : la loupe de l'Accueil, clavier prêt. Le pilote (`-WCScript`) dit aussi « scroll:filtres » et « scroll:<slug> ».
@@ -156,6 +159,7 @@ struct CatalogueView: View {
             if !store.cafes.isEmpty {
                 Group { if size.isAccessibilitySize { stack(now) } else { rail(now) } }
                     .background { GeometryReader { g in Color.clear.preference(key: RailGone.self, value: g.frame(in: .named("haut")).maxY < 52) }.accessibilityHidden(true) }
+                SideBySide(alignment: .center, gap: T.s4) { order; RandomCafe(store: store, among: filter.apply(to: store.cafes, now: now)) }.padding(.horizontal, T.s4).padding(.top, -T.s2)
             }
         }
     }
@@ -237,6 +241,22 @@ struct CatalogueView: View {
         FilterChip(label: filtersLabel, on: false, icon: "IconSliders") { AppRouter.shared.show(.filters) }.accessibilityLabel(filtersSpoken).contentTransition(.numericText())
     }
 
+    /// L'ordre de la liste. « Les plus proches » demande la position au toucher ; sans elle, l'ordre ne change pas.
+    private var order: some View {
+        Menu {
+            MenuPick(title: "Par quartier", on: filter.tri == nil) { set { filter.tri = nil } }
+            ForEach(Tri.allCases.filter { $0 != .mine || !store.passages.isEmpty }) { tri in MenuPick(title: tri.label, on: filter.tri == tri) { sort(by: tri) } }
+        } label: { MenuChip(label: filter.tri?.label ?? "Trier", on: filter.tri != nil).dynamicTypeSize(...DynamicTypeSize.accessibility1) }
+            .accessibilityLabel("Trier").accessibilityValue(filter.tri?.label ?? "Par quartier")
+    }
+    private func sort(by tri: Tri) {
+        guard tri == .near else { return set { filter.tri = tri } }
+        Task {
+            guard await store.askPosition() != nil else { return AppRouter.shared.say("Ta position n’est pas disponible. Tu peux l’autoriser dans les réglages de l’iPhone.") }
+            set { filter.tri = .near }
+        }
+    }
+
     // MARK: Les cafés
 
     @ViewBuilder private func page(_ shown: [Cafe], _ now: Date) -> some View {
@@ -244,12 +264,12 @@ struct CatalogueView: View {
         else if shown.isEmpty, VisitsNeeded.stops(filter, store) { VisitsNeeded(visits: store.visits, filter: $filter).padding(.top, T.s4).transition(arrives) }
         else if shown.isEmpty { nothing(now).padding(.top, T.s4).transition(.identity) } // la scène a son propre claquement
         else {
-            if filter.isEmpty { closedNote(shown, now).transition(arrives) }
+            if !flat { closedNote(shown, now).transition(arrives) }
             LazyVStack(alignment: .leading, spacing: 0) {
-                CafeFeed(items: items(shown, now), now: now, store: store, rows: rows, named: false, results: !filter.isEmpty)
+                CafeFeed(items: items(shown, now), now: now, store: store, rows: rows, named: false, results: flat)
             }
-            .overlay(alignment: .top) { if !filter.isEmpty { PaperEdge().padding(.horizontal, T.s4) } }
-            .padding(.top, filter.isEmpty ? T.s1 : T.s4)
+            .overlay(alignment: .top) { if flat { PaperEdge().padding(.horizontal, T.s4) } }
+            .padding(.top, !flat ? T.s1 : T.s4)
             .transition(.identity) // ses rangées ont leur propre entrée
             .onAppear { Perf.once("explore-ready") }
         }

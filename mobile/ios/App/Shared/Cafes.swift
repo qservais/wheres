@@ -43,6 +43,8 @@ struct Cafe: Decodable {
     var badges: [String]? = nil
     /// Ce qui se boit ou se mange, dans les mots du café.
     var specialties: [String]? = nil
+    /// Combien de membres l'aiment, et combien y sont passés : les nombres publics des tris du site.
+    var likes = 0, visites = 0
     /// Vrai : ce membre n'y est pas encore passé, d'après son journal. nil : invité, ou journal pas lu. Posé en mémoire par ExploreStore, jamais écrit.
     var unvisited: Bool? = nil
     /// Vrai : copie du téléphone, le site n'a pas répondu. Ses horaires se disent « enregistrés » (status(at:)). Posé par ExploreStore, jamais écrit.
@@ -116,7 +118,7 @@ struct Hint: Decodable {
 
 extension Cafe {
     private enum K: String, CodingKey {
-        case id, status, slug, name, address, lat, lon, citySlug, countrySlug, hours, exceptions, postalCode, cityName, quartier, tags, photo, badges, specialties
+        case id, status, slug, name, address, lat, lon, citySlug, countrySlug, hours, exceptions, postalCode, cityName, quartier, tags, photo, badges, specialties, likes, visites
     }
     /// Dans une extension : l'initialiseur par champs reste. Une distinction ou une spécialité illisible ne fait pas perdre le café ; le reste, si,
     /// comme avant : des horaires mal lus diraient « ouvert » à tort.
@@ -132,6 +134,7 @@ extension Cafe {
         photo = try c.decodeIfPresent(Photo.self, forKey: .photo)
         badges = try? c.decodeIfPresent([String].self, forKey: .badges)
         specialties = try? c.decodeIfPresent([String].self, forKey: .specialties)
+        likes = (try? c.decodeIfPresent(Int.self, forKey: .likes)) ?? 0; visites = (try? c.decodeIfPresent(Int.self, forKey: .visites)) ?? 0
     }
 
     func notice(_ hint: Hint?) -> (title: String, body: String) {

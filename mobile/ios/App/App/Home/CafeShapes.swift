@@ -338,8 +338,10 @@ private struct StuckOnce: ViewModifier {
         }
         .removeDuplicates().assign(to: &$art)
     }
-    /// Une fois par lancement ; de nouveau si le site n'a pas répondu.
+    private var city = ""
+    /// Une fois par lancement et par ville ; de nouveau si le site n'a pas répondu. Deux villes ont chacune leur « Centre » : rien ne passe de l'une à l'autre.
     func load() async {
+        if city != API.city { city = API.city; shelf.clear(); art = [:] }
         guard shelf.state != .ready || shelf.old else { return }
         await shelf.load("api/cities/\(API.city).json")
     }

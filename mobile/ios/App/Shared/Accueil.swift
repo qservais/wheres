@@ -1,0 +1,170 @@
+import Foundation
+
+// L'Accueil, sans interface : le contrat (docs/api-mobile.md, « Accueil »), ce qui en reste valable, « À deux pas » et les tris d'Explorer.
+// Prouvé en ligne de commande (mobile/ios/tests/accueil-test.swift).
+
+/// Une ville du guide (GET /api/villes.json).
+struct Ville: Codable, Equatable, Identifiable {
+    let slug: String, name: String, countrySlug: String, countryName: String, lat: Double, lon: Double, cafeCount: Int
+    /// Chemin d'un PNG du site, ou nil.
+    var stamp: String? = nil
+    /// Le plan dessiné existe. Son SVG ne se lit pas dans l'app : elle a le sien (AmeArt.liegeCarte).
+    var map: String? = nil
+    var id: String { slug }
+
+    struct Page: Codable { let cities: [Ville] }
+    /// La ville à montrer : la dernière choisie si le guide l'a toujours, sinon la première dans l'ordre du guide, comme le site. `known` vide : pas encore
+    /// lu, le dernier choix vaut. `lost` : la ville choisie n'est plus là, c'est au visiteur d'en prendre une autre.
+    static func pick(_ last: String?, known: [Ville]) -> (slug: String?, lost: Bool) {
+        guard !known.isEmpty else { return (last, false) }
+        if let last, known.contains(where: { $0.slug == last }) { return (last, false) }
+        return (known[0].slug, last != nil)
+    }
+}
+
+enum Accueil {
+    struct Cover: Codable, Equatable { let cafe: String, angle: String }
+    struct Selection: Codable, Equatable {
+        let id: String, theme: String?, title: String, intro: String?, featured: Bool, cafes: [String], count: Int, url: String?, until: Moment?
+        func holds(at now: Date) -> Bool { until.map { $0.date > now } ?? true }
+    }
+    struct Quartier: Codable, Equatable { let name: String, slug: String, url: String, cafeCount: Int, tourMeters: Int, sticker: String?, cafe: String }
+
+    /// GET /api/accueil/{ville}.json
+    struct Edition: Codable, Equatable {
+        let city: Ville, day: String, issue: Int, covers: [Cover]
+        var selection: Selection?, quartier: Quartier?, until: Moment?
+        /// À relire : un autre jour, ou une sélection qui a changé depuis.
+        func isOld(at now: Date) -> Bool { day != Parution.key(now) || until.map { $0.date <= now } ?? false }
+    }
+
+    enum Front: String, Codable { case escale, carnet, dhab, magazine }
+    struct Idea: Codable, Equatable { let cafe: String, reason: String }
+    struct Usual: Codable, Equatable { let cafe: String, reason: String, line: String?, drink: String?, closed: Bool? }
+    struct Suggestion: Codable, Equatable { let usual: Usual, different: Idea?, surprise: Idea? }
+    struct Progress: Codable, Equatable { let visited: Int, total: Int }
+    struct Stamp: Codable, Equatable {
+        struct Place: Codable, Equatable { let slug: String, name: String, quartier: String? }
+        struct Sticker: Codable, Equatable { let name: String, art: String? }
+        let visit: String, cafe: Place, time: String, first: Bool, count: Int, progress: Progress?, stickers: [Sticker]
+    }
+    enum Reminder: Equatable, Decodable {
+        case bon(id: String, title: String, cafe: String, ends: Date)
+        case goal(id: String, name: String, left: Int, sticker: String?, cafe: String?)
+        case first(woffees: Int)
+        private enum K: String, CodingKey { case kind, id, title, cafeName, endsAt, name, left, sticker, cafe, woffees }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: K.self)
+            switch try c.decode(String.self, forKey: .kind) {
+            case "bon": self = .bon(id: try c.decode(String.self, forKey: .id), title: try c.decode(String.self, forKey: .title), cafe: try c.decode(String.self, forKey: .cafeName), ends: try c.decode(Moment.self, forKey: .endsAt).date)
+            case "objectif": self = .goal(id: try c.decode(String.self, forKey: .id), name: try c.decode(String.self, forKey: .name), left: try c.decode(Int.self, forKey: .left), sticker: try c.decodeIfPresent(String.self, forKey: .sticker), cafe: try c.decodeIfPresent(String.self, forKey: .cafe))
+            case "premier": self = .first(woffees: try c.decode(Int.self, forKey: .woffees))
+            case let other: throw DecodingError.dataCorruptedError(forKey: .kind, in: c, debugDescription: "rappel inconnu : \(other)")
+            }
+        }
+    }
+    struct Near: Codable, Equatable { let cafe: String, bon: Bool, ends: Moment? }
+
+    /// GET /api/me/accueil/ : ce que ce membre voit. En mémoire seulement : ses habitudes ne s'écrivent pas sur le téléphone.
+    struct Mine: Decodable, Equatable {
+        let city: String, day: String, front: Front, firstName: String?, cover: Cover?, suggestion: Suggestion?, stamp: Stamp?, reminder: Reminder?
+        let progress: Progress?, selection: Selection?, quartier: Quartier?, until: Moment?, nearby: [Near]
+        private enum K: String, CodingKey { case city, day, front, firstName, cover, suggestion, stamp, reminder, progress, selection, quartier, until, nearby }
+        /// Une rubrique que cette version ne sait pas lire manque ; la page reste.
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: K.self)
+            func maybe<V: Decodable>(_ k: K) -> V? { (try? c.decodeIfPresent(V.self, forKey: k)) ?? nil }
+            city = try c.decode(String.self, forKey: .city); day = try c.decode(String.self, forKey: .day)
+            firstName = maybe(.firstName); cover = maybe(.cover); suggestion = maybe(.suggestion); stamp = maybe(.stamp); reminder = maybe(.reminder)
+            progress = maybe(.progress); selection = maybe(.selection); quartier = maybe(.quartier); until = maybe(.until); nearby = maybe(.nearby) ?? []
+            // Une une sans son contenu n'a rien à montrer.
+            let asked: Front = maybe(.front) ?? .magazine
+            front = asked == .dhab && suggestion == nil || asked == .carnet && stamp == nil ? .magazine : asked
+        }
+        init?(_ body: [String: Any]) {
+            guard let data = try? JSONSerialization.data(withJSONObject: body), let read = try? JSONDecoder().decode(Mine.self, from: data) else { return nil }
+            self = read
+        }
+        func isOld(at now: Date) -> Bool { day != Parution.key(now) || until.map { $0.date <= now } ?? false }
+    }
+
+    /// Un instant du site : `toISOString()`, avec ses millièmes.
+    struct Moment: Codable, Equatable {
+        let date: Date
+        init(_ date: Date) { self.date = date }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.singleValueContainer(), s = try c.decode(String.self), f = ISO8601DateFormatter()
+            f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            guard let read = f.date(from: s) ?? ISO8601DateFormatter().date(from: s) else { throw DecodingError.dataCorruptedError(in: c, debugDescription: "instant illisible : \(s)") }
+            date = read
+        }
+        func encode(to encoder: Encoder) throws {
+            let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            var c = encoder.singleValueContainer(); try c.encode(f.string(from: date))
+        }
+    }
+
+    // MARK: Sans le contrat
+
+    /// Le site n'a pas encore ces routes (404) : la même une que lui, tirée de la liste des cafés (src/lib/une.ts). Ni sélection ni quartier de la semaine.
+    static func fallback(_ cafes: [Cafe], now: Date) -> (issue: Int, covers: [Cover]) {
+        (Parution.issue(now), magazine(cafes, now: now).prefix(5).map { Cover(cafe: $0.id, angle: angle($0)) })
+    }
+    static func magazine(_ cafes: [Cafe], now: Date) -> [Cafe] {
+        let tour = cafes.filter { $0.status == "published" && $0.photo != nil }.sorted { (mix($0.id), $0.id) < (mix($1.id), $1.id) }, n = Parution.number(now)
+        let half = { (side: Int) -> [Cafe] in
+            let l = tour.enumerated().filter { $0.offset % 2 == side }.map(\.element), at = l.isEmpty ? 0 : n / 2 % l.count
+            return Array(l[at...] + l[..<at])
+        }
+        let list = half(n % 2) + half(1 - n % 2), opens = { (c: Cafe) in c.slots(on: now)?.isEmpty == false }
+        return list.filter(opens) + list.filter { !opens($0) }
+    }
+    /// FNV-1a sur les unités UTF-16, comme `melange`.
+    static func mix(_ s: String) -> UInt32 { s.utf16.reduce(0x811c_9dc5) { ($0 ^ UInt32($1)) &* 0x0100_0193 } }
+    private static let badges = ["new": "Nouveau dans le guide", "institution": "Une institution", "popular": "Chouchou du coin"]
+    private static let traits = [("torrefaction", "Torréfie sur place"), ("patisserie", "Café et pâtisseries"), ("matcha", "On y sert du matcha"), ("brunch", "On y brunche"), ("terrasse", "Une terrasse"), ("specialty", "Café de spécialité")]
+    static func angle(_ cafe: Cafe) -> String {
+        if let badge = cafe.badges?.lazy.compactMap({ badges[$0] }).first { return badge }
+        return traits.first { cafe.tags?.contains($0.0) == true }?.1 ?? cafe.quartier.map { "Quartier \($0)" } ?? "Dans le guide"
+    }
+
+    // MARK: À deux pas (src/lib/pres.ts)
+
+    static let radius = 300.0, fresh = 300.0
+    /// L'adresse à signaler, ou rien : dans le rayon, ouverte pour sûr, bon encore valable. Un bon d'abord, puis la plus proche. Tout se fait ici.
+    static func nearest(_ near: [Near], in cafes: [Cafe], lat: Double, lon: Double, readAt: Date, now: Date) -> (near: Near, cafe: Cafe, meters: Double)? {
+        guard now.timeIntervalSince(readAt) <= fresh else { return nil }
+        let by = Dictionary(cafes.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return near.compactMap { n -> (near: Near, cafe: Cafe, meters: Double)? in
+            guard let cafe = by[n.cafe], n.ends.map({ $0.date > now }) ?? true else { return nil }
+            let status = cafe.status(at: now), m = meters(cafe.lat, cafe.lon, lat, lon)
+            return m <= radius && status.state == .open && !status.saved ? (n, cafe, m) : nil
+        }
+        .min { ($0.near.bon ? 0 : 1, $0.meters) < ($1.near.bon ? 0 : 1, $1.meters) }
+    }
+    static func meters(_ lat: Double, _ lon: Double, _ lat2: Double, _ lon2: Double) -> Double {
+        let r = Double.pi / 180, a = sin((lat2 - lat) * r / 2), b = sin((lon2 - lon) * r / 2)
+        return 2 * 6_371_008.8 * asin(sqrt(a * a + cos(lat * r) * cos(lat2 * r) * b * b))
+    }
+
+    /// « Un café au hasard » : un où le membre n'est pas passé, tant qu'il en reste ; jamais un café fermé pour un temps s'il y a mieux.
+    static func random(_ cafes: [Cafe], pick: ([Cafe]) -> Cafe? = { $0.randomElement() }) -> Cafe? {
+        let open = cafes.filter { $0.status == "published" }, fresh = open.filter { $0.unvisited != false }
+        return pick(fresh.isEmpty ? open.isEmpty ? cafes : open : fresh)
+    }
+}
+
+/// Le jour à l'heure du guide.
+enum Parution {
+    static func key(_ now: Date) -> String {
+        let c = Cafe.calendar.dateComponents([.year, .month, .day], from: now)
+        return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
+    }
+    /// Depuis le 1er janvier 1970.
+    static func number(_ now: Date) -> Int {
+        var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
+        return Int(utc.date(from: Cafe.calendar.dateComponents([.year, .month, .day], from: now))!.timeIntervalSince1970 / 86400)
+    }
+    /// « N° 01 » : la semaine ISO.
+    static func issue(_ now: Date) -> Int { var iso = Calendar(identifier: .iso8601); iso.timeZone = Cafe.calendar.timeZone; return iso.component(.weekOfYear, from: now) }
+}

@@ -9,6 +9,8 @@ enum AmeArt: String, CaseIterable, Identifiable {
     // Marque : vectoriels, nets à toute taille.
     /// Le « W? » Crema des couvertures : à poser sur un aplat.
     case wQuestion = "WQuestion"
+    /// « WHERE'S COFFEE? » dessiné, sur une ligne, en Cobalt (logo-horizontal.svg, 720 × 120).
+    case enseigne = "Enseigne"
     case badgeNew = "BadgeNew", badgeInstitution = "BadgeInstitution", badgePopular = "BadgePopular"
     /// Le jeton « ? ». Il ne dit rien d'un sticker secret : ni nombre, ni indice.
     case mystere = "Mystere"

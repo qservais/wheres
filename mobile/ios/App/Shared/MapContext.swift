@@ -88,6 +88,15 @@ final class MapModel: ObservableObject {
         if back, backdrop.lost || !backdrop.loaded || backdrop.misses > 0 { reload() }
         return back
     }
+    /// Une autre ville : chacune garde son cadrage et son café choisi, le temps du lancement.
+    private var places: [String: MapContext] = [:]
+    func move(from old: String, to new: String, start: MapContext.Camera) {
+        places[old] = context; framing = nil; wanted = nil; refit = false
+        context = places[new] ?? MapContext(step: context.step)
+        let known = context.camera
+        go(known ?? start, animated: false, fromHere: context.cameraFromHere)
+        if known == nil { context.camera = nil } // jamais ouverte : le premier cadrage viendra de sa liste
+    }
     func restore(_ saved: MapContext?) {
         guard let saved else { return }
         context = saved

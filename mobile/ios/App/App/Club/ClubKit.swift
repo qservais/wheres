@@ -150,17 +150,21 @@ private struct GateScene: ViewModifier { func body(content: Content) -> some Vie
     /// Le site ne répond pas : ce qu'on montre est la copie.
     @Published private(set) var old = false
 
+    private var wanted = ""
+    func clear() { value = nil; state = .waiting; old = false }
     /// `path` : « api/pages/methode.json ».
     func load(_ path: String) async {
+        wanted = path
         let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(path.replacingOccurrences(of: "/", with: "-"))
         if value == nil, let data = try? Data(contentsOf: file), let copy = try? JSONDecoder().decode(Value.self, from: data) { value = copy; state = .ready }
         do {
             let data = try await API.get(API.base.appendingPathComponent(path)), new = try JSONDecoder().decode(Value.self, from: data)
+            guard wanted == path else { return } // une autre page a été demandée depuis
             if value != new { value = new }
             state = .ready; old = false
             try? data.write(to: file, options: .atomic)
         } catch {
-            if Task.isCancelled { return }
+            if Task.isCancelled || wanted != path { return }
             if (error as? URLError)?.code == .fileDoesNotExist { value = nil; state = .absent } else if value == nil { state = .failed } else { old = true }
         }
     }

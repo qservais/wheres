@@ -116,6 +116,7 @@ extension ShellView {
                 case .stamp(let cafe, let day, _): StampSheet(cafe: cafe, before: day, whole: whole)
                 case .nearby(let near): NearbySheet(near: near)
                 case .choose: CafePicker(store: router.store)
+                case .cities: VillesSheet(model: router.accueil)
                 case .filters: FilterSheet(store: router.store, filter: $router.filter)
                 case .exchange(let id): ExchangeSheet(id: id, model: router.shop)
                 case .login(let turn): LoginSheet(model: router.login, turn: turn, whole: whole)
@@ -269,7 +270,7 @@ private struct TabStack: View {
                 if tab == .map { CarteView(store: router.store, filter: $router.filter, map: router.map, passport: router.passport, active: router.nav.tab == .map && path.isEmpty, toTop: router.toTop, signedIn: router.signedIn == true, filtering: router.sheet?.id == AppRouter.Sheet.filters.id).modifier(DockRoom(dock: router.dock)) }
                 else if tab == .passport { PassportView(model: router.passport, active: router.nav.tab == .passport && path.isEmpty, toTop: router.toTop).modifier(DockRoom(dock: router.dock)) }
                 else if tab == .shop { ShopView(model: router.shop, active: router.nav.tab == .shop && path.isEmpty, toTop: router.toTop).modifier(DockRoom(dock: router.dock)) }
-                else { HomeView(store: router.store, filter: $router.filter, rows: rows, active: router.nav.tab == .home && path.isEmpty, toTop: router.toTop, anchor: path.isEmpty ? router.anchor : nil).modifier(DockRoom(dock: router.dock)) }
+                else { HomeView(store: router.store, model: router.accueil, filter: $router.filter, rows: rows, active: router.nav.tab == .home && path.isEmpty, toTop: router.toTop, anchor: path.isEmpty ? router.anchor : nil).modifier(DockRoom(dock: router.dock)) }
             }
             .modifier(RootBar(tab: tab))
             .navigationDestination(for: Screen.self) { screen in
@@ -428,23 +429,26 @@ struct RootActions: View {
 
 /// L'initiale du membre, ou la silhouette d'un invité. Tant que le site n'a pas dit qui est là, ni l'une ni l'autre : le grain attend dans le disque.
 /// Un membre ne se voit jamais invité, même un instant.
-private struct MeBadge: View {
+struct MeBadge: View {
     let signedIn: Bool?
     let initial: String?
     @ObservedObject var dock: Dock
+    /// L'Accueil le veut plus grand, Miel sur Cobalt, et plein pour un invité aussi.
+    var side: CGFloat = 28
+    var disc = T.cobalt, ink = T.crema
     /// Personne ne répond : le grain s'arrête, il ne tourne pas sans fin.
     @State private var tired = false
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
         ZStack {
-            if signedIn == false { KitIcon(.profile, size: 26).dynamicTypeSize(.large).transition(arrival) } else {
-                Circle().fill(T.cobalt).transition(arrival)
-                if let initial { Text(initial).font(.subheadline.bold()).transition(arrival) } else { waiting.dynamicTypeSize(.large).transition(arrival) }
+            if signedIn == false, side == 28 { KitIcon(.profile, size: 26).dynamicTypeSize(.large).transition(arrival) } else {
+                Circle().fill(disc).transition(arrival)
+                if signedIn == false { KitIcon(.profile, size: 24).dynamicTypeSize(.large).transition(arrival) } else if let initial { Text(initial).font(.subheadline.bold()).transition(arrival) } else { waiting.dynamicTypeSize(.large).transition(arrival) }
             }
         }
-        .foregroundStyle(signedIn == false ? T.cobalt : T.crema)
-        .frame(width: 28, height: 28)
+        .foregroundStyle(signedIn == false && side == 28 ? T.cobalt : ink)
+        .frame(width: side, height: side)
         .animation(still ? nil : Motion.change, value: initial).animation(still ? nil : Motion.change, value: signedIn)
         .task(id: initial == nil && signedIn != false) {
             tired = false

@@ -32,6 +32,7 @@ essai "Partage des stickers, logique" 'swiftc -parse-as-library ios/App/Shared/{
 essai "Livret du Passeport" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Passport,LivretModel}.swift ios/tests/livret-test.swift -o "$T/livret" && "$T/livret"'
 essai "Planche de stickers" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Passport}.swift ios/App/App/Passport/Planche.swift ios/tests/planche-test.swift -o "$T/planche" && "$T/planche"'
 essai "Mise en page du catalogue" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,FeedShape}.swift ios/tests/feedshape-test.swift -o "$T/feedshape" && "$T/feedshape"'
+essai "Accueil : contrat, ville, à deux pas, tris" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Accueil}.swift ios/tests/accueil-test.swift -o "$T/accueil" && "$T/accueil"'
 essai "Barre et grain" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,DesignTokens}.swift ios/tests/dock-test.swift -o "$T/dock" && "$T/dock"'
 fi
 if [ "$MODE" != tests ]; then

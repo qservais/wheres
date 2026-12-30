@@ -481,6 +481,28 @@ enum Envies {
     }
 }
 
+/// Les tris d'Explorer, ceux du site (`?tri=`), et « Les plus proches ». Sans choix, le magazine par quartier.
+enum Tri: String, Codable, CaseIterable, Identifiable {
+    case mine = "moi", likes, visites, near = "proches", name = "nom"
+    var id: String { rawValue }
+    var label: String {
+        switch self { case .mine: "Mes plus visités"; case .likes: "Les plus aimés"; case .visites: "Les plus visités"; case .near: "Les plus proches"; case .name: "Nom, de A à Z" }
+    }
+    /// À égalité, l'ordre alphabétique. `mine` : les passages du membre par café ; `meters` nil : distance inconnue, à la fin.
+    func sorted(_ cafes: [Cafe], mine: [String: Int], meters: (Cafe) -> Double?) -> [Cafe] {
+        func key(_ cafe: Cafe) -> Double {
+            switch self {
+            case .mine: -Double(mine[cafe.id] ?? 0)
+            case .likes: -Double(cafe.likes)
+            case .visites: -Double(cafe.visites)
+            case .near: meters(cafe) ?? .infinity
+            case .name: 0
+            }
+        }
+        return cafes.map { ($0, key($0), ExploreFilter.fold($0.name)) }.sorted { ($0.1, $0.2, $0.0.id) < ($1.1, $1.2, $1.0.id) }.map(\.0)
+    }
+}
+
 struct ExploreFilter: Equatable, Codable {
     var query = ""
     var tags: Set<String> = []
@@ -489,6 +511,8 @@ struct ExploreFilter: Equatable, Codable {
     var quartier: String?
     /// La rubrique d'une liste (ListFilter.envie). Les filtres d'Explorer ne la posent jamais.
     var envie: String?
+    /// L'ordre demandé dans Explorer. nil : par quartier, ou les cafés ouverts d'abord. Ce n'est pas un filtre : il n'en retire aucun.
+    var tri: Tri?
     /// Ce que la feuille « Filtres » contient d'actif ; la recherche se voit déjà dans son champ.
     var active: Int { tags.count + (quartier == nil ? 0 : 1) + (openNow ? 1 : 0) }
     var isEmpty: Bool { query.trimmingCharacters(in: .whitespaces).isEmpty && tags.isEmpty && !openNow && quartier == nil && envie == nil }
@@ -524,7 +548,7 @@ enum SiteLink: Equatable {
     static func unserved(_ url: URL) -> String? {
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         if items.contains(where: { $0.name == "tag" && $0.value != "maintenant" && Envies.label($0.value ?? "") == nil }) { return "Un filtre de ce lien n’existe pas encore dans l’app\u{00A0}: il n’est pas appliqué." }
-        return url.path.contains("/explore") && items.contains { $0.name == "tri" } ? "Ici, les cafés ouverts passent en premier." : nil
+        return nil
     }
 
     case explore(ExploreFilter?)
@@ -542,7 +566,7 @@ enum SiteLink: Equatable {
         let city = parts.count == 3 && ClubScreen.countries.contains(parts[1]) && ClubScreen.cities == [parts[2]] && items.contains { ["tag", "q", "nonvisites"].contains($0.name) }
         guard city || url.fragment == nil else { return } // « #toutes » : la liste d'une ville
         if city || parts.count == 2 && (parts[1] == "explore" || parts[1] == "carte") {
-            // Ce qui ne filtre rien (tri, suivi d'une campagne) s'ignore.
+            // Le suivi d'une campagne s'ignore.
             let known = items.filter { ["tag", "q", "nonvisites"].contains($0.name) }
             var f = ExploreFilter()
             f.tags = Set(items.filter { $0.name == "tag" }.compactMap(\.value))
@@ -551,7 +575,8 @@ enum SiteLink: Equatable {
             if items.contains(where: { $0.name == Envies.unvisited && $0.value == "1" }) { f.tags.insert(Envies.unvisited) }
             // Le site écrit ses liens comme un formulaire (URLSearchParams) : « ?q=Le+Carré », où « + » vaut une espace. Lu tel quel, le quartier ne trouvait rien.
             f.query = (items.first { $0.name == "q" }?.value ?? "").replacingOccurrences(of: "+", with: " ")
-            self = parts[1] == "carte" ? .map(known.isEmpty ? nil : f) : .explore(known.isEmpty ? nil : f)
+            if parts[1] != "carte" { f.tri = items.first { $0.name == "tri" }?.value.flatMap(Tri.init) }
+            self = parts[1] == "carte" ? .map(known.isEmpty ? nil : f) : .explore(known.isEmpty && f.tri == nil ? nil : f)
         } else if parts.count == 4, items.isEmpty, ClubScreen.countries.isEmpty || ClubScreen.countries.contains(parts[1]) {
             self = .cafe(CafeRoute(city: parts[2], slug: parts[3])) // à confirmer contre la liste : d'autres pages ont cette forme
         }

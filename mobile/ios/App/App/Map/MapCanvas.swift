@@ -13,7 +13,8 @@ struct MapCanvas: UIViewRepresentable {
     /// Un regroupement touché : son centre, et le zoom qui le défait.
     let opened: (CLLocationCoordinate2D, Double) -> Void
 
-    static let start = MapContext.Camera(lat: 50.6326, lon: 5.5797, zoom: 13) // comme le site, le temps de recevoir la liste
+    /// Le centre de la ville, le temps de recevoir sa liste.
+    @MainActor static var start: MapContext.Camera { AppRouter.shared.accueil.ville.map { MapContext.Camera(lat: $0.lat, lon: $0.lon, zoom: 13) } ?? MapContext.Camera(lat: 50.6326, lon: 5.5797, zoom: 13) }
 
     func makeCoordinator() -> Guide { Guide(self) }
 
