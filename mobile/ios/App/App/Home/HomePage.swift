@@ -66,7 +66,9 @@ struct HomePage: View {
                 }
                 .background { front.tone.ground.padding(.top, -900) }.id(HomeView.topID).zIndex(1)
                 .background(GeometryReader { g in Color.clear.onAppear { head = g.size.height }.onChange(of: g.size.height) { tall in withAnimation(still ? nil : Motion.change) { head = tall } } })
-                UneView(model: model, store: store, front: front, now: now, lit: lit, active: active, from: head, tail: tail(front, first: first, selection: selection != nil), up: up).enBloc()
+                UneView(model: model, store: store, front: front, now: now, lit: lit, active: active, from: head, tail: tail(front, first: first, selection: selection != nil), up: up)
+                    .background(alignment: .top) { front.tone.ground.frame(height: T.s6).offset(y: -T.s5) } // sous l'en-tête : pas de jour entre les deux quand le bandeau les pousse
+                    .enBloc()
                 Group {
                     if first, let selection { SelectionBlock(selection: selection.0, cafes: selection.1, now: now).id(Part.selection).padding(.top, T.s6) }
                     if told(front) {} else if fresh(front) { if coupon { panel } } else { panel } // une visite vient d'être confirmée : ni objectif ni progression par-dessus
