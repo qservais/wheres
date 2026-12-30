@@ -442,7 +442,7 @@ struct CafeRow: View {
         (size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(alignment: large ? .center : .top, spacing: T.s3))) {
             if !after { photo }
             VStack(alignment: .leading, spacing: 4) {
-                if size.isAccessibilitySize { if let rank { PosterFit("\(rank)", ink: T.tomateText, slams: false) }; PosterFit(cafe.shortName, slams: false) } // sur deux lignes, la police laisserait un trou entre elles
+                if size.isAccessibilitySize { if let rank { PosterFit("\(rank)", cap: 44, ink: T.tomateText, slams: false) }; PosterFit(cafe.shortName, slams: false) } // sur deux lignes, la police laisserait un trou entre elles
                 else { (Text(rank.map { "\($0) " } ?? "").foregroundColor(T.tomateText) + Text(cafe.shortName.poster)).font(.custom("BowlbyOne-Regular", size: large ? 21 : 17, relativeTo: large ? .title3 : .headline)).foregroundStyle(T.cobalt) }
                 if let twin { Text(twin).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt) }
                 OpenLine(status: status, stacked: size.isAccessibilitySize, whole: rank != nil)
