@@ -6,12 +6,12 @@ import LiensVille from './LiensVille.astro';
 import Pose from './Pose.astro';
 import Statut from './Statut.astro';
 import Tirage from './Tirage.astro';
-import { keepHyphens, lettres, splitCafeName } from '../../lib/names';
+import { keepHyphens, lignesNom, splitCafeName } from '../../lib/names';
 import type { OpenStatus } from '../../lib/open-status';
 import type { Couverture, Ville } from '../../domain/accueil';
 interface Props { membre: boolean; /** « Comme d'hab ? » masquée aujourd'hui : l'adresse où revenir une fois rappelée. */ masquee?: string; ville: Ville; numero: number; couverture: Couverture | null; href?: string; open?: OpenStatus; explorer: string }
 const { membre, masquee, ville, numero, couverture, href, open, explorer } = Astro.props;
-const nom = couverture && splitCafeName(couverture.cafe.name).main;
+const nom = couverture && splitCafeName(couverture.cafe.name).main, lignes = nom ? lignesNom(nom) : [];
 ---
 <section class="une magazine" data-une="magazine" aria-labelledby="une-titre">
   <div class="mag-tete">
@@ -24,7 +24,7 @@ const nom = couverture && splitCafeName(couverture.cafe.name).main;
       <a class="mag-photo" href={href} aria-label={`À la une : ${couverture.cafe.name}`}>
         <Tirage photo={couverture.cafe.photo} alt="" sizes="(min-width: 64rem) 560px, (min-width: 36rem) 540px, 94vw" priority cede={0.5}>
           <span class="etiq tomate">À la une</span>
-          <span class="etiq papier" style={`--n:${lettres(nom)}`}><span class="nom">{keepHyphens(nom)}</span><Scribble kind="underline" delay={0.6} /></span>
+          <span class="etiq papier" style={`--n:${Math.max(...lignes.map((l) => l.length))}`}><span class="nom">{lignes.map((l) => <><span>{keepHyphens(l)}</span>{' '}</>)}</span><Scribble kind="underline" delay={0.6} /></span>
         </Tirage>
         <Pose dessin="13-photo" class="mag-pose" />
       </a>

@@ -46,7 +46,8 @@
 .ac .filet { display: flex; align-items: center; gap: .9rem; }
 .ac .filet::after { content: ''; flex: 1; border-top: 1.5px solid currentColor; }
 .statut { font-weight: 500; }
-.statut strong { font-weight: 700; }
+.statut strong { font-weight: 700; white-space: nowrap; } /* « Fermé · » ne reste pas seul en bout de ligne */
+.statut[data-garde] strong { white-space: normal; }
 .statut > :is(.angle, [data-distance])::before { content: ' · '; }
 .statut .point { display: inline-block; width: 10px; height: 10px; margin-right: .6em; border-radius: 50%; background: currentColor; }
 .statut:is([data-open-status='closed'], [data-open-status='unsure']) .point { background: none; box-shadow: inset 0 0 0 2px currentColor; }
@@ -91,9 +92,9 @@ button.vb-ville { cursor: pointer; }
 .mag-photo .cadre { height: calc(var(--col-l) + 12px - var(--retrait, 0px)); }
 .mag-photo .etiq.tomate { left: 4%; top: -.35em; rotate: -5deg; font-size: 1.4rem; }
 /* Bord gauche droit : il se fond dans le cadre blanc ; dentelé, la photo passait entre les dents. */
-.mag-photo .etiq.papier { --dents: polygon(100% 0%, calc(100% - var(--d)) 10%, 100% 20%, calc(100% - var(--d)) 30%, 100% 40%, calc(100% - var(--d)) 50%, 100% 60%, calc(100% - var(--d)) 70%, 100% 80%, calc(100% - var(--d)) 90%, 100% 100%, 0 100%, 0 0); left: 0; bottom: 1.5%; rotate: -2.5deg; max-width: 66%; padding: .3em .85em .3em max(.5em, .95rem); font-size: clamp(1.3rem, 58cqw / (var(--n) * .82), 2.6rem); white-space: normal; line-height: 1.05; }
-.mag-photo .etiq .nom { display: block; }
-.mag-photo .etiq .scribble { width: min(100%, 4.4em); margin-top: -.02em; }
+.mag-photo .etiq.papier { --dents: polygon(100% 0%, calc(100% - var(--d)) 10%, 100% 20%, calc(100% - var(--d)) 30%, 100% 40%, calc(100% - var(--d)) 50%, 100% 60%, calc(100% - var(--d)) 70%, 100% 80%, calc(100% - var(--d)) 90%, 100% 100%, 0 100%, 0 0); left: 0; bottom: 1.5%; rotate: -2.5deg; max-width: 66%; padding: .3em .85em .3em max(.5em, .95rem); font-size: clamp(1.2rem, 58cqw / (var(--n) * .75), 2.6rem); white-space: normal; line-height: 1.05; }
+.mag-photo .etiq .nom, .mag-photo .etiq .nom > span { display: block; }
+.mag-photo .etiq .scribble { width: 4.4em; max-width: 100%; margin-top: -.02em; }
 .mag-pose { position: absolute !important; z-index: 3; right: -1%; bottom: -5%; width: 33% !important; }
 .mag-bas { display: grid; gap: .55rem; margin-top: 1.6rem; }
 .mag-nom { display: none; }
@@ -152,7 +153,9 @@ button.vb-ville { cursor: pointer; }
 .esc-tete { position: relative; }
 .escale h1 { font-size: min(3.1rem, 13.2cqw); line-height: 1.04; }
 .escale h1 span { display: block; }
-.escale h1 .grand { font-size: min(1.18em, var(--col-l) * .69 / (var(--n) * .7)); } /* le grain garde sa part de la colonne, tablette comprise */
+.escale h1 { --ville: calc(var(--col-l) * .72 / (var(--n) * .7)); } /* le grain garde sa part de la colonne, tablette comprise */
+.escale h1 .grand { font-size: min(1.18em, var(--ville)); }
+.escale h1 > span:first-child { font-size: min(1em, var(--ville) * .86); } /* un long nom de ville reste plus grand que « Escale à » */
 .esc-tete .scribble, .car-tete .scribble { width: 45%; max-width: 15rem; margin-top: .1rem; }
 .pays { margin-bottom: .55rem !important; font: 800 .8125rem/1.2 var(--font-ui); letter-spacing: .13em; text-transform: uppercase; }
 .esc-timbre { position: absolute; z-index: 2; right: -12px; top: 1.1rem; width: 36cqw; max-width: 12rem; height: auto; rotate: 6deg; --p: 7px; }
@@ -179,7 +182,7 @@ button.vb-ville { cursor: pointer; }
 .l-txt { display: grid; gap: .3rem; }
 .l-txt > strong { font: 700 1.375rem/1.15 var(--font-ui); }
 .l-bas { font-size: var(--fs-sm); line-height: 1.35; }
-.l-bas > span:first-child:not(.statut)::after { content: ' · '; }
+.l-bas > span { display: block; }
 .l-bas .statut strong { font-weight: 500; }
 
 /* ── Dans ton carnet ── */
@@ -315,6 +318,7 @@ button.vb-ville { cursor: pointer; }
 
 /* Très grand texte (la largeur se compte en lettres) : une seule colonne, rien de coupé, rien hors de l'écran. Les dessins restent, sous le texte. */
 @container (max-width: 17.5rem) {
+  .statut strong { white-space: normal; }
   .vb { flex-wrap: wrap; row-gap: 0; padding-block: .3rem; }
   .vb .vb-ville { flex: 1 1 100%; }
   .vb-nom { font-size: min(1.75rem, 78cqw / (var(--n) * .66)); }
@@ -418,7 +422,7 @@ button.vb-ville { cursor: pointer; }
   .escale { width: var(--w); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr); grid-template-rows: auto 1fr; column-gap: 4.5rem; padding-top: 1rem; }
   .esc-tete { align-self: end; }
   .escale h1 { font-size: min(4.6rem, 6cqw); }
-  .escale h1 .grand { font-size: min(1.18em, 32cqw / (var(--n) * .74)); }
+  .escale h1 { --ville: calc(32cqw / (var(--n) * .74)); }
   .a-plan h1 { font-size: min(4.6rem, 5.4cqw); }
   .a-plan h1 .grand { font-size: min(1.36em, 28cqw / (var(--n) * .66)); }
   .esc-plan, .esc-poste { grid-column: 2; grid-row: 1 / 3; margin: 0; align-self: center; }
@@ -521,15 +525,16 @@ button.vb-ville { cursor: pointer; }
   .pres:not([hidden]) .aplat::before { animation: ac-aplat .24s .06s var(--ease-out) backwards; }
   .pres:not([hidden]) .id-tete > * { animation: ac-grain .3s .16s var(--ease-out) backwards; } /* le titre Crema attend son aplat */
   .esc-timbre { animation: ac-pose .45s .15s var(--bond) both; }
-  [data-idee] { transition: opacity .12s ease, translate .12s ease, visibility 0s .12s; translate: 0 -5px; }
-  [data-idee][data-on] { transition: opacity .2s .08s ease, translate .32s .08s var(--ease-out), visibility 0s; translate: 0 0; } /* visible tout de suite : le foyer s'y pose */
-  .id-pose [data-idee] { translate: 10px 0; rotate: 3deg; transition-property: opacity, translate, rotate, visibility; }
-  .id-pose [data-idee][data-on] { rotate: 0deg; }
-  .id-photo [data-idee] { translate: 0 0; scale: 1.05; transition: opacity .22s ease, scale .45s var(--ease-out), visibility 0s .22s; }
-  .id-photo [data-idee][data-on] { scale: 1; transition: opacity .22s ease, scale .45s var(--ease-out); }
+  /* Changer d'envie : un bord net monte. Sous lui la nouvelle idée, au-dessus l'ancienne : le même trait coupe les deux, jamais deux textes l'un sur l'autre. */
+  [data-change] [data-idee][data-part] { animation: ac-part .32s cubic-bezier(.5, 0, .2, 1); }
+  [data-change] [data-idee][data-on] { animation: ac-monte .32s cubic-bezier(.5, 0, .2, 1); }
+  [data-change] .id-pose [data-idee][data-on] { animation: ac-monte .32s cubic-bezier(.5, 0, .2, 1), ac-saut .34s .16s steps(4) backwards; }
 }
 @keyframes ac-pose { from { translate: 0 14px; rotate: 2.4deg; clip-path: inset(0 0 100% 0); } 60% { clip-path: inset(-20% -20% -20% -20%); } to { clip-path: inset(-20% -20% -20% -20%); } }
 @keyframes ac-marche { from { translate: 56px 0; rotate: 0deg; } 17% { translate: 46px -7px; rotate: -4deg; } 33% { translate: 37px 0; rotate: 0deg; } 50% { translate: 28px -7px; rotate: 4deg; } 67% { translate: 18px 0; rotate: 0deg; } 83% { translate: 9px -6px; rotate: -3deg; } to { translate: 0 0; rotate: 0deg; } }
+@keyframes ac-monte { from { clip-path: inset(100% -20% 0 -20%); } to { clip-path: inset(0 -20% 0 -20%); } }
+@keyframes ac-part { from { clip-path: inset(0 -20% 0 -20%); opacity: 1; visibility: visible; } to { clip-path: inset(0 -20% 100% -20%); opacity: 1; visibility: visible; } }
+@keyframes ac-saut { 25% { translate: 0 -7px; rotate: -4deg; } 60% { translate: 0 -3px; rotate: 3deg; } }
 @keyframes ac-aplat { from { clip-path: inset(0 0 100% 0); } }
 @keyframes ac-scotch { from { scale: 0 1; } }
 @keyframes ac-etiq { from { clip-path: inset(0 100% 0 0); } }

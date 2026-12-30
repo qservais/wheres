@@ -30,7 +30,7 @@ test.describe('invité', () => {
     await expect(rappel).toHaveCount(1); // un seul rappel, jamais une pile
     await expect(rappel.getByRole('heading')).toHaveText('Ton premier tampon');
     await expect(rappel.getByRole('link', { name: 'Découvrir le passeport' })).toHaveAttribute('href', '/fr/passport/');
-    for (const a of await main.locator('.s-photos a').all()) await expect(a).toHaveAccessibleName(/\S+, \S+/); // le nom et la rue, même quand l'ordinateur ne montre que la photo
+    for (const a of await main.locator('.s-photos li:not([hidden]) a').all()) await expect(a).toHaveAccessibleName(/\S+, \S+/); // le nom et la rue, même quand l'ordinateur ne montre que la photo
     const hrefs = await main.locator('.s-photos a').evaluateAll((l) => l.map((a) => a.getAttribute('href') ?? ''));
     expect(hrefs.length).toBeGreaterThan(0);
     for (const h of hrefs) expect(h).toMatch(/^\/fr\/belgique\/liege\/[^/]+\/$/);
@@ -107,6 +107,8 @@ test.describe('habitué', () => {
     const autre = page.locator('.id-gestes [data-on] button[data-envie]').last();
     const envie = await autre.getAttribute('data-envie');
     await autre.click();
+    // Un bord net qui monte : l'ancienne idée part pendant que la nouvelle arrive, jamais un fondu.
+    expect(await page.evaluate(() => { const l = [...document.querySelectorAll('.id-photo [data-part], .id-photo [data-on]')]; return l.map((e) => getComputedStyle(e).animationName).sort(); })).toEqual(['ac-monte', 'ac-part']);
     await expect(page.locator('.id-gestes [data-on] button').first()).toBeFocused(); // le bouton touché s'efface : le foyer suit
     await expect(page.locator('.id-infos [data-on]')).toHaveAttribute('data-idee', envie!);
     expect(await cafe()).not.toBe(premier);

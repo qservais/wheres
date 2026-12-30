@@ -26,9 +26,12 @@ mount('[data-accueil]', (root, gone) => {
   if (url.searchParams.has('escale')) { url.searchParams.delete('escale'); history.replaceState(history.state, '', url); }
 
   // ── Les envies ── Titre, pose, photo, motif et gestes changent ensemble ; ville, cadre et barre ne bougent pas.
+  let fini = 0;
   function montrer(id: string) {
     if (!idees) return;
-    for (const el of idees.querySelectorAll<HTMLElement>('[data-idee]')) { const on = el.dataset.idee === id; el.toggleAttribute('data-on', on); el.inert = !on; }
+    idees.dataset.change = '';
+    for (const el of idees.querySelectorAll<HTMLElement>('[data-idee]')) { const on = el.dataset.idee === id; el.toggleAttribute('data-part', !on && 'on' in el.dataset); el.toggleAttribute('data-on', on); el.inert = !on; }
+    clearTimeout(fini); fini = window.setTimeout(() => { delete idees.dataset.change; }, 600); // le geste ne se rejoue pas au retour sur l'écran
   }
   idees?.addEventListener('click', (e) => {
     const t = e.target as Element, b = t.closest<HTMLButtonElement>('[data-envie]');
@@ -58,17 +61,23 @@ mount('[data-accueil]', (root, gone) => {
   // Le bon que la une porte déjà ne se rappelle pas une deuxième fois dessous.
   const rappel = $('[data-bon]'), duo = rappel?.parentElement?.classList.contains('duo');
   const doublon = (cache: boolean) => { if (rappel) { rappel.hidden = cache; rappel.parentElement!.classList.toggle('duo', !cache && !!duo); } };
+  // L'adresse à deux pas ne se répète pas dans la sélection : une autre du dossier prend sa place, et la rend.
+  const place = (id: string | null) => {
+    const autre = $('[data-sel][data-autre]'), prise = id && autre ? $(`[data-sel="${CSS.escape(id)}"]:not([data-autre])`) : null;
+    if (!autre) return;
+    for (const li of root.querySelectorAll<HTMLElement>('[data-sel]')) li.hidden = li === autre ? !prise : li === prise;
+  };
   const zone = $('[data-deux-pas-ligne]'), arret = zone?.innerHTML; // le « Premier arrêt » de l'escale, à remettre quand la position ne vaut plus
   function deuxPas(focus = false) {
     const at = frais(), hit = at && pres ? presPick(liste(), at, new Date()) : null;
     if (!pres) return false;
-    if (!hit) { if (!pres.hidden) revenir(pres.contains(document.activeElement)); if (zone?.dataset.pres !== undefined) { zone.innerHTML = arret!; delete zone.dataset.pres; heures(); } return false; }
+    if (!hit) { if (!pres.hidden) revenir(pres.contains(document.activeElement)); if (zone?.dataset.pres !== undefined) { zone.innerHTML = arret!; place(null); delete zone.dataset.pres; heures(); } return false; }
     const p = hit.p as ReturnType<typeof liste>[number], motif = p.bon ? 'Tu as un bon à y utiliser. ' : 'Tu l’avais gardé dans « À visiter ».';
     const ouvert = statusAt(p.hours!, new Date()).text;
     if (une.dataset.une === 'escale') { // à l'arrivée dans une ville, l'affiche reste : l'adresse prend la ligne du dessous
       const a = zone?.querySelector<HTMLAnchorElement>('[data-ligne]');
       if (!zone || !a) return false;
-      zone.dataset.pres = '';
+      zone.dataset.pres = ''; place(p.id);
       put(zone.querySelector('[data-ligne-titre]'), 'À deux pas');
       a.href = p.href; put(a.querySelector('[data-ligne-nom]'), p.nom); put(a.querySelector('[data-ligne-motif]'), p.bon ? 'Un bon à utiliser' : 'À visiter');
       photo(a.querySelector('img')!, p);
@@ -78,16 +87,17 @@ mount('[data-accueil]', (root, gone) => {
     }
     pres.querySelectorAll<HTMLAnchorElement>('[data-p-href]').forEach((a) => { a.href = p.href; if (a.querySelector('img')) a.setAttribute('aria-label', p.name); });
     photo(pres.querySelector<HTMLImageElement>('[data-p-img]')!, p);
-    put(pres.querySelector('[data-p-nom]'), p.nom); pres.querySelector<HTMLElement>('[data-p-taille]')!.style.cssText = mesure(p.nom); put(pres.querySelector('[data-p-motif]'), motif); put(pres.querySelector('[data-p-statut]'), `${ouvert}\u00A0· ${proche(hit.m)}`);
+    put(pres.querySelector('[data-p-nom]'), p.nom); pres.querySelector<HTMLElement>('[data-p-taille]')!.style.cssText = mesure(p.nom); put(pres.querySelector('[data-p-motif]'), motif); pres.querySelector('.statut')!.toggleAttribute('data-garde', !navigator.onLine); put(pres.querySelector('[data-p-statut]'), `${garde(ouvert)}\u00A0· ${proche(hit.m)}`);
     pres.querySelector<HTMLElement>('[data-p-bon]')!.hidden = !p.bon;
     doublon(!!p.bon && rappel?.dataset.bon === p.name);
+    place(p.id);
     if (pres.hidden) { une.hidden = true; pres.hidden = false; root.dataset.ton = 'cobalt'; calerUne(root); }
     if (focus) pres.querySelector<HTMLElement>('#pres-titre')!.focus({ preventScroll: true });
     return true;
   }
   const ton = root.dataset.ton;
   function revenir(focus = false) {
-    pres!.hidden = true; une.hidden = false; doublon(false);
+    pres!.hidden = true; une.hidden = false; doublon(false); place(null);
     if (ton) root.dataset.ton = ton; else delete root.dataset.ton;
     calerUne(root);
     if (focus) { const h = une.querySelector<HTMLElement>('h1')!; h.tabIndex = -1; h.focus({ preventScroll: true }); }
@@ -115,11 +125,13 @@ mount('[data-accueil]', (root, gone) => {
   }, true);
 
   // ── Les heures ── À l'arrivée, chaque minute et au retour : aucune promesse d'ouverture périmée. Les distances s'effacent avec la position.
+  // Sans réseau, l'horaire est celui de la dernière visite : on le dit.
+  const garde = (texte: string) => (navigator.onLine ? texte : `Horaire enregistré : ${texte[0].toLowerCase()}${texte.slice(1)}`);
   function heures() {
     if (!root.isConnected) return;
     const now = new Date(), at = frais();
     for (const s of root.querySelectorAll<HTMLElement>('[data-statut]')) {
-      if (s.dataset.hours) { const st = statusAt(JSON.parse(s.dataset.hours) as Times, now); s.dataset.openStatus = st.state; put(s.querySelector('[data-open-text]'), st.text); }
+      if (s.dataset.hours) { const st = statusAt(JSON.parse(s.dataset.hours) as Times, now); s.dataset.openStatus = st.state; s.toggleAttribute('data-garde', !navigator.onLine); put(s.querySelector('[data-open-text]'), garde(st.text)); }
       const d = s.querySelector<HTMLElement>('[data-distance]')!;
       d.hidden = !at;
       if (at) put(d, proche(haversineMeters(at, { lat: Number(s.dataset.lat), lon: Number(s.dataset.lon) })));
@@ -145,7 +157,7 @@ mount('[data-accueil]', (root, gone) => {
   document.fonts?.ready.then(caler);
   addEventListener('resize', () => { if (innerWidth !== large) { large = innerWidth; caler(); } }, { signal: gone });
   document.addEventListener('astro:after-swap', caler, { signal: gone });
-  document.addEventListener('wc:hors', caler, { signal: gone }); // le bandeau « Hors ligne » pousse la page
+  document.addEventListener('wc:hors', () => { tour(); caler(); }, { signal: gone }); // le bandeau « Hors ligne » pousse la page
   if (une.dataset.une === 'escale') deuxPas();
 
   $('[data-remonter]')?.addEventListener('click', (e) => { e.preventDefault(); scrollTo({ top: 0, behavior: reduit() ? 'auto' : 'smooth' }); }, true);
