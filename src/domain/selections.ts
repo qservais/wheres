@@ -40,7 +40,7 @@ const joined = (db: Db) => db.select(cols).from(selections).innerJoin(cities, eq
 /** Toutes les sélections, pour la Gestion : les plus récemment touchées d'abord. */
 export const listeSelections = (db: Db, cityId?: string) => joined(db).where(cityId ? eq(selections.cityId, cityId) : undefined).orderBy(desc(selections.updatedAt)).limit(200);
 export const lireSelection = async (db: Db, id: string) => (await joined(db).where(eq(selections.id, id)).get()) ?? null;
-export const historique = (db: Db, id: string) => db.select({ at: auditLog.createdAt, action: auditLog.action, actor: auditLog.actorId, payload: auditLog.payload }).from(auditLog)
+export const historique = (db: Db, id: string) => db.select({ at: auditLog.createdAt, action: auditLog.action, actor: auditLog.actorId, payload: auditLog.payload, before: auditLog.before }).from(auditLog)
   .where(and(eq(auditLog.entity, 'selection'), eq(auditLog.entityId, id))).orderBy(desc(auditLog.createdAt)).limit(50);
 
 export interface Saisie { theme: string | null; title: string; intro: string | null; pinned: string[]; excluded: string[]; featured: boolean }
@@ -93,8 +93,19 @@ async function ecrire(db: Db, writes: () => [Write, ...Write[]], lost: () => Pro
   try { await db.batch(writes()); } catch (e) { if (!perdu(e)) throw e; throw await lost(); }
 }
 
+type Creneau = { startsAt: Date; endsAt: Date | null };
+/** Ce qui est ou sera à l'affiche dans la ville, sauf `id`, dans l'ordre. */
+export const occupes = (db: Db, cityId: string, id: string | null) => db.select().from(selections)
+  .where(and(eq(selections.cityId, cityId), eq(selections.status, 'published'), id ? ne(selections.id, id) : undefined)).orderBy(asc(selections.startsAt));
+/** La sélection qui gêne et un créneau libre. `enCours` : la nôtre est déjà à l'affiche, son début ne bouge plus ; elle peut seulement finir plus tôt. */
+export function conflitAvec(span: Creneau, busy: SelectionRow[], enCours = false): NonNullable<SelectionError['conflit']> | null {
+  const o = busy.find((b) => chevauche(span, { startsAt: b.startsAt!, endsAt: b.endsAt }));
+  return o ? { id: o.id, title: o.title, startsAt: o.startsAt!, endsAt: o.endsAt, propose: enCours ? (o.startsAt! > span.startsAt ? { startsAt: span.startsAt, endsAt: o.startsAt } : null) : creneauLibre(span, busy) } : null;
+}
+export const direConflit = (c: NonNullable<SelectionError['conflit']>, tz: string) => `« ${c.title} » occupe déjà ce créneau, du ${enClair(c.startsAt, tz)}${c.endsAt ? ` au ${enClair(c.endsAt, tz)}` : ', sans date de fin'}.`;
+
 /** Met à l'affiche, tout de suite ou plus tard. Un créneau déjà pris dans la même ville est refusé par la base, jamais écrasé. */
-export async function publierSelection(db: Db, actor: string, r: SelectionRow, span: { startsAt: Date; endsAt: Date | null }, tz: string, now = new Date()) {
+export async function publierSelection(db: Db, actor: string, r: SelectionRow, span: Creneau, tz: string, now = new Date()) {
   if (r.status === 'withdrawn' || etat(r, now) === 'over') throw new SelectionError('Cette sélection est terminée. Duplique-la pour la reprendre.');
   if (span.endsAt && span.endsAt <= span.startsAt) throw new SelectionError('La fin doit venir après le début.');
   if (span.endsAt && span.endsAt <= now) throw new SelectionError('Ce créneau est déjà passé.');
@@ -106,11 +117,8 @@ export async function publierSelection(db: Db, actor: string, r: SelectionRow, s
       { startsAt: startsAt.toISOString(), endsAt: endsAt?.toISOString() ?? null }, { status: r.status, startsAt: r.startsAt?.toISOString() ?? null, endsAt: r.endsAt?.toISOString() ?? null }),
     db.update(selections).set({ status: 'published', startsAt, endsAt, updatedAt: stamp(r, now) }).where(eq(selections.id, r.id)),
   ], async () => {
-    const busy = await db.select().from(selections).where(and(eq(selections.cityId, r.cityId), eq(selections.status, 'published'), ne(selections.id, r.id))).orderBy(asc(selections.startsAt));
-    const other = busy.find((o) => chevauche(span, { startsAt: o.startsAt!, endsAt: o.endsAt }));
-    if (!other) return new SelectionError('La sélection a changé entre-temps. Rouvre-la avant de publier.');
-    return new SelectionError(`« ${other.title} » occupe déjà ce créneau, du ${enClair(other.startsAt!, tz)}${other.endsAt ? ` au ${enClair(other.endsAt, tz)}` : ', sans date de fin'}.`,
-      { id: other.id, title: other.title, startsAt: other.startsAt!, endsAt: other.endsAt, propose: creneauLibre(span, busy) });
+    const c = conflitAvec(span, await occupes(db, r.cityId, r.id), etat(r, now) === 'live' && +span.startsAt === +r.startsAt!);
+    return c ? new SelectionError(direConflit(c, tz), c) : new SelectionError('La sélection a changé entre-temps. Rouvre-la avant de publier.');
   });
 }
 /** Le premier créneau de même durée après les occupés ; null si l'un d'eux n'a pas de fin. */

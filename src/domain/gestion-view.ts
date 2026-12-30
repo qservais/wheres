@@ -1,13 +1,15 @@
 // Espace de gestion : ce que lisent les pages et l'app. Chaque page et chaque route appelle requireAdmin avant. Aucun membre nommé.
 import type { Db } from '../db/client';
 import { CONTRIBUTION_KIND, CONTRIBUTION_STATUS } from '../db/schema';
-import { frDates } from '../lib/gestion';
+import { CONTRIBUTIONS_PATH, frDates, SELECTIONS_PATH } from '../lib/gestion';
 import { ACTION, actorName, cells, correctable, says, screenName, undoNote, warningOf } from '../lib/gestion-contributions';
+import { actionSelection } from '../lib/gestion-selections';
 import { t } from '../lib/i18n';
 import { REMIND_AFTER_MS } from './contribution-mails';
 import { contributionPlaces, contributionScreen, decisions, listContributions, nextContribution, REOPENABLE, toReopen } from './contribution-review';
 import { formHours } from './contributions';
 import { todayInBrussels } from './secret-stickers';
+import { gestesSelections } from './selections-gestion';
 
 export const QUEUE_MAX = 100, HISTORY_PAGE = 50;
 
@@ -65,6 +67,18 @@ export async function detailView(db: Db, bucket: R2Bucket, id: string, me: strin
   };
 }
 
+/** L'Historique du site : propositions et sélections ensemble. Chaque liste est lue jusqu'à une page entière, les plus récentes des deux font la page,
+ *  et la suivante reprend juste avant la dernière montrée : aucune ligne ne se perd ni ne se répète. */
+export async function historiquePage(db: Db, before?: number) {
+  const f = { before: before ? new Date(before) : undefined, limit: HISTORY_PAGE }, [props, sels] = await Promise.all([decisions(db, f), gestesSelections(db, f)]);
+  const rows = [
+    ...props.map((r) => ({ at: r.at, actor: r.actor, href: `${CONTRIBUTIONS_PATH}${r.id}/`, action: ACTION[r.action] ?? r.action, name: r.cafe ?? String(r.payload.name ?? 'Nouveau café'), kind: t('fr', `contrib.kind.${r.kind}`) })),
+    ...sels.map((r) => ({ at: r.at, actor: r.actor, href: `${SELECTIONS_PATH}${r.id}/`, action: actionSelection(r), name: r.title, kind: `Sélection, ${r.city}` })),
+  ].sort((a, b) => +b.at - +a.at).slice(0, HISTORY_PAGE);
+  return { rows, next: rows.length === HISTORY_PAGE ? +rows[HISTORY_PAGE - 1].at : null };
+}
+
+/** Pour l'app : les propositions seulement, les seules qu'elle sait ouvrir. */
 export async function historyView(db: Db, me: string, before?: number) {
   const rows = await decisions(db, { before: before ? new Date(before) : undefined, limit: HISTORY_PAGE });
   return {

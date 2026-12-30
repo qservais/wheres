@@ -1,0 +1,60 @@
+---
+// Sélections d'une ville : ce que son Accueil montre maintenant, puis ce qui est programmé, en brouillon et fini.
+import { env } from 'cloudflare:workers';
+import Gestion from '../../../../../layouts/Gestion.astro';
+import Icon from '../../../../../components/Icon.astro';
+import Seg from '../../../../../components/Seg.astro';
+import Selection from '../../../../../components/gestion/Selection.astro';
+import { requireAdmin } from '../../../../../auth/guards';
+import { getDb } from '../../../../../db/client';
+import { villes } from '../../../../../domain/accueil';
+import { etat, type SelectionRow } from '../../../../../domain/selections';
+import { ecranVille } from '../../../../../domain/selections-gestion';
+import { clock } from '../../../../../lib/comme-dhab';
+import { SELECTIONS_PATH } from '../../../../../lib/gestion';
+import { ETAT, periode } from '../../../../../lib/gestion-selections';
+import { enClair } from '../../../../../lib/heure-ville';
+import { themeOf } from '../../../../../lib/selections';
+import { villeConsultee } from '../../../../../lib/ville';
+
+if (Astro.params.lang !== 'fr') return new Response(null, { status: 404 });
+requireAdmin(Astro);
+const db = getDb(env), now = clock(Astro.cookies), all = await villes(db), v = villeConsultee(all, { asked: Astro.url.searchParams.get('ville') })?.ville;
+const x = v && await ecranVille(db, v, now), sel = x?.selection, auto = sel && !sel.id, next = x?.prevues[0];
+const quand = (r: SelectionRow) => (r.startsAt ? periode({ startsAt: r.startsAt, endsAt: r.endsAt }, v!.timezone) : 'Sans dates');
+const groupes = x ? [['Programmées', x.prevues], ['Brouillons', x.brouillons]] as const : [];
+---
+<Gestion title="Sélections" current="selections">
+  <h1>Sélections</h1>
+  {all.length > 1 && v && <Seg scroll label="Ville" items={all.map((c) => ({ label: c.name, href: `${SELECTIONS_PATH}?ville=${c.slug}`, on: c.slug === v.slug }))} />}
+  {!v || !x ? <p class="lede">Aucune ville publiée pour l’instant.</p> : (
+    <div class="gst-cols">
+      <section class="sel-now" aria-labelledby="now">
+        <h2 id="now">À l’affiche à {v.name}</h2>
+        <p class="sel-band">
+          {sel?.id && x.enCours ? <>Sélection de la rédaction{x.enCours.endsAt ? `, jusqu’au ${enClair(x.enCours.endsAt, v.timezone)}` : ', sans date de fin'}</>
+            : !sel ? 'Rien à l’affiche' : <>Choix automatique{next ? `, jusqu’au ${enClair(next.startsAt!, v.timezone)}` : ', il change chaque lundi'}</>}
+        </p>
+        {x.enCours && (auto || !sel) && <p class="msg err"><Icon name="alert" size={20} /><span>« {x.enCours.title} » est en cours, mais l’Accueil ne peut pas la montrer aujourd’hui : hors de la une, il lui reste moins de deux adresses.</span></p>}
+        <Selection s={sel ?? null} />
+        {x.enCours && <a class="act" href={`${SELECTIONS_PATH}${x.enCours.id}/`}><Icon name="edit" size={20} />Modifier ou retirer</a>}
+      </section>
+      <div class="gst-see">
+        <a class="act act-main" href={`${SELECTIONS_PATH}nouvelle/?ville=${v.slug}`}><Icon name="plus" size={20} />Nouvelle sélection</a>
+        {groupes.map(([titre, rows]) => (
+          <section>
+            <h2>{titre}</h2>
+            {rows.length ? <ul class="gst-log" role="list">{rows.map((r) => <li><a href={`${SELECTIONS_PATH}${r.id}/`}><span><strong>{r.title}</strong></span><small>{themeOf(r.theme)?.label ?? 'Dossier libre'} · {quand(r)}</small></a></li>)}</ul>
+              : <p class="lede">{titre === 'Brouillons' ? 'Aucun brouillon.' : 'Rien de prévu.'}</p>}
+          </section>
+        ))}
+        {x.finies.length > 0 && (
+          <details class="sel-old">
+            <summary>Terminées et retirées <span class="tag">{x.finies.length}</span><Icon name="chevron-down" size={20} /></summary>
+            <ul class="gst-log" role="list">{x.finies.map((r) => <li><a href={`${SELECTIONS_PATH}${r.id}/`}><span><strong>{r.title}</strong> <span class="tag">{ETAT[etat(r, now)]}</span></span><small>{quand(r)}</small></a></li>)}</ul>
+          </details>
+        )}
+      </div>
+    </div>
+  )}
+</Gestion>

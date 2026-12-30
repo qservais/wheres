@@ -3,6 +3,7 @@ import { heure, mins, plage } from './open-status';
 
 export const GESTION = '/fr/profil/gestion/';
 export const CONTRIBUTIONS_PATH = `${GESTION}contributions/`;
+export const SELECTIONS_PATH = `${GESTION}selections/`;
 /** Message d'une action, montré une fois sur l'écran suivant. Un cookie plutôt que l'adresse : personne ne peut y écrire par un lien. */
 export const FLASH = 'wc_gestion';
 export type Flash = { ok: boolean; text: string };
