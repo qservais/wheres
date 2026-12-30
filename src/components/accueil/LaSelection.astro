@@ -10,11 +10,11 @@ import { poseSelection } from '../../lib/selections';
 import { streetOf } from '../../lib/search-suggest';
 import type { Selection } from '../../lib/selections';
 import type { AccueilCafe, Ville } from '../../domain/accueil';
-interface Props { lang: string; ville: Ville; selection: Selection<AccueilCafe>; /** L'aperçu de la Gestion en montre trois. */ titreId?: string }
-const { lang, ville, selection: s, titreId = 'sel-t' } = Astro.props;
+interface Props { lang: string; ville: Ville; selection: Selection<AccueilCafe>; /** L'aperçu de la Gestion en montre trois. */ titreId?: string; /** Le café que la rubrique du quartier montre déjà. */ sauf?: string }
+const { lang, ville, selection: s, titreId = 'sel-t', sauf } = Astro.props;
 const lien = lienSelection(ville, s);
 // « À deux pas » est choisi dans le téléphone : si l'adresse est déjà ici, une autre du dossier prend sa place (scripts/accueil.ts).
-const autre = s.cafes.find((c) => c.photo && !s.apercu.includes(c) && !s.apercu.some((a) => a.brand && a.brand === c.brand));
+const autre = s.cafes.find((c) => c.photo && c.id !== sauf && !s.apercu.includes(c) && !s.apercu.some((a) => a.brand && a.brand === c.brand));
 const photos = [...s.apercu, ...(autre ? [autre] : [])];
 ---
 <section class:list={['selection', { paire: !lien }]} aria-labelledby={titreId}>

@@ -46,8 +46,7 @@
 .ac .filet { display: flex; align-items: center; gap: .9rem; }
 .ac .filet::after { content: ''; flex: 1; border-top: 1.5px solid currentColor; }
 .statut { font-weight: 500; }
-.statut strong { font-weight: 700; white-space: nowrap; } /* « Fermé · » ne reste pas seul en bout de ligne */
-.statut[data-garde] strong { white-space: normal; }
+.statut strong { font-weight: 700; }
 .statut > :is(.angle, [data-distance])::before { content: ' · '; }
 .statut .point { display: inline-block; width: 10px; height: 10px; margin-right: .6em; border-radius: 50%; background: currentColor; }
 .statut:is([data-open-status='closed'], [data-open-status='unsure']) .point { background: none; box-shadow: inset 0 0 0 2px currentColor; }
@@ -92,7 +91,7 @@ button.vb-ville { cursor: pointer; }
 .mag-photo .cadre { height: calc(var(--col-l) + 12px - var(--retrait, 0px)); }
 .mag-photo .etiq.tomate { left: 4%; top: -.35em; rotate: -5deg; font-size: 1.4rem; }
 /* Bord gauche droit : il se fond dans le cadre blanc ; dentelé, la photo passait entre les dents. */
-.mag-photo .etiq.papier { --dents: polygon(100% 0%, calc(100% - var(--d)) 10%, 100% 20%, calc(100% - var(--d)) 30%, 100% 40%, calc(100% - var(--d)) 50%, 100% 60%, calc(100% - var(--d)) 70%, 100% 80%, calc(100% - var(--d)) 90%, 100% 100%, 0 100%, 0 0); left: 0; bottom: 1.5%; rotate: -2.5deg; max-width: 66%; padding: .3em .85em .3em max(.5em, .95rem); font-size: clamp(1.2rem, 58cqw / (var(--n) * .75), 2.6rem); white-space: normal; line-height: 1.05; }
+.mag-photo .etiq.papier { --dents: polygon(100% 0%, calc(100% - var(--d)) 10%, 100% 20%, calc(100% - var(--d)) 30%, 100% 40%, calc(100% - var(--d)) 50%, 100% 60%, calc(100% - var(--d)) 70%, 100% 80%, calc(100% - var(--d)) 90%, 100% 100%, 0 100%, 0 0); left: 0; bottom: 1.5%; rotate: -2.5deg; max-width: 66%; padding: .3em .85em .3em max(.5em, .95rem); font-size: clamp(1.15rem, var(--col-l) * .65 / (var(--n) * .76 + 1.4), 2.6rem); white-space: normal; line-height: 1.05; }
 .mag-photo .etiq .nom, .mag-photo .etiq .nom > span { display: block; }
 .mag-photo .etiq .scribble { width: 4.4em; max-width: 100%; margin-top: -.02em; }
 .mag-pose { position: absolute !important; z-index: 3; right: -1%; bottom: -5%; width: 33% !important; }
@@ -318,7 +317,6 @@ button.vb-ville { cursor: pointer; }
 
 /* Très grand texte (la largeur se compte en lettres) : une seule colonne, rien de coupé, rien hors de l'écran. Les dessins restent, sous le texte. */
 @container (max-width: 17.5rem) {
-  .statut strong { white-space: normal; }
   .vb { flex-wrap: wrap; row-gap: 0; padding-block: .3rem; }
   .vb .vb-ville { flex: 1 1 100%; }
   .vb-nom { font-size: min(1.75rem, 78cqw / (var(--n) * .66)); }
@@ -465,7 +463,7 @@ button.vb-ville { cursor: pointer; }
   .rappel .r-img { width: 100%; max-width: 14rem; margin: 0; }
   .selection { width: 100%; margin: 0; }
   .duo:not(.avant) .selection:not(.paire) { display: grid; grid-template-columns: minmax(0, 1fr) 11.4rem; gap: 1.5rem; align-items: center; }
-  .duo:not(.avant) .selection .sur, .duo .s-pose, .duo:not(.avant) .s-photos .scotch, .duo:not(.avant) .selection:not(.paire) :is(.s-photos li:nth-child(2), .s-nom, .s-rue) { display: none; }
+  .duo:not(.avant) .selection .sur, .duo .s-pose, .duo:not(.avant) .s-photos .scotch, .duo:not(.avant) .selection:not(.paire) :is(.s-photos li:not([hidden]) ~ li, .s-nom, .s-rue) { display: none; }
   .duo .selection h2 { margin: 0; max-width: none; font-size: 2.1rem; overflow-wrap: normal; }
   .duo .s-tete .scribble { width: 80%; }
   .duo .s-intro { max-width: none; margin-top: .9rem !important; font-size: var(--fs-md); }

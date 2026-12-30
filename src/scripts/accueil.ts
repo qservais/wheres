@@ -4,7 +4,7 @@ import { haversineMeters, type LatLon } from '../lib/geo';
 import { calerUne } from './caler-une.js';
 import { mesure } from '../lib/names';
 import { locate, locateMessage } from '../lib/locate';
-import { statusAt, type Times } from '../lib/open-status';
+import { insecable, statusAt, type Times } from '../lib/open-status';
 import { PRES_FRESH_MS, presPick, proche, type Pres } from '../lib/pres';
 import { tell } from './dhab-signal';
 import { go, mount } from './screen';
@@ -87,7 +87,7 @@ mount('[data-accueil]', (root, gone) => {
     }
     pres.querySelectorAll<HTMLAnchorElement>('[data-p-href]').forEach((a) => { a.href = p.href; if (a.querySelector('img')) a.setAttribute('aria-label', p.name); });
     photo(pres.querySelector<HTMLImageElement>('[data-p-img]')!, p);
-    put(pres.querySelector('[data-p-nom]'), p.nom); pres.querySelector<HTMLElement>('[data-p-taille]')!.style.cssText = mesure(p.nom); put(pres.querySelector('[data-p-motif]'), motif); pres.querySelector('.statut')!.toggleAttribute('data-garde', !navigator.onLine); put(pres.querySelector('[data-p-statut]'), `${garde(ouvert)}\u00A0· ${proche(hit.m)}`);
+    put(pres.querySelector('[data-p-nom]'), p.nom); pres.querySelector<HTMLElement>('[data-p-taille]')!.style.cssText = mesure(p.nom); put(pres.querySelector('[data-p-motif]'), motif); put(pres.querySelector('[data-p-statut]'), `${garde(ouvert)}\u00A0· ${proche(hit.m)}`);
     pres.querySelector<HTMLElement>('[data-p-bon]')!.hidden = !p.bon;
     doublon(!!p.bon && rappel?.dataset.bon === p.name);
     place(p.id);
@@ -126,12 +126,12 @@ mount('[data-accueil]', (root, gone) => {
 
   // ── Les heures ── À l'arrivée, chaque minute et au retour : aucune promesse d'ouverture périmée. Les distances s'effacent avec la position.
   // Sans réseau, l'horaire est celui de la dernière visite : on le dit.
-  const garde = (texte: string) => (navigator.onLine ? texte : `Horaire enregistré : ${texte[0].toLowerCase()}${texte.slice(1)}`);
+  const garde = (texte: string) => (navigator.onLine ? insecable(texte) : `Horaire enregistré : ${texte.toLowerCase().replace(' · ', ', ')}`);
   function heures() {
     if (!root.isConnected) return;
     const now = new Date(), at = frais();
     for (const s of root.querySelectorAll<HTMLElement>('[data-statut]')) {
-      if (s.dataset.hours) { const st = statusAt(JSON.parse(s.dataset.hours) as Times, now); s.dataset.openStatus = st.state; s.toggleAttribute('data-garde', !navigator.onLine); put(s.querySelector('[data-open-text]'), garde(st.text)); }
+      if (s.dataset.hours) { const st = statusAt(JSON.parse(s.dataset.hours) as Times, now); s.dataset.openStatus = st.state; put(s.querySelector('[data-open-text]'), garde(st.text)); }
       const d = s.querySelector<HTMLElement>('[data-distance]')!;
       d.hidden = !at;
       if (at) put(d, proche(haversineMeters(at, { lat: Number(s.dataset.lat), lon: Number(s.dataset.lon) })));
