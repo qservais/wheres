@@ -35,5 +35,5 @@ const nom = couverture && splitCafeName(couverture.cafe.name).main;
         {masquee && <form method="post" action="/api/comme-dhab/" class="masquer"><input type="hidden" name="action" value="annuler" /><input type="hidden" name="next" value={masquee} /><span>« Comme d’hab ? » revient demain.</span><button type="submit">La revoir</button></form>}
       </div>
     </>
-  ) : <div class="mag-bas"><a class="act act-main fleche" href={explorer}><span>Explorer {ville.name}</span><Icon name="arrow-right" size={24} /></a></div>}
+  ) : <div class="mag-bas"><a class="act act-main fleche" href={explorer}><span>Explorer {keepHyphens(ville.name)}</span><Icon name="arrow-right" size={24} /></a></div>}
 </section>

@@ -1,6 +1,7 @@
 ---
 // L'arrivée dans une ville, une fois : son plan illustré, sinon son timbre, et une première adresse.
 import Icon from '../Icon.astro';
+import { keepHyphens } from '../../lib/names';
 import Scribble from '../Scribble.astro';
 import LigneCafe from './LigneCafe.astro';
 import Pose from './Pose.astro';
@@ -28,7 +29,7 @@ const compte = visites ? `${visites} café${visites > 1 ? 's' : ''} sur ${ville.
   )}
   <div class="esc-bas" data-pousse>
     {!plan && <div class="arret"><h2>Premier arrêt</h2><p>Une première adresse pour ton carnet.</p></div>}
-    <a class="act act-main fleche" href={explorer}><span>Explorer {ville.name}</span><Icon name="arrow-right" size={24} /></a>
+    <a class="act act-main fleche" href={explorer}><span>Explorer {keepHyphens(ville.name)}</span><Icon name="arrow-right" size={24} /></a>
     {couverture && href && open && (
       <div class="esc-ligne" data-deux-pas-ligne>
         {plan && <h2 class="filet"><span data-ligne-titre>Premier arrêt</span></h2>}

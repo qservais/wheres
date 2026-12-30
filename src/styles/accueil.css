@@ -58,7 +58,8 @@
 .ville-bar { padding-top: env(safe-area-inset-top); color: var(--ink); }
 .vb-ville { display: inline-flex; align-items: center; gap: .7rem; min-width: 0; min-height: var(--tap); margin: 0 auto 0 0; padding: 0; border: 0; background: none; color: inherit; font: var(--display-weight) 1.75rem/1.1 var(--font-display); text-transform: uppercase; text-align: left; }
 button.vb-ville { cursor: pointer; }
-.vb-nom { overflow-wrap: anywhere; padding-top: .1em; font-size: clamp(1rem, calc((100vw - 13.5rem) / (var(--n) * .64)), 1.75rem); }
+.vb-nom { overflow-wrap: anywhere; padding-top: .1em; font-size: clamp(1rem, calc((100vw - 13.5rem) / (var(--n) * .64)), var(--max, 1.75rem)); }
+.vb-nom.deux { --max: 1.3rem; }
 .vb-outils { flex: none; display: flex; align-items: center; margin-right: -2px; }
 .vb-outils > a:not(.avatar) { display: grid; place-items: center; width: calc(var(--tap) + 2px); height: var(--tap); color: inherit; }
 .vb-outils .avatar { margin-left: 2px; }
