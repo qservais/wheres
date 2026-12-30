@@ -128,7 +128,7 @@ async function currentItems(db: Db, where: SQL | undefined) {
   return Object.values(Object.groupBy(rows, (r) => r.col)).map((g) => ({ citySlug: g![0].citySlug, cityName: g![0].cityName, cafeIds: g!.map((r) => r.id), rows: g! }));
 }
 
-const isWeekend = (day: string) => [0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay()); // visited_on : jour civil de Bruxelles
+const isWeekend = (day: string) => [0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay()); // visited_on : jour civil de la ville du café
 const distinct = <T>(xs: T[]) => new Set(xs).size;
 
 /** Lectures du guide communes à tous les membres : sélections de référence avec leurs cafés, pépites, compteurs. */

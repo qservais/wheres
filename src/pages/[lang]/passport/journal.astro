@@ -16,7 +16,7 @@ import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
 import { DRINKS, JOURNAL_PAGE, albumStatus, journalCafes, journalChoices, journalCount, journalPage } from '../../../domain/collection';
 import { focus, photosFor, photoSrcset, photoUrl } from '../../../domain/cafes';
-import { todayInBrussels } from '../../../domain/secret-stickers';
+import { local } from '../../../lib/open-status';
 import { plural } from '../../../domain/passport';
 import { getStamp } from '../../../lib/visit-stamps';
 import { isPublishedLang } from '../../../lib/i18n';
@@ -51,7 +51,8 @@ const summary = [villes.find(([id]) => id === f.ville || mine.some((c) => c.city
 const url = (n: number) => { const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v)); if (n > JOURNAL_PAGE) q.set('n', String(n)); return `${Astro.url.pathname}${q.size ? `?${q}` : ''}`; };
 // Retour des formulaires d'un passage : mêmes filtres, autant de passages affichés, sans le message d'erreur précédent.
 const here = url(size);
-const today = todayInBrussels();
+/** Le dernier jour qu'on peut choisir pour un passage : aujourd'hui dans la ville du café. */
+const now = new Date(), maxOf = (v: Visit) => local(now, v.timezone).day;
 const dayOf = (v: Visit) => (v.retro === 'unknown' || v.retro === 'month' ? '' : v.visitedOn);
 const dateRefused = sp.get('erreur') === 'date';
 
@@ -146,7 +147,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
                 const st = getStamp({ cafeId: v.cafeId, visitId: v.id, localDate: v.retro === 'unknown' ? null : v.visitedOn, precision: v.retro === 'month' ? 'month' : 'day' });
                 const editHref = `${here}${here.includes('?') ? '&' : '?'}passage=${v.id}#edition`;
                 return (
-                  <li id={`v-${v.id}`} data-visit={v.id} data-name={v.cafeName} data-when={whenLabel(v)} data-day={dayOf(v)} data-drink={v.drink ?? ''} data-locked={v.confirmation === 'confirmed' ? '' : undefined}>
+                  <li id={`v-${v.id}`} data-visit={v.id} data-name={v.cafeName} data-when={whenLabel(v)} data-day={dayOf(v)} data-max={maxOf(v)} data-drink={v.drink ?? ''} data-locked={v.confirmation === 'confirmed' ? '' : undefined}>
                     <div class="vstamp" style={`--tilt:${st.tilt}deg`}>
                       <img src={st.src} alt="" width="360" height="212" loading="lazy" decoding="async" />
                       {st.dateTime ? <time class="visually-hidden" datetime={st.dateTime}>{st.label}</time> : <span class="visually-hidden">{st.label}</span>}
@@ -179,7 +180,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
             <input type="hidden" name="next" value={`${here}#v-${edited?.id}`} />
             <label for="e-day">Date du passage</label>
             <div class="v-date">
-              <input id="e-day" type="date" name="visitedOn" value={edited && dayOf(edited)} min="2000-01-01" max={today} required />
+              <input id="e-day" type="date" name="visitedOn" value={edited && dayOf(edited)} min="2000-01-01" max={edited && maxOf(edited)} required />
               <button type="submit" class="act act-main">Enregistrer</button>
             </div>
           </form>
@@ -242,7 +243,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
       const row = (e.target as HTMLElement).closest('[data-edit]')?.closest<HTMLElement>('[data-visit]');
       if (!row) return;
       e.preventDefault();
-      const { visit, name, when, day, drink, locked } = row.dataset, u = new URL(location.href);
+      const { visit, name, when, day, max, drink, locked } = row.dataset, u = new URL(location.href);
       for (const k of ['erreur', 'passage']) u.searchParams.delete(k); // le message d'avant ne revient pas
       const here = u.pathname + u.search;
       const q = <T extends HTMLElement>(s: string) => edit.querySelector<T>(s)!;
@@ -256,7 +257,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
       q('[data-drink-status]').textContent = '';
       q('[data-e-locked]').hidden = locked === undefined;
       q('.e-date').hidden = locked !== undefined;
-      (q('#e-day') as HTMLElement & { value: string }).value = day!;
+      Object.assign(q('#e-day') as HTMLElement, { max, value: day! });
       q('.v-del').removeAttribute('open');
       if (edit.open) edit.close(); // rendue ouverte par le serveur (?passage=)
       edit.showModal();

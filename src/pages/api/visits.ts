@@ -6,9 +6,10 @@ import { requireUser } from '../../auth/guards';
 import { getDb } from '../../db/client';
 import { visits } from '../../db/schema';
 import { evaluateBadges } from '../../domain/badges';
+import { jourDuCafe } from '../../domain/cafes';
 import { offerQuestion } from '../../domain/contributions';
 import { awardCrown } from '../../domain/leaderboard';
-import { evaluateSecrets, todayInBrussels } from '../../domain/secret-stickers';
+import { evaluateSecrets } from '../../domain/secret-stickers';
 import { newStickersView } from '../../domain/me';
 import { loadQuest } from '../../domain/quests';
 import { loadStreak } from '../../domain/streak';
@@ -27,9 +28,9 @@ const num = (v: FormDataEntryValue | null) => (v === null || v === '' ? NaN : Nu
 async function dayState(userId: string | undefined, cafeId: string) {
   const headers = { 'cache-control': 'private, no-store' };
   if (!userId) return Response.json({ signedIn: false, today: null, visits: 0 }, { headers });
-  const rows = await getDb(env).select({ id: visits.id, on: visits.visitedOn, confirmation: visits.confirmation, confirmedAt: visits.confirmedAt, retro: visits.retro })
-    .from(visits).where(and(eq(visits.userId, userId), eq(visits.cafeId, cafeId)));
-  const day = todayInBrussels();
+  const db = getDb(env);
+  const [day, rows] = await Promise.all([jourDuCafe(db, cafeId), db.select({ id: visits.id, on: visits.visitedOn, confirmation: visits.confirmation, confirmedAt: visits.confirmedAt, retro: visits.retro })
+    .from(visits).where(and(eq(visits.userId, userId), eq(visits.cafeId, cafeId)))]);
   const t = rows.find((r) => r.on === day && !r.retro); // un souvenir sans date porte le jour de sa saisie : ce n'est pas un passage d'aujourd'hui
   return Response.json({ signedIn: true, today: t ? { id: t.id, confirmation: t.confirmation, confirmedAt: t.confirmedAt ? +t.confirmedAt : null } : null, visits: rows.length }, { headers });
 }
@@ -45,7 +46,7 @@ export const GET: APIRoute = async (ctx) => {
 };
 
 /**
- * POST multipart : cafeId, visitedOn, note?, photo?, lat/lon/accuracy? (lecture ponctuelle, jamais stockée ni loggée), next?.
+ * POST multipart : cafeId, visitedOn (jour civil de la ville du café ; vide : le sien aujourd'hui), note?, photo?, lat/lon/accuracy? (lecture ponctuelle, jamais stockée ni loggée), next?.
  * Un second tampon confirmé sur place le même jour, au moins 2 h après le premier, n'ajoute pas de visite : il donne le sticker « Rebonjour ! » (newBadges), une fois.
  * Réponse JSON (Accept: application/json) sans note privée : { visit, back, newBadges, stickers, woffees, confirmed, secrets, ticket } (stickers : newBadges nommés et dessinés, sans les secrets ; back : ce geste est un retour confirmé, que le sticker soit nouveau ou déjà gagné), sinon 303 vers
  * `next?visite=<état>&ticket=<début>-<fin>-<visite>&timbres=…#ticket` (ticket : fenêtre des écritures du journal à montrer, puis la visite ; timbres : nouveaux badges, séparés par des virgules).
@@ -56,8 +57,8 @@ export const POST: APIRoute = async (ctx) => {
   const form = await ctx.request.formData().catch(() => null);
   if (!form) return new Response('Formulaire invalide', { status: 400 });
 
-  const cafeId = String(form.get('cafeId') ?? '');
-  const today = todayInBrussels();
+  const db = getDb(env), cafeId = String(form.get('cafeId') ?? '');
+  const today = await jourDuCafe(db, cafeId); // le jour civil de la ville du café : à Tokyo, un tampon du matin porte la date de Tokyo
   const visitedOn = String(form.get('visitedOn') || today);
   if (!cafeId || !DAY.test(visitedOn) || visitedOn > today || visitedOn < '2000-01-01' || Number.isNaN(Date.parse(visitedOn))) {
     return new Response('Date ou café invalide', { status: 422 });
@@ -65,7 +66,6 @@ export const POST: APIRoute = async (ctx) => {
   const note = String(form.get('note') ?? '');
   if (note.length > NOTE_MAX) return new Response('Note trop longue', { status: 422 });
 
-  const db = getDb(env);
   const photo = form.get('photo');
   let photoR2Key: string | null = null;
   if (photo instanceof File && photo.size > 0) {

@@ -34,7 +34,7 @@ private val BRANCH_END = Regex("\\s*\\([^()]+\\)\\s*$")
 private val BRANCH = Regex("\\(([^()]+)\\)\\s*$")
 private val MARKS = Regex("\\p{Mn}+")
 
-// shortcut: tous les cafés sont à l'heure de Bruxelles ; un fuseau par ville le jour où le guide sort de cette zone.
+// Le fuseau d'un café sans `timezone` (liste gardée d'avant ce champ), et celui de la date de la liste gardée.
 val ZONE: ZoneId = ZoneId.of("Europe/Brussels")
 
 data class OpenStatus(val state: State, val lead: String, val rest: String? = null, /** Minutes avant la réouverture, quand elle est établie. */ val next: Int? = null) {
@@ -124,12 +124,15 @@ internal fun readSpecials(a: JSONArray?): List<Special> = a?.objects { o ->
     if (date == null || closed == null) null else Special(date, closed, o.str("opens"), o.str("closes"), o.bool("unconfirmed") == true, o.str("note"))
 } ?: emptyList()
 
+internal fun readZone(o: JSONObject): ZoneId? = o.str("timezone")?.let { runCatching { ZoneId.of(it) }.getOrNull() }
+
 internal fun readPhoto(o: JSONObject?): Photo? = o?.let { Photo(it.str("url"), it.str("thumb"), it.str("large"), it.str("author")) }
 
 data class Cafe(
     val id: String, val status: String, val slug: String, val name: String, val address: String, val lat: Double, val lon: Double,
     val citySlug: String, val countrySlug: String, val hours: List<Hours> = emptyList(), val exceptions: List<Special> = emptyList(),
     val postalCode: String? = null, val cityName: String? = null, val quartier: String? = null, val tags: List<String> = emptyList(), val photo: Photo? = null,
+    /** Fuseau de sa ville : ses horaires, « aujourd'hui » et « demain » s'y lisent, où que soit le téléphone. */ val zone: ZoneId = ZONE,
 ) {
     /** Sans l'antenne entre parenthèses, comme splitCafeName (src/lib/names.ts). */
     val shortName: String get() = name.replace(BRANCH_END, "")
@@ -151,11 +154,11 @@ data class Cafe(
         }.sortedBy { it.first }
     }
 
-    /** Même lecture que statusAt (src/lib/open-status.ts), à l'heure de Bruxelles. Jamais « fermé » quand on ne sait pas. */
+    /** Même lecture que statusAt (src/lib/open-status.ts), à l'heure de sa ville. Jamais « fermé » quand on ne sait pas. */
     fun status(now: Instant): OpenStatus {
         if (status == "temp_closed") return OpenStatus.TEMP_CLOSED
         if (status == "closed") return OpenStatus.CLOSED_FOR_GOOD
-        val z = now.atZone(ZONE)
+        val z = now.atZone(zone)
         val min = z.hour * 60 + z.minute
         val day = z.toLocalDate()
         val today = slots(day)
@@ -198,7 +201,7 @@ data class Cafe(
 
     /** Jours particuliers à venir : jours fermés qui se suivent réunis (« du 25 au 31 décembre »), comme groupClosed (src/lib/hours.ts). */
     fun specialDays(now: Instant): List<Pair<String, String>> {
-        val today = now.atZone(ZONE).toLocalDate().toString()
+        val today = now.atZone(zone).toLocalDate().toString()
         val out = mutableListOf<Triple<String, String, String>>() // premier jour, dernier jour, texte
         for (e in exceptions.filter { it.date >= today }.sortedBy { it.date }) {
             val o = Heure.minutes(e.opens)
@@ -226,7 +229,7 @@ data class Cafe(
     fun merged(d: CafeDetail?): Cafe = if (d == null) this else copy(
         status = d.status ?: status, name = d.name, address = d.address ?: address, lat = d.lat ?: lat, lon = d.lon ?: lon,
         hours = d.hours ?: hours, exceptions = d.exceptions ?: exceptions, postalCode = d.postalCode ?: postalCode,
-        cityName = d.cityName ?: cityName, quartier = d.quartier ?: quartier, tags = d.tags?.mapNotNull { it.tag } ?: tags,
+        cityName = d.cityName ?: cityName, quartier = d.quartier ?: quartier, tags = d.tags?.mapNotNull { it.tag } ?: tags, zone = d.zone ?: zone,
     )
 
     companion object {
@@ -238,6 +241,7 @@ data class Cafe(
                 citySlug = o.str("citySlug") ?: return null, countrySlug = o.str("countrySlug") ?: return null,
                 hours = readHours(o.arr("hours")), exceptions = readSpecials(o.arr("exceptions")), postalCode = o.str("postalCode"), cityName = o.str("cityName"),
                 quartier = o.str("quartier"), tags = o.arr("tags")?.strings() ?: emptyList(), photo = readPhoto(o.obj("photo")),
+                zone = readZone(o) ?: ZONE,
             )
         }
 
@@ -344,7 +348,7 @@ data class CafeDetail(
     val shortName: String?, val branch: String?, val address: String?, val postalCode: String?, val cityName: String?, val citySlug: String?, val countrySlug: String?,
     val quartier: String?, val status: String?, val description: String?, val priceNote: String?, val hoursVerifiedAt: String?, val url: String?,
     val lat: Double?, val lon: Double?, val tags: List<Tag>?, val specialties: List<String>, val photos: List<Photo>, val sticker: String?,
-    val hours: List<Hours>?, val exceptions: List<Special>?, val open: OpenStatus?, val menu: Menu?, val links: Links?,
+    val hours: List<Hours>?, val exceptions: List<Special>?, val open: OpenStatus?, val menu: Menu?, val links: Links?, val zone: ZoneId? = null,
 ) {
     data class Tag(val tag: String?, val label: String?)
     data class Links(val website: String?, val instagram: String?, val facebook: String?, val phone: String?)
@@ -377,7 +381,7 @@ data class CafeDetail(
             return Cafe(
                 id = id, status = status ?: "published", slug = slug, name = name, address = address ?: return null, lat = lat ?: return null, lon = lon ?: return null,
                 citySlug = citySlug ?: return null, countrySlug = countrySlug ?: return null, hours = hours ?: emptyList(), exceptions = exceptions ?: emptyList(),
-                postalCode = postalCode, cityName = cityName, quartier = quartier, tags = tags?.mapNotNull { it.tag } ?: emptyList(), photo = photos.firstOrNull(),
+                postalCode = postalCode, cityName = cityName, quartier = quartier, tags = tags?.mapNotNull { it.tag } ?: emptyList(), photo = photos.firstOrNull(), zone = zone ?: ZONE,
             )
         }
 
@@ -404,7 +408,7 @@ data class CafeDetail(
                 tags = c.arr("tags")?.objects { Tag(it.str("tag"), it.str("label")) }, specialties = c.arr("specialties")?.strings() ?: emptyList(),
                 photos = c.arr("photos")?.objects(::readPhoto) ?: emptyList(), sticker = c.obj("sticker")?.str("url"),
                 hours = c.arr("hours")?.let(::readHours), exceptions = c.arr("exceptions")?.let(::readSpecials), open = open, menu = menu,
-                links = c.obj("links")?.let { Links(it.str("website"), it.str("instagram"), it.str("facebook"), it.str("phone")) },
+                links = c.obj("links")?.let { Links(it.str("website"), it.str("instagram"), it.str("facebook"), it.str("phone")) }, zone = readZone(c),
             )
         }.getOrNull()
     }

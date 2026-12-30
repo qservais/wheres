@@ -6,9 +6,8 @@ import { haversineMeters } from '../../lib/geo';
 import { toTime } from '../../lib/saisie';
 import { OpsError, resolveCafe } from '../cafe-ops';
 import { checkSlots, ClaimError } from '../claims';
-import { LISTED_STATUS, MIN_ENVIE, quartierSlug } from '../cafes';
+import { jourDuCafe, LISTED_STATUS, MIN_ENVIE, quartierSlug } from '../cafes';
 import { ATTRIBUTES, isAttribute } from '../contributions';
-import { todayInBrussels } from '../secret-stickers';
 import { context, need, today } from './cafes';
 import { type Args, dateFree, dayIs, type Days, type Operation, type Patch, type Row } from './engine';
 
@@ -86,7 +85,7 @@ const date: Operation = {
   async plan(db, args, now) {
     const cafe = await resolveCafe(db, need(args.cafe, 'cafe')), day = need(args.date, 'date'), c = await context(db, cafe);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day) throw new OpsError('--date attend AAAA-MM-JJ.');
-    if (day < todayInBrussels(now)) throw new OpsError('Cette date est passée.');
+    if (day < await jourDuCafe(db, cafe.id, now)) throw new OpsError('Cette date est passée.');
     const closed = yes(args.ferme, 'ferme'), away = yes(args.retirer, 'retirer');
     if ([closed, away, args.heures !== undefined].filter(Boolean).length !== 1) throw new OpsError('--ferme oui, --heures ou --retirer oui (un seul)');
     const rows = await db.select().from(openingExceptions).where(and(eq(openingExceptions.cafeId, cafe.id), eq(openingExceptions.date, day)));

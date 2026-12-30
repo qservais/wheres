@@ -45,7 +45,7 @@ const { ville, plusieurs, liste, param: villeParam, asked } = choix;
 
 const e = await lireEdition(db, ville, now), escale = sp.has('escale');
 Astro.response.headers.set('Cache-Control', cacheJusqua(e.next, now));
-const pub = user ? null : accueilPublic(e), m = user ? await accueilMembre(db, user, e, reglages(Astro.cookies, user.id, now), escale) : null;
+const pub = user ? null : accueilPublic(e), m = user ? await accueilMembre(db, user, e, reglages(Astro.cookies, user.id, now, ville.timezone), escale) : null;
 const une = m ? m.une : escale ? 'escale' : 'magazine', couverture = m ? m.couverture : (pub!.une[0] ?? null);
 const { selection, quartier } = m ?? pub!;
 
@@ -81,7 +81,7 @@ const cities = liste.map((v) => ({ slug: v.slug, nameFr: v.name, countrySlug: v.
   {!user && plusieurs && !asked && <VilleInvite villes={liste} ici={ville.slug} />}
   <Intro lang={lang} city={ville.slug === 'liege' ? 'liege' : null} />
   <div class="ac" data-accueil data-ville={ville.slug} data-ville-param={villeParam} data-ton={une === 'dhab' ? 'cobalt' : undefined} id="une">
-    <VilleBar lang={lang} ville={ville.name} plusieurs={plusieurs} moment={moment(now)} explorer={explorer} initiale={initiale} />
+    <VilleBar lang={lang} ville={ville.name} plusieurs={plusieurs} moment={moment(now, ville.timezone)} explorer={explorer} initiale={initiale} />
     {une === 'escale' ? <UneEscale ville={ville} visites={m?.progres?.visited ?? null} couverture={couverture} href={couverture ? fiche(couverture.cafe) : undefined} open={couverture ? etat(couverture.cafe) : undefined} explorer={explorer} plusieurs={plusieurs} />
       : une === 'carnet' ? <UneCarnet lang={lang} ville={ville} tampon={m!.tampon!} />
       : une === 'dhab' ? <UneIdees lang={lang} prenom={m!.prenom} idees={idees} choisie={choisie} ville={ville.name} explorer={explorer} villeParam={villeParam} vue={vueLe} />

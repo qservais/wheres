@@ -49,7 +49,7 @@ export function parseDateOnly(value: unknown): Date | null {
 interface StampInput {
   cafeId?: string | null;
   visitId?: string | null;
-  /** Date locale du passage (jour civil de Bruxelles, `visited_on`) AAAA-MM-JJ, ou null si inconnue. */
+  /** Date locale du passage (jour civil de la ville du café, `visited_on`) AAAA-MM-JJ, ou null si inconnue. */
   localDate: string | null;
   /** « month » : souvenir au mois près, le jour stocké (1er) n'est pas affiché. */
   precision?: 'day' | 'month';

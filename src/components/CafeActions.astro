@@ -20,10 +20,10 @@ import CityComplete from './CityComplete.astro';
 import VisitTicket from './VisitTicket.astro';
 import { and, eq } from 'drizzle-orm';
 import { cityReferenceCafeIds } from '../domain/collection';
-import { todayInBrussels } from '../domain/secret-stickers';
 import { cafeData } from '../lib/once';
 import { evaluateBadges, listUserBadges, type Progress as BadgeProgress } from '../domain/badges';
 import { cities, userBadges } from '../db/schema';
+import { local } from '../lib/open-status';
 import { backCopy, backState, REBONJOUR } from '../lib/rebonjour';
 import { nextGoal } from '../domain/passport';
 import { TICKET_WINDOW_MS, visitTicket } from '../domain/ticket';
@@ -33,6 +33,8 @@ import { CONFIRMED_VISIT_STICKER, stickerById, stickerSrc } from '../lib/sticker
 
 interface Props {
   cafeId: string; cafeSlug: string; next: string; city: { slug: string; name: string; country: string };
+  /** Fuseau de la ville du café : le jour d'un tampon est le sien, pas celui du téléphone. */
+  timezone: string;
   /** « Y aller » : coordonnées et id du menu (partagé avec la ligne Itinéraire des infos pratiques). */
   go: { id: string; lat: number; lon: number; name: string };
   /** Quartier et tags du café : annotation « Ce café compte pour… » sur un café pas encore visité. */
@@ -40,7 +42,7 @@ interface Props {
   /** Retour de la barre du bas : page parente canonique (ville), remplacée par la vraie provenance si elle est sûre. */
   back: { path: string; name: string };
 }
-const { back, cafeId, cafeSlug, next, city, go, place } = Astro.props;
+const { back, cafeId, cafeSlug, next, timezone, city, go, place } = Astro.props;
 const user = Astro.locals.user;
 const db = getDb(env);
 const pre = cafeData(Astro.locals, cafeId);
@@ -50,7 +52,7 @@ const scan = Astro.url.searchParams.get('scan') === '1';
 // Arrivée depuis le tampon de la barre du bas (?tampon=1) : la même feuille s'ouvre, sans rien changer d'autre.
 const stamp = Astro.url.searchParams.get('tampon') === '1';
 const login = `/fr/connexion/?next=${encodeURIComponent(scan ? `${next}?scan=1` : stamp ? `${next}?tampon=1` : next)}`;
-const today = todayInBrussels();
+const today = local(new Date(), timezone).day;
 const flash = Astro.url.searchParams.get('visite');
 const earned = Number(Astro.url.searchParams.get('woffees')) || 0;
 const cityDone = (Astro.url.searchParams.get('timbres') ?? '').split(',').includes(`local-legend:${city.slug}`);
@@ -63,7 +65,7 @@ const pastId = `souvenir-${cafeSlug}`;
 const backId = `retour-${cafeSlug}`;
 const firstAt = todayVisit?.c === 'confirmed' && todayVisit.at ? +todayVisit.at : null;
 const heldBack = !!user && !!(await db.select({ id: userBadges.badgeId }).from(userBadges).where(and(eq(userBadges.userId, user.id), eq(userBadges.badgeId, REBONJOUR))).get());
-const backNow = backCopy(firstAt ? backState(firstAt, heldBack) : 'held', firstAt ?? 0);
+const backNow = backCopy(firstAt ? backState(firstAt, heldBack, undefined, timezone) : 'held', firstAt ?? 0, timezone);
 const thisMonth = today.slice(0, 7);
 const souvenir = Astro.url.searchParams.has('souvenirs') ? { added: Number(Astro.url.searchParams.get('souvenirs')) || 0, woffees: earned } : null;
 const momentSrc = stickerSrc(stickerById(CONFIRMED_VISIT_STICKER)); // « Tamponné ! » : moment de succès, pas un badge
@@ -91,7 +93,7 @@ const ticket = user && status && tTo >= tFrom && tTo - tFrom <= TICKET_WINDOW_MS
 // « Et maintenant ? » : dès que le café est au passeport, l'objectif suivant reste sous la rangée (dans le ticket tant qu'il est là).
 const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await nextGoal(db, 'fr', await evaluateBadges(db, user.id, new Date(), { award: false })) : null;
 ---
-<div class="cafe-actions" data-cafe-actions data-moment-src={momentSrc} data-lat={go.lat} data-lon={go.lon} data-scan={scan ? '' : undefined}>
+<div class="cafe-actions" data-cafe-actions data-tz={timezone} data-moment-src={momentSrc} data-lat={go.lat} data-lon={go.lon} data-scan={scan ? '' : undefined}>
   {flash === 'confirmed' && <div class="moment" data-moment><img src={momentSrc} alt="" width="240" height="240" /></div>}
 
   <!-- Deux actions en pilule (kit : .act). La seconde suit l'état ([data-bar], mis à jour par le script). -->
@@ -264,10 +266,11 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
   import { locationAllowed } from '../lib/locate';
   import { shrinkPhoto } from '../scripts/photo';
   import { revealBadges } from '../scripts/sticker-reveal';
+  import { local } from '../lib/open-status';
   import { backCopy, backState, REBONJOUR, REBONJOUR_FAIL } from '../lib/rebonjour';
   import '../scripts/drink'; // pastilles « Qu'as-tu pris ? » du ticket
   mount('main', (main, gone) => {
-  const actions = main.querySelector<HTMLElement>('[data-cafe-actions]');
+  const actions = main.querySelector<HTMLElement>('[data-cafe-actions]'), tz = actions?.dataset.tz; // le jour d'un tampon est celui de la ville du café
   actions && main.querySelector<HTMLElement>('[popover][data-open]')?.showPopover();
   // Lecture de la position : dite tant qu'elle n'est pas permise, plus après. Cachée d'origine (pas d'éclair si la réponse tarde),
   // relue à l'ouverture d'une feuille, après une réponse et au retour au premier plan. Ne lit pas la position, ne pose jamais la question.
@@ -413,9 +416,9 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
   function syncBack(reload = false) {
     if (!backSheet || !backGo) return null;
     const first = Number(backSheet.dataset.first);
-    const state = first ? backState(first, 'held' in backSheet.dataset, Date.now() + skew) : 'held';
+    const state = first ? backState(first, 'held' in backSheet.dataset, Date.now() + skew, tz) : 'held';
     if (state === 'stale') { if (reload) location.reload(); return state; } // minuit est passé : la fiche est à relire, à l'ouverture seulement (jamais en boucle au chargement)
-    const copy = backCopy(state, first);
+    const copy = backCopy(state, first, tz);
     backSheet.querySelector('[data-rb-title]')!.textContent = copy.title;
     const text = backSheet.querySelector<HTMLElement>('[data-rb-text]')!;
     text.textContent = copy.text;
@@ -476,7 +479,7 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
       for (const k of ['lat', 'lon', 'accuracy']) (form.elements.namedItem(k) as HTMLInputElement).value = '';
       // Page restée ouverte après minuit : la date proposée par défaut suit le jour réel, pour les deux parcours (repliée, elle ne se voit plus). Une date choisie ne bouge pas.
       const day = form.elements.namedItem('visitedOn') as HTMLInputElement;
-      const now = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' });
+      const now = local(new Date(), tz).day;
       if (!isBack && day.value === day.defaultValue && day.value < now) { day.max = now; day.value = day.defaultValue = now; } // un retour ne vaut que pour le jour du premier tampon
       if (onsite) {
         if (status) status.textContent = 'On cherche où tu es…';
