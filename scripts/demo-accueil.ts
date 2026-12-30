@@ -65,7 +65,7 @@ const monter = async (db: Db) => {
   for (const [i, [id, name, quartier, tags]] of PORT_CAFES.entries()) {
     await db.insert(cafes).values({ id, cityId: PORT.id, slug: id, name, address: `Rue Inventée ${i + 1}`, quartier, tags: [...tags], lat: PORT.lat + i * 0.0011, lon: PORT.lon + i * 0.0013, status: 'published', verifiedAt: n, createdAt: n, updatedAt: n });
     await db.insert(collectionItems).values({ collectionId: 'demo-port-ref', version: 1, cafeId: id });
-    await db.insert(cafeMedia).values({ id: `m-${id}`, cafeId: id, r2Key: `cafes/${id}/1.webp`, altFr: 'Dessin de démonstration', sourceUrl: SITE, author: "Where's Coffee?", platform: 'demo', retrievedAt: n, position: 1 });
+    await db.insert(cafeMedia).values({ id: `m-${id}`, cafeId: id, r2Key: `cafes/${id}/1.webp`, altFr: 'Dessin de démonstration', sourceUrl: SITE, author: "Where's Coffee?", platform: 'demo', retrievedAt: new Date(), position: 1 });
     await db.insert(openingHours).values([0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ cafeId: id, weekday, opens: '08:00', closes: '18:00', source: 'demo', verifiedAt: n })));
   }
   await db.update(user).set({ name: 'Camille' }).where(eq(user.id, 'e2e-dhab'));
@@ -96,6 +96,8 @@ const images = async (db: Db, media: Env['MEDIA'], vraies: boolean) => {
     const vraie = vraies && ville === 'liege', b = (vraie && await lire(key)) || (vraie ? null : art[i % art.length]);
     if (!b) return void manque++;
     vues++;
+    // L'adresse d'une photo porte sa date : sans la changer, l'ancien dessin sortirait du cache.
+    if (ville !== 'liege') await db.update(cafeMedia).set({ retrievedAt: new Date() }).where(eq(cafeMedia.r2Key, key));
     await media.put(key, b, { httpMetadata: { contentType: 'image/webp' } });
     for (const w of PHOTO_WIDTHS) await media.put(variantKey(key, w), await sharp(b).resize(w).webp().toBuffer(), { httpMetadata: { contentType: 'image/webp' } });
   };
