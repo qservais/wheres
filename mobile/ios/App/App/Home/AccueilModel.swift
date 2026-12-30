@@ -85,7 +85,10 @@ import SwiftUI
     private func recallMine() {
         guard let data = try? Data(contentsOf: Self.mineFile) else { return }
         guard let kept = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let account = kept["compte"] as? String else { return eraseMine() }
-        guard let une = kept["une"] as? [String: Any] else { keptFor = account; return } // après un tampon : le compte seul
+        guard let une = kept["une"] as? [String: Any] else { // après un tampon : le compte seul, jusqu'au soir
+            guard let day = kept["jour"] as? String, day == Parution.key(Clock.now(), in: Cafe.calendar(in: kept["fuseau"] as? String)) else { return eraseMine() }
+            keptFor = account; return
+        }
         guard var read = Accueil.Mine(une) else { return eraseMine() }
         read.timezone = kept["fuseau"] as? String
         guard !read.isOld(at: Clock.now()) else { return eraseMine() }
@@ -99,6 +102,7 @@ import SwiftUI
         unkept = nil; keptFor = Self.mark(who)
         var kept: [String: Any] = ["compte": Self.mark(who)]
         kept["une"] = Accueil.Mine.kept(body); kept["fuseau"] = timezone
+        if kept["une"] == nil { kept["jour"] = body["day"] as? String }
         guard let data = try? JSONSerialization.data(withJSONObject: kept), (try? data.write(to: Self.mineFile, options: [.atomic, .completeFileProtection])) != nil else { return eraseMine() }
     }
     private func eraseMine() { unkept = nil; keptFor = nil; keptOver = nil; try? FileManager.default.removeItem(at: Self.mineFile) }
@@ -193,6 +197,7 @@ import SwiftUI
     /// Le site répond de nouveau : ce qu'il n'a pas su se renvoie, sauf s'il le sait déjà ou si le jour a changé.
     private func settle() {
         guard owed, sure, let mine else { return }
+        if maskedOn == mine.day, mine.front != .dhab, mine.hidden != true { return } // une autre une passe devant : à redire quand la suggestion revient
         owed = false
         if maskedOn == mine.day, mine.front == .dhab, mine.hidden != true { keep([:]) }
     }

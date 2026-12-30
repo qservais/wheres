@@ -134,7 +134,11 @@ enum Accueil {
             guard front == Front.dhab.rawValue, let ideas = body["suggestion"] as? [String: Any], var usual = only(ideas["usual"], ["cafe", "reason", "line"]) else { return une }
             if let line = usual.removeValue(forKey: "line") { usual["reason"] = line } // la phrase affichée, une seule
             var said: [String: Any] = ["usual": usual]
-            said["different"] = only(ideas["different"], ["cafe", "reason"]); said["surprise"] = only(ideas["surprise"], ["cafe", "reason"])
+            for key in ["different", "surprise"] { // « On y sert du matcha, comme tu en prends souvent » : la suite dit une boisson, elle revient avec le site
+                guard var idea = only(ideas[key], ["cafe", "reason"]) else { continue }
+                if let reason = idea["reason"] as? String { idea["reason"] = reason.components(separatedBy: ". ")[0] }
+                said[key] = idea
+            }
             une["suggestion"] = said; une["firstName"] = only(body, ["firstName"])?["firstName"]
             return une
         }

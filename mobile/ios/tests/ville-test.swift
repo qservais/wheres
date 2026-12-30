@@ -48,7 +48,7 @@ enum Trouble { static var now: (title: String, Void) { ("Pas de réseau", ()) } 
     func relay(_ path: String) async -> SiteAnswer? {
         let s = String(path.split(separator: "=")[1].prefix { $0 != "&" })
         await API.pass("moi-" + s)
-        return SiteAnswer(status: 200, body: ["city": s, "day": API.day, "front": front, "hidden": hidden, "firstName": s, "suggestion": ["usual": ["cafe": s, "reason": "Ton café", "line": "Ton café du mardi", "drink": "flat white", "closed": false], "different": ["cafe": "autre", "reason": "Pas encore vu"]], "progress": ["visited": 3, "total": 9], "stamp": ["visit": "visite1", "cafe": ["slug": s, "name": s], "time": "10:36", "first": true, "count": 1, "stickers": [["name": "secret"]]], "reminder": ["kind": "bon", "id": "b1", "title": "Un café", "cafeName": "Essai", "endsAt": "2099-01-01T00:00:00.000Z"], "nearby": [["cafe": s, "bon": true]]])
+        return SiteAnswer(status: 200, body: ["city": s, "day": API.day, "front": front, "hidden": hidden, "firstName": s, "suggestion": ["usual": ["cafe": s, "reason": "Ton café", "line": "Ton café du mardi", "drink": "flat white", "closed": false], "different": ["cafe": "autre", "reason": "Pas encore dans ton passeport. On y sert du matcha, comme tu en prends souvent"]], "progress": ["visited": 3, "total": 9], "stamp": ["visit": "visite1", "cafe": ["slug": s, "name": s], "time": "10:36", "first": true, "count": 1, "stickers": [["name": "secret"]]], "reminder": ["kind": "bon", "id": "b1", "title": "Un café", "cafeName": "Essai", "endsAt": "2099-01-01T00:00:00.000Z"], "nearby": [["cafe": s, "bon": true]]])
     }
     var front = "dhab", hidden = false, up = false
     var sent: [(by: String?, form: [String: String])] = []
@@ -160,7 +160,7 @@ typealias ExploreStore = AppRouter.Store
         router.who = "camille1"; m.heard("camille1")
         precondition(there(), "le compte est connu : elle se garde")
         let text = String(decoding: try! Data(contentsOf: file), as: UTF8.self)
-        precondition(!text.contains("camille1") && !text.contains("reminder") && !text.contains("nearby") && !text.contains("b1"), "ni repère du compte, ni bon, ni adresses proches")
+        precondition(!text.contains("camille1") && !text.contains("reminder") && !text.contains("nearby") && !text.contains("b1") && !text.contains("matcha") && !text.contains("flat white"), "ni boisson, ni repère du compte, ni bon, ni adresses proches")
         let une = (try! JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any])["une"] as! [String: Any], ideas = une["suggestion"] as! [String: [String: Any]]
         precondition(Set(une.keys) == ["city", "day", "front", "hidden", "firstName", "suggestion"], "la une, rien d'autre : \(une.keys)")
         precondition(ideas.allSatisfy { Set($0.value.keys) == ["cafe", "reason"] } && ideas["usual"]!["reason"] as? String == "Ton café du mardi", "un café et sa phrase")
@@ -185,7 +185,7 @@ typealias ExploreStore = AppRouter.Store
         // « Dans ton carnet » ne se garde pas, et le compte reste connu.
         router.front = "carnet"; await m.readMine()
         let seul = (try! JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any])
-        precondition(m.mine?.front == .carnet && Set(seul.keys).isSubset(of: ["compte", "fuseau"]) && AccueilModel().mine == nil && there(), "une visite ne reste pas sur le téléphone")
+        precondition(m.mine?.front == .carnet && Set(seul.keys).isSubset(of: ["compte", "fuseau", "jour"]) && seul["jour"] != nil && AccueilModel().mine == nil && there(), "une visite ne reste pas sur le téléphone")
         // Masquée sans réseau par l'un, relue par l'autre : rien ne part au nom du second.
         router.front = "dhab"; await m.readMine(); m.hide(); await settle(); router.sent = []; router.up = true
         let autre = AccueilModel(); router.who = "autre123"; await autre.readMine(); await settle()
