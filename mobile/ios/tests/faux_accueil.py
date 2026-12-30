@@ -41,7 +41,7 @@ def shared(reel, v, s):
     land = f"/fr/{v[2]}/{v[0]}/"
     if v[0] == "liege":
         pair = [pick(reel, "mapa"), pick(reel, "slow-now")]
-        choice = {"id": "01SELECTION", "theme": "brunch", "title": "Un brunch, ce week-end ?", "intro": None, "featured": s == "mise", "cafes": pair, "count": 7, "url": land + "cafes/brunch/", "until": soon(30)}
+        choice = {"id": "01SELECTION", "theme": "brunch", "title": "Un brunch, ce week-end ?", "intro": None, "featured": s == "mise", "cafes": pair, "count": 7, "url": land + "cafes/brunch/?dabord=mapa,slow-now", "until": soon(30)}
         week = {"name": "Saint-Jacques / Avroy", "slug": "saint-jacques-avroy", "url": land + "quartier/saint-jacques-avroy/", "cafeCount": 3, "tourMeters": 900, "sticker": "/brand/stickers/png/quartiers/saint-jacques-avroy.png", "cafe": pick(reel, "grain-liege")}
         return choice, week
     mine = cafes(reel, v[0])
@@ -76,7 +76,7 @@ def get(reel, path, query, s):
     if s == "invite":
         return 200, {"signedIn": False}, {}
     here, new = v[0] == "liege", s == "neuf"
-    front = "escale" if "escale" in q else "carnet" if s == "tampon" and here else "dhab" if s in ("habitue", "objectif", "bon") and here else "magazine"
+    front = "escale" if "escale" in q else "carnet" if s in ("tampon", "timbre") and here else "dhab" if s in ("habitue", "objectif", "bon") and here else "magazine"
     usual = {"cafe": pick(reel, "grain-liege"), "reason": "Tu y es passé trois fois ce mois-ci.", "line": "Ton allongé du matin t’attend.", "drink": "allonge", "closed": False}
     reminder = {"kind": "premier", "woffees": 50} if new else None
     if here and s == "bon":
@@ -87,7 +87,7 @@ def get(reel, path, query, s):
         "signedIn": True, "v": 1, "city": v[0], "day": day(), "front": front, "firstName": "Camille", "cover": None,
         "suggestion": {"usual": usual, "different": {"cafe": pick(reel, "kito-cafe"), "reason": "Une adresse de ta liste à visiter."}, "surprise": {"cafe": pick(reel, "la-cafeiere"), "reason": "Un café en dehors de tes habitudes."}} if front == "dhab" else None,
         "stamp": {"visit": "01DEMOVISITE", "cafe": {"slug": "grain-liege", "name": "Grain", "quartier": "Saint-Jacques / Avroy"}, "time": "10:42", "first": True, "count": 1, "progress": {"visited": 11, "total": 38},
-                  "stickers": [{"name": "Saint-Jacques", "art": "/brand/stickers/png/quartiers/saint-jacques-avroy.png"}]} if front == "carnet" else None,
+                  "stickers": [{"name": "Saint-Jacques", "art": "/brand/stickers/png/quartiers/saint-jacques-avroy.png"}] if s == "tampon" else []} if front == "carnet" else None,
         "reminder": reminder, "progress": {"visited": 0 if new or not here else 12, "total": len(cafes(reel, v[0]))}, "selection": choice, "quartier": week, "until": soon(9),
         "nearby": [] if new or not here else [{"cafe": pick(reel, "corta-coffee"), "bon": False, "ends": None}]}, {}
 

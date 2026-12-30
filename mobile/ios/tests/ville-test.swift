@@ -1,0 +1,106 @@
+import CoreLocation
+import SwiftUI
+
+// Le vrai AccueilModel avec un faux site, sur le Mac (README.md) : une réponse partie pour une ville quittée se jette, un choix perdu se dit.
+enum Haptic { static func action() {}; static func choice() {} }
+enum UIAccessibility { enum Notification { case announcement }; static func post(notification: Notification, argument: Any?) {} }
+enum Clock { static let fixed: Date? = nil; static func now() -> Date { Date() } }
+enum MapCanvas { static let start = MapContext.Camera(lat: 50.64, lon: 5.57, zoom: 12) }
+
+@MainActor enum API {
+    nonisolated static let cityKey = "wc.ville"
+    static var city: String { UserDefaults.standard.string(forKey: cityKey) ?? "liege" }
+    static let base = URL(string: "https://essai.invalid")!
+    static var villes = ["liege", "namur"]
+    /// Les réponses attendent qu'on les lâche, dans l'ordre voulu.
+    static var held: Set<String> = [], waiting: Set<String> = [], lost: Set<String> = []
+    static func ville(_ s: String) -> String { #"{"slug":"\#(s)","name":"\#(s)","countrySlug":"belgique","countryName":"Belgique","lat":50,"lon":5,"cafeCount":3}"# }
+    static func pass(_ key: String) async { waiting.insert(key); while held.contains(key) { await Task.yield() } }
+    static func get(_ url: URL) async throws -> Data {
+        if url.path == "/api/villes.json" { return Data(#"{"cities":[\#(villes.map(ville).joined(separator: ","))]}"#.utf8) }
+        let s = url.deletingPathExtension().lastPathComponent
+        await pass(s)
+        if lost.contains(s) { throw URLError(.fileDoesNotExist) }
+        return Data(#"{"city":\#(ville(s)),"day":"\#(Parution.key(Date()))","issue":1,"covers":[{"cafe":"\#(s)","angle":"a"}]}"#.utf8)
+    }
+}
+
+@MainActor final class AppRouter {
+    static let shared = AppRouter()
+    enum Sheet { case cities }
+    enum Route { case dhab }
+    final class Store {
+        var cafes: [Cafe] = [], moves = 0
+        func moved() { moves += 1 }
+        func askPosition() async -> CLLocation? { nil }
+        func meters(to: Cafe) -> Double? { nil }
+        func cafe(_ r: CafeRoute) -> Cafe? { nil }
+    }
+    final class Passport { var life = 0 }
+    let store = Store(), passport = Passport(), map = MapModel()
+    var filter = ExploreFilter(), signedIn: Bool? = true, who: String?, place = 0, shown: [Sheet] = []
+    /// Les réponses du membre, retenues par ville.
+    func relay(_ path: String) async -> SiteAnswer? {
+        let s = String(path.split(separator: "=")[1].prefix { $0 != "&" })
+        await API.pass("moi-" + s)
+        return SiteAnswer(status: 200, body: ["city": s, "day": Parution.key(Date()), "front": "magazine", "firstName": s])
+    }
+    func write(_ r: Route, by: String?, _ f: [String: String], stales: Bool) async -> Int? { nil }
+    func show(_ s: Sheet) { shown.append(s) }
+    func choose(_ t: AppTab) {}
+}
+typealias ExploreStore = AppRouter.Store
+
+@main struct VilleTest {
+    @MainActor static func until(_ what: String, _ ok: () -> Bool) async {
+        for _ in 0..<20_000 { if ok() { return }; await Task.yield() }
+        preconditionFailure("jamais arrivé : \(what)")
+    }
+    @MainActor static func settle() async { for _ in 0..<500 { await Task.yield() } }
+
+    @MainActor static func main() async {
+        // Rien du Mac ni d'un essai d'avant : les villes choisies et les éditions gardées repartent de zéro.
+        let d = UserDefaults.standard, caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        func clean() { ["wc.ville", "wc.villes.vues"].forEach(d.removeObject); ["villes", "accueil-liege", "accueil-namur"].forEach { try? FileManager.default.removeItem(at: caches.appendingPathComponent($0 + ".json")) } }
+        clean(); defer { clean() }
+        let m = AccueilModel()
+        await m.refresh()
+        precondition(m.city == "liege" && m.many && m.edition?.city.slug == "liege" && m.mine?.firstName == "liege")
+
+        // Namur, puis Liège avant que Namur ait répondu : ses réponses tardives ne remplacent rien, page et membre.
+        API.held = ["namur", "moi-namur"]; API.waiting = []
+        m.choose("namur")
+        await until("Namur demandée") { API.waiting.contains("namur") }
+        precondition(m.city == "namur" && m.mine == nil && m.edition == nil, "rien de Liège sous le nom de Namur")
+        m.choose("liege")
+        await until("Liège relue") { m.mine?.firstName == "liege" }
+        API.held = []; await settle()
+        precondition(m.city == "liege" && m.edition?.city.slug == "liege" && m.mine?.city == "liege", "la réponse tardive de Namur est jetée")
+
+        // Même chose pour ce que dit le site au membre, seul en retard.
+        API.held = ["moi-namur"]; API.waiting = []
+        m.choose("namur")
+        await until("Camille à Namur demandée") { API.waiting.contains("moi-namur") }
+        m.choose("liege")
+        await until("Liège relue") { m.mine?.firstName == "liege" }
+        API.held = []; await settle()
+        precondition(m.mine?.city == "liege")
+
+        // Une ville que le guide ne connaît pas ne se choisit pas.
+        m.choose("atlantide"); m.follow("atlantide")
+        precondition(m.city == "liege" && d.string(forKey: API.cityKey) == "liege")
+
+        // Le site ne connaît plus la page : la une se tirera de la liste (Accueil.fallback), sans l'édition d'avant.
+        API.lost = ["liege"]; await m.refresh()
+        precondition(m.edition == nil && m.since == nil)
+        API.lost = []
+
+        // La ville choisie quitte le guide : le choix revient au visiteur, jamais à une ville prise pour lui.
+        API.villes = ["namur", "maastricht"]
+        await m.refresh()
+        precondition(m.lost && AppRouter.shared.shown.count == 1, "la liste des villes s'ouvre")
+        m.choose("namur")
+        precondition(!m.lost && m.city == "namur")
+        print("ok : villes et réponses tardives")
+    }
+}

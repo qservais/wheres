@@ -303,6 +303,7 @@ struct Questions: View {
 struct ThemeView: View {
     let city: String
     let path: String
+    let first: [String]
     let active: Bool
     @ObservedObject var store: ExploreStore
     @StateObject private var shelf = Shelf<CityGuide>()
@@ -324,7 +325,7 @@ struct ThemeView: View {
                         Text(page.intro).font(.body).lineSpacing(3).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
                         TimelineView(.everyMinute) { tick in
                             VStack(spacing: 0) {
-                                ForEach(page.cafes) { stop in StopRow(stop: stop, cafe: store.cafes.first { $0.id == stop.id }, seen: seen?.contains(stop.id) == true, now: Clock.now(tick.date), store: store) }
+                                ForEach(ClubScreen.lead(page.cafes, with: first) { s in store.cafes.first { $0.id == s.id }?.slug }) { stop in StopRow(stop: stop, cafe: store.cafes.first { $0.id == stop.id }, seen: seen?.contains(stop.id) == true, now: Clock.now(tick.date), store: store) }
                             }
                         }
                     }

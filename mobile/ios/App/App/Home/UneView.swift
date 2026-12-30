@@ -56,6 +56,8 @@ struct UneView: View {
     @Environment(\.dynamicTypeSize) private var type
     private var big: Bool { type.isAccessibilitySize }
     private var short: Bool { ShellView.short }
+    /// Le bandeau « Édition du… » prend deux lignes : la photo les rend, le bouton reste au-dessus de la barre.
+    private var tight: Bool { short && !big && model.since != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -94,7 +96,7 @@ struct UneView: View {
             if let cafe = store.cafes.first(where: { $0.id == cover.cafe }) {
                 CafeDoor(cafe: cafe, status: cafe.status(at: now)) {
                     VStack(alignment: .leading, spacing: T.s2) {
-                        UnePhoto(cafe: cafe, ratio: big ? 1 : short ? 1.42 : 1.04, tilt: -1.2)
+                        UnePhoto(cafe: cafe, ratio: big ? 1 : tight ? 1.85 : short ? 1.42 : 1.04, tilt: -1.2)
                             .overlay(alignment: .topLeading) { Etiquette(text: "À la une").offset(x: 18, y: -9) }
                             .overlay(alignment: .bottomLeading) { if !big { name(cafe).padding(.trailing, short ? 108 : 124).offset(x: 4, y: 6) } }
                             .overlay(alignment: .bottomTrailing) { if !big { GrainCut(.photo, side: short ? 124 : 152).offset(x: 8, y: 20) } }
@@ -180,7 +182,7 @@ struct UneView: View {
             .padding(.horizontal, T.s4).padding(.top, T.s4).padding(.bottom, T.s4).frame(maxWidth: .infinity, alignment: .leading).background(T.cobalt)
             CafeDoor(cafe: cafe, status: cafe.status(at: now), opened: opened) {
                 VStack(alignment: .leading, spacing: short ? T.s3 : T.s5) {
-                    UnePhoto(cafe: cafe, ratio: short ? 1.95 : 1.56, tilt: -1.6)
+                    UnePhoto(cafe: cafe, ratio: tight ? 2.6 : short ? 1.95 : 1.56, tilt: -1.6)
                         .overlay(alignment: .topLeading) { Scotch(width: 78, tilt: -9).offset(x: 18, y: -5) }
                         .overlay(alignment: .bottomTrailing) { Scotch(width: 64, tilt: -9).offset(x: -16, y: 5) }
                         .padding(.horizontal, 14).background { VStack(spacing: 0) { T.cobalt.topTitle(); T.crema } }
@@ -250,7 +252,7 @@ struct UneView: View {
                 UnePoster(model.name, cap: 46, lines: 1...2).accessibilityHidden(true)
                 Scribble(.underline, width: 168, delay: 0.5, when: lit)
             }
-            .padding(.horizontal, T.s4).padding(.top, -12)
+            .padding(.horizontal, T.s4).padding(.top, big ? 0 : -12)
             TirageUne(tilt: -2, border: 8) { Timbre(path: model.ville?.stamp).frame(maxWidth: .infinity) }
                 .overlay(alignment: .top) { Scotch(width: 96, tilt: 1).offset(y: -12) }
                 .padding(.horizontal, short ? 84 : 14).padding(.vertical, T.s2)
@@ -270,9 +272,9 @@ struct UneView: View {
 
     private func carnet(_ stamp: Accueil.Stamp) -> some View {
         let route = CafeRoute(city: model.city, slug: stamp.cafe.slug)
-        return VStack(alignment: .leading, spacing: T.s4) {
+        return VStack(alignment: .leading, spacing: big ? T.s6 : T.s4) {
             UneTitle(spoken: "Dans ton carnet", lines: [.init(text: "Dans ton", cap: 38), .init(text: "carnet", cap: 46)], underline: true, lit: lit) { GrainView(.celebrate).frame(width: 128, height: 128) }.padding(.horizontal, T.s4)
-            VStack(alignment: .leading, spacing: T.s3) {
+            VStack(alignment: .leading, spacing: big ? T.s5 : T.s3) {
                 VStack(spacing: T.s3) {
                     SideBySide(alignment: .firstTextBaseline) { Surtitre(text: "Visite confirmée").frame(maxWidth: .infinity, alignment: .leading); Text(stamp.time.replacingOccurrences(of: ":", with: " h ")).font(.subheadline.bold()) }
                     Rectangle().fill(T.cobalt).frame(height: T.stroke)
@@ -288,7 +290,7 @@ struct UneView: View {
                         Text(stamp.first ? "Premier passage chez \(stamp.cafe.name)." : "\(stamp.count)e passage chez \(stamp.cafe.name).").font(.subheadline).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true).padding(.top, T.s3)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    if let won = stamp.stickers.first { StickerView(art: won.art, id: won.name, side: 116, label: "Sticker gagné : \(won.name)") }
+                    if let won = stamp.stickers.first { StickerView(art: won.art, id: won.name, side: 116, label: "Sticker gagné : \(won.name)") } else { TirageUne(tilt: 4, border: 4) { Timbre(path: model.ville?.stamp) }.frame(width: 124) } // jamais un sticker qu'on n'a pas
                 }
                 .padding(.top, T.s3)
             }

@@ -33,6 +33,7 @@ essai "Livret du Passeport" 'swiftc -parse-as-library ios/App/Shared/{Cafes,Cafe
 essai "Planche de stickers" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Fiche,Passport}.swift ios/App/App/Passport/Planche.swift ios/tests/planche-test.swift -o "$T/planche" && "$T/planche"'
 essai "Mise en page du catalogue" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,FeedShape}.swift ios/tests/feedshape-test.swift -o "$T/feedshape" && "$T/feedshape"'
 essai "Accueil : contrat, ville, à deux pas, tris" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Accueil}.swift ios/tests/accueil-test.swift -o "$T/accueil" && "$T/accueil"'
+essai "Accueil, changement de ville et réponses tardives avec un faux site" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext,Accueil,Passport,Fiche}.swift ios/App/App/Home/AccueilModel.swift ios/tests/ville-test.swift -o "$T/ville" && "$T/ville"'
 essai "Barre et grain" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,DesignTokens}.swift ios/tests/dock-test.swift -o "$T/dock" && "$T/dock"'
 fi
 if [ "$MODE" != tests ]; then

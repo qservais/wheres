@@ -15,9 +15,9 @@ struct PassportPanel: View {
         switch model.mine?.reminder {
         case .bon(let id, let title, let cafe, let last):
             return Said(kicker: "Ton bon", title: "Jusqu’au \(Heure.day(last, now: Clock.now()))", text: "\(title), chez \(cafe).", link: "Voir le bon", pose: .coffeeBreak) { router.nav.push(.shop(.bon(id))) }
-        case .goal(_, let name, let left, let sticker, let cafe):
+        case .goal(let id, let name, let left, let sticker, let cafe):
             let missing = cafe.flatMap { id in store.cafes.first { $0.id == id } }
-            return Said(kicker: "Ton passeport", title: left == 1 ? "Encore\nun café !" : "Encore\n\(left) cafés", text: "Pour gagner le sticker « \(name) ».", link: missing == nil ? "Ouvrir mon passeport" : "Voir le café manquant", sticker: sticker) { if let missing { HomeDoor.cafe(missing.route) } else { open() } }
+            return Said(kicker: "Ton passeport", title: left == 1 ? "Encore\nun café !" : "Encore\n\(left) cafés", text: id.hasPrefix("quartier:") ? "Pour finir \(QuartierNom.avecArticle(name))." : "Pour gagner le sticker « \(name) ».", link: missing == nil ? "Ouvrir mon passeport" : "Voir le café manquant", sticker: sticker) { if let missing { HomeDoor.cafe(missing.route) } else { open() } }
         case .first, nil:
             if member, model.mine?.reminder == nil {
                 let p = model.mine?.progress.flatMap { $0.visited > 0 ? $0 : nil }
@@ -30,7 +30,7 @@ struct PassportPanel: View {
         let s = said
         Button { s.act() } label: {
             HStack(alignment: .center, spacing: T.s2) {
-                VStack(alignment: .leading, spacing: T.s2) {
+                VStack(alignment: .leading, spacing: type.isAccessibilitySize ? T.s4 : T.s2) {
                     Surtitre(text: s.kicker, ink: T.cobalt)
                     UnePoster(s.title, cap: 29, tone: s.tone, roof: false)
                     Text(s.text).font(.body).foregroundStyle(T.cobalt).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
@@ -56,8 +56,8 @@ struct SelectionBlock: View {
     @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         VStack(alignment: .leading, spacing: T.s3) {
-            HStack(spacing: T.s4) { Surtitre(text: "La sélection").fixedSize(); Rectangle().fill(T.cobalt).frame(height: T.stroke) }
-            UneTitle(spoken: selection.title, lines: Self.cut(selection.title).map { .init(text: $0, cap: 34) }, underline: true) { GrainView(.cups).frame(width: 104, height: 104) }.zIndex(1)
+            HStack(spacing: T.s4) { Surtitre(text: "La sélection").fixedSize(); if !type.isAccessibilitySize { Rectangle().fill(T.cobalt).frame(height: T.stroke) } }
+            UneTitle(spoken: selection.title, lines: (type.isAccessibilitySize ? [selection.title] : Self.cut(selection.title)).map { .init(text: $0, cap: 34) }, underline: true) { GrainView(.cups).frame(width: 104, height: 104) }.zIndex(1)
             if let intro = selection.intro, !intro.isEmpty { Text(intro).font(.body).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true) }
             let pair = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s5)) : AnyLayout(Pair())
             pair { ForEach(Array(cafes.prefix(2).enumerated()), id: \.element.id) { n, cafe in piece(cafe, tall: n == 1) } }
@@ -134,7 +134,7 @@ struct QuartierBlock: View {
     var body: some View {
         SideBySide(alignment: .center, gap: T.s4, stacked: T.s4) {
             VStack(alignment: .leading, spacing: T.s3) {
-                UnePoster("Côté \(quartier.name)".replacingOccurrences(of: " / ", with: "\n"), cap: 28, same: true)
+                UnePoster("Côté \(QuartierNom.court(quartier.name))", cap: 28, same: true)
                 Text("\(HomeEdition.cafes(quartier.cafeCount)), dont \(cafe.shortName), \(cafe.street.prefix(1).lowercased() + cafe.street.dropFirst()).").font(.body).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true)
                 SideBySide(alignment: .center) {
                     if let art = quartier.sticker { StickerSlot(art: art, id: art, side: 84) }

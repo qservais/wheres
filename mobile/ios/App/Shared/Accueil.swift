@@ -168,6 +168,15 @@ enum Accueil {
     }
 }
 
+/// Comment un quartier s'appelle dans une phrase (src/lib/quartier-nom.ts).
+enum QuartierNom {
+    static func court(_ name: String) -> String { ["Saint-Jacques / Avroy": "Avroy", "Le Carré": "Carré"][name] ?? name.components(separatedBy: " / ")[0] }
+    static func avecArticle(_ name: String) -> String {
+        let c = court(name)
+        return ["Centre": "le Centre", "Carré": "le Carré", "Longdoz": "le Longdoz", "Guillemins": "les Guillemins"][c] ?? c
+    }
+}
+
 /// Le jour à l'heure du guide.
 enum Parution {
     static func key(_ now: Date) -> String {
