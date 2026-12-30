@@ -39,8 +39,8 @@ export function calerUne(ac) {
     });
     return { n, cout, pousses };
   };
-  const mieux = [0];
-  if (h) for (let i = 2; i <= h.height * photo.dataset.cede; i += 2) mieux.push(i);
+  const mieux = [0], part = parseFloat(getComputedStyle(document.documentElement).fontSize) < 24 ? 1 : 0.4; // très grand texte : la page défile de toute façon, l'illustration reste lisible
+  if (h) for (let i = 2; i <= h.height * photo.dataset.cede * part; i += 2) mieux.push(i);
   if (h) for (let i = 2; i <= 60; i += 2) mieux.push(-i);
   const choix = mieux.map(essai).reduce((a, b) => (b.cout < a.cout ? b : a)), pousser = (x, p) => { if (p) x.style.marginTop = parseFloat(getComputedStyle(x).marginTop) + p + 'px'; };
   if (choix.n) ac.style.setProperty('--retrait', choix.n + 'px');
