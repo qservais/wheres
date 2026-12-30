@@ -94,7 +94,9 @@ test.describe('invité', () => {
 test.describe('habitué', () => {
   const cookie = process.env.DHAB_COOKIE;
   test.skip(!cookie, 'DHAB_COOKIE absent : pas de membre avec une habitude');
-  test.beforeEach(async ({ page, baseURL }) => { await session(page, cookie!, baseURL!); });
+  // Un mardi matin figé : sans lui, le premier test était ignoré selon l'heure du passage.
+  const MARDI = '2026-12-22T10:00:00Z';
+  test.beforeEach(async ({ page, baseURL }) => { await session(page, cookie!, baseURL!); await page.context().addCookies([{ name: 'wc_maintenant', value: MARDI, url: baseURL! }]); await page.clock.setFixedTime(new Date(MARDI)); });
 
   test('« Comme d’hab ? » ouvre l’Accueil ; « Surprends-moi » change le titre et le café, la ville et le cadre ne bougent pas', async ({ page }) => {
     const res = await page.goto('/fr/');
@@ -115,7 +117,7 @@ test.describe('habitué', () => {
     expect(await cafe()).not.toBe(premier);
     await page.waitForTimeout(500);
     expect(await cadre()).toEqual(avant); // même place au pixel près
-    await expect(h1).not.toHaveText(/Comme/);
+    await expect(h1.locator('[data-on]')).not.toHaveText(/Comme/);
     await expect(page.locator('[data-idee]:not([data-on])').first()).toHaveJSProperty('inert', true);
     // Le retour est toujours proposé.
     await page.locator('.id-gestes [data-on] button[data-envie="dhab"]').click();
