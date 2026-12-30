@@ -80,7 +80,7 @@ def get(reel, path, query, s):
     usual = {"cafe": pick(reel, "grain-liege"), "reason": "Tu y es passé trois fois ce mois-ci.", "line": "Ton allongé du matin t’attend.", "drink": "allonge", "closed": False}
     reminder = {"kind": "premier", "woffees": 50} if new else None
     if here and s == "bon":
-        reminder = {"kind": "bon", "id": "01BONFICTIF", "title": "Un café filtre offert", "cafeName": "The Coffee", "endsAt": soon(40)}
+        reminder = {"kind": "bon", "id": "01BONFICTIF", "title": "Un café filtre offert", "cafeName": "The Coffee", "endsAt": soon(40), "lastDay": soon(39)[:10]}
     elif here and not new:
         reminder = {"kind": "objectif", "id": "quartier:liege:centre", "name": "Centre", "left": 1, "current": 5, "target": 6, "sticker": "/brand/stickers/png/quartiers/centre.png", "cafe": pick(reel, "corta-coffee")}
     return 200, {

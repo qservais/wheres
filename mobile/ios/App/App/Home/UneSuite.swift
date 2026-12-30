@@ -2,7 +2,7 @@ import SwiftUI
 
 // Sous la une : le passeport, la sélection, les quartiers, puis tout le guide. Une rubrique sans contenu disparaît.
 
-/// Un seul rappel : un bon qui finit, un objectif tout près, ou le premier tampon. Un sticker pas encore gagné se voit en creux.
+/// Un seul rappel : un bon qui finit, un objectif tout près, ou le premier tampon. Le sticker visé se montre en couleurs, et la phrase dit qu'il reste à gagner.
 struct PassportPanel: View {
     @ObservedObject var model: AccueilModel
     @ObservedObject var store: ExploreStore
@@ -13,8 +13,8 @@ struct PassportPanel: View {
     private var said: Said {
         let router = AppRouter.shared, open: @MainActor () -> Void = { router.choose(.passport) }
         switch model.mine?.reminder {
-        case .bon(let id, let title, let cafe, let ends):
-            return Said(kicker: "Ton bon", title: "Avant le \(Heure.day(ends, now: Clock.now()))", text: "\(title), chez \(cafe).", link: "Voir le bon", pose: .coffeeBreak) { router.nav.push(.shop(.bon(id))) }
+        case .bon(let id, let title, let cafe, let last):
+            return Said(kicker: "Ton bon", title: "Jusqu’au \(Heure.day(last, now: Clock.now()))", text: "\(title), chez \(cafe).", link: "Voir le bon", pose: .coffeeBreak) { router.nav.push(.shop(.bon(id))) }
         case .goal(_, let name, let left, let sticker, let cafe):
             let missing = cafe.flatMap { id in store.cafes.first { $0.id == id } }
             return Said(kicker: "Ton passeport", title: left == 1 ? "Encore\nun café !" : "Encore\n\(left) cafés", text: "Pour gagner le sticker « \(name) ».", link: missing == nil ? "Ouvrir mon passeport" : "Voir le café manquant", sticker: sticker) { if let missing { HomeDoor.cafe(missing.route) } else { open() } }
@@ -38,7 +38,7 @@ struct PassportPanel: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if !type.isAccessibilitySize {
-                    if let art = s.sticker { StickerSlot(art: art, id: art, side: 136) } else if let pose = s.pose { GrainCut(pose, side: 132) }
+                    if let art = s.sticker { StickerView(art: art, id: art, side: 136) } else if let pose = s.pose { GrainCut(pose, side: 132) }
                 }
             }
             .padding(.leading, T.s4).padding(.trailing, T.s3).padding(.vertical, T.s5).frame(maxWidth: .infinity, alignment: .leading).background(s.tone.ground)

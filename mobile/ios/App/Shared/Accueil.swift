@@ -49,14 +49,15 @@ enum Accueil {
         let visit: String, cafe: Place, time: String, first: Bool, count: Int, progress: Progress?, stickers: [Sticker]
     }
     enum Reminder: Equatable, Decodable {
-        case bon(id: String, title: String, cafe: String, ends: Date)
+        /// `last` : le dernier jour compris, dit par le site. `ends` est une fin exclue.
+        case bon(id: String, title: String, cafe: String, last: Date)
         case goal(id: String, name: String, left: Int, sticker: String?, cafe: String?)
         case first(woffees: Int)
-        private enum K: String, CodingKey { case kind, id, title, cafeName, endsAt, name, left, sticker, cafe, woffees }
+        private enum K: String, CodingKey { case kind, id, title, cafeName, endsAt, lastDay, name, left, sticker, cafe, woffees }
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: K.self)
             switch try c.decode(String.self, forKey: .kind) {
-            case "bon": self = .bon(id: try c.decode(String.self, forKey: .id), title: try c.decode(String.self, forKey: .title), cafe: try c.decode(String.self, forKey: .cafeName), ends: try c.decode(Moment.self, forKey: .endsAt).date)
+            case "bon": self = .bon(id: try c.decode(String.self, forKey: .id), title: try c.decode(String.self, forKey: .title), cafe: try c.decode(String.self, forKey: .cafeName), last: try (try? c.decode(String.self, forKey: .lastDay)).flatMap(Heure.date) ?? c.decode(Moment.self, forKey: .endsAt).date.addingTimeInterval(-1))
             case "objectif": self = .goal(id: try c.decode(String.self, forKey: .id), name: try c.decode(String.self, forKey: .name), left: try c.decode(Int.self, forKey: .left), sticker: try c.decodeIfPresent(String.self, forKey: .sticker), cafe: try c.decodeIfPresent(String.self, forKey: .cafe))
             case "premier": self = .first(woffees: try c.decode(Int.self, forKey: .woffees))
             case let other: throw DecodingError.dataCorruptedError(forKey: .kind, in: c, debugDescription: "rappel inconnu : \(other)")
