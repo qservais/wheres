@@ -427,7 +427,7 @@ struct RootActions: View {
     }
 }
 
-/// L'initiale du membre, ou la silhouette d'un invité. Tant que le site n'a pas dit qui est là, ni l'une ni l'autre : le grain attend dans le disque.
+/// L'initiale du membre, ou la casquette du grain pour un invité. Tant que le site n'a pas dit qui est là, ni l'une ni l'autre : le grain attend dans le disque.
 /// Un membre ne se voit jamais invité, même un instant.
 struct MeBadge: View {
     let signedIn: Bool?
@@ -442,9 +442,9 @@ struct MeBadge: View {
 
     var body: some View {
         ZStack {
-            if signedIn == false, side == 28 { KitIcon(.profile, size: 26).dynamicTypeSize(.large).transition(arrival) } else {
+            if signedIn == false, side == 28 { KitIcon(.guest, size: 26).dynamicTypeSize(.large).transition(arrival) } else {
                 Circle().fill(disc).transition(arrival)
-                if signedIn == false { KitIcon(.profile, size: 24).dynamicTypeSize(.large).transition(arrival) } else if let initial { Text(initial).font(.subheadline.bold()).transition(arrival) } else { waiting.dynamicTypeSize(.large).transition(arrival) }
+                if signedIn == false { KitIcon(.guest, size: 24).dynamicTypeSize(.large).transition(arrival) } else if let initial { Text(initial).font(.subheadline.bold()).transition(arrival) } else { waiting.dynamicTypeSize(.large).transition(arrival) }
             }
         }
         .foregroundStyle(signedIn == false && side == 28 ? T.cobalt : ink)
