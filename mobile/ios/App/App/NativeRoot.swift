@@ -424,11 +424,11 @@ final class AppRouter: NSObject, ObservableObject, Presenter, WKScriptMessageHan
     func toggle(_ api: SiteAPI, by author: String?, cafeId: String) async -> (status: Int, body: [String: Any])? { await write(api, by: author, ["cafeId": cafeId]).map { ($0.status, $0.body) } }
 
     /// Un formulaire du site. `at` : l'adresse où il a mené, seule réponse d'une route qui redirige. nil : pas de réponse, l'écriture a pu avoir lieu.
-    func write(_ api: SiteAPI, by author: String?, _ form: [String: String]) async -> (status: Int, body: [String: Any], at: String)? {
+    func write(_ api: SiteAPI, by author: String?, _ form: [String: String], stales: Bool = true) async -> (status: Int, body: [String: Any], at: String)? {
         #if DEBUG
         if Debug.stampBase != nil { return await Debug.site(String(api.rawValue.dropFirst()), post: form) } // faux site : rien ne part vers le vrai
         #endif
-        return await posted(api.rawValue, by: author, form.map { ($0.key, $0.value) }, stales: true, within: 8).map { ($0.status, $0.body, $0.at) }
+        return await posted(api.rawValue, by: author, form.map { ($0.key, $0.value) }, stales: stales, within: 8).map { ($0.status, $0.body, $0.at) }
     }
 
     /// Les seules routes d'écriture que l'app relaie ainsi (src/pages/api/likes.ts, favorites.ts, friends.ts, contributions/retirer.ts, me/settings.ts, shop/).

@@ -23,7 +23,7 @@ struct PassportPanel: View {
                 let p = model.mine?.progress.flatMap { $0.visited > 0 ? $0 : nil }
                 return Said(kicker: "Ton passeport", title: p.map { "\($0.visited) sur \($0.total)" } ?? "Tes tampons,\ntes stickers", text: p.map { "\($0.visited == 1 ? "Café visité" : "Cafés visités") à \(model.name)." } ?? "Tout ce que tu as gagné.", link: "Ouvrir mon passeport", pose: .collection, act: open)
             }
-            return Said(kicker: "Le passeport", title: "Ton premier\ntampon", text: "Sur place, touche le tampon au milieu de la barre.", link: "Découvrir le carnet", pose: .checkIn, tone: .miel, act: open)
+            return Said(kicker: "Le passeport", title: "Ton premier\ntampon", text: ["Sur place, touche le tampon au milieu de la barre.", router.shop.shop?.firstStamp?.line].compactMap { $0 }.joined(separator: " "), link: "Découvrir le carnet", pose: .checkIn, tone: .miel, act: open)
         }
     }
     var body: some View {
@@ -75,8 +75,8 @@ struct SelectionBlock: View {
                     Spacer(minLength: 0)
                     KitIcon(.arrowUpRight, size: 20)
                 }
-                .padding(.top, T.s2)
-                Text(cafe.street).font(.subheadline).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                .padding(.top, T.s2).padding(.horizontal, 4)
+                Text(cafe.street).font(.subheadline).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
             }
             .foregroundStyle(T.cobalt).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         }
@@ -134,8 +134,8 @@ struct QuartierBlock: View {
     var body: some View {
         SideBySide(alignment: .center, gap: T.s4, stacked: T.s4) {
             VStack(alignment: .leading, spacing: T.s3) {
-                UnePoster("Côté \(quartier.name)".replacingOccurrences(of: " / ", with: "\n"), cap: 28)
-                Text("\(HomeEdition.cafes(quartier.cafeCount)), dont \(cafe.shortName), \(cafe.street).").font(.body).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true)
+                UnePoster("Côté \(quartier.name)".replacingOccurrences(of: " / ", with: "\n"), cap: 28, same: true)
+                Text("\(HomeEdition.cafes(quartier.cafeCount)), dont \(cafe.shortName), \(cafe.street.prefix(1).lowercased() + cafe.street.dropFirst()).").font(.body).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true)
                 SideBySide(alignment: .center) {
                     if let art = quartier.sticker { StickerSlot(art: art, id: art, side: 84) }
                     UneLink(title: "Voir \(cafe.shortName)") { HomeDoor.cafe(cafe.route) }
@@ -160,6 +160,7 @@ struct GuideEnd: View {
         VStack(alignment: .leading, spacing: T.s3) {
             UneMain(title: "Tous les cafés de \(model.name)") { HomeDoor.catalogue() }
             if !store.cafes.isEmpty { RandomCafe(store: store).frame(maxWidth: .infinity) }
+            UneLink(title: "Aucun établissement ne paie pour figurer dans le guide.") { AppRouter.shared.nav.push(site: "/fr/methode/") }.accessibilityHint("Ouvre notre méthode")
             Pointille()
             Button(action: up) { HStack { Surtitre(text: "Remonter à la une"); Spacer(); KitIcon(.arrowUpRight, size: 20) }.foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle()) }.buttonStyle(PressStyle())
         }

@@ -5,7 +5,7 @@ import SwiftUI
 /// habitudes ne s'écrivent pas sur le téléphone). Une réponse partie pour une ville quittée entre-temps se jette. Les règles sont dans Shared/Accueil.swift.
 @MainActor final class AccueilModel: ObservableObject {
     enum Mood: Equatable { case usual, different, surprise }
-    struct Close: Equatable { let route: CafeRoute, bon: Bool, meters: Double }
+    struct Close: Equatable { let route: CafeRoute, bon: Bool, meters: Double, readAt: Date }
 
     @Published private(set) var cities: [Ville]
     @Published private(set) var city = API.city
@@ -38,6 +38,9 @@ import SwiftUI
     private var readAt = Date.distantPast, mineAt = Date.distantPast
     /// La suggestion de ce jour a été dite au site.
     private var told = ""
+    /// Le rang de la dernière lecture du membre : une réponse d'avant le tampon n'écrase pas celle d'après.
+    private var asked = 0
+    private var telling: Task<Void, Never>?
 
     init() {
         cities = (try? Data(contentsOf: Self.villes)).flatMap { try? JSONDecoder().decode(Ville.Page.self, from: $0).cities } ?? []
@@ -101,8 +104,9 @@ import SwiftUI
     func readMine() async {
         let router = AppRouter.shared, city = city, life = router.passport.life
         guard router.signedIn == true else { return }
+        asked += 1; let turn = asked
         let answer = await router.relay("/api/me/accueil/?ville=\(city)" + (escale ? "&escale" : ""))
-        guard city == self.city, life == router.passport.life, router.signedIn == true, !Task.isCancelled, let answer else { return }
+        guard turn == asked, city == self.city, life == router.passport.life, router.signedIn == true, !Task.isCancelled, let answer else { return }
         if answer.status == 404 { mine = nil; mineAt = Date(); return }
         guard answer.status == 200, let new = Accueil.Mine(answer.body), new.city == city else { return }
         mineAt = Date()
@@ -110,6 +114,8 @@ import SwiftUI
     }
     /// Un tampon vient d'être posé : le site a une autre une.
     func stamped() { escale = false; close = nil; Task { await readMine() } }
+    /// Une page d'une autre ville que celle choisie : la ville la suit, sinon ses cafés seraient ceux d'ailleurs.
+    func follow(_ slug: String?) { if let slug, slug != city, cities.contains(where: { $0.slug == slug }) { go(slug) } }
     func forget() { mine = nil; mineAt = .distantPast; mood = .usual; close = nil; said = nil; told = "" }
 
     // MARK: Changer de ville
@@ -129,7 +135,7 @@ import SwiftUI
         recall()
         router.filter = ExploreFilter() // un quartier et une recherche ne valent que pour leur ville
         router.map.move(from: old, to: slug, start: MapCanvas.start)
-        Task { await router.store.moved() }
+        router.store.moved()
         Task { await readEdition(); await readMine() }
     }
 
@@ -148,8 +154,8 @@ import SwiftUI
         tell("vue")
     }
     func tell(_ action: String) {
-        let router = AppRouter.shared
-        Task { _ = await router.write(.dhab, by: router.who, ["action": action]) }
+        let router = AppRouter.shared, who = router.who, before = telling // l'un après l'autre : le site range les deux au même endroit
+        telling = Task { await before?.value; _ = await router.write(.dhab, by: who, ["action": action], stales: false) }
     }
 
     // MARK: À deux pas
@@ -159,19 +165,24 @@ import SwiftUI
         guard !searching else { return }
         Haptic.action()
         searching = true; said = nil
-        let router = AppRouter.shared, city = city
+        let router = AppRouter.shared, city = city, place = router.place
         let here = await router.store.askPosition()
         searching = false
-        guard city == self.city else { return }
+        guard city == self.city, place == router.place else { return } // parti ailleurs pendant la lecture : rien ne s’ouvre
         guard let here else { return say("Ta position n’est pas disponible. Tu peux l’autoriser dans les réglages de l’iPhone.") }
         let at = here.coordinate, readAt = Clock.fixed ?? here.timestamp
         if let hit = Accueil.nearest(mine?.nearby ?? [], in: router.store.cafes, lat: at.latitude, lon: at.longitude, readAt: readAt, now: Clock.now()) {
-            close = Close(route: hit.cafe.route, bon: hit.near.bon, meters: hit.meters)
+            close = Close(route: hit.cafe.route, bon: hit.near.bon, meters: hit.meters, readAt: readAt)
         } else if router.store.cafes.contains(where: { router.store.meters(to: $0) != nil }) {
             router.map.go(MapContext.Camera(lat: at.latitude, lon: at.longitude, zoom: 15), animated: false, fromHere: true)
             router.choose(.map)
         } else { say("Aucun café du guide près de toi. Tu regardes \(name).") }
     }
     private func say(_ text: String) { said = text; UIAccessibility.post(notification: .announcement, argument: text) }
+    /// L'adresse à deux pas, tant que la position est fraîche et le café ouvert.
+    func near(_ store: ExploreStore, now: Date) -> (cafe: Cafe, close: Close)? {
+        guard let close, now.timeIntervalSince(close.readAt) <= Accueil.fresh, let cafe = store.cafe(close.route), cafe.status(at: now).state == .open else { return nil }
+        return (cafe, close)
+    }
     func back() { Haptic.choice(); close = nil }
 }

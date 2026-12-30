@@ -12,7 +12,7 @@ struct ClubDestination: View {
         case .text(let page, let anchor): TextPageView(page: page, anchor: anchor, active: active)
         case .city(let city): CityView(city: city, active: active)
         case .theme(let city, let path): ThemeView(city: city, path: path, active: active, store: store)
-        case .openDay(_, let day): OpenDayView(day: day, active: active, store: store)
+        case .openDay(let city, let day): OpenDayView(day: day, active: active, store: store).onAppear { AppRouter.shared.accueil.follow(city) }
         case .owner: OwnerHomeView(active: active)
         case .managed(let id): OwnerCafeView(id: id, active: active)
         case .claim(let route): ClaimView(route: route, active: active, store: store)

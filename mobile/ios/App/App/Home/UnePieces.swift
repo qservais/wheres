@@ -6,7 +6,19 @@ import SwiftUI
 struct Scotch: View {
     var width: CGFloat = 76
     var tilt = -8.0
-    var body: some View { Color(hex: 0xF3CB67).frame(width: width, height: width * 0.27).clipShape(TornEdge(.horizontal, depth: 4)).rotationEffect(.degrees(tilt)).allowsHitTesting(false).accessibilityHidden(true) }
+    var body: some View { Color(hex: 0xF3CB67).frame(width: width, height: width * 0.27).clipShape(Dents()).rotationEffect(.degrees(tilt)).allowsHitTesting(false).accessibilityHidden(true) }
+}
+
+/// Les petits côtés d'un ruban coupé : des dents serrées, de 2 à 3 points.
+struct Dents: Shape {
+    func path(in r: CGRect) -> Path {
+        let n = max(4, Int((r.height / 5.5).rounded())), step = r.height / CGFloat(n)
+        let down = (0...2 * n).map { (y: r.minY + CGFloat($0) * step / 2, bite: $0 % 2 == 0 ? 0 : 2 + CGFloat($0 / 2 % 2)) }
+        return Path { p in
+            p.addLines(down.map { CGPoint(x: r.minX + $0.bite, y: $0.y) } + down.reversed().map { CGPoint(x: r.maxX - $0.bite, y: $0.y) })
+            p.closeSubpath()
+        }
+    }
 }
 
 /// Un papier au bord blanc, un peu de travers : une photo, un plan, un timbre. En très grand texte, droit.
@@ -43,10 +55,13 @@ struct UnePoster: View {
     var tone = Tone.crema
     var lines = 1...3
     var ink: Color?
+    /// Faux : un accent ne pousse pas la page (le nom change avec l'idée).
+    var roof = true
+    var same = false
     @Environment(\.dynamicTypeSize) private var type
-    init(_ text: String, cap: CGFloat, tone: Tone = .crema, lines: ClosedRange<Int> = 1...3, ink: Color? = nil) { self.text = text; self.cap = cap; self.tone = tone; self.lines = lines; self.ink = ink }
+    init(_ text: String, cap: CGFloat, tone: Tone = .crema, lines: ClosedRange<Int> = 1...3, ink: Color? = nil, roof: Bool = true, same: Bool = false) { self.roof = roof; self.same = same; self.text = text; self.cap = cap; self.tone = tone; self.lines = lines; self.ink = ink }
     var body: some View {
-        if let ink { PosterFit(text, tone: tone, cap: size, lines: lines, ink: ink, slams: false) } else { PosterFit(text, tone: tone, cap: size, lines: lines, slams: false) }
+        PosterFit(text, tone: tone, cap: size, lines: lines, ink: ink, slams: false, roof: roof, same: same)
     }
     private var size: CGFloat { type.isAccessibilitySize ? cap * 1.6 : cap }
 }
@@ -62,12 +77,13 @@ struct Etiquette: View {
     var fill = T.tomate, ink = T.paperHi
     var size: CGFloat = 19
     var tilt = -5.0
+    var air: CGFloat = 2.5
     @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         Text(text.poster).font(.custom("BowlbyOne-Regular", size: size, relativeTo: .headline)).dynamicTypeSize(...DynamicTypeSize.accessibility2).foregroundStyle(ink)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, size * 0.75).padding(.vertical, size * 0.4)
-            .background(fill).clipShape(TornEdge(.horizontal, depth: 6))
+            .padding(.horizontal, size * 0.75).padding(.vertical, air)
+            .background(fill).clipShape(Dents())
             .rotationEffect(.degrees(type.isAccessibilitySize ? 0 : tilt))
     }
 }
@@ -144,16 +160,18 @@ struct UneTitle<Side: View>: View {
     var tone = Tone.crema
     var underline = false
     var lit = true
+    var air: CGFloat = 6
+    var step: CGFloat = 9
     @ViewBuilder let side: Side
     @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
         HStack(alignment: .center, spacing: T.s2) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: air) {
                 if let kicker {
                     if kickerSmall { Surtitre(text: kicker, ink: tone.ink) } else { Text(kicker).font(.body).foregroundStyle(tone.ink).fixedSize(horizontal: false, vertical: true) }
                 }
-                VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: step) {
                     ForEach(lines.indices, id: \.self) { UnePoster(lines[$0].text, cap: lines[$0].cap, tone: tone, lines: 1...1, ink: lines[$0].ink) }
                 }
                 .accessibilityElement(children: .ignore).accessibilityLabel(spoken).accessibilityAddTraits(.isHeader)

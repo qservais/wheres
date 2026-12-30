@@ -518,7 +518,7 @@ struct ExploreFilter: Equatable, Codable {
     var isEmpty: Bool { query.trimmingCharacters(in: .whitespaces).isEmpty && tags.isEmpty && !openNow && quartier == nil && envie == nil }
 
     /// Sur le disque, rien de ce qui tient au passeport du membre.
-    var saved: ExploreFilter { var f = self; f.tags.remove(Envies.unvisited); return f }
+    var saved: ExploreFilter { var f = self; f.tags.remove(Envies.unvisited); if f.tri == .mine || f.tri == .near { f.tri = nil }; return f }
 
     /// Les quartiers de la liste, du plus fourni au moins fourni, puis par nom.
     static func quartiers(in cafes: [Cafe]) -> [String] {

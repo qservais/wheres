@@ -97,9 +97,11 @@ struct CatalogueView: View {
         return laid[n].id
     }
     /// Une ligne par café : des résultats, ou un ordre demandé.
-    private var flat: Bool { !filter.isEmpty || filter.tri != nil }
+    private var flat: Bool { !filter.isEmpty || tri != nil }
+    /// « Mes plus visités » sans passages connus (invité, compte quitté) : l'ordre habituel, et son nom.
+    private var tri: Tri? { filter.tri == .mine && store.passages.isEmpty ? nil : filter.tri }
     private func items(_ shown: [Cafe], _ now: Date) -> [Feed.Item] {
-        if let tri = filter.tri { return tri.sorted(shown, mine: store.passages, meters: store.meters(to:)).map { .row([$0]) } } // l'ordre demandé, tel quel
+        if let tri { return tri.sorted(shown, mine: store.passages, meters: store.meters(to:)).map { .row([$0]) } } // l'ordre demandé, tel quel
         return Feed.items(shown, grouped: filter.isEmpty, now: now, sortedAt: sortedAt, meters: store.meters(to:))
     }
 
@@ -244,10 +246,10 @@ struct CatalogueView: View {
     /// L'ordre de la liste. « Les plus proches » demande la position au toucher ; sans elle, l'ordre ne change pas.
     private var order: some View {
         Menu {
-            MenuPick(title: "Par quartier", on: filter.tri == nil) { set { filter.tri = nil } }
-            ForEach(Tri.allCases.filter { $0 != .mine || !store.passages.isEmpty }) { tri in MenuPick(title: tri.label, on: filter.tri == tri) { sort(by: tri) } }
-        } label: { MenuChip(label: filter.tri?.label ?? "Trier", on: filter.tri != nil).dynamicTypeSize(...DynamicTypeSize.accessibility1) }
-            .accessibilityLabel("Trier").accessibilityValue(filter.tri?.label ?? "Par quartier")
+            MenuPick(title: "Par quartier", on: tri == nil) { set { filter.tri = nil } }
+            ForEach(Tri.allCases.filter { $0 != .mine || !store.passages.isEmpty }) { way in MenuPick(title: way.label, on: tri == way) { sort(by: way) } }
+        } label: { MenuChip(label: tri?.label ?? "Trier", on: tri != nil).dynamicTypeSize(...DynamicTypeSize.accessibility1) }
+            .accessibilityLabel("Trier").accessibilityValue(tri?.label ?? "Par quartier")
     }
     private func sort(by tri: Tri) {
         guard tri == .near else { return set { filter.tri = tri } }

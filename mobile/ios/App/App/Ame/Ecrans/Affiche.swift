@@ -10,21 +10,22 @@ import UIKit
 /// La coupe est choisie seule ; un retour à la ligne dans le texte l'impose. En taille d'accessibilité, le titre a une seule taille, 48 au plus, et passe à la ligne.
 /// Il se découvre une fois, à son arrivée (M7). `slams: false` : posé d'emblée, l'écran y met son propre effet.
 struct PosterFit: View {
-    private let text: String, tone: Tone, cap: CGFloat, budget: CGFloat?, lines: ClosedRange<Int>, ink: Color?, slams: Bool, even: Bool
+    private let text: String, tone: Tone, cap: CGFloat, budget: CGFloat?, lines: ClosedRange<Int>, ink: Color?, slams: Bool, even: Bool, roof: Bool, same: Bool
     @ScaledMetric(relativeTo: .largeTitle) private var large: CGFloat = 34
     @Environment(\.dynamicTypeSize) private var type
 
     /// `ink` : pour un chiffre, Miel sur Cobalt ou Espresso sur Miel ; sinon `tone.title`.
+    /// `roof` : faux, l'accent mord sur l'espace du dessus et la hauteur ne dépend pas du mot. `same` : toutes les lignes à la même taille.
     /// `even` : en très grand texte, sur trois lignes ou plus, le même interligne partout (`PosterCut.baselines`).
-    init(_ text: String, tone: Tone = .crema, cap: CGFloat = 104, budget: CGFloat? = nil, lines: ClosedRange<Int> = 1...3, ink: Color? = nil, slams: Bool = true, even: Bool = false) {
-        self.text = text; self.tone = tone; self.cap = cap; self.budget = budget; self.lines = lines; self.ink = ink; self.slams = slams; self.even = even
+    init(_ text: String, tone: Tone = .crema, cap: CGFloat = 104, budget: CGFloat? = nil, lines: ClosedRange<Int> = 1...3, ink: Color? = nil, slams: Bool = true, even: Bool = false, roof: Bool = true, same: Bool = false) {
+        self.text = text; self.tone = tone; self.cap = cap; self.budget = budget; self.lines = lines; self.ink = ink; self.slams = slams; self.even = even; self.roof = roof; self.same = same
     }
     var body: some View {
         if slams { title.slam(em: 60) } else { title }
     }
     private var title: some View {
         let big = type.isAccessibilitySize, chiffre = text.count <= 4 && text.allSatisfy(\.isNumber) // un total reste le plus gros de sa scène
-        return PosterPrint(plan: PosterPlan(text: text, mode: big ? .flow(size: chiffre ? min(cap, 96) : min(large, 48, cap), most: chiffre ? 1 : .max) : .fit(cap: cap, budget: budget, lines: lines), even: big && even), ink: ink ?? tone.title)
+        return PosterPrint(plan: PosterPlan(text: text, mode: big ? .flow(size: chiffre ? min(cap, 96) : min(large, 48, cap), most: chiffre ? 1 : .max) : same ? .flow(size: cap, most: lines.upperBound) : .fit(cap: cap, budget: budget, lines: lines), roof: roof, even: big && even), ink: ink ?? tone.title)
             .accessibilityElement(children: .ignore).accessibilityLabel(PosterCut.spoken(text)).accessibilityAddTraits(.isHeader)
     }
 }

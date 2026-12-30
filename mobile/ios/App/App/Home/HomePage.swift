@@ -21,6 +21,7 @@ struct HomePage: View {
     @ObservedObject var store: ExploreStore
     @ObservedObject var model: AccueilModel
     let member: Bool
+    let active: Bool
     let up: () -> Void
     /// L'intro est partie : le trait de feutre peut se tracer.
     @State private var lit = !LaunchIntro.shared.isUp
@@ -37,7 +38,7 @@ struct HomePage: View {
                     if let note { OfflineBanner(text: note).padding(.top, T.s2) }
                 }
                 .background(front.tone.ground.padding(.top, -900)).id(HomeView.topID).zIndex(1)
-                UneView(model: model, store: store, front: front, now: now, lit: lit)
+                UneView(model: model, store: store, front: front, now: now, lit: lit, active: active)
                 Group {
                     if first, let selection { SelectionBlock(selection: selection.0, cafes: selection.1, now: now).id(Part.selection).padding(.top, T.s6) }
                     if case .carnet = front {} else { Pointille().padding(.horizontal, T.s4).padding(.top, T.s4) }

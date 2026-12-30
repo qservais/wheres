@@ -81,11 +81,11 @@ final class ExploreStore: ObservableObject {
 
     init() { recall() }
     /// Une autre ville : sa dernière liste, tout de suite, puis le site. Ce qui était en route pour l'ancienne sera jeté (`read`).
-    func moved() async {
+    func moved() {
         reading.drop()
         phase = .loading; staleSince = nil; cafes = []
         recall()
-        await refresh()
+        Task { await refresh() }
     }
     private func recall() {
         // La dernière liste connue, lue avant la première image : pas d'écran vide au lancement, et une liste hors ligne.

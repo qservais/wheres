@@ -24,7 +24,7 @@ struct HomeView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                HomePage(store: store, model: model, member: member) { move(still ? nil : Motion.morph) { proxy.scrollTo(Self.topID, anchor: .top) } }
+                HomePage(store: store, model: model, member: member, active: active) { move(still ? nil : Motion.morph) { proxy.scrollTo(Self.topID, anchor: .top) } }
             }
                 .modifier(GrainScroll(active: active))
                 .refreshable { await renew() }
@@ -38,8 +38,8 @@ struct HomeView: View {
         .background { SessionWatch(member: $member, known: passport) }
         .background { JournalAhead(active: active) }
         .task { await store.refreshIfOld() }
-        .task(id: active) { if active { await model.refreshIfOld() } }
-        .onReceive(AppRouter.shared.passport.$round.dropFirst()) { _ in model.stamped() }
+        .task(id: active) { while active, !Task.isCancelled { await model.refreshIfOld(); try? await Task.sleep(nanoseconds: 60_000_000_000) } } // un écran resté ouvert passe minuit et la fin d’une sélection
+        .onReceive(AppRouter.shared.passport.$round.dropFirst()) { _ in Task { await model.readMine() } }
         .onReceive(AppRouter.shared.dock.$online.dropFirst()) { _ in again() }
         .onChange(of: phase) { now in if now == .active { again() } }
     }

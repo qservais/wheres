@@ -147,6 +147,19 @@ enum Accueil {
         return 2 * 6_371_008.8 * asin(sqrt(a * a + cos(lat * r) * cos(lat2 * r) * b * b))
     }
 
+    /// La situation à montrer : l'escale, puis ce que le téléphone voit tout près (nil), puis ce que dit le site. Hier ne dit rien d'aujourd'hui, et une
+    /// habitude dont le café a quitté la liste cède la place au magazine.
+    static func front(escale: Bool, near: Bool, mine: Mine?, now: Date, known: (String) -> Bool) -> Front? {
+        if escale { return .escale }
+        if near { return nil }
+        guard let mine, mine.day == Parution.key(now) else { return .magazine }
+        switch mine.front {
+        case .carnet: return .carnet
+        case .dhab: return mine.suggestion.map { known($0.usual.cafe) } == true ? .dhab : .magazine
+        default: return .magazine
+        }
+    }
+
     /// « Un café au hasard » : un où le membre n'est pas passé, tant qu'il en reste ; jamais un café fermé pour un temps s'il y a mieux.
     static func random(_ cafes: [Cafe], pick: ([Cafe]) -> Cafe? = { $0.randomElement() }) -> Cafe? {
         let open = cafes.filter { $0.status == "published" }, fresh = open.filter { $0.unvisited != false }

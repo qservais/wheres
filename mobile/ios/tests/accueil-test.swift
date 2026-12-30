@@ -65,6 +65,15 @@ import Foundation
 
         // Au hasard : d'abord ce que le membre n'a pas vu
         var some = list; some[0].unvisited = false; some[1].unvisited = true; some[2].unvisited = false
+        // La une : escale, tout près, carnet, comme d'hab, magazine. Hier et un café disparu cèdent au magazine.
+        let today = at("2026-12-30T10:00:00Z"), later = at("2026-12-31T10:00:00Z")
+        let habit = mine(#""front":"dhab","suggestion":{"usual":{"cafe":"a","reason":"r"}}"#)!
+        precondition(habit.front == .dhab)
+        let une = { (escale: Bool, near: Bool, m: Accueil.Mine?, now: Date, known: Bool) in Accueil.front(escale: escale, near: near, mine: m, now: now) { _ in known } }
+        precondition(une(true, true, habit, today, true) == .escale && une(false, true, habit, today, true) == nil && une(false, false, habit, today, true) == .dhab)
+        precondition(une(false, false, habit, today, false) == .magazine && une(false, false, habit, later, true) == .magazine && une(false, false, nil, today, true) == .magazine)
+        // Un ordre qui dépend du membre ou de la position ne se garde pas.
+        var kept3 = ExploreFilter(); kept3.tri = .mine; precondition(kept3.saved.tri == nil); kept3.tri = .likes; precondition(kept3.saved.tri == .likes)
         precondition(Accueil.random(some) { $0.count == 1 ? $0[0] : nil }?.id == "e")
         some[1].unvisited = false
         precondition(Accueil.random(some) { $0.count == 3 ? $0[0] : nil } != nil && Accueil.random([]) == nil)
