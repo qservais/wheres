@@ -24,6 +24,8 @@ import Foundation
             ("/fr/membres/lea-cafe/?utm_source=x", .member("lea-cafe")), ("/fr/conditions/?fbclid=x#donnees", .text(.terms, anchor: "donnees")), ("/fr/proprietaire/01CAFE/?ok=1", .managed("01CAFE")), ("/fr/belgique/liege/?utm_source=x", .city("liege")),
         ] { precondition(ClubScreen(path) == screen, "\(path) : \(String(describing: ClubScreen(path)))") }
         precondition(ClubScreen.lead(["a", "b", "c", "d"], with: ["d", "inconnu", "b"]) { $0 } == ["d", "b", "a", "c"], "les adresses de l'Accueil d'abord")
+        let before = Data(#"{"theme":{"city":"liege","path":"cafes/brunch"}}"#.utf8) // une pile gardée par la version d'avant
+        precondition(try! JSONDecoder().decode(ClubScreen.self, from: before) == .theme(city: "liege", path: "cafes/brunch"))
         precondition(ClubScreen.theme(city: "l", path: "p", first: ["a"]).same(as: .theme(city: "l", path: "p")))
         precondition(ClubScreen("/fr/contribuer/") == nil && ClubScreen("/fr/belgique/liege/kawa/") == nil, "le reste n'est pas à nous")
         for path in ["/fr/suisse/geneve/", "/fr/passport/document/"] { precondition(ClubScreen(path) == nil, "pays inconnu, page sans écran ou filtre que l'app n'a pas : \(path)") }

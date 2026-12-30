@@ -285,7 +285,7 @@ enum PassportScreen: Hashable, Codable {
 enum ClubScreen: Hashable, Codable {
     case member(String), ranking(RankingFilter)
     case text(TextPage.Name, anchor: String?)
-    case city(String), theme(city: String, path: String, first: [String] = []), openDay(city: String, day: String?)
+    case city(String), theme(city: String, path: String, first: [String]? = nil), openDay(city: String, day: String?)
     case owner, managed(String), claim(CafeRoute)
     case queue(QueueFilter), proposal(String), decisions
 
@@ -315,7 +315,7 @@ enum ClubScreen: Hashable, Codable {
             let city = p[2]
             if p.count == 5, p[3] == "cafes", p[4] == "ouverts-aujourdhui" { self = .openDay(city: city, day: text("jour")); return }
             if p.count == 3 { self = .city(city) } // filtrée : l'Accueil d'abord (SiteLink), tant que le guide n'a qu'une ville
-            else if p.count == 5, p[3] == "cafes" || p[3] == "quartier" { self = .theme(city: city, path: "\(p[3])/\(p[4])", first: (q["dabord"] ?? "").split(separator: ",").prefix(2).map(String.init)) } // venue de l'Accueil : ses deux adresses en tête
+            else if p.count == 5, p[3] == "cafes" || p[3] == "quartier" { self = .theme(city: city, path: "\(p[3])/\(p[4])", first: q["dabord"].map { $0.split(separator: ",").prefix(2).map(String.init) }) } // venue de l'Accueil : ses deux adresses en tête
             else if p.count == 5, p[4] == "revendiquer" { self = .claim(CafeRoute(city: city, slug: p[3])) }
             else { return nil }
             return

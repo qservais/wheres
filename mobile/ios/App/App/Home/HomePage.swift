@@ -64,15 +64,16 @@ struct HomePage: View {
         return store.refreshing ? nil : store.staleSince.map(ExploreView.dated)
     }
     /// Un bon à utiliser passe avant une sélection mise en avant.
-    private var coupon: Bool { if case .bon = model.mine?.reminder { return true } else { return false } }
+    private var coupon: Bool { if case .bon = model.mine(on: Clock.now())?.reminder { return true } else { return false } }
     /// Expirée, elle ne se montre plus : la relecture en apporte une autre. Il lui faut deux adresses de la liste.
     private func selection(_ now: Date) -> (Accueil.Selection, [Cafe])? {
-        guard let s = model.mine != nil ? model.mine?.selection : model.edition?.selection, s.holds(at: now) else { return nil }
+        let mine = model.mine(on: now)
+        guard let s = mine != nil ? mine?.selection : model.edition?.selection, s.holds(at: now) else { return nil }
         let cafes = s.cafes.compactMap { id in store.cafes.first { $0.id == id } }
         return cafes.count < 2 ? nil : (s, cafes)
     }
     @ViewBuilder private func quartiers(_ now: Date) -> some View {
-        let week = model.mine != nil ? model.mine?.quartier : model.edition?.quartier
+        let mine = model.mine(on: now), week = mine != nil ? mine?.quartier : model.edition?.quartier
         VStack(alignment: .leading, spacing: 0) {
             Pointille()
             UneLink(title: "Explorer les quartiers", spread: true) { AppRouter.shared.nav.push(.club(.city(model.city))) }.padding(.vertical, T.s4)

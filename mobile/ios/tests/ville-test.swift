@@ -11,7 +11,8 @@ enum MapCanvas { static let start = MapContext.Camera(lat: 50.64, lon: 5.57, zoo
     nonisolated static let cityKey = "wc.ville"
     static var city: String { UserDefaults.standard.string(forKey: cityKey) ?? "liege" }
     static let base = URL(string: "https://essai.invalid")!
-    static var villes = ["liege", "namur"]
+    static var day = Parution.key(Date())
+    static var villes = ["liege", "namur", "maastricht"]
     /// Les réponses attendent qu'on les lâche, dans l'ordre voulu.
     static var held: Set<String> = [], waiting: Set<String> = [], lost: Set<String> = []
     static func ville(_ s: String) -> String { #"{"slug":"\#(s)","name":"\#(s)","countrySlug":"belgique","countryName":"Belgique","lat":50,"lon":5,"cafeCount":3}"# }
@@ -21,7 +22,7 @@ enum MapCanvas { static let start = MapContext.Camera(lat: 50.64, lon: 5.57, zoo
         let s = url.deletingPathExtension().lastPathComponent
         await pass(s)
         if lost.contains(s) { throw URLError(.fileDoesNotExist) }
-        return Data(#"{"city":\#(ville(s)),"day":"\#(Parution.key(Date()))","issue":1,"covers":[{"cafe":"\#(s)","angle":"a"}]}"#.utf8)
+        return Data(#"{"city":\#(ville(s)),"day":"\#(day)","issue":1,"covers":[{"cafe":"\#(s)","angle":"a"}]}"#.utf8)
     }
 }
 
@@ -61,7 +62,7 @@ typealias ExploreStore = AppRouter.Store
     @MainActor static func main() async {
         // Rien du Mac ni d'un essai d'avant : les villes choisies et les éditions gardées repartent de zéro.
         let d = UserDefaults.standard, caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        func clean() { ["wc.ville", "wc.villes.vues"].forEach(d.removeObject); ["villes", "accueil-liege", "accueil-namur"].forEach { try? FileManager.default.removeItem(at: caches.appendingPathComponent($0 + ".json")) } }
+        func clean() { ["wc.ville", "wc.villes.vues"].forEach(d.removeObject); ["villes", "accueil-liege", "accueil-namur", "accueil-maastricht"].forEach { try? FileManager.default.removeItem(at: caches.appendingPathComponent($0 + ".json")) } }
         clean(); defer { clean() }
         let m = AccueilModel()
         await m.refresh()
@@ -86,6 +87,29 @@ typealias ExploreStore = AppRouter.Store
         API.held = []; await settle()
         precondition(m.mine?.city == "liege")
 
+        // Un autre compte pendant la lecture : la réponse du premier ne s'affiche pas au second.
+        API.held = ["moi-liege"]; API.waiting = []
+        let first = Task { await m.readMine() }
+        await until("Camille à Liège demandée") { API.waiting.contains("moi-liege") }
+        AppRouter.shared.passport.life += 1; m.forget()
+        API.held = []; await first.value
+        precondition(m.mine == nil, "la réponse d'un autre compte est jetée")
+        await m.readMine()
+        precondition(m.mine != nil && m.mine(on: Date().addingTimeInterval(2 * 86_400)) == nil, "hier ne se montre plus")
+
+        // Première visite d'une ville : l'escale tient tant que la page n'a rien lu, puis s'efface à la relecture d'après.
+        m.choose("maastricht")
+        precondition(m.escale)
+        await until("Maastricht lue") { m.mine?.firstName == "maastricht" }
+        await m.refreshIfOld()
+        precondition(m.escale, "lue il y a un instant : elle reste")
+        API.day = "2020-01-01"; await m.refresh(); API.day = Parution.key(Date()) // sa page date
+        precondition(m.escale)
+        await m.refreshIfOld()
+        precondition(!m.escale, "la page du jour reprend")
+        m.choose("liege")
+        await until("Liège relue") { m.mine?.firstName == "liege" }
+
         // Une ville que le guide ne connaît pas ne se choisit pas.
         m.choose("atlantide"); m.follow("atlantide")
         precondition(m.city == "liege" && d.string(forKey: API.cityKey) == "liege")
@@ -99,6 +123,8 @@ typealias ExploreStore = AppRouter.Store
         API.villes = ["namur", "maastricht"]
         await m.refresh()
         precondition(m.lost && AppRouter.shared.shown.count == 1, "la liste des villes s'ouvre")
+        await m.refresh()
+        precondition(m.lost && AppRouter.shared.shown.count == 1, "une seule fois")
         m.choose("namur")
         precondition(!m.lost && m.city == "namur")
         print("ok : villes et réponses tardives")
