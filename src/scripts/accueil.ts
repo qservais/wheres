@@ -2,10 +2,10 @@
 // La position est demandée au toucher, reste sur l'appareil et ne vaut que cinq minutes (lib/pres).
 import { haversineMeters, type LatLon } from '../lib/geo';
 import { calerUne } from './caler-une.js';
-import { lettres } from '../lib/names';
+import { mesure } from '../lib/names';
 import { locate, locateMessage } from '../lib/locate';
 import { statusAt, type Times } from '../lib/open-status';
-import { meters, PRES_FRESH_MS, presPick, type Pres } from '../lib/pres';
+import { PRES_FRESH_MS, presPick, proche, type Pres } from '../lib/pres';
 import { tell } from './dhab-signal';
 import { go, mount } from './screen';
 import { vue as villeVue } from './ville';
@@ -40,7 +40,7 @@ mount('[data-accueil]', (root, gone) => {
   }, true);
   const vue = () => {
     if (document.hidden || !idees?.getClientRects().length) return;
-    try { sessionStorage.setItem('wc:une', JSON.stringify({ idee: idees.querySelector<HTMLElement>('.id-infos [data-on]')!.dataset.idee, ville: idees.dataset.idees, jour: new Date().toDateString() })); } catch { /* Explorer montrera la suggestion en entier */ }
+    try { sessionStorage.setItem('wc:une', JSON.stringify({ ...idees.querySelector<HTMLElement>('.id-infos [data-on]')!.dataset, ville: idees.dataset.idees, jour: new Date().toDateString() })); } catch { /* Explorer montrera la suggestion en entier */ }
     if (idees.dataset.vue !== new Date().toDateString()) tell('vue');
   };
 
@@ -73,7 +73,7 @@ mount('[data-accueil]', (root, gone) => {
     }
     pres.querySelectorAll<HTMLAnchorElement>('[data-p-href]').forEach((a) => { a.href = p.href; if (a.querySelector('img')) a.setAttribute('aria-label', p.name); });
     photo(pres.querySelector<HTMLImageElement>('[data-p-img]')!, p);
-    put(pres.querySelector('[data-p-nom]'), p.nom); pres.querySelector<HTMLElement>('[data-p-taille]')!.style.setProperty('--n', String(lettres(p.nom, true))); put(pres.querySelector('[data-p-motif]'), motif); put(pres.querySelector('[data-p-statut]'), `${ouvert} · ${meters(hit.m)}`);
+    put(pres.querySelector('[data-p-nom]'), p.nom); pres.querySelector<HTMLElement>('[data-p-taille]')!.style.cssText = mesure(p.nom); put(pres.querySelector('[data-p-motif]'), motif); put(pres.querySelector('[data-p-statut]'), `${ouvert}\u00A0· ${proche(hit.m)}`);
     pres.querySelector<HTMLElement>('[data-p-bon]')!.hidden = !p.bon;
     if (pres.hidden) { une.hidden = true; pres.hidden = false; root.dataset.ton = 'cobalt'; calerUne(root); }
     if (focus) pres.querySelector<HTMLElement>('#pres-titre')!.focus({ preventScroll: true });
@@ -115,14 +115,14 @@ mount('[data-accueil]', (root, gone) => {
       if (s.dataset.hours) { const st = statusAt(JSON.parse(s.dataset.hours) as Times, now); s.dataset.openStatus = st.state; put(s.querySelector('[data-open-text]'), st.text); }
       const d = s.querySelector<HTMLElement>('[data-distance]')!;
       d.hidden = !at;
-      if (at) put(d, meters(haversineMeters(at, { lat: Number(s.dataset.lat), lon: Number(s.dataset.lon) })));
+      if (at) put(d, proche(haversineMeters(at, { lat: Number(s.dataset.lat), lon: Number(s.dataset.lon) })));
     }
   }
   let timer = 0;
   // « Dans ton carnet » dure deux heures, page restée ouverte comprise : la suivante se relit au serveur.
-  // Une seule relecture par échéance : l'horloge d'un téléphone en avance ne redemande pas la page à chaque minute.
-  let relue = '';
-  const passee = () => { const fin = une.dataset.jusqua; return !document.hidden && !!fin && fin !== relue && Date.now() >= Date.parse(fin) && !!(relue = fin); };
+  // Hors ligne, un lien au foyer ou un téléphone en avance : la relecture n'a rien changé, elle se retente à la minute suivante, vingt fois au plus.
+  let essais = 0;
+  const passee = () => { const fin = une.dataset.jusqua; return !document.hidden && !!fin && Date.now() >= Date.parse(fin) && essais++ < 20; };
   const tour = () => { if (root.isConnected) { if (passee()) document.dispatchEvent(new Event('wc:relire')); heures(); if (pres && (!pres.hidden || zone?.dataset.pres !== undefined)) deuxPas(); vue(); } };
   const tick = () => { tour(); timer = window.setTimeout(tick, 60_050 - (Date.now() % 60_000)); };
   // L'horloge figée des tests ne vaut que pour le serveur : le premier passage ne réécrit que ce qui a changé depuis.

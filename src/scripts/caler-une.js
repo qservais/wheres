@@ -1,6 +1,6 @@
 // La une au repos, au téléphone : rien d'elle, ni nom, ni horaire, ni bouton, n'est coupé par la barre ou ne dépasse dessous (issue 219).
 // Deux réglages : la photo cède de sa hauteur (`--retrait`, au plus la part écrite dans `data-cede`) et ce qui ne tient pas passe d'un bloc sous l'écran
-// (marge en plus sur un `data-pousse`). Le calage retenu coûte le moins : photo entière, bouton principal visible, peu de blanc.
+// (marge en plus sur un `data-pousse`). Le calage retenu coûte le moins : photo entière, bouton principal visible, peu de blanc (une photo plus haute vaut mieux qu'un trou).
 // `.seuil` marque le haut de la barre et de son tampon : aucune mesure n'est recopiée ici. `data-court` : écran court, titres et marges serrés (accueil.css).
 // Écrite dans la page avant sa première image (index.astro, ?raw) et rappelée par scripts/accueil.ts : rien d'importé, rien de typé.
 // `ac` : l'Accueil à mesurer. Pendant un changement d'écran, l'ancien et le nouveau sont ensemble dans le document.
@@ -28,11 +28,13 @@ export function calerUne(ac) {
   const crans = [...une.querySelectorAll('[data-pousse]')], groupes = [null, ...crans].map((x) => ({ x, l: [] }));
   for (const l of lignes(une, h ? h.bottom - 8 : 0)) groupes[crans.filter((c) => c.contains(l.x) || c.compareDocumentPosition(l.x) & 4).length].l.push(l);
   const essai = (n) => {
-    let cout = Math.abs(n) + (h && h.bottom - n + y > bas ? 300 : 0), descente = 0, fin = 0; // la photo porte le nom : elle tient toute au-dessus
+    let cout = (n < 0 ? -n * 0.4 : n) + (h && h.bottom - n + y > bas ? 300 : 0), descente = 0, fin = 0; // la photo porte le nom : elle tient toute au-dessus
     const pousses = groupes.map(({ x, l }) => {
       const dans = (p) => l.reduce((c, k) => c + (k.bas - n + descente + p > bas && k.haut - n + descente + p < ecran ? 200 : 0) + (k.cle && k.bas - n + descente + p > bas ? 90 : 0), 0);
       let p = 0, c = dans(0);
       if (x && c) for (let q = 4; q < 150; q += 4) { const d = dans(q) + Math.max(0, bas - fin); if (d < c) { c = d; p = q; } }
+      // Les deux autres envies valent qu'on rogne la photo : sans elles au premier écran, rien ne dit qu'on peut changer d'idée.
+      if (x && x.matches('.id-gestes') && l.length && l[0].haut - n + descente + p >= bas) c += 130;
       cout += c; descente += p;
       for (const k of l) if (k.bas - n + descente <= bas) fin = Math.max(fin, k.bas - n + descente);
       return p;
@@ -41,7 +43,7 @@ export function calerUne(ac) {
   };
   const mieux = [0], part = parseFloat(getComputedStyle(document.documentElement).fontSize) < 24 ? 1 : 0.4; // très grand texte : la page défile de toute façon, l'illustration reste lisible
   if (h) for (let i = 2; i <= h.height * photo.dataset.cede * part; i += 2) mieux.push(i);
-  if (h) for (let i = 2; i <= 60; i += 2) mieux.push(-i);
+  if (h) for (let i = 2; i <= 90; i += 2) mieux.push(-i);
   const choix = mieux.map(essai).reduce((a, b) => (b.cout < a.cout ? b : a)), pousser = (x, p) => { if (p) x.style.marginTop = parseFloat(getComputedStyle(x).marginTop) + p + 'px'; };
   if (choix.n) ac.style.setProperty('--retrait', choix.n + 'px');
   choix.pousses.forEach((p, i) => pousser(groupes[i].x, p));

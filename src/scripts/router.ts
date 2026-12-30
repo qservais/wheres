@@ -282,7 +282,15 @@ const rest = () => {
   document.querySelectorAll<HTMLElement>('[data-going]').forEach((el) => delete el.dataset.going); // lien resté « appuyé » (native.ts)
   busy = false;
 };
-const say = (text: string) => { const n = document.querySelector('[data-net]'); if (n) n.textContent = text; };
+let dit = 0;
+/** L'avis repart de lui-même : il laisse la page à celui qui veut réessayer. */
+const say = (text: string) => {
+  const n = document.querySelector<HTMLElement>('[data-net]');
+  clearTimeout(dit);
+  if (!n) return;
+  delete n.dataset.part; n.textContent = text;
+  if (text) dit = window.setTimeout(() => { n.dataset.part = ''; dit = window.setTimeout(() => { n.textContent = ''; delete n.dataset.part; }, 300); }, 7000);
+};
 
 document.addEventListener('astro:before-preparation', (e) => {
   acted();

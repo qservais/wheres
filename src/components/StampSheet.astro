@@ -58,6 +58,7 @@ const { lang } = Astro.props;
   import { mount } from '../scripts/screen';
   import { fold } from '../scripts/cafe-filter';
   import { haversineMeters } from '../lib/geo';
+  import { proche } from '../lib/pres';
   import { locate } from '../lib/locate';
   import { streetOf } from '../lib/search-suggest';
 
@@ -78,7 +79,6 @@ const { lang } = Astro.props;
     // Une panne de réseau n'est pas gardée : la prochaine ouverture réessaie.
     const all = () => (cafes ??= json<{ cafes: Cafe[] }>('/api/cafes.json').then((d) => d.cafes).catch(() => { cafes = null; return []; }));
     const last = () => (recent ??= member ? json<{ cafes: string[] }>('/api/visits/').then((d) => d.cafes).catch(() => { recent = null; return []; }) : Promise.resolve([]));
-    const meters = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
 
     function show(heading: string, rows: { c: Cafe; m?: number }[], empty = '') {
       title.textContent = heading; title.hidden = !rows.length;
@@ -88,7 +88,7 @@ const { lang } = Astro.props;
         a.href = `/${sheet.dataset.lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/?tampon=1`;
         if (c.photo) li.querySelector<HTMLElement>('.ph')!.style.backgroundImage = `url("${c.photo.thumb}")`;
         li.querySelector('.l')!.textContent = c.name;
-        li.querySelector('.s')!.textContent = [streetOf(c.address), m === undefined ? c.cityName : meters(m)].join(' · ');
+        li.querySelector('.s')!.textContent = [streetOf(c.address), m === undefined ? c.cityName : proche(m)].join(' · ');
         return li;
       }));
     }

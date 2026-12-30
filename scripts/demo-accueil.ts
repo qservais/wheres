@@ -30,7 +30,7 @@ const NOMS: Record<string, [demo: string, test: string]> = {
 // Une ville posée en mer, dans un autre fuseau : à 11 h à Liège, il y est 5 h du matin et tout est fermé.
 const PORT = { id: 'demo-port', slug: 'port-exemple', nameFr: 'Port-Exemple', lat: 40.2, lon: -72.5, timezone: 'America/New_York' };
 const PORT_CAFES = [['demo-phare', 'Phare Imaginaire', 'Bord de l’eau', ['terrasse', 'patisserie']], ['demo-dock', 'Dock Fictif', 'Centre', ['specialty']], ['demo-ponton', 'Le Ponton modèle', 'Bord de l’eau', ['patisserie', 'matcha']]] as const;
-const DESSINS = [['20-cups', '#F3A5BC'], ['18-latte', '#F5C232'], ['05-coffee-break', '#2044B8'], ['29-grind', '#F3A5BC'], ['06-favorite', '#F5C232'], ['21-cycling', '#2044B8'], ['04-nearby', '#EC4C2F']] as const;
+const DESSINS = [['20-cups', '#F3A5BC'], ['18-latte', '#F5C232'], ['05-coffee-break', '#EC4C2F'], ['29-grind', '#F3A5BC'], ['06-favorite', '#F5C232'], ['21-cycling', '#F3A5BC'], ['04-nearby', '#EC4C2F']] as const;
 
 const demonter = async (db: Db) => {
   await db.delete(redemptions).where(like(redemptions.id, 'demo-%'));

@@ -16,5 +16,7 @@ export function presPick(list: Pres[], pos: LatLon, now: Date) {
     .sort((a, b) => Number(b.p.bon) - Number(a.p.bon) || a.m - b.m)[0] ?? null;
 }
 
+/** À la porte, « 0 m » ne dit rien. */
+export const proche = (m: number) => (m < 20 ? 'tout près' : meters(m));
 /** « 120 m », « 1,2 km ». */
 export const meters = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10}\u00A0m` : `${(m / 1000).toFixed(1).replace('.', ',')}\u00A0km`);

@@ -1,9 +1,10 @@
 // L'heure d'une ville et l'instant qu'elle désigne. La rédaction écrit « 2 janvier, 8 h » à l'heure de la ville ; la base garde des instants.
 export const BRUXELLES = 'Europe/Brussels';
 const formats = new Map<string, Intl.DateTimeFormat>();
-const format = (tz: string) => formats.get(tz) ?? formats.set(tz, new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })).get(tz)!;
+/** Un fuseau mal écrit en base donne l'heure de Bruxelles, jamais une page en panne ; le contrôle du guide le signale (domain/ops/controle.ts). */
+const format = (tz: string): Intl.DateTimeFormat => formats.get(tz) ?? formats.set(tz, !isZone(tz) ? format(BRUXELLES) : new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })).get(tz)!;
 
-export const isZone = (tz: string) => { try { format(tz); return true; } catch { return false; } };
+export const isZone = (tz: string) => { try { new Intl.DateTimeFormat('en-GB', { timeZone: tz }); return true; } catch { return false; } };
 
 /** « 2026-12-30T09:05 » : l'heure affichée dans la ville, sous la forme d'un champ datetime-local. */
 export function heureLocale(at: Date, tz = BRUXELLES) {
