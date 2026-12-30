@@ -352,7 +352,7 @@ struct SelectionView: View {
     var body: some View {
         let now = Clock.now(), selection = shelf.value?.selection.flatMap { $0.id == id && $0.holds(at: now) ? $0 : nil }
         if let selection, selection.list == nil, let theme = selection.theme {
-            ThemeView(city: city, path: "cafes/\(theme)", first: [], active: active, store: store)
+            ThemeView(city: city, path: "cafes/\(theme)", first: selection.cafes.compactMap { id in store.cafes.first { $0.id == id }?.slug }, active: active, store: store)
         } else {
             GuidePage(title: selection?.title ?? "Sélection", active: active, tone: .crema, read: { await shelf.load("api/accueil/\(city).json") }) {
                 GuideName(text: selection?.title ?? "Sélection")
