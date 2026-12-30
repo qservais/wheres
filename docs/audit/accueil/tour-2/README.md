@@ -5,7 +5,7 @@ Demande de Quentin du 30/12/2026, 16 h : traiter tous les P1 et P2 de la [revue 
 | | |
 |---|---|
 | Branche et PR | `qs/project-thread-rbpebg`, PR 257 (brouillon) |
-| Commit du site | `ebc2b4c`. Les commits suivants ne touchent que ce dossier et l'iPhone |
+| Commit du site | `4d06793`. Les captures viennent de `ebc2b4c` : entre les deux, seul l'endroit où s'écrit un refus hors ligne a changé |
 | Commit et build iPhone | @@IPHONE@@ |
 | Avant | `a7e9463`, le commit relu par ChatGPT |
 
@@ -54,7 +54,7 @@ Quatre relectures du site par des agents qui n'avaient rien écrit, et deux du c
 - horaire coupé par la barre après un changement d'idée : la place de la phrase la plus longue est réservée ;
 - message de panne posé sur le bouton touché ;
 - rappel de bon affiché deux fois quand « À deux pas » en parle déjà ;
-- bandeau hors ligne caché sur la Carte ;
+- bandeau hors ligne caché sur la Carte, ou à moitié sorti de l'écran quand il répond à un toucher ;
 - texte à 200 % : une colonne, aucun mot coupé (planche 12).
 
 ## Choix assumés
@@ -70,7 +70,7 @@ Quatre relectures du site par des agents qui n'avaient rien écrit, et deux du c
 
 - Types : 0 erreur. Build de production : réussi.
 - 1 258 tests unitaires et de service verts.
-- 178 parcours de navigateur verts en local sur les pages touchées, un ignoré. CI complète (Chromium et WebKit) : @@CI@@
+- 178 parcours de navigateur verts en local sur les pages touchées, un ignoré. CI entièrement verte à `4d06793`, Chromium et WebKit.
 - iPhone : @@TESTS_IPHONE@@
 
 ## À vérifier sur un appareil réel
