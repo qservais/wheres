@@ -32,7 +32,7 @@ struct PassportPanel: View {
             HStack(alignment: .center, spacing: T.s2) {
                 VStack(alignment: .leading, spacing: T.s2) {
                     Surtitre(text: s.kicker, ink: T.cobalt)
-                    UnePoster(s.title, cap: 29, tone: s.tone)
+                    UnePoster(s.title, cap: 29, tone: s.tone, roof: false)
                     Text(s.text).font(.body).foregroundStyle(T.cobalt).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: T.s3) { Text(s.link).font(.body.bold()).multilineTextAlignment(.leading); KitIcon(.arrowRight, size: 22) }.foregroundStyle(T.cobalt).padding(.top, T.s2)
                 }

@@ -223,7 +223,7 @@ struct UneView: View {
             TirageUne(tilt: -0.8) { PlanSheet().aspectRatio(PlanSheet.shown.width / PlanSheet.shown.height, contentMode: .fit).overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: T.stroke) } }
                 .accessibilityElement(children: .ignore).accessibilityLabel("Plan illustré de Liège. \(tally)")
                 .overlay(alignment: .bottomLeading) { Etiquette(text: tally, fill: T.praline, ink: T.cobalt, size: 19, tilt: -3, air: 6).offset(x: 2, y: 28).accessibilityHidden(true) }
-                .overlay(alignment: .bottomTrailing) { if !big { GrainCut(.orient, side: short ? 108 : 150).offset(x: 6, y: 26) } }
+                .overlay(alignment: .bottomTrailing) { if !big { GrainCut(.orient, side: short ? 108 : 128).offset(x: 6, y: 26) } }
                 .padding(.horizontal, short ? 32 : 14)
             UneMain(title: "Explorer Liège") { HomeDoor.catalogue() }.padding(.horizontal, T.s4).padding(.top, T.s5)
             if let (cafe, near) = model.near(store, now: now) {

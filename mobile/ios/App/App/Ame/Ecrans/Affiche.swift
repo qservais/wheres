@@ -154,9 +154,11 @@ private struct PosterSpace: Layout {
     private func room(_ proposal: ProposedViewSize) -> CGFloat { min(max(proposal.width ?? 4000, 0), 4000) } // sans largeur : tout sur une ligne
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { PosterPress.sheet(plan, room(proposal)).size }
-    /// Le dessin reçoit la largeur offerte, pas celle de sa plus longue ligne : il refait ainsi la même coupe.
+    /// Le dessin reçoit la largeur offerte, pas celle de sa plus longue ligne : il refait ainsi la même coupe. Un point de plus quand
+    /// il ne change rien : offerte au plus juste, elle est arrondie au pixel sous la longueur du mot, qui passerait à la ligne.
     func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: b.origin, anchor: .topLeading, proposal: ProposedViewSize(width: room(proposal), height: b.height))
+        let widths = [room(proposal) + 1, room(proposal)], width = widths.first { abs(PosterPress.sheet(plan, $0).size.height - b.height) < 1 } ?? widths[0]
+        subviews.first?.place(at: b.origin, anchor: .topLeading, proposal: ProposedViewSize(width: width, height: b.height))
     }
 }
 
