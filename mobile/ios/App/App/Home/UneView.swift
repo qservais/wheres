@@ -125,9 +125,9 @@ struct UneView: View {
     private var doors: some View {
         VStack(alignment: .leading, spacing: T.s2) {
             SideBySide(alignment: .center, gap: 0) {
-                around.fixedSize(horizontal: !big, vertical: false).frame(maxWidth: model.name.count > 8 ? nil : .infinity, alignment: .leading) // un nom long garde sa ligne
+                around.fixedSize(horizontal: !big, vertical: false)
                 if !big { Rectangle().fill(T.cobalt).frame(width: T.stroke, height: 20).padding(.horizontal, T.s4) }
-                UneLink(title: "Explorer \(model.name)", spread: true) { HomeDoor.catalogue() }.font(.subheadline)
+                UneLink(title: "Explorer \(model.name)", spread: true) { HomeDoor.catalogue() }.lineLimit(big ? nil : 1).minimumScaleFactor(0.8)
             }
             said
         }
@@ -182,7 +182,7 @@ struct UneView: View {
                         .padding(.horizontal, 14).background { VStack(spacing: 0) { T.cobalt; T.crema } }
                     ZStack {
                         VStack(alignment: .leading, spacing: 5) {
-                            HStack(spacing: T.s2) { PosterFit(cafe.shortName, cap: 34, lines: 1...2, slams: false); KitIcon(.chevronRight, size: 24) }
+                            HStack(spacing: T.s2) { UnePoster(cafe.shortName, cap: 34, lines: 1...2); KitIcon(.chevronRight, size: 24) }
                             Text(reason).font(.body).foregroundStyle(T.espresso).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                             SideBySide(alignment: .firstTextBaseline, gap: 5) {
                                 OpenLine(status: cafe.status(at: now), font: .body)
@@ -223,7 +223,7 @@ struct UneView: View {
                 .padding(.horizontal, 14)
             UneMain(title: "Explorer Liège") { HomeDoor.catalogue() }.padding(.horizontal, T.s4).padding(.top, T.s5)
             if let near = model.close, let cafe = store.cafe(near.route) {
-                HStack(spacing: T.s3) { PosterFit("À deux pas", cap: 24, lines: 1...1, slams: false).frame(maxWidth: 172); Rectangle().fill(T.cobalt).frame(height: T.stroke) }.padding(.horizontal, T.s4)
+                HStack(spacing: T.s3) { UnePoster("À deux pas", cap: 24, lines: 1...1).frame(maxWidth: 172); Rectangle().fill(T.cobalt).frame(height: T.stroke) }.padding(.horizontal, T.s4)
                 CafeDoor(cafe: cafe, status: cafe.status(at: now)) {
                     HStack(spacing: T.s4) {
                         if !big { TirageUne(tilt: -2, border: 0) { PrintedPhoto(cafe.photo, key: cafe.slug, width: 320, ratio: 1.35).frame(width: 84) }.overlay(alignment: .top) { Scotch(width: 40, tilt: -2).offset(y: -5) } }
@@ -243,7 +243,7 @@ struct UneView: View {
         VStack(alignment: .leading, spacing: T.s4) {
             UneTitle(spoken: "Escale à \(model.name)", lines: [.init(text: "Escale à", cap: 40)], kicker: model.ville?.countryName, kickerSmall: true) { GrainView(.explore).frame(width: 96, height: 96) }.padding(.horizontal, T.s4)
             VStack(alignment: .leading, spacing: 6) {
-                PosterFit(model.name, cap: 46, lines: 1...2, slams: false).accessibilityHidden(true)
+                UnePoster(model.name, cap: 46, lines: 1...2).accessibilityHidden(true)
                 Scribble(.underline, width: 168, delay: 0.5, when: lit)
             }
             .padding(.horizontal, T.s4).padding(.top, -12)
@@ -251,7 +251,7 @@ struct UneView: View {
                 .overlay(alignment: .top) { Scotch(width: 96, tilt: 1).offset(y: -12) }
                 .padding(.horizontal, short ? 44 : 14).padding(.vertical, T.s2)
             VStack(alignment: .leading, spacing: T.s2) {
-                PosterFit((model.mine?.progress?.visited ?? 0) > 0 ? tally : "Premier arrêt", cap: 27, lines: 1...1, slams: false)
+                UnePoster((model.mine?.progress?.visited ?? 0) > 0 ? tally : "Premier arrêt", cap: 27, lines: 1...1)
                 Text((model.mine?.progress?.visited ?? 0) > 0 ? "Te revoilà." : "Une première adresse pour ton carnet.").font(.body).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, T.s4)
@@ -273,12 +273,12 @@ struct UneView: View {
                     SideBySide(alignment: .firstTextBaseline) { Surtitre(text: "Visite confirmée").frame(maxWidth: .infinity, alignment: .leading); Text(stamp.time.replacingOccurrences(of: ":", with: " h ")).font(.subheadline.bold()) }
                     Rectangle().fill(T.cobalt).frame(height: T.stroke)
                 }
-                PosterFit(stamp.cafe.name, cap: 38, lines: 1...2, slams: false)
+                UnePoster(stamp.cafe.name, cap: 38, lines: 1...2)
                 Text([stamp.cafe.quartier, model.name].compactMap { $0 }.joined(separator: " · ")).font(.body).fixedSize(horizontal: false, vertical: true)
                 SideBySide(alignment: .center) {
                     VStack(alignment: .leading, spacing: T.s1) {
                         if let p = stamp.progress {
-                            PosterFit("\(p.visited) sur \(p.total)", cap: 28, lines: 1...1, slams: false)
+                            UnePoster("\(p.visited) sur \(p.total)", cap: 28, lines: 1...1)
                             Text("\(p.visited == 1 ? "café visité" : "cafés visités") à \(model.name)").font(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                         }
                         Text(stamp.first ? "Premier passage chez \(stamp.cafe.name)." : "\(stamp.count)e passage chez \(stamp.cafe.name).").font(.subheadline).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true).padding(.top, T.s3)

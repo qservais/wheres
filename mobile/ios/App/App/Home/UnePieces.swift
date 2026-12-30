@@ -36,6 +36,21 @@ struct UnePhoto: View {
     }
 }
 
+/// Un titre d'affiche de l'Accueil. En très grand texte il grandit aussi : il reste plus gros que la phrase qui le suit.
+struct UnePoster: View {
+    let text: String
+    let cap: CGFloat
+    var tone = Tone.crema
+    var lines = 1...3
+    var ink: Color?
+    @Environment(\.dynamicTypeSize) private var type
+    init(_ text: String, cap: CGFloat, tone: Tone = .crema, lines: ClosedRange<Int> = 1...3, ink: Color? = nil) { self.text = text; self.cap = cap; self.tone = tone; self.lines = lines; self.ink = ink }
+    var body: some View {
+        if let ink { PosterFit(text, tone: tone, cap: size, lines: lines, ink: ink, slams: false) } else { PosterFit(text, tone: tone, cap: size, lines: lines, slams: false) }
+    }
+    private var size: CGFloat { type.isAccessibilitySize ? cap * 1.6 : cap }
+}
+
 extension AnyTransition {
     /// Une idée en remplace une autre : un fondu court, et 8 points de chemin. Jamais un fondu seul.
     static var idea: AnyTransition { .asymmetric(insertion: .opacity.combined(with: .offset(y: 8)), removal: .opacity) }
@@ -139,7 +154,7 @@ struct UneTitle<Side: View>: View {
                     if kickerSmall { Surtitre(text: kicker, ink: tone.ink) } else { Text(kicker).font(.body).foregroundStyle(tone.ink).fixedSize(horizontal: false, vertical: true) }
                 }
                 VStack(alignment: .leading, spacing: 9) {
-                    ForEach(lines.indices, id: \.self) { PosterFit(lines[$0].text, tone: tone, cap: lines[$0].cap, lines: 1...1, ink: lines[$0].ink, slams: false) }
+                    ForEach(lines.indices, id: \.self) { UnePoster(lines[$0].text, cap: lines[$0].cap, tone: tone, lines: 1...1, ink: lines[$0].ink) }
                 }
                 .accessibilityElement(children: .ignore).accessibilityLabel(spoken).accessibilityAddTraits(.isHeader)
                 if underline { Scribble(.underline, width: 168, tone: tone, delay: 0.5, when: lit).padding(.top, -2) }

@@ -32,7 +32,7 @@ struct PassportPanel: View {
             HStack(alignment: .center, spacing: T.s2) {
                 VStack(alignment: .leading, spacing: T.s2) {
                     Surtitre(text: s.kicker, ink: T.cobalt)
-                    PosterFit(s.title, tone: s.tone, cap: 29, slams: false)
+                    UnePoster(s.title, cap: 29, tone: s.tone)
                     Text(s.text).font(.body).foregroundStyle(T.cobalt).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: T.s3) { Text(s.link).font(.body.bold()).multilineTextAlignment(.leading); KitIcon(.arrowRight, size: 22) }.foregroundStyle(T.cobalt).padding(.top, T.s2)
                 }
@@ -134,7 +134,7 @@ struct QuartierBlock: View {
     var body: some View {
         SideBySide(alignment: .center, gap: T.s4, stacked: T.s4) {
             VStack(alignment: .leading, spacing: T.s3) {
-                PosterFit("Côté \(quartier.name)".replacingOccurrences(of: " / ", with: "\n"), cap: 28, slams: false)
+                UnePoster("Côté \(quartier.name)".replacingOccurrences(of: " / ", with: "\n"), cap: 28)
                 Text("\(HomeEdition.cafes(quartier.cafeCount)), dont \(cafe.shortName), \(cafe.street).").font(.body).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true)
                 SideBySide(alignment: .center) {
                     if let art = quartier.sticker { StickerSlot(art: art, id: art, side: 84) }

@@ -14,7 +14,7 @@ struct VillesSheet: View {
                     Button { dismiss(); model.choose(ville.slug) } label: {
                         HStack(spacing: T.s3) {
                             VStack(alignment: .leading, spacing: 3) {
-                                PosterFit(ville.name, cap: 26, lines: 1...2, slams: false)
+                                UnePoster(ville.name, cap: 26, lines: 1...2)
                                 Text("\(ville.countryName) · \(HomeEdition.cafes(ville.cafeCount))").font(.subheadline).fixedSize(horizontal: false, vertical: true)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
