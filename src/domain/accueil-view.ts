@@ -3,7 +3,7 @@ import { stickerPng } from '../lib/stickers';
 import { lastCivilDay } from '../lib/offers';
 import { stampPng } from '../lib/city-stamps';
 import { planDe, type AccueilCafe, type accueilPublic, type AccueilMembre, type Couverture, type Edition, type Quartier, type Rappel, type Ville } from './accueil';
-import type { Selection } from '../lib/selections';
+import { poseSelection, type Selection } from '../lib/selections';
 
 export const cheminVille = (v: Pick<Ville, 'countrySlug' | 'slug'>, lang = 'fr') => `/${lang}/${v.countrySlug}/${v.slug}/`;
 export const villeView = (v: Ville) => ({
@@ -15,7 +15,8 @@ export const villeView = (v: Ville) => ({
 export const lienSelection = (v: Ville, s: Selection<AccueilCafe>) =>
   (s.lien === 'paire' ? null : s.lien === 'theme' ? `${cheminVille(v)}cafes/${s.theme}/?dabord=${s.apercu.map((c) => c.slug).join(',')}` : `${cheminVille(v)}selections/${s.id}/`);
 const selection = (v: Ville, s: Selection<AccueilCafe> | null) => s && {
-  id: s.id, theme: s.theme, title: s.title, intro: s.intro, featured: s.featured, cafes: s.apercu.map((c) => c.id), count: s.n, url: lienSelection(v, s), until: s.until?.toISOString() ?? null,
+  id: s.id, theme: s.theme, title: s.title, intro: s.intro, featured: s.featured, cafes: s.apercu.map((c) => c.id), count: s.n, url: lienSelection(v, s),
+  /** La page du dossier, entière et dans son ordre : l'app la dessine elle-même. */ list: s.lien === 'page' ? s.cafes.map((c) => c.id) : null, pose: poseSelection(s.theme), until: s.until?.toISOString() ?? null,
 };
 const quartier = (v: Ville, q: Quartier | null) => q && { name: q.name, slug: q.slug, url: `${cheminVille(v)}${q.path}`, cafeCount: q.n, tourMeters: q.metres, sticker: q.sticker && stickerPng(q.sticker), cafe: q.cafe.id };
 const couverture = (c: Couverture) => ({ cafe: c.cafe.id, angle: c.angle });

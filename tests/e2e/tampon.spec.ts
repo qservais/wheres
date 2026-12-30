@@ -57,7 +57,7 @@ test('position refusée : un message, et la recherche marche toujours', async ({
   await expect(rows(page)).not.toHaveCount(0);
 });
 
-for (const [name, at, unit] of [['sur place', LIEGE, / m$/], ['hors rayon', { latitude: 50.8467, longitude: 4.3525 }, / km$/]] as const) {
+for (const [name, at, unit] of [['sur place', LIEGE, /\sm$/], ['hors rayon', { latitude: 50.8467, longitude: 4.3525 }, /\skm$/]] as const) {
   test(`« Autour de moi », ${name} : cinq cafés du plus proche au plus loin, la position ne quitte pas la page`, async ({ page, context }) => {
     await context.grantPermissions(['geolocation']);
     await context.setGeolocation(at);

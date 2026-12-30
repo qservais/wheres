@@ -33,7 +33,7 @@ const rubriques: { rub: Rubrique; l?: Lecteur }[] = [{ rub: 'une' }, ...LECTEURS
         <li class={`r-${rub}`} data-rub={rub} data-lecteur={l?.id}>
           {rub === 'une' && (
             <>
-              <div><p class="mot">À la une · N°&nbsp;{numero}</p><img class="logo" src="/brand/logos/logo-horizontal.svg" alt="" width="720" height="120" />{une && <p><b>{court(une.cafe.name)}</b></p>}</div>
+              <div><p class="mot">À la une · N°&nbsp;{String(numero).padStart(2, '0')}</p><img class="logo" src="/brand/logos/logo-horizontal.svg" alt="" width="720" height="120" />{une && <p><b>{court(une.cafe.name)}</b></p>}</div>
               {une && <Tirage photo={une.cafe.photo} sizes="110px" />}
             </>
           )}

@@ -36,6 +36,8 @@ mount('[data-accueil]', (root, gone) => {
     if (!b) return;
     e.preventDefault();
     montrer(b.dataset.envie!); vue();
+    // Petit écran, page descendue : le titre et la pose qui viennent de changer reviennent à l'écran.
+    if (idees.querySelector('h1')!.getBoundingClientRect().bottom < 48) scrollTo({ top: 0, behavior: reduit() ? 'auto' : 'smooth' });
     idees.querySelector<HTMLElement>('.id-gestes [data-on] :is(button, a:not(.voir))')?.focus({ preventScroll: true }); // le bouton touché vient de s'effacer, au doigt comme au lecteur d'écran
   }, true);
   const vue = () => {
@@ -53,6 +55,9 @@ mount('[data-accueil]', (root, gone) => {
     img.classList.toggle('repli', !p.img);
     if (!img.src.endsWith(src)) { img.removeAttribute('srcset'); img.src = src; img.style.cssText = p.img ? p.cadrage : ''; }
   };
+  // Le bon que la une porte déjà ne se rappelle pas une deuxième fois dessous.
+  const rappel = $('[data-bon]'), duo = rappel?.parentElement?.classList.contains('duo');
+  const doublon = (cache: boolean) => { if (rappel) { rappel.hidden = cache; rappel.parentElement!.classList.toggle('duo', !cache && !!duo); } };
   const zone = $('[data-deux-pas-ligne]'), arret = zone?.innerHTML; // le « Premier arrêt » de l'escale, à remettre quand la position ne vaut plus
   function deuxPas(focus = false) {
     const at = frais(), hit = at && pres ? presPick(liste(), at, new Date()) : null;
@@ -75,13 +80,14 @@ mount('[data-accueil]', (root, gone) => {
     photo(pres.querySelector<HTMLImageElement>('[data-p-img]')!, p);
     put(pres.querySelector('[data-p-nom]'), p.nom); pres.querySelector<HTMLElement>('[data-p-taille]')!.style.cssText = mesure(p.nom); put(pres.querySelector('[data-p-motif]'), motif); put(pres.querySelector('[data-p-statut]'), `${ouvert}\u00A0· ${proche(hit.m)}`);
     pres.querySelector<HTMLElement>('[data-p-bon]')!.hidden = !p.bon;
+    doublon(!!p.bon && rappel?.dataset.bon === p.name);
     if (pres.hidden) { une.hidden = true; pres.hidden = false; root.dataset.ton = 'cobalt'; calerUne(root); }
     if (focus) pres.querySelector<HTMLElement>('#pres-titre')!.focus({ preventScroll: true });
     return true;
   }
   const ton = root.dataset.ton;
   function revenir(focus = false) {
-    pres!.hidden = true; une.hidden = false;
+    pres!.hidden = true; une.hidden = false; doublon(false);
     if (ton) root.dataset.ton = ton; else delete root.dataset.ton;
     calerUne(root);
     if (focus) { const h = une.querySelector<HTMLElement>('h1')!; h.tabIndex = -1; h.focus({ preventScroll: true }); }
@@ -95,6 +101,7 @@ mount('[data-accueil]', (root, gone) => {
     const label = a.querySelector('[data-nearby-label]')!, indice = a.closest('[data-nearby-zone]')!.querySelector('[data-nearby-hint]');
     if (a.getAttribute('aria-busy') === 'true') return;
     a.setAttribute('aria-busy', 'true'); put(label, 'Localisation…'); put(indice, '');
+    for (const p of liste().slice(0, 4)) new Image().src = p.img ?? REPLI; // prête avant la position : pas d'autre image en attendant
     const fini = () => { a.removeAttribute('aria-busy'); put(label, 'Autour de moi'); };
     locate().then((pos) => {
       ici = { ...pos, at: Date.now() };
@@ -138,6 +145,7 @@ mount('[data-accueil]', (root, gone) => {
   document.fonts?.ready.then(caler);
   addEventListener('resize', () => { if (innerWidth !== large) { large = innerWidth; caler(); } }, { signal: gone });
   document.addEventListener('astro:after-swap', caler, { signal: gone });
+  document.addEventListener('wc:hors', caler, { signal: gone }); // le bandeau « Hors ligne » pousse la page
   if (une.dataset.une === 'escale') deuxPas();
 
   $('[data-remonter]')?.addEventListener('click', (e) => { e.preventDefault(); scrollTo({ top: 0, behavior: reduit() ? 'auto' : 'smooth' }); }, true);

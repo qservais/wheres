@@ -8,7 +8,7 @@ const CREMA = [245, 237, 218], S = 2, R = 5 * S, LISERE = 2.5 * S; // R : un tra
 const manifest = JSON.parse(readFileSync('src/scripts/mascot-manifest.json', 'utf8'));
 const poses = [
   ...['stamp', 'lookout', 'celebrate', 'orient'].flatMap((id) => { const m = manifest.find((x) => x.id === id); return [[`${id}-still`, m.still, 1], [id, m.sprite, m.frames]]; }),
-  ...['02-explore', '04-nearby', '05-coffee-break', '08-collection', '13-photo', '18-latte', '20-cups'].map((n) => [n, `/brand/mascots/${n}.svg`, 1]),
+  ...['02-explore', '04-nearby', '05-coffee-break', '08-collection', '13-photo', '15-review', '16-approved', '18-latte', '20-cups', '29-grind'].map((n) => [n, `/brand/mascots/${n}.svg`, 1]),
 ];
 /** Distance au carré jusqu'au pixel marqué le plus proche, bornée : un disque suffit ici. */
 const disque = (r) => { const o = []; for (let y = -Math.ceil(r); y <= r; y++) for (let x = -Math.ceil(r); x <= r; x++) if (x * x + y * y <= r * r) o.push([x, y]); return o; };

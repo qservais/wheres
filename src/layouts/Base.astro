@@ -131,6 +131,8 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
       </div>
       </div>
     </header>
+    {/* Hors ligne : un bandeau dans la page, au-dessus de tout écran gardé, tant que ça dure. L'avis d'une action refusée, lui, repart seul. */}
+    <div class="hors" data-hors role="status"><p></p></div>
     <p class="net" data-net role="status"></p>
     <main id="contenu">
       <slot />
@@ -261,6 +263,14 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
   /* En haut, en Cobalt : il ne se pose ni sur le bouton qu'on vient de toucher, ni dans sa couleur. */
   .net { position: fixed; z-index: 60; left: 12px; right: 12px; top: calc(72px + env(safe-area-inset-top)); margin: 0 auto; width: fit-content; max-width: 26rem; padding: var(--s-3) var(--s-4); background: var(--ink); color: var(--paper); box-shadow: 0 0 0 3px var(--paper); font: 700 var(--fs-sm)/1.3 var(--font-ui); transition: clip-path .28s var(--ease-out); }
   .net:empty { padding: 0; box-shadow: none; }
+  @media (max-width: 63.99rem) { .net { top: calc(8px + env(safe-area-inset-top)); } } /* sur la barre de la ville, jamais sur le titre */
+  .hors { display: grid; grid-template-rows: 0fr; background: var(--miel); color: var(--ink); transition: grid-template-rows .28s var(--ease-out); }
+  .hors[data-on] { grid-template-rows: 1fr; }
+  .hors p { overflow: hidden; min-height: 0; margin: 0; text-align: center; font: 700 var(--fs-sm)/1.3 var(--font-ui); }
+  .hors[data-on] p { padding: var(--s-2) var(--s-4); }
+  .hors[data-refus] { background: var(--ink); color: var(--paper); }
+  /* L'Accueil au téléphone n'a pas d'en-tête : le bandeau prend la zone sûre, la ville la rend. */
+  @media (max-width: 63.99rem) { body:has(:global([data-accueil])) .hors[data-on] p { padding-top: calc(var(--s-2) + env(safe-area-inset-top)); } .hors[data-on] ~ main :global(.ville-bar) { padding-top: 0; } }
   .net[data-part] { clip-path: inset(-4px -4px calc(100% + 4px)); }
   @media (prefers-reduced-motion: no-preference) { .net:not(:empty) { animation: net-in .28s var(--ease-out); } }
   @keyframes net-in { from { clip-path: inset(-4px -4px calc(100% + 4px)); } }
@@ -306,6 +316,7 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
   .scan-open:active { scale: .96; }
   .scan-open:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; }
   .scan-open + .woffees a { margin-left: 0; }
+  .woffees a :global(.icon) { flex: none; }
   .woffees a {
     display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 12px; margin-left: var(--s-1);
     /* Cible de 44 px, pastille dessinée sur 28 px : 6 px d'air de chaque côté dans les 40 px de l'en-tête au défilement. */

@@ -23,6 +23,9 @@ export const THEMES: Theme[] = [
   { slug: 'travailler', tag: 'teletravail', title: 'Ouvrir l’ordinateur', label: 'Où travailler' },
   { slug: 'ouvert-dimanche', title: 'Dimanche matin', label: 'Ouverts le dimanche matin' },
 ].map((t) => ({ ...t, path: `cafes/${t.slug}/` }));
+/** Le grain de la sélection : la pose d'origine qui raconte son thème. L'app iPhone suit la même table (docs/api-mobile.md). */
+const POSES: Record<string, string> = { terrasse: '05-coffee-break', matcha: '18-latte', 'chiens-admis': '02-explore', specialite: '16-approved', torrefacteurs: '29-grind', travailler: '15-review', 'ouvert-dimanche': '05-coffee-break' };
+export const poseSelection = (theme: string | null) => POSES[theme ?? ''] ?? '20-cups';
 export const themeOf = (slug: string | null) => THEMES.find((t) => t.slug === slug);
 
 /** Ce dimanche-ci, avant midi, pour sûr : les jours particuliers et les fériés non confirmés écartent l'adresse. */
