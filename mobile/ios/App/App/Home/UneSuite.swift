@@ -44,7 +44,7 @@ struct PassportPanel: View {
             .padding(.leading, T.s4).padding(.trailing, T.s3).padding(.vertical, T.s5).frame(maxWidth: .infinity, alignment: .leading).background(s.tone.ground)
         }
         .buttonStyle(PressStyle())
-        .accessibilityElement(children: .ignore).accessibilityLabel([s.kicker, s.title.replacingOccurrences(of: "\n", with: " "), s.text].joined(separator: ". ")).accessibilityHint(s.link).accessibilityAddTraits(.isButton).accessibilityInputLabels([s.link])
+        .accessibilityElement(children: .ignore).accessibilityLabel([s.kicker, s.title.replacingOccurrences(of: "\n", with: " "), s.text].joined(separator: ". ").replacingOccurrences(of: "!.", with: "!")).accessibilityHint(s.link).accessibilityAddTraits(.isButton).accessibilityInputLabels([s.link])
     }
 }
 
