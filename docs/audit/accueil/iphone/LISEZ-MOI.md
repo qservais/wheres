@@ -1,5 +1,7 @@
 # Accueil iPhone · dossier de revue (mission #219)
 
+> Premier dossier, gardé pour comparer. Le dossier à jour est dans [`revue-2/`](revue-2/LISEZ-MOI.md).
+
 Captures et films du simulateur, app compilée au commit `5b720999` (Debug, version 1.0.0, build 1). Rien n'a été envoyé sur TestFlight.
 Le membre (Camille), ses visites, les sélections et les cafés de Namur et de Maastricht sont inventés, sur de vrais cafés de Liège.
 
