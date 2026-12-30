@@ -96,7 +96,8 @@ struct UneView: View {
         column {
             if model.masks(on: now), !big { undo.padding(.horizontal, T.s4).padding(.top, T.s2) }
             VStack(spacing: 7) {
-                AmeArt.enseigne.image.resizable().aspectRatio(720 / 88, contentMode: .fill).frame(maxWidth: .infinity).accessibilityElement().accessibilityLabel("Where’s Coffee ?").accessibilityAddTraits(.isHeader).accessibilityFocused($titled)
+                // Le dessin fait 720 × 120, marges vides comprises : on rogne ses marges, jamais ses proportions.
+                Color.clear.aspectRatio(720 / 96, contentMode: .fit).overlay { AmeArt.enseigne.image.resizable().scaledToFill() }.frame(maxWidth: .infinity).accessibilityElement().accessibilityLabel("Where’s Coffee ?").accessibilityAddTraits(.isHeader).accessibilityFocused($titled)
                 VStack(spacing: 6) {
                     Rectangle().fill(T.cobalt).frame(height: T.stroke)
                     SideBySide(alignment: .firstTextBaseline) {
