@@ -152,6 +152,16 @@ test('hors ligne, sur la carte : le bandeau reste lisible, la carte commence des
   await expect.poll(async () => (await bandeau.boundingBox())!.height).toBe(0);
 });
 
+test('hors ligne : bandeau à moitié sorti de l’écran, le refus se lit dans l’avis', async ({ page, context }) => {
+  await page.goto('/fr/');
+  await page.waitForLoadState('networkidle');
+  await context.setOffline(true);
+  await expect.poll(async () => (await page.locator('[data-hors]').boundingBox())!.height).toBeGreaterThan(30);
+  await page.evaluate(() => scrollTo(0, 14));
+  await page.locator('.une .act-main').evaluate((a: HTMLAnchorElement) => { a.href = '/fr/belgique/liege/get-your-mug-carmes/'; a.click(); });
+  await expect(page.locator('[data-net]')).toHaveText(/Pas de connexion/);
+});
+
 test('hors ligne : l’avis ne couvre pas le bouton touché, puis s’en va', async ({ page, context }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/fr/');
