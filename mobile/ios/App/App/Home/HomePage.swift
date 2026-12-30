@@ -59,9 +59,9 @@ struct HomePage: View {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     Bandeau(text: note)
-                    ZStack { UneHeader(model: model, tone: front.tone).background(front.tone.ground).id(front.tone).transition(still ? .identity : .releve) }
+                    Rideau(tone: front.tone, wait: 0.1) { UneHeader(model: model, tone: $0).background($0.ground) }
                 }
-                .background { ZStack { front.tone.ground.id(front.tone).transition(still ? .identity : .releve) }.padding(.top, -900) }.id(HomeView.topID).zIndex(1)
+                .background { front.tone.ground.padding(.top, -900) }.id(HomeView.topID).zIndex(1)
                 .background(GeometryReader { g in Color.clear.onAppear { head = g.size.height }.onChange(of: g.size.height) { tall in withAnimation(still ? nil : Motion.change) { head = tall } } })
                 UneView(model: model, store: store, front: front, now: now, lit: lit, active: active, from: head, tail: tail(front, first: first, selection: selection != nil), up: up)
                 Group {

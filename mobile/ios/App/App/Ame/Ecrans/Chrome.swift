@@ -54,8 +54,8 @@ struct StatusPaper: View {
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         ZStack {
-            tone.ground.id(tone).transition(still ? .identity : .releve)
-            if tone != .crema { T.crema.modifier(Unveil(p: covered ? 1 : 0, from: .bottom)).animation(still ? nil : Motion.change, value: covered) }
+            Rideau(tone: tone, wait: 0.18) { $0.ground }
+            if tone != .crema { T.crema.modifier(Unveil(p: covered ? 1 : 0, from: .bottom)).animation(still ? nil : Motion.change, value: covered).transition(.identity) }
         }
         .ignoresSafeArea(edges: .top).frame(height: 0)
         .background { if tone == .cobalt { ClockInk(light: !covered) } }

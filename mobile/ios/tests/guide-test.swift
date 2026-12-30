@@ -485,6 +485,7 @@ import Foundation
         precondition(gone.cafe.standalone == nil && d.cafe.standalone?.route == CafeRoute(city: "liege", slug: "the-coffee-liege-yosh-club") && d.cafe.standalone?.photo?.author == "Quentin")
         precondition(gone.serverStatus.state == .closedForGood && gone.serverStatus.rest == nil && gone.isStale(at: Date()))
         precondition(Site.media(d.cafe.photos?.first?.thumb)?.absoluteString == "https://wheres.coffee/media/cafes/01MA9N5CG0D4TBRYV3KJF0Y3E6/5.w320.webp")
+        precondition(OpenStatus(state: .open, lead: "Ouvert", rest: "jusqu’à 18 h").line == "Ouvert jusqu’à 18 h" && OpenStatus(state: .closed, lead: "Fermé", rest: "Rouvre à 8 h").line == "Fermé\u{00A0}· Rouvre à 8 h" && OpenStatus.tempClosed.line == "Temporairement fermé", "un trait, ou deux phrases")
         precondition(d.serverStatus == OpenStatus(state: .open, lead: "Ouvert", rest: "jusqu’à 18\u{202F}h"), "l'état du serveur, tel quel")
         precondition(!d.isStale(at: at("2026-12-28T09:01:59Z")) && d.isStale(at: at("2026-12-28T09:02:01Z")), "au-delà de deux minutes, la fiche recharge")
         precondition(d.cafe.menu?.delivery == true && d.cafe.menu?.sections?.first?.items?[1].note == "230 ml" && d.cafe.menu?.sections?.first?.items?[0].note == nil)

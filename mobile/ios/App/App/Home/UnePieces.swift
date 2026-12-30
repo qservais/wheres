@@ -130,7 +130,31 @@ struct UnePoster: View {
 
 extension AnyTransition {
     /// Une chose en remplace une autre au même endroit : un seul bord net monte, la nouvelle dessous, l'ancienne dessus. Le même geste à l'aller et au retour.
-    static var releve: AnyTransition { .asymmetric(insertion: .unveil(.bottom), removal: .unveil(.top)) }
+    static var releve: AnyTransition { .asymmetric(insertion: .unveil(.bottom, bleed: T.s2), removal: .unveil(.top, bleed: T.s2)) } // les accents débordent du cadre
+}
+
+/// L'ancien aplat s'enlève vers le haut, le nouveau est déjà dessous. Les commandes gardent leur identité : VoiceOver ne perd pas sa place.
+/// `wait` : le temps que le bord de la page arrive jusqu'ici, pour n'en voir qu'un.
+struct Rideau<C: View>: View {
+    let tone: Tone
+    let wait: Double
+    @ViewBuilder let content: (Tone) -> C
+    @State private var old: Tone?
+    @State private var p = 1.0
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        content(tone)
+            .overlay { if let old { content(old).modifier(Unveil(p: p, from: .top)).allowsHitTesting(false).accessibilityHidden(true).transition(.identity) } }
+            .onChange(of: tone) { [tone] _ in
+                guard !still else { return }
+                old = tone; p = 1
+                withAnimation(.linear(duration: 0.08).delay(wait)) { p = 0 }
+            }
+            .task(id: tone) { // une fois parti, il ne reste pas dans la page
+                do { try await Task.sleep(nanoseconds: 400_000_000) } catch { return }
+                old = nil
+            }
+    }
 }
 
 /// Un mot en affiche sur un papier déchiré.

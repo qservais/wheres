@@ -74,12 +74,12 @@ struct UneView: View {
     var body: some View {
         ZStack(alignment: .topLeading) { // d'une une à l'autre, l'aplat monte : jamais deux textes l'un dans l'autre
             switch front {
-            case .magazine(let cover): magazine(cover).transition(turn)
-            case .escale: escale.transition(turn)
-            case .carnet(let stamp): carnet(stamp).transition(turn)
-            case .idea(let idea): dhab(idea).transition(turn)
-            case .close(let cafe, let near): close(cafe, near).transition(turn)
-            case .empty: waiting.transition(turn)
+            case .magazine(let cover): magazine(cover).background(T.crema).transition(turn)
+            case .escale: escale.background(T.crema).transition(turn)
+            case .carnet(let stamp): carnet(stamp).background(T.crema).transition(turn)
+            case .idea(let idea): dhab(idea).background(T.crema).transition(turn)
+            case .close(let cafe, let near): close(cafe, near).background(T.crema).transition(turn)
+            case .empty: waiting.background(T.crema).transition(turn)
             }
         }
         .foregroundStyle(T.cobalt)
@@ -97,7 +97,7 @@ struct UneView: View {
         column {
             if model.masks(on: now), !big { undo.padding(.horizontal, T.s4).padding(.top, T.s2) }
             VStack(spacing: 7) {
-                AmeArt.enseigne.image.resizable().aspectRatio(720 / 88, contentMode: .fill).frame(maxWidth: .infinity).accessibilityElement().accessibilityLabel("Where’s Coffee ?").accessibilityAddTraits(.isHeader)
+                AmeArt.enseigne.image.resizable().aspectRatio(720 / 88, contentMode: .fill).frame(maxWidth: .infinity).accessibilityElement().accessibilityLabel("Where’s Coffee ?").accessibilityAddTraits(.isHeader).accessibilityFocused($titled)
                 VStack(spacing: 6) {
                     Rectangle().fill(T.cobalt).frame(height: T.stroke)
                     SideBySide(alignment: .firstTextBaseline) {
@@ -191,7 +191,7 @@ struct UneView: View {
     /// Se passer de la suggestion : aujourd'hui seulement, ou pour de bon dans les réglages.
     private var options: some View {
         SideBySide(alignment: .center, gap: T.s3, stacked: T.s2) {
-            small("Masquer pour aujourd’hui") { Haptic.choice(); move { model.hide() } }
+            small("Masquer pour aujourd’hui") { Haptic.choice(); move { model.hide() }; titled = true }
             if !big { Spacer(minLength: 0) }
             small("Régler les suggestions") { AppRouter.shared.open(.settings) }
         }
@@ -226,12 +226,12 @@ struct UneView: View {
                         .padding(.horizontal, 14).background { VStack(spacing: 0) { T.cobalt.topTitle(); T.crema } }
                     VStack(alignment: .leading, spacing: short ? 5 : 10) {
                         SideBySide(alignment: .center, gap: T.s3, stacked: T.s4) {
-                            ZStack(alignment: .leading) { cafeName(cafe.shortName, cap: 34).frame(maxWidth: .infinity, alignment: .leading).id(cafe.id).transition(turn) }
+                            ZStack(alignment: .leading) { cafeName(cafe.shortName, cap: 34).frame(maxWidth: .infinity, alignment: .leading).background(T.crema).id(cafe.id).transition(turn) }
                             if !big { UnePill(title: "Voir le café") }
                         }
                         ZStack(alignment: .topLeading) { // la place de la phrase la plus longue, sous l'horaire : les boutons ne bougent pas quand l'idée change
                             if !big { ForEach(room, id: \.self) { said($0, cafe, meters).hidden() } }
-                            said(reason, cafe, meters).id(cafe.id).transition(turn)
+                            said(reason, cafe, meters).background(T.crema).id(cafe.id).transition(turn)
                         }
                         if big { UnePill(title: "Voir le café", wide: true).padding(.top, T.s2) }
                     }

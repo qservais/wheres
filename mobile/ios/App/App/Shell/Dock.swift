@@ -59,6 +59,7 @@ final class Dock: ObservableObject {
         guard collapsed else { if aside != 0 { aside = 0 }; return }
         settling = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 160_000_000)
+            // shortcut: une seule revérification, à relancer sur la hauteur de la page si une photo arrive encore plus tard
             for again in [true, false] { // une fois posé, on revérifie : une photo ou un texte arrivé entre-temps a pu glisser une commande dessous
                 guard !Task.isCancelled, let self, self.collapsed, let screen = Self.screen else { return }
                 let up = DockMetrics(screen: screen.width, home: Self.safeBottom > 0).aside(in: screen, commands: GrainAside.frames(on: AppRouter.shared.nav.tab), now: self.aside)
