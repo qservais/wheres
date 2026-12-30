@@ -85,7 +85,7 @@ struct UneView: View {
 
     private func magazine(_ cover: Accueil.Cover) -> some View {
         column {
-            if model.masks(on: now) { undo.padding(.horizontal, T.s4).padding(.top, T.s2) }
+            if model.masks(on: now), !big { undo.padding(.horizontal, T.s4).padding(.top, T.s2) }
             VStack(spacing: 7) {
                 AmeArt.enseigne.image.resizable().aspectRatio(720 / 88, contentMode: .fill).frame(maxWidth: .infinity).accessibilityElement().accessibilityLabel("Where’s Coffee ?").accessibilityAddTraits(.isHeader)
                 VStack(spacing: 6) {
@@ -115,6 +115,7 @@ struct UneView: View {
                 UneMain(title: "Voir le café") { HomeDoor.cafe(cafe.route) }.padding(.horizontal, T.s4).padding(.top, T.s3).part(.command)
             }
             doors.padding(.top, T.s3).part(.command)
+            if model.masks(on: now), big { undo.padding(.horizontal, T.s4).padding(.top, T.s3).part(.command) } // en très grand texte, elle prendrait la place de la une
         }
     }
     /// La suggestion est masquée : le dire, et pouvoir revenir dessus toute la journée, comme sur le site.
