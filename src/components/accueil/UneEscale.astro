@@ -21,21 +21,21 @@ const compte = visites ? `${visites} café${visites > 1 ? 's' : ''} sur ${ville.
   </div>
   {plan ? (
     <a class="esc-plan" href={explorer} aria-label={`Explorer ${ville.name}, ${compte}`}>
-      <span class="tirage"><span class="cadre" data-cede><img src={plan} alt="" width="1000" height="810" fetchpriority="high" /></span><span class="etiq praline">{compte}</span></span>
+      <span class="tirage"><span class="cadre" data-cede="0.38"><img src={plan} alt="" width="1000" height="810" fetchpriority="high" /></span><span class="etiq praline">{compte}</span></span>
       <Pose geste="orient" class="esc-orient" />
     </a>
   ) : (
-    <a class="esc-poste" href={explorer} aria-label={`Explorer ${ville.name}, ${compte}`}><span class="poste"><img src={timbre.file} alt="" width={timbre.width} height={timbre.height} fetchpriority="high" /><i class="scotch milieu"></i></span></a>
+    <a class="esc-poste" href={explorer} aria-label={`Explorer ${ville.name}, ${compte}`}><span class="poste" data-cede="0.42"><img src={timbre.file} alt="" width={timbre.width} height={timbre.height} fetchpriority="high" /><i class="scotch milieu"></i></span></a>
   )}
-  <div class="esc-bas" data-pousse>
+  <div class="esc-bas">
     {!plan && <div class="arret"><h2>Premier arrêt</h2><p>Une première adresse pour ton carnet.</p></div>}
-    <a class="act act-main fleche" href={explorer}><span>Explorer {keepHyphens(ville.name)}</span><Icon name="arrow-right" size={24} /></a>
+    <a class="act act-main fleche" href={explorer} data-pousse><span>Explorer {keepHyphens(ville.name)}</span><Icon name="arrow-right" size={24} /></a>
     {couverture && href && open && (
-      <div class="esc-ligne" data-deux-pas-ligne>
+      <div class="esc-ligne" data-deux-pas-ligne data-pousse>
         {plan && <h2 class="filet"><span data-ligne-titre>Premier arrêt</span></h2>}
         <LigneCafe cafe={couverture.cafe} href={href} open={open} motif={couverture.angle} />
       </div>
     )}
-    {plusieurs && <button type="button" class="lien-centre" popovertarget="villes" aria-haspopup="dialog">Mes villes</button>}
+    {plusieurs && <button type="button" class="lien-centre" data-pousse popovertarget="villes" aria-haspopup="dialog">Mes villes</button>}
   </div>
 </section>

@@ -29,12 +29,12 @@ const rappel = (r: Rappel | null) => r && (r.kind === 'bon' ? { kind: r.kind, id
     : r);
 const envie = (x: { cafeId: string; raison: string } | null) => x && { cafe: x.cafeId, reason: x.raison };
 export const membreView = (e: Edition, m: AccueilMembre) => ({
-  v: 1, city: e.ville.slug, day: e.day, front: m.une, firstName: m.prenom, cover: m.couverture && couverture(m.couverture),
+  v: 1, city: e.ville.slug, day: e.day, front: m.une, firstName: m.prenom, hidden: m.masquee, cover: m.couverture && couverture(m.couverture),
   suggestion: m.envies && { usual: { ...envie(m.envies.dhab)!, line: m.envies.phrase, drink: m.envies.dhab.boisson, closed: m.envies.dhab.ferme }, different: envie(m.envies.different), surprise: envie(m.envies.surprise) },
   stamp: m.tampon && {
     visit: m.tampon.visite, cafe: { slug: m.tampon.slug, name: m.tampon.name, quartier: m.tampon.quartier }, time: m.tampon.heure, first: m.tampon.premier, count: m.tampon.passages, until: m.tampon.jusqua.toISOString(), progress: m.tampon.progres,
     stickers: m.tampon.stickers.map((s) => ({ name: s.name, art: s.src && stickerPng(s.src) })),
   },
   reminder: rappel(m.rappel), progress: m.progres, selection: selection(e.ville, m.selection), quartier: quartier(e.ville, m.quartier), until: e.next?.toISOString() ?? null,
-  nearby: m.deuxPas.map((p) => ({ cafe: p.id, bon: p.bon, ends: p.ends && new Date(p.ends).toISOString() })),
+  nearby: m.deuxPas.map((p) => ({ cafe: p.id, bon: p.bon, ends: p.ends && new Date(p.ends).toISOString(), saved: !!p.garde })),
 });

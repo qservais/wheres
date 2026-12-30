@@ -22,7 +22,8 @@ describe('commandes de production', () => {
   });
   it('aucune connexion directe à la production hors du socle', () => {
     expect(having(/getPlatformProxy/)).toEqual(['e2e-prepare.ts', 'ops/_cli.ts']);
-    expect(having(/\bconnect\(/).filter((f) => f !== 'ops/_cli.ts')).toEqual(['ops/copie-locale.ts', 'ops/qr-cafe.ts']);
+    expect(having(/\bconnect\(/).filter((f) => f !== 'ops/_cli.ts')).toEqual(['demo-accueil.ts', 'ops/copie-locale.ts', 'ops/qr-cafe.ts']);
+    expect(code['demo-accueil.ts'].match(/\bconnect\([^)]*\)/g)).toEqual(["connect('dev')"]); // la démonstration n'écrit que dans la base de son dossier
     expect(code['ops/qr-cafe.ts']).toContain('{ lecture: true }');
     expect(code['ops/copie-locale.ts']).toContain("connect('prod', { lecture: true })");
     expect(having(/--remote|remoteBindings/)).toEqual(['ops/_cli.ts']);

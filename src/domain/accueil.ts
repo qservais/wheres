@@ -174,8 +174,9 @@ export async function accueilMembre(db: Db, me: SessionUser, e: Edition, r: Regl
   // « À deux pas » se calcule sur l'appareil : la liste part vers lui, sa position ne revient jamais.
   const deuxPas: (Pres & { id: string })[] = !r.pres ? [] : cafes.flatMap((c) => {
     const bon = bons.filter((b) => b.cafeId === c.id && bonState(b, now) === 'active').sort((a, b) => +(b.endsAt ?? Infinity) - +(a.endsAt ?? Infinity) || 0)[0]; // le plus durable : l'adresse reste signalée tant qu'un bon y vaut
-    if (!bon && !(favs.some((f) => f.cafeId === c.id) && !seen.has(c.id))) return [];
-    return [{ id: c.id, name: c.name, href: `/fr/${c.countrySlug}/${c.citySlug}/${c.slug}/`, lat: c.lat, lon: c.lon, hours: c.times, bon: !!bon, ends: bon?.endsAt ? +bon.endsAt : null }];
+    const garde = favs.some((f) => f.cafeId === c.id) && !seen.has(c.id);
+    if (!bon && !garde) return [];
+    return [{ id: c.id, name: c.name, href: `/fr/${c.countrySlug}/${c.citySlug}/${c.slug}/`, lat: c.lat, lon: c.lon, hours: c.times, bon: !!bon, ends: bon?.endsAt ? +bon.endsAt : null, garde }];
   });
   return {
     une, masquee: !!r.masquee && !!possibles, prenom: (me.publicName || me.name || '').trim().split(/\s+/)[0] || null, couverture,

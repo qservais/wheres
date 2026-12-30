@@ -10,6 +10,15 @@ async function habitue(page: Page, baseURL: string) {
   await page.context().addCookies([{ name: 'wc_maintenant', value: MARDI.toISOString(), domain, path: '/' }, { name: '__Secure-better-auth.session_token', value: DHAB!, domain, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
   await page.clock.setFixedTime(MARDI);
 }
+/** Ce que la une laisse entre le haut de la barre et le bas de l'écran : un nom, une phrase ou un bouton coupé, ou qui dépasse sous elle. */
+const sousLaBarre = (page: Page) => page.evaluate(() => {
+  const haut = Math.min(...['.dock .tabbar', '.dock .stamp'].map((s) => document.querySelector(s)!.getBoundingClientRect().top));
+  return [...document.querySelectorAll<HTMLElement>('main .une:not([hidden]) :is(a, button, h2, p, .etiq)')].filter((e) => e.innerText?.trim() && e.checkVisibility({ visibilityProperty: true }) && !e.closest('[inert]')).filter((e) => {
+    const g = document.createRange(); g.selectNodeContents(e);
+    const r = (e.matches('.act') ? e : g).getBoundingClientRect();
+    return r.height > 0 && r.top < innerHeight && r.bottom > haut + 1;
+  }).map((e) => e.innerText);
+});
 /** Les commandes à cheval sur le haut de la barre. Un bouton plein compte en entier, un lien par son texte. */
 const aCheval = (page: Page) => page.evaluate(() => {
   const haut = Math.min(...['.dock .tabbar', '.dock .stamp'].map((s) => document.querySelector(s)!.getBoundingClientRect().top));
@@ -30,12 +39,14 @@ const sousLeGrain = (page: Page) => page.evaluate(() => {
   }).map((e) => e.innerText) };
 });
 
-for (const [width, height] of [[320, 568], [375, 553], [375, 667], [390, 844], [430, 932]]) test(`${width} × ${height} : rien à moitié sous la barre, rien sous le grain à l’arrêt`, async ({ page }) => {
+for (const [width, height] of [[320, 568], [375, 553], [375, 667], [390, 664], [390, 844], [430, 932]]) test(`${width} × ${height} : rien à moitié sous la barre, rien sous le grain à l’arrêt`, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width, height });
   await page.goto('/fr/');
   await page.evaluate(() => document.fonts.ready);
   await expect.poll(() => aCheval(page)).toEqual([]);
+  await expect.poll(() => sousLaBarre(page)).toEqual([]);
+  await expect(page.locator('.une .act-main')).toBeInViewport({ ratio: 1 }); // « Voir le café » tient au premier écran, Safari et ses deux barres comprises
   const fin = await page.evaluate(() => document.querySelector('.ac')!.getBoundingClientRect().bottom - innerHeight);
   let replie = 0;
   for (let y = 150; y < fin; y += 170) {
@@ -49,6 +60,23 @@ for (const [width, height] of [[320, 568], [375, 553], [375, 667], [390, 844], [
   await page.getByRole('button', { name: 'Ouvrir la navigation' }).click();
   await expect(page.locator('.dock .stamp')).toBeInViewport({ ratio: 1 });
   expect((await page.locator('.dock .tabbar').boundingBox())!.width).toBeGreaterThan(280);
+});
+
+test('texte à 200 % : une colonne, rien hors de l’écran, aucun mot coupé', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/fr/');
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('main .ac :is(a, button, h1, h2, h3, p, strong, span)')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest('.visually-hidden, [popover]') && [...e.childNodes].some((n) => n.nodeType === 3 && n.nodeValue!.trim())).filter((e) => {
+    const g = document.createRange(); g.selectNodeContents(e);
+    const r = g.getBoundingClientRect();
+    return r.width > 0 && (r.right > innerWidth + 1 || r.left < -1);
+  }).map((e) => e.innerText))).toEqual([]);
+  // Un mot tient sur une ligne : « PREMIER » ne devient jamais « PREMIE / R ».
+  expect(await page.evaluate(() => [...document.querySelectorAll('main .ac h2')].flatMap((h) => {
+    const w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT), out: string[] = [];
+    while (w.nextNode()) for (const m of w.currentNode.nodeValue!.matchAll(/[\p{L}\d’']+/gu)) { const g = document.createRange(); g.setStart(w.currentNode, m.index); g.setEnd(w.currentNode, m.index + m[0].length); if (new Set([...g.getClientRects()].map((r) => Math.round(r.top))).size > 1) out.push(m[0]); }
+    return out;
+  }))).toEqual([]);
 });
 
 test('le premier tampon s’enregistre là où on l’explique : la même feuille que la barre', async ({ page }) => {
@@ -89,6 +117,25 @@ test.describe('habitué', () => {
     await expect(page.locator('.une .act-main:visible')).toHaveCount(1);
   });
 
+  test('l’idée d’un autre jour ou d’une autre ville ne replie rien', async ({ page }) => {
+    for (const lue of [{ idee: 'dhab', ville: 'liege', jour: 'Mon Dec 21 2026' }, { idee: 'dhab', ville: 'namur', jour: MARDI.toDateString() }]) {
+      await page.goto('/fr/methode/');
+      await page.evaluate((v) => sessionStorage.setItem('wc:une', JSON.stringify(v)), lue);
+      await page.goto('/fr/explore/');
+      await expect(page.locator('[data-dhab-panel]:not([hidden]) .dhab-card')).toBeVisible();
+      await expect(page.getByRole('button', { name: /Retrouver mon idée/ })).toBeHidden();
+    }
+  });
+
+  test('premier écran, Safari et ses deux barres : l’adresse, sa raison et son horaire au-dessus de la barre', async ({ page }) => {
+    for (const [width, height] of [[375, 553], [390, 664], [430, 740]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/fr/');
+      await expect.poll(() => sousLaBarre(page), { message: `${width} × ${height}` }).toEqual([]);
+      for (const sel of ['.voir-nom', '.phrase', '[data-statut]']) await expect(page.locator(`.id-infos [data-on] ${sel}`)).toBeInViewport({ ratio: 1 });
+    }
+  });
+
   test('masquée pour aujourd’hui, elle se rappelle depuis le magazine ; le réglage durable est à part', async ({ page }) => {
     await page.goto('/fr/');
     await expect(page.getByRole('link', { name: 'Régler les suggestions' })).toHaveAttribute('href', '/fr/profil/parametres/#comme-dhab');
@@ -111,5 +158,10 @@ test.describe('habitué', () => {
     await ligne.click();
     await expect(page.locator('[data-dhab-panel]:not([hidden]) .dhab-card')).toBeVisible();
     await expect(page.locator('[data-dhab-pick][aria-pressed="true"]')).not.toHaveText('Comme d’hab');
+    // La même ligne referme.
+    await expect(ligne).toHaveAttribute('aria-expanded', 'true');
+    await ligne.click();
+    await expect(page.locator('.dhab-panels')).toBeHidden();
+    await expect(ligne).toBeFocused();
   });
 });

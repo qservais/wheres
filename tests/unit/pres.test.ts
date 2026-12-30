@@ -23,6 +23,12 @@ describe('à deux pas', () => {
     expect(hit.p.name).toBe('bon');
     expect(Math.round(hit.m / 10) * 10).toBe(250);
   });
+  it('un bon qui finit laisse l’adresse gardée, sous son autre motif ; sans elle, plus rien', () => {
+    const fin = +NOW + 60_000, bon = a('bon', 100, { bon: true, ends: fin, garde: true });
+    expect(presPick([bon], ICI, NOW)?.p).toMatchObject({ name: 'bon', bon: true });
+    expect(presPick([bon], ICI, new Date(fin))?.p).toMatchObject({ name: 'bon', bon: false, ends: null });
+    expect(presPick([{ ...bon, garde: false }], ICI, new Date(fin))).toBeNull();
+  });
   it('ouvert pour sûr seulement : fermé, ferme dans la demi-heure, horaires inconnus, férié sans annonce', () => {
     expect(presPick([a('ferme', 50, { hours: every('14:00', '18:00') })], ICI, NOW)).toBeNull();
     expect(presPick([a('bientot', 50, { hours: every('08:00', '11:20') })], ICI, NOW)).toBeNull();

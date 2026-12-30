@@ -18,4 +18,6 @@ export function addressLabel(c: { name: string; address: string }) {
 }
 
 /** Titre affiché : jamais de retour à la ligne juste après un trait d'union (« BASH- / O »). Ajoute un gluon invisible (U+2060). */
+/** La longueur qui règle la taille d'un nom à l'affiche : tout le nom s'il est court, sinon son mot le plus long ou la moitié du nom, qui se lit sur deux lignes. */
+export const lettres = (nom: string, parMot = false) => Math.max(...nom.split(' ').map((m) => m.length), nom.length > 12 ? Math.ceil(nom.length / 2) + 1 : parMot ? 0 : nom.length);
 export const keepHyphens = (s: string) => s.replace(/-(?=\S)/g, '-\u2060');

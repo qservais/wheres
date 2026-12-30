@@ -33,4 +33,5 @@ const lien = lienSelection(ville, s);
       </li>
     ))}
   </ul>
+  {lien && <a class="lien s-suite" href={lien}>Voir les {s.n} adresses<Icon name="arrow-right" size={20} /></a>}
 </section>

@@ -14,10 +14,10 @@
 import { and, eq, inArray, like, notLike } from 'drizzle-orm';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
-import { getPlatformProxy } from 'wrangler';
 import { getDb, type Db } from '../src/db/client';
 import { cafeMedia, cafes, cities, collectionItems, collections, countries, favorites, offers, openingHours, redemptions, selections, user, visits } from '../src/db/schema';
 import { PHOTO_WIDTHS, variantKey } from '../src/domain/cafes';
+import { connect } from './ops/_cli';
 
 export const INSTANT = new Date('2026-12-22T10:00:00Z');
 const H = 36e5, J = 24 * H, SITE = 'https://wheres.coffee';
@@ -105,7 +105,7 @@ const images = async (db: Db, media: Env['MEDIA'], vraies: boolean) => {
   return { vues, manque };
 };
 
-const { env, dispose } = await getPlatformProxy<Env>({ remoteBindings: false });
+const { env, dispose } = await connect('dev');
 const db = getDb(env), vrais = await db.select({ id: user.id }).from(user).where(notLike(user.email, '%@example.test')).limit(1);
 try {
   if (vrais.length) throw new Error('Un compte qui n’est pas de test vit dans cette base : lancer ce script dans une copie neuve du dépôt, après scripts/e2e-prepare.ts.');

@@ -2,6 +2,7 @@
 // La position est demandée au toucher, reste sur l'appareil et ne vaut que cinq minutes (lib/pres).
 import { haversineMeters, type LatLon } from '../lib/geo';
 import { calerUne } from './caler-une.js';
+import { lettres } from '../lib/names';
 import { locate, locateMessage } from '../lib/locate';
 import { statusAt, type Times } from '../lib/open-status';
 import { meters, PRES_FRESH_MS, presPick, type Pres } from '../lib/pres';
@@ -39,7 +40,7 @@ mount('[data-accueil]', (root, gone) => {
   }, true);
   const vue = () => {
     if (document.hidden || !idees?.getClientRects().length) return;
-    try { sessionStorage.setItem('wc:une', idees.querySelector<HTMLElement>('.id-infos [data-on]')!.dataset.idee!); } catch { /* Explorer montrera la suggestion en entier */ }
+    try { sessionStorage.setItem('wc:une', JSON.stringify({ idee: idees.querySelector<HTMLElement>('.id-infos [data-on]')!.dataset.idee, ville: idees.dataset.idees, jour: new Date().toDateString() })); } catch { /* Explorer montrera la suggestion en entier */ }
     if (idees.dataset.vue !== new Date().toDateString()) tell('vue');
   };
 
@@ -56,7 +57,7 @@ mount('[data-accueil]', (root, gone) => {
   function deuxPas(focus = false) {
     const at = frais(), hit = at && pres ? presPick(liste(), at, new Date()) : null;
     if (!pres) return false;
-    if (!hit) { if (!pres.hidden) revenir(); if (zone?.dataset.pres !== undefined) { zone.innerHTML = arret!; delete zone.dataset.pres; heures(); } return false; }
+    if (!hit) { if (!pres.hidden) revenir(pres.contains(document.activeElement)); if (zone?.dataset.pres !== undefined) { zone.innerHTML = arret!; delete zone.dataset.pres; heures(); } return false; }
     const p = hit.p as ReturnType<typeof liste>[number], motif = p.bon ? 'Tu as un bon à y utiliser. ' : 'Tu l’avais gardé dans « À visiter ».';
     const ouvert = statusAt(p.hours!, new Date()).text;
     if (une.dataset.une === 'escale') { // à l'arrivée dans une ville, l'affiche reste : l'adresse prend la ligne du dessous
@@ -72,7 +73,7 @@ mount('[data-accueil]', (root, gone) => {
     }
     pres.querySelectorAll<HTMLAnchorElement>('[data-p-href]').forEach((a) => { a.href = p.href; if (a.querySelector('img')) a.setAttribute('aria-label', p.name); });
     photo(pres.querySelector<HTMLImageElement>('[data-p-img]')!, p);
-    put(pres.querySelector('[data-p-nom]'), p.nom); put(pres.querySelector('[data-p-motif]'), motif); put(pres.querySelector('[data-p-statut]'), `${ouvert} · ${meters(hit.m)}`);
+    put(pres.querySelector('[data-p-nom]'), p.nom); pres.querySelector<HTMLElement>('[data-p-taille]')!.style.setProperty('--n', String(lettres(p.nom, true))); put(pres.querySelector('[data-p-motif]'), motif); put(pres.querySelector('[data-p-statut]'), `${ouvert} · ${meters(hit.m)}`);
     pres.querySelector<HTMLElement>('[data-p-bon]')!.hidden = !p.bon;
     if (pres.hidden) { une.hidden = true; pres.hidden = false; root.dataset.ton = 'cobalt'; calerUne(root); }
     if (focus) pres.querySelector<HTMLElement>('#pres-titre')!.focus({ preventScroll: true });
@@ -119,7 +120,9 @@ mount('[data-accueil]', (root, gone) => {
   }
   let timer = 0;
   // « Dans ton carnet » dure deux heures, page restée ouverte comprise : la suivante se relit au serveur.
-  const passee = () => !document.hidden && !!une.dataset.jusqua && Date.now() >= Date.parse(une.dataset.jusqua);
+  // Une seule relecture par échéance : l'horloge d'un téléphone en avance ne redemande pas la page à chaque minute.
+  let relue = '';
+  const passee = () => { const fin = une.dataset.jusqua; return !document.hidden && !!fin && fin !== relue && Date.now() >= Date.parse(fin) && !!(relue = fin); };
   const tour = () => { if (root.isConnected) { if (passee()) document.dispatchEvent(new Event('wc:relire')); heures(); if (pres && (!pres.hidden || zone?.dataset.pres !== undefined)) deuxPas(); vue(); } };
   const tick = () => { tour(); timer = window.setTimeout(tick, 60_050 - (Date.now() % 60_000)); };
   // L'horloge figée des tests ne vaut que pour le serveur : le premier passage ne réécrit que ce qui a changé depuis.

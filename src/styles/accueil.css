@@ -104,7 +104,7 @@ button.vb-ville { cursor: pointer; }
 .pile > input { display: none; }
 [data-idee] { visibility: hidden; opacity: 0; }
 [data-idee][data-on] { visibility: visible; opacity: 1; }
-.id-tete { display: grid; grid-template-columns: minmax(0, 1fr) 33cqw; align-items: end; color: var(--paper); height: 11.5rem; padding-bottom: 1rem; }
+.id-tete { display: grid; grid-template-columns: minmax(0, 1fr) 33cqw; align-items: end; color: var(--paper); height: var(--tete); padding-bottom: 1rem; }
 .id-tete .salut { grid-column: 1; align-self: start; font-size: var(--fs-md); font-weight: 500; line-height: 1.3; }
 .id-tete :is(h1, .titre) { grid-column: 1; grid-row: 2; align-self: start; color: var(--paper); font-size: min(3.3rem, 14.2cqw); line-height: 1.02; white-space: nowrap; outline: 0; }
 .id-tete :is(h1:not(.titre) > span > span, .titre > span) { display: block; }
@@ -116,7 +116,7 @@ button.vb-ville { cursor: pointer; }
 .id-photo .cadre a { display: block; overflow: hidden; height: 100%; }
 .id-photo .cadre.pile { display: grid; grid-template-rows: 100%; }
 .idees { --photo: calc((var(--col-l) + 12px) / 1.53 - var(--retrait, 0px)); }
-.idees .aplat { --aplat: calc(1.35rem + 11.5rem + var(--photo) * .6); }
+.idees .aplat { --tete: 11.5rem; --aplat: calc(1.35rem + var(--tete) + var(--photo) * .6); }
 .id-infos { margin-top: 1.5rem; }
 .id-nom { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem var(--s-3); }
 .id-infos h2 { flex: 1 1 9rem; min-width: 0; font-size: clamp(1.45rem, 46cqw / (var(--n, 6) * .7), min(8.6cqw, 2.4rem)); line-height: 1.08; }
@@ -161,10 +161,9 @@ button.vb-ville { cursor: pointer; }
 .esc-plan .etiq { left: -4px; bottom: -2.5%; rotate: -2deg; font-size: 1.3rem; padding: .5em .9em .44em; }
 .esc-orient { position: absolute !important; right: -2%; bottom: -8%; width: 38% !important; }
 .esc-poste { display: block; margin: 1.6rem -4px 0; }
-.poste { position: relative; display: block; rotate: -2.5deg; --sw: 7.2rem; --sh: 1.7rem; }
+.poste { position: relative; display: block; width: calc(100% - 1.34 * var(--retrait, 0px)); margin-inline: auto; rotate: -2.5deg; --sw: 7.2rem; --sh: 1.7rem; }
 .poste img { --p: 12px; display: block; width: 100%; height: auto; }
 .esc-bas { display: grid; gap: .9rem; margin-top: 1.7rem; }
-.esc-poste + .esc-bas { margin-top: calc(1.7rem - var(--retrait, 0px)); }
 .arret h2 { font-size: 1.75rem; }
 .arret p { margin-top: .35rem; color: var(--espresso); }
 .esc-ligne h2 { margin: .4rem 0 .3rem; font-size: 1.6rem; }
@@ -196,7 +195,7 @@ button.vb-ville { cursor: pointer; }
 .f-compte { line-height: 1.35; }
 .f-compte strong { display: block; font: var(--display-weight) 1.9rem/1.15 var(--font-display); text-transform: uppercase; }
 .f-fait { margin-top: .8rem !important; color: var(--espresso); font-size: var(--fs-sm); line-height: 1.45; }
-.car-bas { display: grid; gap: .7rem; margin-top: calc(2.2rem - var(--retrait, 0px)); }
+.car-bas { display: grid; gap: .7rem; margin-top: 2.2rem; }
 
 /* ── La suite ── */
 .suite { display: flex; flex-direction: column; margin-top: 1.5rem; padding-top: 1.35rem; background: repeating-linear-gradient(90deg, var(--ink) 0 7px, transparent 7px 14px) center top / var(--col) 1.5px no-repeat; }
@@ -221,6 +220,7 @@ button.vb-ville { cursor: pointer; }
 .selection h2 a { text-decoration: none; }
 .s-tete .scribble { width: 38%; margin-top: .15rem; }
 .s-tete .lien { display: none; }
+.selection > .s-suite { margin-top: .5rem; }
 .s-intro { max-width: 60%; margin-top: .5rem !important; font-size: var(--fs-sm); line-height: 1.4; color: var(--espresso); }
 .s-pose { position: absolute !important; right: 0; bottom: -1.2rem; width: min(30%, 7.4rem) !important; }
 .s-photos { list-style: none; display: grid; grid-template-columns: 1.2fr 1fr; align-items: end; gap: .6rem; margin: 1.5rem 0 0; padding: 0; --sw: 3.6rem; --sh: 1.15rem; }
@@ -264,6 +264,79 @@ button.vb-ville { cursor: pointer; }
 @media (max-width: 63.99rem) {
   body:has([data-accueil]) .site-header { top: 0; border-bottom: 0; }
   body:has([data-accueil]) .site-header > .hdr { display: none; }
+}
+
+/* Écran court (petit iPhone, ou Safari et ses deux barres), décidé par scripts/caler-une.js : titres et marges se serrent, l'adresse et son bouton tiennent au-dessus de la barre. */
+@media (max-width: 63.99rem) {
+  :is([data-court='oui'], [data-court='tres']) {
+    :is(.magazine, .escale, .carnet) { padding-top: .8rem; }
+    .mag-photo { margin-top: .9rem; }
+    .mag-bas { gap: .3rem; margin-top: 1.25rem; }
+    .idees .aplat { --tete: 9.4rem; --aplat: calc(.8rem + var(--tete) + var(--photo) * .6); padding-top: .8rem; }
+    .id-tete { padding-bottom: .6rem; grid-template-columns: minmax(0, 1fr) 29cqw; }
+    .id-infos { margin-top: 1.1rem; }
+    .id-gestes { margin-top: .8rem; }
+    .esc-poste { margin-top: 1.2rem; }
+    .esc-bas { gap: .5rem; margin-top: 1.1rem; }
+    .feuillet { margin-top: 1.1rem; padding-block: 1.1rem; }
+    .f-bas { margin-top: .8rem; }
+    .car-bas { gap: .3rem; margin-top: 1rem; }
+  }
+  /* Très court (iPhone SE dans Safari) : ce qui redit s'efface, l'adresse et son horaire restent. */
+  [data-court='tres'] {
+    .filets, .id-tete .salut, .arret p { display: none; }
+    .mag-photo { margin-top: 1.1rem; }
+    .idees .aplat { --tete: 7.2rem; }
+    .id-tete :is(h1, .titre) { font-size: min(2.7rem, 12.6cqw); }
+    .id-tete { grid-template-columns: minmax(0, 1fr) 25cqw; }
+    .escale h1 { font-size: min(2.5rem, 11cqw); }
+    .carnet h1 { font-size: min(2.2rem, 9.6cqw); }
+    .feuillet { margin-top: .8rem; padding-block: .9rem; }
+    .feuillet h2 { margin-top: .6rem; }
+    .f-bas { margin-top: .6rem; }
+    .f-fait { margin-top: .4rem !important; }
+  }
+}
+
+/* Très grand texte (la largeur se compte en lettres) : une seule colonne, rien de coupé, rien hors de l'écran. Les dessins restent, sous le texte. */
+@container (max-width: 17.5rem) {
+  .vb { flex-wrap: wrap; row-gap: 0; padding-block: .3rem; }
+  .vb-ville { flex: 1 1 100%; }
+  .vb-nom { font-size: min(1.75rem, 78cqw / (var(--n) * .66)); }
+  .vb-outils { margin-left: auto; }
+  .liens { grid-template-columns: 1fr; }
+  .liens a + a { padding-left: 0; border-top: 1.5px solid currentColor; }
+  .liens a + a::before { display: none; }
+  .filets { flex-wrap: wrap; white-space: normal; letter-spacing: .02em; font-size: .6875rem; }
+  .mag-photo .etiq.papier { max-width: 74%; font-size: min(1.5rem, 58cqw / (var(--n) * .82)); }
+  .etiq { font-size: min(1.4rem, 8cqw) !important; }
+  .mag-photo .etiq.papier { font-size: min(1.5rem, 56cqw / (var(--n) * .82)) !important; }
+  .idees .aplat { --tete: 9.6rem !important; }
+  .id-tete .salut { grid-column: 1 / -1; }
+  .id-photo, .poste { --sw: min(5.2rem, 24cqw); --sh: min(1.6rem, 7cqw); }
+  .id-gestes > div { grid-template-columns: 1fr; }
+  .id-infos h2 { flex-basis: 100%; font-size: min(1.6rem, 84cqw / (var(--n, 6) * .74)); }
+  .rappel { grid-template-columns: 1fr; }
+  .rappel .r-img { grid-row: 3; width: min(52%, 9rem); margin: .4rem 0 0; justify-self: start; }
+  .r-gestes { grid-row: 2; }
+  .rappel h2, .selection h2, .quartier h2, .arret h2 { font-size: min(1.6rem, 11cqw); overflow-wrap: normal; }
+  .selection h2, .s-intro { max-width: none; }
+  .s-pose { position: relative !important; right: auto; bottom: auto; width: min(40%, 7.4rem) !important; margin-left: auto !important; }
+  .s-photos, .quartier, .f-bas, .ligne { grid-template-columns: 1fr; }
+  .s-photos, .q-photo, .ligne { --sw: min(3.6rem, 22cqw); --sh: min(1.15rem, 6cqw); }
+  .s-photos { gap: 1.4rem; }
+  .s-photos .tirage, .q-photo, .ligne .tirage { width: 78%; }
+  .ligne > .icon { justify-self: end; }
+  .q-bas { flex-wrap: wrap; }
+  .q-bas .lien { white-space: normal; }
+  .masquer button { text-align: left; }
+  .feuillet { padding-inline: 1rem; }
+  .f-haut { flex-wrap: wrap; }
+  .f-compte strong { font-size: min(1.9rem, 12cqw); }
+  .escale h1 .grand { font-size: min(1.1em, 80cqw / (var(--n) * .86)); }
+  .esc-pose, .car-pose { width: 26% !important; }
+  .ac .act.fleche { padding-inline: 1rem 2.4rem; }
+  .ac .act.fleche > .icon { right: .9rem; }
 }
 
 /* ── Ordinateur : texte et photo côte à côte ── */
@@ -314,8 +387,8 @@ button.vb-ville { cursor: pointer; }
   .id-gestes > div, .id-gestes > div.seule { display: flex; align-items: center; gap: clamp(1.2rem, 2.4cqw, 2.4rem); }
   .id-gestes .act { flex: none; white-space: nowrap; }
   .id-gestes a.voir { display: inline-flex; min-height: max(52px, var(--action-h)); background: var(--cta); font-size: var(--fs-md); }
-  .id-gestes button.act { min-height: var(--tap); padding: 0; border: 0; border-radius: 0; background: none !important; color: var(--paper); font-size: var(--fs-md); font-weight: 700; }
-  .id-gestes button.act:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .3em; }
+  .id-gestes button.act { min-height: var(--tap); padding: 0; border: 0; border-radius: 0; background: none !important; color: var(--paper); font-size: var(--fs-md); font-weight: 700; text-decoration: underline 1.5px; text-underline-offset: .35em; }
+  .id-gestes button.act:hover { text-decoration-thickness: 3px; }
   .idees .aplat :focus-visible { outline-color: var(--paper); box-shadow: none; }
   .sous { width: var(--w); margin-top: .3rem; }
   .sous .masquer { justify-content: end; column-gap: 1.8rem; }
@@ -369,6 +442,7 @@ button.vb-ville { cursor: pointer; }
   .duo .selection h2 { margin: 0; max-width: none; font-size: 2.1rem; overflow-wrap: normal; }
   .duo .s-tete .scribble { width: 80%; }
   .duo .s-intro { max-width: none; margin-top: .9rem !important; font-size: var(--fs-md); }
+  .selection > .s-suite { display: none; }
   .s-tete .lien { display: inline-flex; margin-top: 1.2rem; font-size: var(--fs-md); }
   .duo:not(.avant) .selection:not(.paire) .s-photos { display: block; margin: 0; }
   .duo:not(.avant) .s-photos .cadre { aspect-ratio: .88; border: 0; }
