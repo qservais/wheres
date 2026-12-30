@@ -1,329 +1,125 @@
 ---
-import Icon from '../../components/Icon.astro';
-import SectionLabel from '../../components/SectionLabel.astro';
+// L'Accueil : une seule page, dont la une change selon la situation (docs/superpowers/specs/2026-12-30-accueil-dynamique-design.md).
+// Les choix viennent de domain/accueil, les mêmes que pour l'app. Un invité reçoit une page qui ne dépend de rien d'autre que de son adresse.
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
-import CafeCard from '../../components/CafeCard.astro';
-import Scribble from '../../components/Scribble.astro';
-import HowItWorks from '../../components/HowItWorks.astro';
 import Intro from '../../components/Intro.astro';
 import Mascot from '../../components/Mascot.astro';
-import ResumeStrip from '../../components/ResumeStrip.astro';
-import SearchBox from '../../components/SearchBox.astro';
-import { toSuggestData } from '../../lib/search-suggest';
-import { suggestEnvies } from '../../lib/explore-filters';
+import Fin from '../../components/accueil/Fin.astro';
+import LaSelection from '../../components/accueil/LaSelection.astro';
+import LeQuartier from '../../components/accueil/LeQuartier.astro';
+import Rappel from '../../components/accueil/Rappel.astro';
+import Recherche from '../../components/accueil/Recherche.astro';
+import UneCarnet from '../../components/accueil/UneCarnet.astro';
+import UneEscale from '../../components/accueil/UneEscale.astro';
+import UneIdees, { type Idee, type IdeeId } from '../../components/accueil/UneIdees.astro';
+import UneMagazine from '../../components/accueil/UneMagazine.astro';
+import UnePres from '../../components/accueil/UnePres.astro';
+import VilleBar from '../../components/accueil/VilleBar.astro';
+import VilleInvite from '../../components/VilleInvite.astro';
+import Villes from '../../components/Villes.astro';
+import Pose from '../../components/accueil/Pose.astro';
+import Icon from '../../components/Icon.astro';
+import '../../styles/accueil.css';
 import { getDb } from '../../db/client';
-import { cityPages } from '../../lib/themes';
-import { enviesFor, homePicks, listCities, listPublishedCafes } from '../../domain/cafes';
+import { accueilMembre, accueilPublic, lireEdition, lireVille, moment, type AccueilCafe } from '../../domain/accueil';
+import { cheminVille } from '../../domain/accueil-view';
+import { FIRST_STAMP_WOFFEES } from '../../domain/badges';
+import { enviesFor } from '../../domain/cafes';
+import { cacheJusqua } from '../../domain/selections';
+import { clock, readState, reglages } from '../../lib/comme-dhab';
+import { suggestEnvies } from '../../lib/explore-filters';
 import { isPublishedLang } from '../../lib/i18n';
+import { isOpen, local, statusAt, TEMP_CLOSED } from '../../lib/open-status';
+import { toSuggestData } from '../../lib/search-suggest';
 import { jsonLdWebSite } from '../../lib/seo';
+import { avecVille } from '../../lib/ville';
 
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
-Astro.response.headers.set('Cache-Control', 'public, s-maxage=300');
 
-const db = getDb(env);
-const [cities, cafes] = await Promise.all([listCities(db), listPublishedCafes(db)]);
-const count = (slug: string) => cafes.filter((c) => c.citySlug === slug).length;
-const liege = cities.find((c) => c.slug === 'liege');
-const envies = enviesFor(cafes.filter((c) => c.citySlug === 'liege'));
-// Chaque envie mène à sa page thématique quand elle existe (même seuil de 3 cafés), sinon à son ancre dans la page ville.
-const themes = cityPages({ slug: 'liege', name: 'Liège', verified: [new Date()] }, cafes.filter((c) => c.citySlug === 'liege'));
-const canonical = new URL(`/${lang}/`, Astro.site).href;
-const user = Astro.locals.user;
-const liegeCafes = cafes.filter((c) => c.citySlug === 'liege');
-const cityHref = liege ? `/${lang}/${liege.countrySlug}/${liege.slug}/` : `/${lang}/explore/`;
-// Le titre annonce Liège : la sélection ne sort que de ses cafés.
-const grid = homePicks(liegeCafes);
-// Seulement les villes qui ont des cafés publiés : jamais de ville vide ni inventée.
-const shownCities = cities.filter((c) => count(c.slug) > 0);
+const db = getDb(env), user = Astro.locals.user, now = clock(Astro.cookies), sp = Astro.url.searchParams;
+const choix = await lireVille(db, Astro);
+if (!choix) return Astro.redirect(`/${lang}/methode/`, 302); // guide sans aucune ville publiée : base neuve seulement
+const { ville, plusieurs, liste, param: villeParam, asked } = choix;
+
+const e = await lireEdition(db, ville, now), escale = sp.has('escale');
+Astro.response.headers.set('Cache-Control', cacheJusqua(e.next, now));
+const pub = user ? null : accueilPublic(e), m = user ? await accueilMembre(db, user, e, reglages(Astro.cookies, user.id, now), escale) : null;
+const une = m ? m.une : escale ? 'escale' : 'magazine', couverture = m ? m.couverture : (pub!.une[0] ?? null);
+const { selection, quartier } = m ?? pub!;
+
+const by = new Map(e.cafes.map((c) => [c.id, c])), fiche = (c: AccueilCafe) => `/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`;
+const etat = (c: AccueilCafe) => (c.times ? statusAt(c.times, now) : TEMP_CLOSED);
+const envies = m?.envies, ferme = envies?.dhab.ferme ? by.get(envies.dhab.ferme) : undefined;
+const idee = (id: IdeeId, cafeId?: string, phrase?: string, note?: string): Idee[] => { const cafe = cafeId && by.get(cafeId); return cafe && phrase ? [{ id, cafe, href: fiche(cafe), phrase, note, open: etat(cafe) }] : []; };
+const idees = envies ? [
+  // L'habituel écarté peut être ouvert sans que ce soit sûr (il ferme bientôt, jour particulier) : on ne dit pas « fermé » à sa place.
+  ...idee('dhab', envies.dhab.cafeId, envies.phrase ?? `${envies.dhab.raison}.`, ferme && (isOpen(etat(ferme)) ? `${ferme.name} ferme bientôt ou a des horaires particuliers aujourd’hui. À la place :` : `Pas d’ouverture confirmée chez ${ferme.name} en ce moment. À la place :`)),
+  ...idee('different', envies.different?.cafeId, envies.different ? `${envies.different.raison}.` : ''),
+  ...idee('surprise', envies.surprise?.cafeId, envies.surprise ? `${envies.surprise.raison}.` : ''),
+] : [];
+const choisie = idees.find((x) => x.id === sp.get('envie'))?.id ?? 'dhab';
+const vueLe = user && readState(Astro.cookies, user.id).last === local(now).day ? now.toDateString() : undefined;
+
+const rappel = m ? (une === 'escale' ? null : m.rappel) : { kind: 'premier' as const, woffees: FIRST_STAMP_WOFFEES };
+const explorer = avecVille(`/${lang}/explore/`, ville.slug, plusieurs), guide = cheminVille(ville, lang);
+const themes = enviesFor(e.cafes).map((x) => ({ title: x.title, href: `${guide}${e.pages.find((p) => p.kind === 'cafes' && p.tag === x.tag)?.path ?? `#${x.slug}`}` }));
+const initiale = user ? ((user.publicName || user.name || '').trim()[0]?.toUpperCase() ?? null) : null;
+// Des quartiers seulement là où la ville en a : sinon le lien mènerait nulle part.
+const quartiers = e.pages.some((p) => p.kind === 'quartier');
+const cities = liste.map((v) => ({ slug: v.slug, nameFr: v.name, countrySlug: v.countrySlug }));
 ---
 <Base
   lang={lang}
   title="Where's Coffee? Les meilleurs cafés et coffee shops, ville par ville"
-  description={`Un guide indépendant des meilleurs cafés et coffee shops, ville par ville. ${liege ? `${count(liege.slug)} cafés à ${liege.nameFr}` : 'Des adresses sélectionnées'} : une carte, des photos et un passeport pour tes visites.`}
-  canonical={canonical}
+  description={`Un guide indépendant des meilleurs cafés et coffee shops, ville par ville. ${ville.cafes} café${ville.cafes > 1 ? 's' : ''} à ${ville.name} : une carte, des photos et un passeport pour tes visites.`}
+  canonical={new URL(`/${lang}/`, Astro.site).href}
   jsonLd={[jsonLdWebSite()]}
 >
-  <Intro lang={lang} city={liege ? 'liege' : null} />
-  <section class="hero wrap" aria-labelledby="hero-title">
-    <div class="hero-txt">
-      <p class="eyebrow">Le guide indépendant des cafés de spécialité</p>
-      <h1 id="hero-title">Trouve ton prochain café préféré.</h1>
-      <div class="h1-mark"><Scribble kind="underline" delay={0.6} /><img class="wc-ornament hero-trail" src="/brand/ornaments/trail.svg" alt="" width="128" height="80" data-wc-motion="accent" aria-hidden="true" /></div>
-      {/* Membre : sa partie à la place de la présentation. La page d'un membre n'est jamais en cache public (middleware). */}
-      {user && liege
-        ? <ResumeStrip lang={lang} userId={user.id} city={liege} cities={cities} />
-        : <p class="lede">{liege ? `À ${liege.nameFr} pour commencer : ${count(liege.slug)} cafés choisis. Et` : 'Des cafés choisis, et'} un passeport à tamponner au comptoir, visite après visite.</p>}
-      <div class="main-go">
-        {/* La seule action en Miel de l'écran. */}
-        <a class="act act-main" href={cityHref}><Icon name="explore" size={20} />{liege ? `Explorer ${liege.nameFr}` : 'Explorer les cafés'}</a>
-        {!user && <a class="trust" href={`/${lang}/methode/`}><Icon name="check" size={20} /><span>Aucun établissement ne paie pour figurer dans le guide.</span></a>}
-      </div>
-    </div>
+  {!user && plusieurs && !asked && <VilleInvite villes={liste} ici={ville.slug} />}
+  <Intro lang={lang} city={ville.slug === 'liege' ? 'liege' : null} />
+  <div class="ac" data-accueil data-ville={ville.slug} data-ville-param={villeParam} data-ton={une === 'dhab' ? 'cobalt' : undefined} id="une">
+    <VilleBar lang={lang} ville={ville.name} plusieurs={plusieurs} moment={moment(now)} explorer={explorer} initiale={initiale} />
+    {une === 'escale' ? <UneEscale ville={ville} visites={m?.progres?.visited ?? null} couverture={couverture} href={couverture ? fiche(couverture.cafe) : undefined} open={couverture ? etat(couverture.cafe) : undefined} explorer={explorer} plusieurs={plusieurs} />
+      : une === 'carnet' ? <UneCarnet lang={lang} ville={ville} tampon={m!.tampon!} />
+      : une === 'dhab' ? <UneIdees lang={lang} prenom={m!.prenom} idees={idees} choisie={choisie} ville={ville.name} explorer={explorer} villeParam={villeParam} vue={vueLe} />
+      : <UneMagazine membre={!!user} ville={ville} numero={e.numero} couverture={couverture} href={couverture ? fiche(couverture.cafe) : undefined} open={couverture ? etat(couverture.cafe) : undefined} explorer={explorer} />}
+    {m && m.deuxPas.length > 0 && <UnePres lang={lang} liste={m.deuxPas} cafes={by} />}
 
-    {/* Carte de Liège du kit, grain qui marche : rognée en bandeau sur mobile (une image dès le premier écran), entière dans son cadre Miel dès 1024 px. */}
-    {liege && (
-      <a class="hero-art" href={cityHref}>
-        <span class="art-head">Le guide · {liege.countryName}</span>
-        <span class="art-map">
-          <img src="/brand/maps/liege-landscape.svg" alt="" width="1000" height="810" fetchpriority="high" decoding="async" />
-          <img class="art-spark" src="/brand/annotations/spark.svg" alt="" width="48" height="48" aria-hidden="true" />
-          <Mascot name="walk" class="art-mascot" />
-        </span>
-        <span class="art-foot">
-          <span class="art-city">{liege.nameFr}</span>
-          <span class="art-count">{count('liege')} cafés</span>
-        </span>
-        <Icon name="arrow-right" size={24} />
-      </a>
-    )}
-
-    <div class="hero-tools">
-      <form class="search" action={`/${lang}/explore/`} method="get" role="search" aria-label="Chercher un café">
-        <SearchBox id="q" placeholder="Café, rue, quartier…" data={toSuggestData(cafes, shownCities, lang, suggestEnvies(cafes))} class="hero-box" />
-        <button type="submit" class="search-go">Chercher</button>
-      </form>
-      <div class="go">
-        <a class="act act-sm" href={`/${lang}/explore/`} data-nearby><Icon name="locate" size={20} /><span data-nearby-label>Autour de moi</span></a>
-        <a class="act act-sm" href={`${cityHref}?hasard`} rel="nofollow"><Icon name="dice" size={20} />Un café au hasard</a>
-      </div>
-      <p class="hint" data-nearby-hint role="status"></p>
-    </div>
-  </section>
-
-  {liegeCafes.length > 0 && (
-    <div class="marquee" aria-hidden="true">
-      <div class="track">
-        {[0, 1].map(() => <span class="run">{liegeCafes.map((c) => <span>{c.name}<i></i></span>)}</span>)}
-      </div>
-    </div>
-  )}
-
-  {!user && (
-  <HowItWorks>
-    <a class="act how-go" href={`/${lang}/passport/`}><Icon name="passport" size={20} />Découvrir le passeport</a>
-  </HowItWorks>
-  )}
-
-  {shownCities.length > 0 && (
-    <section class="city-sec wrap" aria-labelledby="cities-title">
-      <SectionLabel id="cities-title" class="unveil" text="Les villes du guide" />
-      <ul class="cities" role="list">
-        {shownCities.map((c) => (
-          <li>
-            <a class="city" href={`/${lang}/${c.countrySlug}/${c.slug}/`}>
-              {c.slug === 'liege'
-                ? <img src="/brand/maps/liege-thumbnail.svg" alt="" width="360" height="292" loading="lazy" decoding="async" />
-                : <span class="city-blank" aria-hidden="true"></span>}
-              <span class="city-txt">
-                <span class="city-name">{c.nameFr}</span>
-                <span class="city-note">{count(c.slug)} café{count(c.slug) > 1 ? 's' : ''} · {c.countryName}</span>
-              </span>
-              <Icon name="chevron-right" size={24} />
-            </a>
-          </li>
-        ))}
-      </ul>
-      {shownCities.length === 1 && (
-        <div class="city-walk" aria-hidden="true">
-          <img class="wc-ornament" src="/brand/ornaments/bean-trail.svg" alt="" width="128" height="80" />
-        </div>
+    <div class:list={['suite', { duo: (rappel || (m && une === 'escale')) && selection, avant: selection?.featured }]}>
+      {/* Mise en avant par la rédaction : elle passe devant, à la lecture aussi. */}
+      {selection?.featured && <LaSelection lang={lang} ville={ville} selection={selection} />}
+      {rappel ? <Rappel lang={lang} ville={ville} rappel={rappel} membre={!!user} /> : m && une === 'escale' && (
+        <section class="rappel seul" aria-labelledby="rappel-t">
+          <div class="r-txt"><h2 id="rappel-t">Un seul passeport</h2><p>Tes autres villes restent dans ton carnet.</p></div>
+          <Pose dessin="08-collection" class="r-img" />
+          <a class="act act-main fleche" href={`/${lang}/passport/`}><span>Feuilleter mes villes</span><Icon name="arrow-right" size={24} /></a>
+        </section>
       )}
-    </section>
-  )}
+      {selection && !selection.featured && <LaSelection lang={lang} ville={ville} selection={selection} />}
+    </div>
 
-  {grid.length > 0 && (
-    <section class="picks" aria-labelledby="picks-title">
-      <div class="head wrap">
-        <SectionLabel id="picks-title" class="unveil" text="À découvrir à Liège" />
-        <a href={cityHref} class="act act-sm see-all">Tout voir<Icon name="chevron-right" size={20} /></a>
-      </div>
-      <ul class="grid" role="list">
-        {grid.map((c, i) => <li><CafeCard cafe={c} href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} variant="rail" /></li>)}
-      </ul>
-    </section>
-  )}
+    <div class="suite-2">
+      {quartiers && <a class="quartiers" href={`${guide}#quartiers-title`}><span>Explorer les quartiers</span><Icon name="arrow-right" size={22} /></a>}
+      {quartier && <LeQuartier lang={lang} ville={ville} quartier={quartier} />}
+      {themes.length > 0 && (
+        <nav class="themes" aria-labelledby="themes-t" data-web-only>
+          <h2 id="themes-t" class="sur">Selon l’envie</h2>
+          <ul role="list">{themes.map((t) => <li><a href={t.href}>{t.title}</a></li>)}</ul>
+        </nav>
+      )}
+      <Fin ville={ville.name} guide={guide} />
+      {!user && <a class="preuve" href={`/${lang}/methode/`}><Icon name="check" size={20} /><span>Aucun établissement ne paie pour figurer dans le guide.</span></a>}
+    </div>
+  </div>
+  <Recherche lang={lang} ville={ville.name} villeParam={villeParam} data={toSuggestData(e.cafes, cities, lang, suggestEnvies(e.cafes))} />
+  {plusieurs && <Villes lang={lang} villes={liste} ici={ville.slug} />}
 
-  {envies.length > 0 && (
-    <section class="envies" aria-labelledby="envies-title">
-      <SectionLabel id="envies-title" class="wrap unveil" text="Selon l’envie" />
-      <ul role="list">
-        {envies.map((e) => (
-          <li><a href={`${cityHref}${themes.find((t) => t.tag === e.tag)?.path ?? `#${e.slug}`}`}><span>{e.title}</span><span class="n">{e.cafes.length}</span></a></li>
-        ))}
-      </ul>
-    </section>
-  )}
-
-  {/* Dans l'app, le pied de page est masqué : sans ce mot de fin, l'accueil s'arrêtait net sur le bandeau bleu. */}
+  {/* Dans l'app, le pied de page est masqué : sans ce mot de fin, l'accueil s'arrêtait net. */}
   <p class="bye" data-app-only><Mascot name="wave" class="bye-mascot" /><span>À bientôt&nbsp;!</span></p>
 </Base>
 
 <script>
-  import { locate, locateMessage } from '../../lib/locate';
-  import { go, mount } from '../../scripts/screen';
-  // « Autour de moi » : position demandée au clic seulement, transmise à Explorer via sessionStorage (jamais dans l'URL ni au serveur).
-  mount<HTMLAnchorElement>('a[data-nearby]', (a) => {
-    a.addEventListener('click', (ev) => {
-      if (!('geolocation' in navigator)) return;
-      ev.preventDefault();
-      const label = a.querySelector('[data-nearby-label]')!;
-      const hint = document.querySelector('[data-nearby-hint]');
-      label.textContent = 'Localisation…';
-      locate().then(
-        // Stockage refusé (Safari « Bloquer tous les cookies ») : on part quand même, Explorer s'ouvre sans tri par distance.
-        (pos) => { try { sessionStorage.setItem('wc:near', JSON.stringify(pos)); } catch {} if (a.isConnected) go(a.href); },
-        (e) => { label.textContent = 'Autour de moi'; if (hint) hint.textContent = locateMessage(e?.code); },
-      );
-    });
-  });
+  import '../../scripts/accueil';
 </script>
-
-<style>
-  /* Accueil : promesse, action Miel et preuve ; puis la carte de Liège ; puis les outils (recherche, autour de moi, hasard).
-     Dès 1024 px : texte et outils à gauche, carte à droite sur toute la hauteur. */
-  .hero { display: grid; gap: var(--s-4); padding-block: var(--s-4) var(--s-5); }
-  .hero-txt, .hero-tools { min-width: 0; }
-  .eyebrow { margin-bottom: var(--s-2); }
-  /* Piste pointillée (kit) au bout du soulignement, desktop seulement. */
-  .h1-mark { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-3); margin-top: var(--s-1); }
-  .hero-trail { display: none; width: 88px; margin-top: -.75rem; }
-  @media (min-width: 64rem) { .hero-trail { display: block; } }
-  /* Interligne de la règle commune (tokens.css) : à 1.02, les accents de « CAFÉ PRÉFÉRÉ. » touchaient « PROCHAIN ». La marge reprend le
-     demi-interligne ajouté au-dessus et au-dessous : seules les lignes s'écartent entre elles. */
-  .hero h1 { font-size: var(--fs-hero); line-height: 1.12; margin-block: -.05em; padding-top: .1em; animation: slam .7s var(--ease-out) both; }
-  @keyframes slam { from { clip-path: inset(0 0 100% 0); translate: 0 .4em; } to { clip-path: inset(0 0 -10% 0); } }
-  @media (prefers-reduced-motion: reduce) { .hero h1 { animation: none; } }
-  .h1-mark :global(.scribble) { width: min(70%, 22rem); height: auto; }
-  .lede { font-size: var(--fs-md); max-width: 38ch; margin-block: var(--s-3); }
-
-  .main-go { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-4); }
-  .main-go .act { flex: 1 0 100%; }
-  @media (min-width: 48rem) { .main-go .act { flex: none; } }
-  .trust { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-size: var(--fs-sm); font-weight: 600; line-height: 1.3; }
-  .trust :global(svg) { flex: none; }
-
-  .search { display: flex; min-height: 52px; }
-  .search :global(.hero-box) { flex: 1; min-height: 52px; }
-  .search-go { align-self: stretch; min-width: var(--tap); padding: 0 var(--s-4); border: var(--rule); border-left: 0; background: var(--ink); color: var(--paper); font: 700 var(--fs-sm) var(--font-ui); cursor: pointer; }
-  @media (hover: hover) { .search-go:hover { background: var(--paper); color: var(--ink); } }
-  /* Sous 360 px, « Café, rue, quartier… » ne tenait pas à côté de « Chercher ». */
-  @media (max-width: 22.49rem) {
-    .search-go { padding-inline: var(--s-3); }
-    .search :global(.hero-box input::placeholder) { font-size: var(--fs-sm); }
-  }
-  .go { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); margin-top: var(--s-2); }
-  .hint { font-size: var(--fs-sm); margin: var(--s-3) 0 0; }
-  .hint:empty { display: none; }
-
-  /* Mobile : la carte en bandeau sur papier clair (le Miel reste au bouton), ville et compte dessous. */
-  .hero-art { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s-2) var(--s-3); padding: var(--s-2) var(--s-3) var(--s-2) var(--s-2); border: var(--rule); background: var(--paper-hi); color: var(--ink); text-decoration: none; transition: background-color 140ms ease; }
-  .art-head { display: none; grid-column: 1 / -1; font: 800 var(--fs-xs)/1.2 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
-  .art-map { position: relative; display: block; grid-column: 1 / -1; }
-  /* Cadrage : Centre, Outremeuse et la Meuse ; le bas à droite, sans nom de quartier, reste libre pour le grain. */
-  .art-map > img:first-child { display: block; width: 100%; height: auto; aspect-ratio: 3 / 1; object-fit: cover; object-position: 50% 25%; border: var(--rule); background: var(--paper); }
-  .art-spark { display: none; }
-  /* Grain en marche (deux cycles au premier affichage) : les pieds sur la ligne du nom de la ville, la tête sur le bas de la carte. */
-  .art-mascot { --wc-size: 72px; position: absolute; right: 12%; bottom: -2.25rem; }
-  .art-foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-3); min-width: 0; padding-left: var(--s-1); }
-  .art-city { font: var(--display-weight) var(--fs-lg)/1.1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
-  .art-count { font-size: var(--fs-sm); font-weight: 700; }
-  @media (hover: hover) and (pointer: fine) { .hero-art:hover { background: color-mix(in oklab, var(--ink) 8%, var(--paper-hi)); } }
-  @media (min-width: 64rem) {
-    .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: var(--s-4) var(--s-6); padding-block: var(--s-6) var(--s-5); }
-    .hero-txt { align-self: end; }
-    .hero-tools { grid-column: 1; align-self: start; }
-    .hero h1 { font-size: clamp(2.75rem, 1rem + 3.6vw, 4.75rem); overflow-wrap: normal; }
-    .go { display: flex; flex-wrap: wrap; }
-    .go .act { white-space: nowrap; }
-    /* Cadre éditorial Miel : trame et points d'impression décalés derrière l'aplat (décor CSS, rien à charger). */
-    .hero { position: relative; z-index: 1; isolation: isolate; } /* décor du cadre derrière son aplat, devant le fond de page */
-    .hero-art { grid-column: 2; grid-row: 1 / span 2; align-self: center; grid-template-rows: auto 1fr auto; padding: var(--s-4); background: var(--miel); }
-    @media (hover: hover) and (pointer: fine) { .hero-art:hover { background: color-mix(in oklab, var(--ink) 8%, var(--miel)); } }
-    .hero-art::before, .hero-art::after { content: ''; position: absolute; z-index: -1; pointer-events: none; }
-    .hero-art::before { inset: var(--s-4) calc(-1 * var(--s-4)) calc(-1 * var(--s-4)) var(--s-4); background: repeating-linear-gradient(-45deg, color-mix(in oklab, var(--ink) 45%, transparent) 0 2px, transparent 2px 9px); }
-    .hero-art::after { width: 112px; height: 72px; top: calc(-1 * var(--s-5)); left: calc(-1 * var(--s-5)); background: radial-gradient(circle, var(--ink) 2px, transparent 2.5px) 0 0 / 13px 13px; }
-    .art-head { display: block; padding-bottom: var(--s-2); border-bottom: var(--rule); }
-    .art-map { margin-block: var(--s-3); }
-    .art-map > img:first-child { aspect-ratio: auto; }
-    .art-spark { display: block; position: absolute; width: 44px; height: auto; top: -18px; right: -14px; rotate: 12deg; }
-    /* Le grain marche sur le pied du cadre, à gauche de « non à l'échelle » imprimé dans le coin de la carte. */
-    .art-mascot { --wc-size: clamp(104px, 22%, 150px); right: 20%; bottom: -22%; }
-    .art-foot { display: grid; gap: 2px; padding-left: 0; }
-    .art-city { font-size: clamp(2.5rem, 1rem + 2.6vw, 3.5rem); line-height: 1; }
-  }
-
-  .marquee { background: var(--paper); color: var(--ink); overflow: hidden; border-block: var(--rule); }
-  .track { display: flex; width: max-content; animation: marquee 60s linear infinite; }
-  .marquee:hover .track { animation-play-state: paused; }
-  .run { display: flex; }
-  .run > span { display: inline-flex; align-items: center; font: var(--display-weight) var(--fs-lg)/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; padding-block: .75rem .7rem; white-space: nowrap; }
-  /* Entre deux noms, le grain du kit plutôt qu'un point. */
-  .run i { display: inline-block; width: .8em; height: .8em; margin-inline: .5em; background: var(--ink); mask: url('/brand/icons/bean.svg') center / contain no-repeat; }
-  @keyframes marquee { to { translate: -50% 0; } }
-
-  /* Villes du guide : la carte illustrée (kit) à la place d'une photo ; nom et compte en HTML. 2–3 colonnes. */
-  .city-sec { margin-top: var(--s-7); }
-  .city-sec h2 { font-size: var(--fs-xl); }
-  /* Une seule ville : à droite de sa carte, quelques empreintes (desktop ; le grain marche désormais dans le hero). Rien sur mobile. */
-  .city-walk { display: none; }
-  @media (min-width: 64rem) {
-    .city-sec:has(.city-walk) { display: grid; grid-template-columns: minmax(17rem, 22rem) 1fr; column-gap: var(--s-6); align-items: end; }
-    .city-sec:has(.city-walk) > :global(:first-child) { grid-column: 1 / -1; }
-    .city-walk { display: flex; align-items: flex-end; gap: var(--s-2); padding-bottom: var(--s-3); }
-    .city-walk .wc-ornament { width: 128px; opacity: .55; }
-  }
-  .cities { list-style: none; margin: var(--s-4) 0 0; padding: 0; display: grid; gap: var(--s-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
-  .cities li { display: grid; }
-  .city { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s-2) var(--s-3); padding: var(--s-3); border: var(--rule); background: var(--paper-hi); color: var(--ink); text-decoration: none; }
-  .city img, .city-blank { grid-column: 1 / -1; display: block; width: 100%; height: auto; aspect-ratio: 360 / 292; object-fit: contain; border: var(--rule); }
-  .city-blank { background: var(--paper); }
-  @media (hover: hover) { .city:hover { background: color-mix(in oklab, var(--ink) 7%, var(--paper-hi)); } }
-  .city-txt { display: grid; }
-  .city-name { font: var(--display-weight) var(--fs-sub)/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
-  .city-note { font-size: var(--fs-sm); font-weight: 700; margin-top: var(--s-1); }
-
-  .picks { margin-top: var(--s-7); padding-block: var(--s-6) var(--s-7); border-block: var(--rule); }
-  .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-4); }
-  .head h2 { font-size: var(--fs-xl); }
-  .see-all { flex: none; }
-  .grid {
-    list-style: none; width: min(100% - 2 * var(--gutter), var(--page-max)); margin: var(--s-5) auto 0; padding: 0; /* aligné sur le titre (.wrap) */
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4);
-  }
-  .grid li { display: grid; }
-  .grid li > :global(.card) { border: var(--rule); }
-
-  /* Bloc d'encre Cobalt : titre Crema, liste à filets clairs. */
-  .envies { padding-block: var(--s-7) var(--s-6); background: var(--ink); color: var(--paper); }
-  .envies h2 { font-size: var(--fs-xl); color: var(--paper); margin-bottom: var(--s-5); }
-  .envies ul { list-style: none; padding: 0; margin: 0; border-top: 1px solid color-mix(in oklab, var(--paper) 40%, transparent); }
-  .envies li { border-bottom: 1px solid color-mix(in oklab, var(--paper) 40%, transparent); }
-  .envies a {
-    display: flex; justify-content: space-between; align-items: center; gap: var(--s-3);
-    min-height: 64px; padding: var(--s-2) var(--gutter); text-decoration: none;
-    font: var(--display-weight) var(--fs-sub)/1 var(--font-display); text-transform: uppercase; color: var(--paper); text-wrap: balance;
-    transition: background-color .12s ease, color .12s ease, padding .2s var(--ease-out);
-  }
-  /* Même règle : sur deux lignes (« POUR LE CAFÉ / DE SPÉCIALITÉ »), les accents touchaient la ligne du dessus à 1. */
-  .envies a > span:first-child { line-height: 1.12; margin-block: -.06em; }
-  .envies .n { font: 700 var(--fs-sm)/1 var(--font-ui); min-width: 2.5rem; padding: 6px 8px; text-align: center; border: 1px solid currentColor; }
-
-  /* Mêmes mesures que le panneau du pied de page (AppFooter). */
-  .bye { --size: 160px; position: relative; width: var(--size); aspect-ratio: 1; margin: var(--s-6) auto var(--s-4); }
-  .bye-mascot { --wc-size: var(--size); }
-  .bye > span:last-child { position: absolute; left: 12%; top: 52%; width: 78%; height: 30%; display: grid; place-items: center; font: var(--display-weight) var(--fs-md)/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; white-space: nowrap; pointer-events: none; }
-
-  .how-go { justify-self: start; }
-
-  @media (min-width: 64rem) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-  @media (min-width: 48rem) {
-    .envies ul { display: grid; grid-template-columns: 1fr 1fr; }
-    /* Aligné sur le conteneur de la page : le texte des lignes tombe sous le titre, pas au bord de l'écran. */
-    .envies ul { margin-inline: calc(max(var(--gutter), (100% - var(--page-max)) / 2) - var(--s-3)); }
-    .envies a { padding-inline: var(--s-3); }
-    .envies li:nth-child(odd) { border-right: 1px solid color-mix(in oklab, var(--paper) 40%, transparent); }
-  }
-  .envies a:hover { background: var(--tomate); color: var(--paper); padding-left: var(--s-5); }
-</style>

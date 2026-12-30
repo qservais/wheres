@@ -3,7 +3,7 @@ import { and, eq, notInArray } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
-import { accueilMembre, accueilPublic, lireEdition, villes, type Reglages } from '../../src/domain/accueil';
+import { accueilMembre, accueilPublic, lireEdition, lireVille, villes, type Reglages } from '../../src/domain/accueil';
 import { aLAffiche, cacheJusqua, controler, corrigerSelection, creerSelection, dupliquerSelection, editionPublique, historique, lireSelection, publierSelection, retirerSelection, SelectionError, type Saisie } from '../../src/domain/selections';
 import { membreView } from '../../src/domain/accueil-view';
 import { GET as getAccueil } from '../../src/pages/api/accueil/[city].json';
@@ -48,6 +48,25 @@ it('villes : publiées avec un café, avec leur pays et leur fuseau ; une ville 
   expect(res.headers.get('cache-control')).toBe('public, s-maxage=300');
   await db.update(s.cities).set({ status: 'draft' }).where(eq(s.cities.id, 'na'));
   expect((await villes(db)).map((v) => v.slug)).toEqual(['liege', 'maastricht']);
+});
+
+it('ville d’une page : l’adresse, puis le dernier choix et la dernière visite d’un membre ; un invité n’a que l’adresse', async () => {
+  const de = async (q: string, cookie?: string, user?: { id: string }) => lireVille(db, { url: new URL(`https://x.test/fr/explore/${q}`), cookies: { get: () => (cookie ? { value: cookie } : undefined) }, locals: { user } });
+  const nom = async (...a: Parameters<typeof de>) => (await de(...a))!.ville.slug;
+  expect(await nom('')).toBe('liege');
+  expect(await nom('?ville=namur')).toBe('namur');
+  expect(await nom('?ville=inconnue')).toBe('liege');
+  expect(await nom('', 'namur')).toBe('liege'); // la page d'un invité est la même pour tous
+  const user = { id: 'u-ville' };
+  await seedUser(db, user.id);
+  await db.insert(s.visits).values({ id: 'v-ville', userId: user.id, cafeId: 'x1', visitedOn: '2026-12-29', confirmation: 'confirmed', createdAt: NOW, confirmedAt: NOW });
+  expect(await nom('', undefined, user)).toBe('maastricht');
+  expect(await nom('', 'namur', user)).toBe('namur');
+  expect(await nom('?ville=liege', 'namur', user)).toBe('liege');
+  expect(await de('?ville=namur')).toMatchObject({ plusieurs: true, param: 'namur' });
+  // Une seule ville publiée : les adresses restent nues.
+  await db.update(s.cities).set({ status: 'draft' }).where(notInArray(s.cities.id, ['lg']));
+  expect(await de('')).toMatchObject({ plusieurs: false, param: null });
 });
 
 it('édition publique : que des cafés de la ville, chacun une seule fois ; petite ville sans sélection', async () => {

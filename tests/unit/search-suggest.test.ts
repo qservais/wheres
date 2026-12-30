@@ -44,5 +44,6 @@ describe('suggest', () => {
   it('streetOf retire le numéro', () => {
     expect(streetOf('Rue Charles Magnette 2/A')).toBe('Rue Charles Magnette');
     expect(streetOf('Quai 3, 4000 Liège')).toBe('Quai');
+    expect(streetOf('Boulevard Raymond Poincaré 7 (Médiacité, rez), 4020 Liège')).toBe('Boulevard Raymond Poincaré');
   });
 });

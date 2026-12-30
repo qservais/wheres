@@ -1,0 +1,25 @@
+---
+// Le haut de l'Accueil. Téléphone : la ville, la loupe, le signet et Moi, à la place de l'en-tête du site (styles/accueil.css).
+// Ordinateur : la ville, « Autour de moi » et le moment ; la loupe, le signet et Moi sont dans l'en-tête commun.
+import Icon from '../Icon.astro';
+import Avatar from '../Avatar.astro';
+interface Props { lang: string; ville: string; plusieurs: boolean; moment: string; explorer: string; initiale: string | null }
+const { lang, ville, plusieurs, moment, explorer, initiale } = Astro.props;
+---
+<div class="ville-bar">
+  <div class="vb">
+    {plusieurs
+      ? <button type="button" class="vb-ville" popovertarget="villes" aria-haspopup="dialog"><span class="visually-hidden">Ville : </span><span class="vb-nom">{ville}</span><span class="visually-hidden">. Changer de ville</span><Icon name="chevron-down" size={24} /></button>
+      : <p class="vb-ville"><span class="vb-nom">{ville}</span></p>}
+    <div class="vb-pres" data-nearby-zone>
+      <a href={explorer} data-nearby><Icon name="locate" size={20} /><span data-nearby-label>Autour de moi</span></a>
+      <p class="indice" data-nearby-hint role="status"></p>
+    </div>
+    <p class="vb-moment">{moment}</p>
+    <nav class="vb-outils" aria-label="Outils">
+      <a href={`/${lang}/explore/#chercher`} data-chercher aria-label="Chercher un café"><Icon name="search" size={26} /></a>
+      <a href={`/${lang}/favorites/`} aria-label="À visiter"><Icon name="bookmark" size={26} /></a>
+      <Avatar lang={lang} initiale={initiale} />
+    </nav>
+  </div>
+</div>

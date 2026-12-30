@@ -35,7 +35,7 @@ describe('à deux pas', () => {
     expect(presPick([a('bon', 50, { bon: true, ends: +NOW + 60_000 })], ICI, NOW)?.p.name).toBe('bon');
   });
   it('distance lisible', () => {
-    expect([meters(124), meters(996), meters(1240)]).toEqual(['120 m', '1000 m', '1,2 km']);
+    expect([meters(124), meters(996), meters(1240)]).toEqual(['120\u00A0m', '1000\u00A0m', '1,2\u00A0km']);
   });
 });
 

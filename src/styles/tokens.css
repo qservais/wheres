@@ -303,6 +303,11 @@ a[href^='mailto:'] { hyphens: manual; } /* un trait d'union ajouté dans une adr
 .shop-sheet .act[aria-busy='true'] { opacity: .7; }
 /* Sortie dans WebKit (src/scripts/sheet-exit.ts) : une copie de la feuille redescend, le fond s'éclaircit avec elle. */
 .sheet.leaving { position: fixed; margin: 0; z-index: 100; animation: sheet-out .2s cubic-bezier(0.2, 0, 0, 1) both; }
+/* Feuille du haut (recherche de l'Accueil) : le même geste, depuis l'autre bord. */
+[popover].sheet.haut:not(:popover-open) { translate: 0 -100%; }
+@starting-style { [popover].sheet.haut:popover-open { translate: 0 -100%; } }
+.sheet.haut.leaving { animation-name: sheet-out-haut; }
+@keyframes sheet-out-haut { from { box-shadow: 0 0 0 100vmax rgb(27 23 20 / 0.42); } to { translate: 0 -100%; box-shadow: 0 0 0 100vmax rgb(27 23 20 / 0); } }
 @keyframes sheet-out { from { box-shadow: 0 0 0 100vmax rgb(27 23 20 / 0.42); } to { translate: 0 100%; box-shadow: 0 0 0 100vmax rgb(27 23 20 / 0); } }
 
 /* Fenêtres <dialog class="sheet"> : la feuille du bas monte, la carte centrée (.pop) grandit à peine ; sortie plus courte (src/scripts/sheet-exit.ts). */

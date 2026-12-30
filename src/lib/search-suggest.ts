@@ -20,8 +20,8 @@ export const toSuggestData = (
   cities: cities.map((c) => ({ n: c.nameFr, h: `/${lang}/${c.countrySlug}/${c.slug}/` })),
 });
 
-/** « Rue de la Cathédrale 56 » → « Rue de la Cathédrale ». */
-export const streetOf = (address: string) => address.split(',')[0].replace(/\s+\d[\w/-]*$/, '').trim();
+/** « Rue de la Cathédrale 56 » → « Rue de la Cathédrale » ; une précision entre parenthèses part avec le numéro. */
+export const streetOf = (address: string) => address.split(',')[0].replace(/\s*\([^)]*\)?\s*$/, '').replace(/\s+\d[\w/-]*$/, '').trim();
 
 const plural = (n: number) => `${n} café${n > 1 ? 's' : ''}`;
 

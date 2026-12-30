@@ -111,7 +111,9 @@ test('lien direct sans JavaScript : Explorer, carte et page ville renvoient vers
 
 test('accueil : avec et sans JavaScript, chercher « brunch » ouvre Explorer sur le filtre', async ({ page, browser }) => {
   const want = await parPastille(page, '/fr/explore/', 'brunch');
-  await page.goto('/fr/');
+  // La loupe ouvre le champ sur place, curseur dedans.
+  const loupe = async () => { await page.goto('/fr/'); await page.locator('a[data-chercher]:visible').click(); await expect(page.locator('#q')).toBeFocused(); };
+  await loupe();
   await page.locator('#q').fill('Brunch');
   await page.locator('#q').press('Enter');
   await expect(page).toHaveURL(/\/fr\/explore\/\?tag=brunch$/);
@@ -120,7 +122,7 @@ test('accueil : avec et sans JavaScript, chercher « brunch » ouvre Explorer su
   expect(await rows(page)).toEqual(want);
 
   // La suggestion de l'accueil mène au même endroit.
-  await page.goto('/fr/');
+  await loupe();
   await page.locator('#q').fill('brun');
   await page.locator('#q-list [role="option"]').filter({ hasText: 'Filtre ·' }).click();
   await expect(page).toHaveURL(/\/fr\/explore\/\?tag=brunch$/);
@@ -129,9 +131,11 @@ test('accueil : avec et sans JavaScript, chercher « brunch » ouvre Explorer su
   const ctx = await browser.newContext({ javaScriptEnabled: false });
   const nojs = await ctx.newPage();
   await nojs.goto('/fr/');
-  await nojs.locator('#q').fill('brunch');
-  await nojs.locator('.search-go').click();
-  await expect(nojs).toHaveURL(/\/fr\/explore\/\?tag=brunch$/);
+  await nojs.locator('a[data-chercher]:visible').click(); // sans JavaScript, la loupe mène au champ d'Explorer
+  await expect(nojs).toHaveURL(/\/fr\/explore\/#chercher$/);
+  await nojs.locator('#ex-q').fill('brunch');
+  await nojs.locator('#ex-q').press('Enter');
+  await expect(nojs).toHaveURL(/\/fr\/explore\/\?(tri=&)?tag=brunch$/);
   expect(await rows(nojs)).toEqual(want);
   await ctx.close();
 });
@@ -182,4 +186,36 @@ test('mot tapé sans Entrée : la pastille se coche dès qu’on ouvre les filtr
   await chip.click();
   await expect(chip).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(() => rows(page)).toEqual(all);
+});
+
+test('ordinateur : la loupe garde les filtres d’Explorer, ne passe jamais pour la page courante, et le retour rend la place dans la liste', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.goto('/fr/');
+  await page.locator('.main-nav').getByRole('link', { name: 'Explorer' }).click();
+  await expect(page).toHaveURL(/\/fr\/explore\/$/);
+  const loupe = page.locator('.site-header a[data-chercher]');
+  await expect(loupe).not.toHaveAttribute('aria-current', /./);
+  const champ = page.locator('[data-explore] input[name="q"]');
+  await champ.fill('cafe');
+  await expect(page).toHaveURL(/q=cafe/);
+  await champ.blur();
+  await loupe.click();
+  await expect(champ).toBeFocused();
+  await expect(page).toHaveURL(/q=cafe/);
+  // Depuis une autre page : le champ est prêt, puis la fiche et son retour ne font pas remonter la liste.
+  await page.goto('/fr/methode/');
+  await loupe.click();
+  await expect(champ).toBeFocused();
+  await expect(page).toHaveURL(/\/fr\/explore\/$/);
+  await champ.blur();
+  const fiche = page.locator('[data-results] > li:not([hidden]) a[href*="/belgique/liege/"]').nth(12);
+  await fiche.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  const y = await page.evaluate(() => scrollY);
+  await fiche.click();
+  await expect(page).toHaveURL(/\/belgique\/liege\/.+/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/fr\/explore\/$/);
+  await page.waitForTimeout(500);
+  expect(Math.abs((await page.evaluate(() => scrollY)) - y)).toBeLessThan(4);
 });

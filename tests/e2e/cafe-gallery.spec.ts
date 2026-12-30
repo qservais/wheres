@@ -144,7 +144,7 @@ test.describe('connecté', () => {
 
   test('en-tête : une seule entrée Boutique, le solde', async ({ page }) => {
     await page.goto('/fr/explore/');
-    await expect(page.locator('header a[href="/fr/boutique/"]')).toHaveCount(1);
+    await expect(page.locator('header a[href="/fr/boutique/"]').filter({ visible: true })).toHaveCount(1); // la rubrique en texte n'est que sur ordinateur
     await expect(page.locator('header [data-woffee-slot] a')).toHaveAttribute('href', '/fr/boutique/');
   });
 

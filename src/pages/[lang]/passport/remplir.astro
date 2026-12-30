@@ -15,6 +15,8 @@ import { evaluateBadges } from '../../../domain/badges';
 import { focus, getCity, listPublishedCafes, photoUrl } from '../../../domain/cafes';
 import { PAST_VISITS_MAX } from '../../../domain/collection';
 import { todayInBrussels } from '../../../domain/secret-stickers';
+import { lireVille } from '../../../domain/accueil';
+import { avecVille } from '../../../lib/ville';
 import { isPublishedLang } from '../../../lib/i18n';
 
 const { lang } = Astro.params;
@@ -22,7 +24,10 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 const user = requireUser(Astro);
 const db = getDb(env);
 
-const citySlug = Astro.url.searchParams.get('ville') ?? 'liege';
+// `?ville=` peut aussi être la liste des villes complétées, au retour de l'API : une ville inconnue ouvre la sienne.
+const choix = await lireVille(db, Astro);
+if (!choix) return new Response(null, { status: 404 });
+const citySlug = choix.ville.slug;
 const list = await listPublishedCafes(db, { citySlug });
 const city = list[0] ? await getCity(db, list[0].countrySlug, citySlug) : null;
 if (!city) return new Response(null, { status: 404 });
@@ -43,7 +48,7 @@ const labels = Object.fromEntries(Object.keys(info).map((id) => [id, badgeLabel(
 const q = Astro.url.searchParams;
 const done = q.has('souvenirs') ? { added: Number(q.get('souvenirs')) || 0, woffees: Number(q.get('woffees')) || 0, timbres: (q.get('timbres') ?? '').split(',').filter(Boolean) } : null;
 const cityDone = (q.get('ville') ?? '').split(',').includes(city.slug) && q.has('souvenirs');
-const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${citySlug}`}`;
+const self = avecVille(`/${lang}/passport/remplir/`, citySlug, choix.plusieurs);
 ---
 <Base lang={lang} title="Remplir mon passeport" description="Ajoute à ton passeport les cafés que tu as déjà faits." canonical={new URL(`/${lang}/passport/remplir/`, Astro.site).href} noindex>
   <div class="fill wrap">
@@ -51,6 +56,7 @@ const self = `/${lang}/passport/remplir/${citySlug === 'liege' ? '' : `?ville=${
       <a class="back" href={`/${lang}/passport/`}><Icon name="arrow-left" size={16} />Retour à mon passeport</a>
       <h1>Remplir mon passeport</h1>
       <p class="lede">Touche les cafés de {city.nameFr} que tu as déjà faits. Une date ? Si tu l’as, sinon tant pis.</p>
+      {choix.plusieurs && <p>Une autre ville ? {choix.liste.filter((v) => v.slug !== citySlug).map((v, i) => <>{i > 0 && ', '}<a href={avecVille(`/${lang}/passport/remplir/`, v.slug, true)}>{v.name}</a></>)}</p>}
       <p class="margin" aria-hidden="true"><Scribble kind="arrow-down" class="m-arrow" delay={0.4} /><span class="hand">fouille dans tes photos</span></p>
       <p class="honest">Les visites passées remplissent ton passeport et comptent pour tes stickers. Le classement et la Couronne du comptoir ne comptent que les visites confirmées sur place.</p>
     </header>

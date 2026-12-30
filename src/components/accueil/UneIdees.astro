@@ -1,0 +1,73 @@
+---
+// « Comme d'hab ? » et ses deux envies. Un seul cadre : la ville, l'aplat, le tirage et la barre restent en place ; le titre, la pose du grain,
+// la photo et le motif changent ensemble (scripts/accueil.ts). Sans JavaScript, chaque bouton recharge l'Accueil avec `?envie=`.
+import Icon from '../Icon.astro';
+import LiensVille from './LiensVille.astro';
+import Pose from './Pose.astro';
+import Statut from './Statut.astro';
+import { focus, photoSrcset, photoUrl } from '../../domain/cafes';
+import { keepHyphens, splitCafeName } from '../../lib/names';
+import type { AccueilCafe } from '../../domain/accueil';
+import type { OpenStatus } from '../../lib/open-status';
+import type { MotionName } from '../../scripts/page-motion';
+export type IdeeId = 'dhab' | 'different' | 'surprise';
+export interface Idee { id: IdeeId; cafe: AccueilCafe; href: string; phrase: string; note?: string; open: OpenStatus }
+interface Props { lang: string; prenom: string | null; idees: Idee[]; choisie: IdeeId; ville: string; explorer: string; villeParam: string | null; vue?: string }
+const { lang, prenom, idees, choisie, ville, explorer, villeParam, vue } = Astro.props;
+const MISE: Record<IdeeId, { haut: string; bas: string; bouton: string; geste?: MotionName; dessin?: string }> = {
+  dhab: { haut: 'Comme', bas: 'd’hab ?', bouton: 'Comme d’hab', dessin: '18-latte' },
+  different: { haut: 'On', bas: 'change ?', bouton: 'Un peu différent', dessin: '02-explore' },
+  surprise: { haut: 'Cap sur', bas: 'ailleurs', bouton: 'Surprends-moi', geste: 'lookout' },
+};
+const on = (id: IdeeId) => ({ 'data-idee': id, 'data-on': id === choisie ? '' : undefined, inert: id === choisie ? undefined : true });
+const nom = (c: AccueilCafe) => keepHyphens(splitCafeName(c.name).main);
+---
+<section class="une idees" data-une="dhab" data-idees data-vue={vue} aria-labelledby="une-titre">
+  <div class="aplat">
+    <div class="id-tete">
+      <p class="salut">{prenom ? `Bonjour ${prenom}` : 'Bonjour'}</p>
+      {/* Un seul titre de page : les deux autres envies prennent sa place quand on les choisit. */}
+      <h1 id="une-titre" class="pile">{idees.map((x) => <span {...on(x.id)} class:list={{ long: MISE[x.id].bas.length > 7 }}><span>{MISE[x.id].haut}</span> <span class="miel">{MISE[x.id].bas}</span></span>)}</h1>
+      <div class="pile id-pose">{idees.map((x) => <span {...on(x.id)}><Pose geste={MISE[x.id].geste} dessin={MISE[x.id].dessin} /></span>)}</div>
+    </div>
+    <div class="tirage id-photo">
+      <div class="cadre pile">
+        {idees.map((x) => (
+          <a href={x.href} {...on(x.id)} aria-label={x.cafe.name} data-touche>
+            {x.cafe.photo
+              ? <img src={photoUrl(x.cafe.photo, 640)} srcset={photoSrcset(x.cafe.photo)} sizes="(min-width: 64rem) 560px, (min-width: 36rem) 540px, 94vw" style={focus(x.cafe.photo)} alt="" loading={x.id === choisie ? 'eager' : 'lazy'} fetchpriority={x.id === choisie ? 'high' : 'low'} decoding="async" />
+              : <img class="repli" src="/brand/fallback/cafe-praline.svg" alt="" width="480" height="184" />}
+          </a>
+        ))}
+      </div>
+      <i class="scotch haut"></i><i class="scotch bas"></i>
+    </div>
+    <div class="pile id-infos" aria-live="polite">
+      {idees.map((x) => (
+        <div {...on(x.id)}>
+          <h2><a href={x.href} data-touche><span>{nom(x.cafe)}</span><Icon name="chevron-right" size={28} /></a></h2>
+          {x.note && <p class="note">{x.note}</p>}
+          <p class="phrase">{x.phrase}</p>
+          {/* L'heure change chaque minute : elle ne se redit pas toute seule. */}
+          <p aria-live="off"><Statut cafe={x.cafe} open={x.open} point /></p>
+        </div>
+      ))}
+    </div>
+    <form class="pile id-gestes" method="get" action={`/${lang}/`} role="group" aria-label="Ton envie du moment">
+      {villeParam && <input type="hidden" name="ville" value={villeParam} />}
+      {idees.map((x) => {
+        const autres = idees.filter((y) => y.id !== x.id);
+        return (
+          <div {...on(x.id)} class:list={{ seule: !autres.length }}>
+            <a class="act act-main fleche voir" href={x.href} data-touche><span>Voir le café</span><Icon name="arrow-right" size={22} /></a>
+            {autres.map((y, i) => <button type="submit" name="envie" value={y.id} class:list={['act', { 'act-main': i === autres.length - 1 }]} data-envie={y.id}>{MISE[y.id].bouton}</button>)}
+          </div>
+        );
+      })}
+    </form>
+  </div>
+  <div class="sous">
+    <LiensVille ville={ville} explorer={explorer} />
+    <form method="post" action="/api/comme-dhab/" class="masquer"><input type="hidden" name="next" value={`/${lang}/${villeParam ? `?ville=${villeParam}` : ''}`} /><button type="submit">Masquer pour aujourd’hui</button></form>
+  </div>
+</section>

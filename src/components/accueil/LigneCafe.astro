@@ -1,0 +1,15 @@
+---
+// Une adresse sur une ligne : photo scotchée, nom, motif et ouverture.
+import Icon from '../Icon.astro';
+import Statut from './Statut.astro';
+import Tirage from './Tirage.astro';
+import type { AccueilCafe } from '../../domain/accueil';
+import type { OpenStatus } from '../../lib/open-status';
+interface Props { cafe: AccueilCafe; href: string; open: OpenStatus; motif?: string }
+const { cafe, href, open, motif } = Astro.props;
+---
+<a class="ligne" href={href} data-ligne>
+  <Tirage photo={cafe.photo} sizes="96px" scotch={1} />
+  <span class="l-txt"><strong data-ligne-nom>{cafe.name}</strong><span class="l-bas">{motif && <span data-ligne-motif>{motif}</span>}<Statut cafe={cafe} open={open} /></span></span>
+  <Icon name="chevron-right" size={24} />
+</a>

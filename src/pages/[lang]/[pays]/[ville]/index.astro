@@ -19,6 +19,7 @@ import RubriqueList from '../../../../components/rubriques/RubriqueList.astro';
 import RubriqueCarousel from '../../../../components/rubriques/RubriqueCarousel.astro';
 import RubriqueStickers from '../../../../components/rubriques/RubriqueStickers.astro';
 import { jsonLdArticle, jsonLdBreadcrumb, jsonLdItemList } from '../../../../lib/seo';
+import { versVille } from '../../../../lib/once';
 import { loadCityPages } from '../../../../lib/linking';
 import { DRINKS, OPEN_DAY, cityFaq, eur, frDate, jsonLdFaq, menuPrices, verifiedLabel } from '../../../../lib/themes';
 import FaqList from '../../../../components/FaqList.astro';
@@ -120,7 +121,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
     <h1>Les meilleurs cafés de {city.nameFr}</h1>
     <p class="byline">{cafes.length} coffee shops et cafés de spécialité{cafes.every((c) => !c.toConfirm) && `, vérifiés ${verified}`}</p>
     <div class="go">
-      <a class="act act-main" href={`/${lang}/carte/`}><Icon name="map" size={20} />Voir la carte</a>
+      <a class="act act-main" href={await versVille(`/${lang}/carte/`, city.slug)}><Icon name="map" size={20} />Voir la carte</a>
       <a class="act" href={`${cityPath}?hasard`} rel="nofollow" data-random><Icon name="dice" size={20} />{user ? 'Un café pas encore visité' : 'Un café au hasard'}</a>
       <a class="act" href="#toutes"><Icon name="list" size={20} />Toutes les adresses</a>
     </div>

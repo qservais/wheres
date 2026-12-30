@@ -174,7 +174,8 @@ export function initCafeFilter(root: HTMLElement, items: HTMLElement[], onChange
     if (count) count.textContent = countLabel(shown.reduce((n, li) => n + addrsOf(li).filter((a) => addrMatches(a, s)).length, 0), shown.length) + (count.dataset.suffix ?? '');
     activeN.textContent = chips.filter((c) => c.getAttribute('aria-pressed') === 'true').map((c) => c.dataset.label).join(', ') || 'Recherche en cours';
     const params = new URLSearchParams();
-    const tri = new URLSearchParams(location.search).get('tri'); // le tri d'Explorer n'est pas un filtre : il reste
+    const had = new URLSearchParams(location.search), tri = had.get('tri'), ville = had.get('ville'); // ni le tri ni la ville ne sont des filtres : ils restent
+    if (ville) params.set('ville', ville);
     if (s.q) params.set('q', input!.value.trim()); // un mot qui nomme un filtre part en `tag`, comme la pastille
     for (const t of s.tags) params.append('tag', t);
     if (s.unvisited) params.set('nonvisites', '1');
