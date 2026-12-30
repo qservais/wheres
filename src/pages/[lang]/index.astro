@@ -68,19 +68,21 @@ const rappel = m ? (une === 'escale' ? null : m.rappel) : { kind: 'premier' as c
 const explorer = avecVille(`/${lang}/explore/`, ville.slug, plusieurs), guide = cheminVille(ville, lang);
 const themes = enviesFor(e.cafes).map((x) => ({ title: x.title, href: `${guide}${e.pages.find((p) => p.kind === 'cafes' && p.tag === x.tag)?.path ?? `#${x.slug}`}` }));
 const initiale = user ? ((user.publicName || user.name || '').trim()[0]?.toUpperCase() ?? null) : null;
+// Des quartiers seulement là où la ville en a : sinon le lien mènerait nulle part.
+const quartiers = e.pages.some((p) => p.kind === 'quartier');
 const cities = liste.map((v) => ({ slug: v.slug, nameFr: v.name, countrySlug: v.countrySlug }));
 ---
 <Base
   lang={lang}
   title="Where's Coffee? Les meilleurs cafés et coffee shops, ville par ville"
-  description={`Un guide indépendant des meilleurs cafés et coffee shops, ville par ville. ${ville.cafes} cafés à ${ville.name} : une carte, des photos et un passeport pour tes visites.`}
+  description={`Un guide indépendant des meilleurs cafés et coffee shops, ville par ville. ${ville.cafes} café${ville.cafes > 1 ? 's' : ''} à ${ville.name} : une carte, des photos et un passeport pour tes visites.`}
   canonical={new URL(`/${lang}/`, Astro.site).href}
   jsonLd={[jsonLdWebSite()]}
 >
   {/* Invité, plusieurs villes : son dernier choix, lu ici, avant le premier rendu. Le serveur ne voit pas ce cookie, la page reste la même pour tous. */}
   {!user && plusieurs && !asked && (
     <script is:inline define:vars={{ ici: ville.slug, villes: liste.map((v) => v.slug), cookie: VILLE_COOKIE, param: VILLE_PARAM }}>
-      (function () { var m = document.cookie.match(new RegExp('(?:^|; )' + cookie + '=([a-z0-9-]+)')); if (m && m[1] !== ici && villes.indexOf(m[1]) > -1) location.replace(location.pathname + '?' + param + '=' + m[1]); })();
+      (function () { var m = document.cookie.match(new RegExp('(?:^|; )' + cookie + '=([a-z0-9-]+)')); if (m && m[1] !== ici && villes.indexOf(m[1]) > -1) { var u = new URL(location.href); u.searchParams.set(param, m[1]); location.replace(u); } })();
     </script>
   )}
   <Intro lang={lang} city={ville.slug === 'liege' ? 'liege' : null} />
@@ -93,6 +95,8 @@ const cities = liste.map((v) => ({ slug: v.slug, nameFr: v.name, countrySlug: v.
     {m && m.deuxPas.length > 0 && <UnePres lang={lang} liste={m.deuxPas} cafes={by} />}
 
     <div class:list={['suite', { duo: (rappel || (m && une === 'escale')) && selection, avant: selection?.featured }]}>
+      {/* Mise en avant par la rédaction : elle passe devant, à la lecture aussi. */}
+      {selection?.featured && <LaSelection lang={lang} ville={ville} selection={selection} />}
       {rappel ? <Rappel lang={lang} ville={ville} rappel={rappel} membre={!!user} /> : m && une === 'escale' && (
         <section class="rappel seul" aria-labelledby="rappel-t">
           <div class="r-txt"><h2 id="rappel-t">Un seul passeport</h2><p>Tes autres villes restent dans ton carnet.</p></div>
@@ -100,11 +104,11 @@ const cities = liste.map((v) => ({ slug: v.slug, nameFr: v.name, countrySlug: v.
           <a class="act act-main fleche" href={`/${lang}/passport/`}><span>Feuilleter mes villes</span><Icon name="arrow-right" size={24} /></a>
         </section>
       )}
-      {selection && <LaSelection lang={lang} ville={ville} selection={selection} />}
+      {selection && !selection.featured && <LaSelection lang={lang} ville={ville} selection={selection} />}
     </div>
 
     <div class="suite-2">
-      <a class="quartiers" href={`${guide}#quartiers-title`}><span>Explorer les quartiers</span><Icon name="arrow-right" size={22} /></a>
+      {quartiers && <a class="quartiers" href={`${guide}#quartiers-title`}><span>Explorer les quartiers</span><Icon name="arrow-right" size={22} /></a>}
       {quartier && <LeQuartier lang={lang} ville={ville} quartier={quartier} />}
       {themes.length > 0 && (
         <nav class="themes" aria-labelledby="themes-t" data-web-only>

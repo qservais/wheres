@@ -105,6 +105,8 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
           <ActionRow icon="explore" title="Explorer les cafés" desc="Trouve ta première adresse" href={u('explore/')} />
         )}
 
+        {/* Tablette couchée : pas de barre du bas, donc pas de tampon. Au téléphone il y est, et une souris n'en a pas l'usage (Base.astro). */}
+        {latest.length > 0 && <button type="button" class="act sur-place" data-scan-open><Icon name={SCANNER ? 'qr' : 'visit-onsite'} size={20} />{SCANNER ? 'Scanner un tampon' : 'Je suis sur place'}</button>}
         <PassportStats items={[{ n: cafeCount, one: 'café' }, { n: cityCount, one: 'ville' }, { n: ownedCount, one: 'sticker' }]} />
         {asks > 0 && <ActionRow icon="heart" title="Mes amis" desc={plural(asks, 'demande en attente', 'demandes en attente')} href={u('profil/amis/')} data-friends-link />}
         {yearStarted && <ActionRow icon="calendar" title="Mon année en cafés" desc={`${year} racontée avec tes vrais chiffres`} href={u('passport/annee/')} data-year-link />}
@@ -303,6 +305,8 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
   .done-state p { margin: 0; }
 
   .stuck-grid { list-style: none; margin: 0; padding: 0 4px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4) 0; }
+  .sur-place { justify-self: start; }
+  @media (max-width: 63.99rem) { .sur-place { display: none; } }
   .empty { display: grid; gap: var(--s-3); justify-items: start; padding: var(--s-4); border: 1px solid var(--ink); background: var(--paper-hi); }
   .empty p { margin: 0; }
   .empty .mascot { width: 112px; height: auto; }

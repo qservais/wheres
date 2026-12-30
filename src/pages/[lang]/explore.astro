@@ -434,10 +434,16 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   keepOpenStatus(root, items, gone);
 
   // La loupe de l'en-tête mène ici (`#chercher`) : le champ est prêt à écrire.
-  const chercher = () => { if (root.isConnected && location.hash === '#chercher') root.querySelector<HTMLInputElement>('input[type=search]')?.focus(); };
+  // L'ancre s'en va aussitôt : au retour d'une fiche, la liste reprend sa place sans remonter au champ. Déjà ici, la loupe garde les filtres.
+  const champ = () => root.querySelector<HTMLInputElement>('input[type=search]')?.focus();
+  const chercher = () => { if (root.isConnected && location.hash === '#chercher') { history.replaceState(history.state, '', location.pathname + location.search); champ(); } };
   chercher();
   document.addEventListener('astro:page-load', chercher, { signal: gone });
-  addEventListener('hashchange', chercher, { signal: gone });
+  document.addEventListener('click', (e) => {
+    if (!root.isConnected || e.metaKey || e.ctrlKey || e.shiftKey || !(e.target as Element).closest('a[data-chercher]')) return;
+    e.preventDefault();
+    champ();
+  }, { capture: true, signal: gone });
 
   // « À deux pas » (issue 194) : avec la position lue par « Autour de moi », une adresse « À visiter » ou un bon à utiliser à moins de 300 m, ouverte pour sûr.
   // Revérifié chaque minute et au retour sur la liste (heure, bon, liste relue par le routeur) ; cinq minutes après la lecture, la position ne vaut plus.

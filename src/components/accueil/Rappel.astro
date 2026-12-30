@@ -4,7 +4,8 @@ import Icon from '../Icon.astro';
 import Pose from './Pose.astro';
 import { reachHref } from '../../lib/sticker-collection';
 import { leQuartier } from '../../lib/quartier-nom';
-import { longDate, local } from '../../lib/open-status';
+import { longDate } from '../../lib/open-status';
+import { lastCivilDay } from '../../lib/offers';
 import type { Rappel, Ville } from '../../domain/accueil';
 interface Props { lang: string; ville: Ville; rappel: Rappel; membre: boolean }
 const { lang, ville, rappel: r, membre } = Astro.props;
@@ -19,7 +20,6 @@ const fini = r.kind === 'objectif' && (r.info.family === 'quartier' ? `Pour fini
       {/* La barre du bas n'existe pas sur ordinateur : on n'y renvoie que là où elle est. */}
       <p class="mob">Sur place, touche le tampon au milieu de la barre.</p>
       <p class="ordi">Sur place, ouvre le site sur ton téléphone et touche le tampon.</p>
-      <p class="gain">{r.woffees}&nbsp;woffees, les points de la maison, dès la première visite confirmée.</p>
       <a class="lien" href={`/${lang}/passport/`}>{membre ? 'Ouvrir mon passeport' : 'Découvrir le carnet'}<Icon name="arrow-right" size={20} /></a>
     </div>
     <Pose geste="stamp" class="r-img" />
@@ -29,7 +29,7 @@ const fini = r.kind === 'objectif' && (r.info.family === 'quartier' ? `Pour fini
     <div class="r-txt">
       <p class="sur">Ton passeport</p>
       <h2 id="rappel-t">Un bon t’attend</h2>
-      <p>{r.title}, chez {r.cafe}. Jusqu’au {longDate(local(r.endsAt).day)}.</p>
+      <p>{r.title}, chez {r.cafe}. Jusqu’au {longDate(lastCivilDay(r.endsAt)!)}.</p>
       <a class="lien" href={`/${lang}/passport/portefeuille/`}>Voir mes bons<Icon name="arrow-right" size={20} /></a>
     </div>
     <Pose dessin="05-coffee-break" class="r-img" />

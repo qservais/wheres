@@ -48,7 +48,8 @@ const nom = (c: AccueilCafe) => keepHyphens(splitCafeName(c.name).main);
           <h2><a href={x.href} data-touche><span>{nom(x.cafe)}</span><Icon name="chevron-right" size={28} /></a></h2>
           {x.note && <p class="note">{x.note}</p>}
           <p class="phrase">{x.phrase}</p>
-          <p><Statut cafe={x.cafe} open={x.open} point /></p>
+          {/* L'heure change chaque minute : elle ne se redit pas toute seule. */}
+          <p aria-live="off"><Statut cafe={x.cafe} open={x.open} point /></p>
         </div>
       ))}
     </div>

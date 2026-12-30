@@ -23,14 +23,14 @@ test.describe('invité', () => {
     expect(await sansDebord(page)).toBeLessThanOrEqual(0);
   });
 
-  test('la suite : le premier tampon et son gain, la sélection, un quartier, les envies, le hasard, l’indépendance', async ({ page }) => {
+  test('la suite : le premier tampon, la sélection, un quartier, les envies, le hasard, l’indépendance', async ({ page }) => {
     await page.goto('/fr/');
     const main = page.locator('main');
     const rappel = main.locator('.rappel');
     await expect(rappel).toHaveCount(1); // un seul rappel, jamais une pile
     await expect(rappel.getByRole('heading')).toHaveText('Ton premier tampon');
     await expect(rappel.getByRole('link', { name: 'Découvrir le carnet' })).toHaveAttribute('href', '/fr/passport/');
-    await expect(rappel.locator('.gain')).toContainText(/^\d+\swoffees, les points de la maison/);
+    for (const a of await main.locator('.s-photos a').all()) await expect(a).toHaveAccessibleName(/\S+, \S+/); // le nom et la rue, même quand l'ordinateur ne montre que la photo
     const hrefs = await main.locator('.s-photos a').evaluateAll((l) => l.map((a) => a.getAttribute('href') ?? ''));
     expect(hrefs.length).toBeGreaterThan(0);
     for (const h of hrefs) expect(h).toMatch(/^\/fr\/belgique\/liege\/[^/]+\/$/);

@@ -118,7 +118,7 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
       )}
       {/* Ordinateur : la loupe et Moi, à droite. Au téléphone, la barre du bas porte Moi et l'Accueil sa propre loupe. */}
       <a class="outil large" href={`/${lang}/explore/#chercher`} data-chercher aria-label="Chercher un café" title="Chercher un café"><Icon name="search" size={24} /></a>
-      {!user && <a class="outil large" href={`/${lang}/favorites/`} aria-label="À visiter" title="À visiter"><Icon name="bookmark" size={24} /></a>}
+      {!user && <a class="outil large" href={`/${lang}/favorites/`} aria-label="À visiter" title="À visiter" aria-current={path.startsWith(`/${lang}/favorites/`) ? 'page' : undefined}><Icon name="bookmark" size={24} /></a>}
       {user && <a class="saved" href={`/${lang}/favorites/`} aria-label="À visiter" title="À visiter" aria-current={path.startsWith(`/${lang}/favorites/`) ? 'page' : undefined}><Icon name="bookmark" size={22} /></a>}
       {user && (
         <span class="woffees" data-woffee-slot>
@@ -293,7 +293,7 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
   .top-nav a[aria-current='page']:last-child:not(.icon-link) { padding-right: var(--s-2); margin-right: calc(-1 * var(--s-2)); }
   /* Actif : disque de 34 px dessiné au centre de la cible : 3 px d'air dans les 40 px de l'en-tête au défilement. */
   :is(.saved, .outil)[aria-current='page'] { color: var(--paper); }
-  :is(.top-nav a.icon-link, .saved)[aria-current='page'] { background: radial-gradient(circle 17px at center, var(--ink) 16.5px, transparent 17px); }
+  :is(.top-nav a.icon-link, .saved, .outil)[aria-current='page'] { background: radial-gradient(circle 17px at center, var(--ink) 16.5px, transparent 17px); }
   /* Raccourci scanner : un seul pour tout le site, à côté du solde. */
   .scan-open {
     display: grid; place-items: center; min-width: var(--tap); min-height: var(--tap); padding: 0;

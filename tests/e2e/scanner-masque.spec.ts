@@ -14,12 +14,15 @@ test('scanner masqué : ni bouton QR ni caméra, « Je suis sur place » cherche
     (window as any).__gum = 0;
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => { (window as any).__gum++; throw new Error(); } } });
   });
-  for (const path of ['/fr/passport/', '/fr/']) {
+  for (const path of ['/fr/', '/fr/passport/']) {
     await page.goto(path);
     await expect(page.locator('header [data-scan-open]')).toHaveCount(0);
     await expect(page.getByText(/scanne/i).filter({ visible: true })).toHaveCount(0);
   }
-  await page.locator('[data-resume] [data-scan-open]').click();
+  // Au téléphone, le tampon de la barre ouvre « Où es-tu ? » ; une tablette couchée n'a pas cette barre, le passeport y porte le bouton.
+  await expect(page.locator('main .sur-place')).toBeHidden();
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.locator('main').getByRole('button', { name: 'Je suis sur place' }).click();
   const dlg = page.locator('dialog[data-scanner]');
   await expect(dlg.getByRole('status')).toContainText('Aucun café à portée');
   await expect(dlg.getByText(/QR|photo/).filter({ visible: true })).toHaveCount(0);

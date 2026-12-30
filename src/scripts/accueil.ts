@@ -1,5 +1,6 @@
 // L'Accueil dans le navigateur : les envies, « Autour de moi » et « À deux pas », les heures, la ville choisie.
 // La position est demandée au toucher, reste sur l'appareil et ne vaut que cinq minutes (lib/pres).
+import { navigate } from 'astro:transitions/client';
 import { haversineMeters, type LatLon } from '../lib/geo';
 import { locate, locateMessage } from '../lib/locate';
 import { statusAt, type Times } from '../lib/open-status';
@@ -27,6 +28,14 @@ mount('[data-accueil]', (root, gone) => {
   const idees = $('[data-idees]'), pres = $('[data-une="pres"]'), une = $('[data-une]:not([data-une="pres"])')!;
   const url = new URL(location.href), param = root.dataset.villeParam;
 
+  // L'écran sans ville dans son adresse revient de la mémoire du routeur : si on a changé de ville entre-temps, c'est la nouvelle qu'on ouvre.
+  const suivre = () => {
+    if (!root.isConnected || !param || new URL(location.href).searchParams.has('ville')) return;
+    const choisie = new RegExp(`(?:^|; )${VILLE_COOKIE}=([a-z0-9-]+)`).exec(document.cookie)?.[1];
+    if (choisie && choisie !== root.dataset.ville && document.querySelector(`#villes a[data-ville="${choisie}"]`)) navigate(`${location.pathname}?ville=${choisie}`, { history: 'replace' });
+  };
+  document.addEventListener('astro:page-load', suivre, { signal: gone });
+
   // « &escale » n'accueille qu'une fois : l'adresse redevient celle de la ville, et le retour montre l'Accueil ordinaire.
   if (param && url.searchParams.get('ville') === param) choisir(param);
   if (url.searchParams.has('escale')) { url.searchParams.delete('escale'); history.replaceState(history.state, '', url); }
@@ -41,33 +50,40 @@ mount('[data-accueil]', (root, gone) => {
     if (b || t.closest('[data-touche]')) tell('touche');
     if (!b) return;
     e.preventDefault();
-    const clavier = b.matches(':focus-visible');
     montrer(b.dataset.envie!);
-    if (clavier) idees.querySelector<HTMLElement>('.id-gestes [data-on] :is(button, a:not(.voir))')?.focus({ preventScroll: true }); // le bouton touché vient de s'effacer
+    idees.querySelector<HTMLElement>('.id-gestes [data-on] :is(button, a:not(.voir))')?.focus({ preventScroll: true }); // le bouton touché vient de s'effacer, au doigt comme au lecteur d'écran
   }, true);
   const vue = () => { if (!document.hidden && idees?.getClientRects().length && idees.dataset.vue !== new Date().toDateString()) tell('vue'); };
 
   // ── « À deux pas » ── Un seul motif exact : le bon d'abord, sinon une adresse gardée. Ouverte pour sûr, à moins de 300 m.
   const liste = (): (Pres & { id: string; nom: string; img: string | null; cadrage: string })[] => JSON.parse(pres?.dataset.pres ?? '[]');
+  // Sans photo, ou avant une autre adresse : jamais l'image de la précédente.
+  const REPLI = '/brand/fallback/cafe-praline.svg';
+  const photo = (img: HTMLImageElement, p: { img: string | null; cadrage: string }) => {
+    const src = p.img ?? REPLI;
+    img.classList.toggle('repli', !p.img);
+    if (!img.src.endsWith(src)) { img.removeAttribute('srcset'); img.src = src; img.style.cssText = p.img ? p.cadrage : ''; }
+  };
+  const zone = $('[data-deux-pas-ligne]'), arret = zone?.innerHTML; // le « Premier arrêt » de l'escale, à remettre quand la position ne vaut plus
   function deuxPas(focus = false) {
     const at = frais(), hit = at && pres ? presPick(liste(), at, new Date()) : null;
     if (!pres) return false;
-    if (!hit) { if (!pres.hidden) revenir(); return false; }
+    if (!hit) { if (!pres.hidden) revenir(); if (zone?.dataset.pres !== undefined) { zone.innerHTML = arret!; delete zone.dataset.pres; heures(); } return false; }
     const p = hit.p as ReturnType<typeof liste>[number], motif = p.bon ? 'Tu as un bon à y utiliser. ' : 'Tu l’avais gardé dans « À visiter ».';
     const ouvert = statusAt(p.hours!, new Date()).text;
     if (une.dataset.une === 'escale') { // à l'arrivée dans une ville, l'affiche reste : l'adresse prend la ligne du dessous
-      const zone = $('[data-deux-pas-ligne]'), a = zone?.querySelector<HTMLAnchorElement>('[data-ligne]');
+      const a = zone?.querySelector<HTMLAnchorElement>('[data-ligne]');
       if (!zone || !a) return false;
+      zone.dataset.pres = '';
       put(zone.querySelector('[data-ligne-titre]'), 'À deux pas');
       a.href = p.href; put(a.querySelector('[data-ligne-nom]'), p.nom); put(a.querySelector('[data-ligne-motif]'), p.bon ? 'Un bon à utiliser' : 'À visiter');
-      const img = a.querySelector('img')!; img.removeAttribute('srcset'); if (p.img) { img.src = p.img; img.style.cssText = p.cadrage; }
+      photo(a.querySelector('img')!, p);
       const s = a.querySelector<HTMLElement>('[data-statut]')!; Object.assign(s.dataset, { hours: JSON.stringify(p.hours), lat: String(p.lat), lon: String(p.lon) });
       heures();
       return true;
     }
     pres.querySelectorAll<HTMLAnchorElement>('[data-p-href]').forEach((a) => { a.href = p.href; if (a.querySelector('img')) a.setAttribute('aria-label', p.name); });
-    const img = pres.querySelector<HTMLImageElement>('[data-p-img]')!;
-    if (p.img && !img.src.endsWith(p.img)) { img.src = p.img; img.style.cssText = p.cadrage; }
+    photo(pres.querySelector<HTMLImageElement>('[data-p-img]')!, p);
     put(pres.querySelector('[data-p-nom]'), p.nom); put(pres.querySelector('[data-p-motif]'), motif); put(pres.querySelector('[data-p-statut]'), `${ouvert} · ${meters(hit.m)}`);
     pres.querySelector<HTMLElement>('[data-p-bon]')!.hidden = !p.bon;
     if (pres.hidden) { une.hidden = true; pres.hidden = false; root.dataset.ton = 'cobalt'; }
@@ -113,7 +129,7 @@ mount('[data-accueil]', (root, gone) => {
     }
   }
   let timer = 0;
-  const tour = () => { if (root.isConnected) { heures(); if (pres && !pres.hidden) deuxPas(); vue(); } };
+  const tour = () => { if (root.isConnected) { heures(); if (pres && (!pres.hidden || zone?.dataset.pres !== undefined)) deuxPas(); vue(); } };
   const tick = () => { tour(); timer = window.setTimeout(tick, 60_050 - (Date.now() % 60_000)); };
   // L'horloge figée des tests ne vaut que pour le serveur : le premier passage ne réécrit que ce qui a changé depuis.
   tick();

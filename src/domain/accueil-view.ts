@@ -1,5 +1,6 @@
 // L'Accueil en JSON, pour l'app (docs/api-mobile.md). Les cafés y sont des identifiants : leur fiche vient de /api/cafes.json.
 import { stickerPng } from '../lib/stickers';
+import { lastCivilDay } from '../lib/offers';
 import { stampPng } from '../lib/city-stamps';
 import { planDe, type AccueilCafe, type accueilPublic, type AccueilMembre, type Couverture, type Edition, type Quartier, type Rappel, type Ville } from './accueil';
 import type { Selection } from '../lib/selections';
@@ -22,7 +23,7 @@ export const editionView = (e: Edition, a: ReturnType<typeof accueilPublic>) => 
   v: 1, city: villeView(e.ville), day: e.day, issue: a.numero, covers: a.une.map(couverture), selection: selection(e.ville, a.selection), quartier: quartier(e.ville, a.quartier), until: e.next?.toISOString() ?? null,
 });
 
-const rappel = (r: Rappel | null) => r && (r.kind === 'bon' ? { kind: r.kind, id: r.id, title: r.title, cafeName: r.cafe, endsAt: r.endsAt.toISOString() }
+const rappel = (r: Rappel | null) => r && (r.kind === 'bon' ? { kind: r.kind, id: r.id, title: r.title, cafeName: r.cafe, endsAt: r.endsAt.toISOString(), lastDay: lastCivilDay(r.endsAt) }
   : r.kind === 'objectif' ? { kind: r.kind, id: r.id, name: r.name, left: r.reste, current: r.p.current, target: r.p.target, sticker: r.sticker && stickerPng(r.sticker), cafe: r.cafe?.id ?? null }
     : r);
 const envie = (x: { cafeId: string; raison: string } | null) => x && { cafe: x.cafeId, reason: x.raison };

@@ -17,7 +17,7 @@ const nom = couverture && splitCafeName(couverture.cafe.name).main;
   <div class="mag-tete">
     <h1 id="une-titre"><img src="/brand/logos/logo-horizontal.svg" alt="Where's Coffee?" width="720" height="120" /><span class="visually-hidden"> Les cafés indépendants de {ville.name}</span></h1>
     <p class="filets"><span>Le guide des cafés indépendants</span><span>N°&nbsp;{String(numero).padStart(2, '0')}</span></p>
-    {!membre && <p class="mag-lead">{ville.cafes} cafés choisis à {ville.name}, un par un. Et un passeport à tamponner au comptoir.</p>}
+    {!membre && <p class="mag-lead">{ville.cafes > 1 ? `${ville.cafes} cafés choisis à ${ville.name}, un par un.` : `Un premier café choisi à ${ville.name}.`} Et un passeport à tamponner au comptoir.</p>}
   </div>
   {couverture && href && open && nom ? (
     <>

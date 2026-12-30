@@ -450,7 +450,7 @@ Trois lectures, une seule logique (`src/domain/accueil.ts`) : le site mobile, le
 | `cover` | L'adresse du magazine pour ce membre, inédite s'il en reste. |
 | `suggestion` | `usual` (`line` : « Ton café du mercredi matin. », `reason`, `drink`, `closed`), `different`, `surprise`. Une envie `null` ne s'affiche pas. Dès qu'elle est à l'écran, l'app envoie `action=vue` à `POST /api/comme-dhab/` ; un appui sur une envie, `action=touche` : sans eux, la mise en silence après trois jours ignorés ne joue pas. Le même `POST` sans `action` la masque jusqu'à demain. |
 | `stamp` | La visite : `cafe`, `time` (heure de la ville), `first`, `count`, `progress`, `stickers` gagnés depuis. L'heure est celle du premier tampon du jour : un second passage le même jour ne rouvre pas cette une. |
-| `reminder` | Un seul : `bon` (finit dans la semaine), `objectif` (`left`, `cafe` quand une seule adresse manque ; `sticker` non acquis, à montrer en creux) ou `premier`. |
+| `reminder` | Un seul : `bon` (finit dans la semaine ; écrire « Jusqu'au » avec `lastDay`, `endsAt` est une fin exclue), `objectif` (`left`, `cafe` quand une seule adresse manque ; `sticker` : celui qu'on vise, en couleurs) ou `premier`. |
 | `nearby` | « À deux pas » : bons à utiliser et « À visiter ». L'app choisit seule, avec les règles de `src/lib/pres.ts`. Aucune position n'est envoyée. |
 
 L'app garde ces réponses **par ville** et jette celle d'une ville quittée entre-temps. Une ville inconnue répond 404 : revenir au choix de ville, jamais à Liège.

@@ -212,7 +212,7 @@ function swap(next: Screen) {
     after(dock, next.foot ?? next.main);
   } else dock?.remove();
   for (const a of document.querySelectorAll<HTMLAnchorElement>(':is(.site-header, body > .dock) a[href]:not(.back-tab)')) {
-    const on = next.current.includes(a.pathname);
+    const on = !a.hash && next.current.includes(a.pathname); // la loupe mène à une ancre d'Explorer : une action, pas une rubrique
     on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
     if (a.matches('.tab, .mtab')) a.classList.toggle('is-active', on);
   }
@@ -459,7 +459,7 @@ const peek = async (href: string) => { const s = await readOnce(href, true).catc
 
 async function prepare() {
   if (embedded || thrifty() || !matchMedia('(max-width: 63.99rem)').matches) return; // la barre du bas ; sur ordinateur, le survol suffit
-  for (const href of new Set([...document.querySelectorAll<HTMLAnchorElement>('.mtab')].map((a) => a.href))) {
+  for (const href of new Set([...document.querySelectorAll<HTMLAnchorElement>('body > .dock .tab:not(.back-tab)')].map((a) => a.href))) {
     if (document.hidden || busy) return;
     if (skip(keyOf(href))) continue;
     const s = await peek(href);

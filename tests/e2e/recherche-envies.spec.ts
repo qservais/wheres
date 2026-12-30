@@ -187,3 +187,35 @@ test('mot tapé sans Entrée : la pastille se coche dès qu’on ouvre les filtr
   await expect(chip).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(() => rows(page)).toEqual(all);
 });
+
+test('ordinateur : la loupe garde les filtres d’Explorer, ne passe jamais pour la page courante, et le retour rend la place dans la liste', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.goto('/fr/');
+  await page.locator('.main-nav').getByRole('link', { name: 'Explorer' }).click();
+  await expect(page).toHaveURL(/\/fr\/explore\/$/);
+  const loupe = page.locator('.site-header a[data-chercher]');
+  await expect(loupe).not.toHaveAttribute('aria-current', /./);
+  const champ = page.locator('[data-explore] input[name="q"]');
+  await champ.fill('cafe');
+  await expect(page).toHaveURL(/q=cafe/);
+  await champ.blur();
+  await loupe.click();
+  await expect(champ).toBeFocused();
+  await expect(page).toHaveURL(/q=cafe/);
+  // Depuis une autre page : le champ est prêt, puis la fiche et son retour ne font pas remonter la liste.
+  await page.goto('/fr/methode/');
+  await loupe.click();
+  await expect(champ).toBeFocused();
+  await expect(page).toHaveURL(/\/fr\/explore\/$/);
+  await champ.blur();
+  const fiche = page.locator('[data-results] > li:not([hidden]) a[href*="/belgique/liege/"]').nth(12);
+  await fiche.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  const y = await page.evaluate(() => scrollY);
+  await fiche.click();
+  await expect(page).toHaveURL(/\/belgique\/liege\/.+/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/fr\/explore\/$/);
+  await page.waitForTimeout(500);
+  expect(Math.abs((await page.evaluate(() => scrollY)) - y)).toBeLessThan(4);
+});

@@ -101,7 +101,7 @@ button.vb-ville { cursor: pointer; }
 .id-tete { display: grid; grid-template-columns: minmax(0, 1fr) 33cqw; align-items: end; color: var(--paper); height: 11.5rem; padding-bottom: 1rem; }
 .id-tete .salut { grid-column: 1; align-self: start; font-size: var(--fs-md); font-weight: 500; line-height: 1.3; }
 .id-tete :is(h1, .titre) { grid-column: 1; grid-row: 2; align-self: start; color: var(--paper); font-size: min(3.3rem, 14.2cqw); line-height: 1.02; white-space: nowrap; outline: 0; }
-.id-tete :is(h1 > span > span, .titre > span) { display: block; }
+.id-tete :is(h1:not(.titre) > span > span, .titre > span) { display: block; }
 .id-tete .miel { color: var(--miel); }
 .id-tete .long .miel { font-size: .82em; line-height: 1.25; }
 .id-pose { grid-column: 2; grid-row: 1 / 3; align-self: end; width: 110%; margin-left: -5%; max-width: 9.5rem; justify-self: end; }
@@ -112,9 +112,9 @@ button.vb-ville { cursor: pointer; }
 .idees { --photo: calc((min(100cqw - 2 * var(--g), 34rem) + 12px) / 1.53); }
 .idees .aplat { --aplat: calc(1.35rem + 11.5rem + var(--photo) * .6); }
 .id-infos { margin-top: 1.5rem; }
-.id-infos :is(h2, h3) { font-size: clamp(1.75rem, 8.6cqw, 2.4rem); line-height: 1.1; }
-.id-infos :is(h2, h3) a { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: var(--tap); text-decoration: none; }
-.id-infos :is(h2, h3) .icon { flex: none; }
+.id-infos h2 { font-size: clamp(1.75rem, 8.6cqw, 2.4rem); line-height: 1.1; }
+.id-infos h2 a { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: var(--tap); text-decoration: none; }
+.id-infos h2 .icon { flex: none; }
 .id-infos p { font-size: var(--fs-md); line-height: 1.4; }
 .id-infos :is(.phrase, .note) { color: var(--espresso); }
 .id-infos .note { font-size: var(--fs-sm); }
@@ -187,7 +187,7 @@ button.vb-ville { cursor: pointer; }
 
 /* ── La suite ── */
 .suite { display: flex; flex-direction: column; margin-top: 1.5rem; padding-top: 1.35rem; background: repeating-linear-gradient(90deg, var(--ink) 0 7px, transparent 7px 14px) center top / var(--col) 1.5px no-repeat; }
-.suite.avant > .selection { order: -1; margin-bottom: 2.5rem; }
+.suite.avant > .selection { margin-bottom: 2.5rem; }
 .rappel { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 37cqw; align-items: center; gap: var(--s-2); padding: 1.6rem max(var(--g), (100% - 34rem) / 2) 1.2rem; background: var(--praline); }
 .rappel.premier { background: var(--miel); }
 .rappel.seul { background: none; padding-block: 0; }
@@ -195,7 +195,7 @@ button.vb-ville { cursor: pointer; }
 .rappel.seul h2 { margin-top: 0; }
 .rappel.seul .act { grid-column: 1 / -1; margin-top: 1rem; }
 .rappel p:not(.sur) { margin-top: .35rem; line-height: 1.4; }
-.rappel .ordi, .rappel .gain { display: none; }
+.rappel .ordi { display: none; }
 .rappel .lien { margin-top: .6rem; }
 .rappel .r-img { width: 112%; max-width: 13rem; height: auto; justify-self: center; margin-inline: -6%; }
 .selection { width: var(--col); margin: 2rem auto 0; }
@@ -301,9 +301,9 @@ button.vb-ville { cursor: pointer; }
   .id-photo { grid-column: 2; grid-row: 1 / 4; align-self: center; margin: 0; --sw: 7rem; --sh: 2rem; }
   .id-photo .cadre { aspect-ratio: 1.31; }
   .id-infos { margin-top: 1.6rem; }
-  .id-infos :is(h2, h3) { font: 700 2rem/1.15 var(--font-ui); text-transform: none; color: inherit; }
-  .id-infos :is(h2, h3) a { justify-content: start; }
-  .id-infos :is(h2, h3) .icon { display: none; }
+  .id-infos h2 { font: 700 2rem/1.15 var(--font-ui); text-transform: none; color: inherit; }
+  .id-infos h2 a { justify-content: start; }
+  .id-infos h2 .icon { display: none; }
   .id-infos :is(.phrase, .note) { color: inherit; }
   .id-infos p:not(.note) { display: inline; font-size: 1.125rem; }
   .id-infos .phrase::after { content: ' '; white-space: pre; }
@@ -350,14 +350,19 @@ button.vb-ville { cursor: pointer; }
   .rappel .lien { margin-top: 1.4rem; font-size: var(--fs-md); gap: 1.2rem; }
   .rappel .r-img { width: 100%; max-width: 14rem; margin: 0; }
   .selection { width: 100%; margin: 0; }
-  .duo .selection { display: grid; grid-template-columns: minmax(0, 1fr) 11.4rem; gap: 1.5rem; align-items: center; }
-  .duo .selection .sur, .duo .s-pose, .duo .s-photos li:nth-child(2), .duo .s-photos .scotch, .duo .s-nom, .duo .s-rue, .duo .s-intro { display: none; }
+  .duo .selection:not(.paire) { display: grid; grid-template-columns: minmax(0, 1fr) 11.4rem; gap: 1.5rem; align-items: center; }
+  .duo .selection .sur, .duo .s-pose, .duo .s-photos .scotch, .duo .selection:not(.paire) :is(.s-photos li:nth-child(2), .s-nom, .s-rue) { display: none; }
   .duo .selection h2 { margin: 0; max-width: none; font-size: 2.1rem; overflow-wrap: normal; }
   .duo .s-tete .scribble { width: 80%; }
+  .duo .s-intro { max-width: none; margin-top: .9rem !important; font-size: var(--fs-md); }
   .s-tete .lien { display: inline-flex; margin-top: 1.2rem; font-size: var(--fs-md); }
-  .duo .s-photos { display: block; margin: 0; }
+  .duo .selection:not(.paire) .s-photos { display: block; margin: 0; }
   .duo .s-photos .cadre { aspect-ratio: .88; border: 0; }
   .duo .s-photos .tirage { rotate: 1deg; }
+  /* Deux adresses sans page à elles : les deux photos gardent leur nom, c'est le seul chemin vers elles. */
+  .duo .paire { align-self: center; }
+  .duo .paire .s-photos { grid-template-columns: 1fr 1fr; gap: 1.2rem; margin-top: 1.4rem; }
+  .duo .paire .s-photos .cadre { aspect-ratio: 1.14; }
   .suite:not(.duo) .selection { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 3rem; align-items: center; }
   .suite:not(.duo) .s-photos { margin: 0; }
 
@@ -372,6 +377,14 @@ button.vb-ville { cursor: pointer; }
   .fin .remonter { margin: 0 0 0 auto; gap: 1.4rem; background: none; }
   .suite-2 > .preuve { grid-column: 1 / -1; margin-top: .6rem; }
   .ac-feuille:not(.haut) { inset: 0; margin: auto; height: fit-content; border: 2px solid var(--ink); }
+}
+/* Petit ordinateur, tablette couchée : le titre, le grain et les trois gestes tiennent à côté de la photo sans la toucher. */
+@media (min-width: 64rem) and (max-width: 79.99rem) {
+  .idees .aplat { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); column-gap: 2.4rem; padding-inline: 2.4rem 2rem; }
+  .id-tete { grid-template-columns: minmax(0, 1fr) 13cqw; }
+  .id-tete :is(h1, .titre) { font-size: 7.1cqw; }
+  .id-gestes [data-idee], .id-gestes .seule { column-gap: 1.1rem; }
+  .id-gestes button.act { font-size: var(--fs-sm); }
 }
 
 /* ── Mouvement ── La couverture se compose comme on colle une page : le papier se pose, le scotch claque, le grain arrive. Aux envies, la photo,

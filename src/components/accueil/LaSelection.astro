@@ -13,7 +13,7 @@ interface Props { lang: string; ville: Ville; selection: Selection<AccueilCafe> 
 const { lang, ville, selection: s } = Astro.props;
 const lien = lienSelection(ville, s);
 ---
-<section class="selection" aria-labelledby="sel-t">
+<section class:list={['selection', { paire: !lien }]} aria-labelledby="sel-t">
   <div class="s-tete">
     <p class="sur filet"><span>La sélection</span></p>
     <h2 id="sel-t">{lien ? <a href={lien}>{s.title}</a> : s.title}</h2>
@@ -25,7 +25,7 @@ const lien = lienSelection(ville, s);
   <ul class="s-photos" role="list">
     {s.apercu.map((c, i) => (
       <li>
-        <a href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`}>
+        <a href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} aria-label={`${c.name}, ${streetOf(c.address)}`}>
           <Tirage photo={c.photo} scotch={1} sizes="(min-width: 64rem) 260px, 48vw" />
           <span class="s-nom"><strong>{splitCafeName(c.name).main}</strong><Icon name="arrow-up-right" size={22} /></span>
           <span class="s-rue">{streetOf(c.address)}</span>
