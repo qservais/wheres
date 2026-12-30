@@ -36,7 +36,12 @@
 .ac .scribble { display: block; height: auto; }
 .ac .scribble path { stroke-width: clamp(4px, 1.15cqw, 6px); stroke-opacity: 1; }
 /* Le timbre garde la marge blanche dentelée d'une vraie planche : le papier de l'illustration a la couleur de la page. */
-.esc-timbre, .f-timbre, .poste img { padding: var(--p); background: var(--paper-hi); mask: radial-gradient(circle closest-side, transparent 62%, #000 66%) calc(var(--p) / -2) calc(var(--p) / -2) / var(--p) var(--p) round, linear-gradient(#000 0 0) center / calc(100% - var(--p)) calc(100% - var(--p)) no-repeat; }
+.esc-timbre, .f-timbre, .poste img {
+  padding: var(--p); background: var(--paper-hi); --t: transparent calc(var(--p) * .31), #000 calc(var(--p) * .33);
+  /* Un bord par couche, les quatre se recoupent : les trous partent du bord même, et leur nombre tombe juste. Décalée d'un demi-trou, une seule trame glissait à droite dans Safari. */
+  mask: radial-gradient(circle at 50% 0, var(--t)) 0 0 / var(--p) 100% round, radial-gradient(circle at 50% 100%, var(--t)) 0 0 / var(--p) 100% round, radial-gradient(circle at 0 50%, var(--t)) 0 0 / 100% var(--p) round, radial-gradient(circle at 100% 50%, var(--t)) 0 0 / 100% var(--p) round;
+  mask-composite: intersect;
+}
 .ac .act.fleche { position: relative; width: 100%; padding-inline: 3rem; }
 .ac .act.fleche > .icon { position: absolute; right: 1.35rem; }
 .ac .lien { display: inline-flex; align-items: center; gap: .85rem; min-height: var(--tap); font: 700 var(--fs-sm)/1.2 var(--font-ui); text-decoration: none; }
