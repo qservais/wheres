@@ -219,15 +219,15 @@ struct UneView: View {
     }
     private var liege: some View {
         VStack(alignment: .leading, spacing: T.s4) {
-            UneTitle(spoken: "Escale à Liège", lines: [.init(text: "Escale à", cap: short ? 38 : 43), .init(text: "Liège", cap: 56)], underline: true, lit: lit) { Color.clear.frame(width: short ? 124 : 160, height: 1) }
+            UneTitle(spoken: "Escale à \(model.name)", lines: [.init(text: "Escale à", cap: short ? 38 : 43), .init(text: model.name, cap: 56)], underline: true, lit: lit) { Color.clear.frame(width: short ? 124 : 160, height: 1) }
                 .overlay(alignment: .topTrailing) { if !big { TirageUne(tilt: 6, border: 5) { Timbre(path: model.ville?.stamp).frame(width: short ? 138 : 172) }.offset(x: 2, y: short ? 26 : 34) } }
                 .padding(.horizontal, T.s4).zIndex(1)
             TirageUne(tilt: -0.8) { PlanSheet().aspectRatio(PlanSheet.shown.width / PlanSheet.shown.height, contentMode: .fit).overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: T.stroke) } }
-                .accessibilityElement(children: .ignore).accessibilityLabel("Plan illustré de Liège. \(tally)")
+                .accessibilityElement(children: .ignore).accessibilityLabel("Plan illustré de \(model.name). \(tally)")
                 .overlay(alignment: .bottomLeading) { Etiquette(text: tally, fill: T.praline, ink: T.cobalt, size: 19, tilt: -3, air: 6).offset(x: 2, y: 28).accessibilityHidden(true) }
                 .overlay(alignment: .bottomTrailing) { if !big { GrainCut(.orient, side: short ? 108 : 128).offset(x: 6, y: 26) } }
                 .padding(.horizontal, short ? 32 : 14)
-            UneMain(title: "Explorer Liège") { HomeDoor.catalogue() }.padding(.horizontal, T.s4).padding(.top, T.s5)
+            UneMain(title: "Explorer \(model.name)") { HomeDoor.catalogue() }.padding(.horizontal, T.s4).padding(.top, T.s5)
             if let (cafe, near) = model.near(store, now: now) {
                 HStack(spacing: T.s3) { UnePoster("À deux pas", cap: 24, lines: 1...1).frame(maxWidth: 172, alignment: .leading); Rectangle().fill(T.cobalt).frame(height: T.stroke) }.padding(.horizontal, T.s4)
                 CafeDoor(cafe: cafe, status: cafe.status(at: now)) {
