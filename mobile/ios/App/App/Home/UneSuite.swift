@@ -25,7 +25,7 @@ struct PassportPanel: View {
                 let p = model.mine?.progress.flatMap { $0.visited > 0 ? $0 : nil }
                 return Said(kicker: "Ton passeport", title: p.map { "\($0.visited) sur \($0.total)" } ?? "Tes tampons,\ntes stickers", text: p.map { "\($0.visited == 1 ? "Café visité" : "Cafés visités") à \(model.name)." } ?? "Tout ce que tu as gagné.", link: "Ouvrir mon passeport", pose: .collection, act: open)
             }
-            return Said(kicker: "Le passeport", title: "Ton premier\ntampon", text: ["Au comptoir, tamponne ta visite\u{00A0}: ton passeport garde la trace du café.", router.shop.shop?.firstStamp?.line].compactMap { $0 }.joined(separator: " "), link: member ? "Ouvrir mon passeport" : "Découvrir le passeport", pose: .checkIn, tone: .miel, stamp: true, act: open)
+            return Said(kicker: member ? model.mine?.firstName.map { "Bienvenue, \($0)" } ?? "Bienvenue" : "Le passeport", title: "Ton premier\ntampon", text: ["Au comptoir, tamponne ta visite\u{00A0}: ton passeport garde la trace du café.", router.shop.shop?.firstStamp?.line].compactMap { $0 }.joined(separator: " "), link: member ? "Ouvrir mon passeport" : "Découvrir le passeport", pose: .checkIn, tone: .miel, stamp: true, act: open)
         }
     }
     var body: some View {
@@ -80,7 +80,7 @@ struct SelectionBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: T.s3) {
             HStack(spacing: T.s4) { Surtitre(text: "La sélection").fixedSize(); if !type.isAccessibilitySize { Rectangle().fill(T.cobalt).frame(height: T.stroke) } }
-            UneTitle(spoken: selection.title, lines: (type.isAccessibilitySize ? [selection.title] : Self.cut(selection.title)).map { .init(text: $0, cap: 34) }, underline: true) { GrainView(.cups).frame(width: 104, height: 104) }.zIndex(1)
+            UneTitle(spoken: selection.title, lines: (type.isAccessibilitySize ? [selection.title] : Self.cut(selection.title)).map { .init(text: $0, cap: 34) }, underline: true) { GrainView(selection.grain).frame(width: 104, height: 104) }.zIndex(1)
             if let intro = selection.intro, !intro.isEmpty { Text(intro).font(.body).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true) }
             let pair = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s5)) : AnyLayout(Pair())
             pair { ForEach(Array(cafes.prefix(2).enumerated()), id: \.element.id) { n, cafe in piece(cafe, tall: n == 1) } }
@@ -202,4 +202,9 @@ struct RandomCafe: View {
         }
         .buttonStyle(PressStyle())
     }
+}
+
+extension Accueil.Selection {
+    /// « 05-coffee-break » : la pose du site qui raconte le thème. Inconnue ici, les tasses.
+    var grain: GrainPose { pose.flatMap { GrainPose(rawValue: String($0.drop { $0.isNumber || $0 == "-" })) } ?? .cups }
 }

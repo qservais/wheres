@@ -20,6 +20,7 @@ enum HomeEdition { static func cafes(_ n: Int) -> String { n == 1 ? "1 café" : 
 struct HomePage: View {
     @ObservedObject var store: ExploreStore
     @ObservedObject var model: AccueilModel
+    @ObservedObject private var dock = AppRouter.shared.dock
     let member: Bool
     let active: Bool
     let up: () -> Void
@@ -36,16 +37,16 @@ struct HomePage: View {
             let now = Clock.now(max(tick.date, Date())), front = Une.pick(model, store, now: now), selection = selection(now), first = selection?.0.featured == true && !coupon
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
+                    // Il descend du haut et y remonte, bord net.
+                    ZStack { if let note { OfflineBanner(text: note).padding(.vertical, T.s2).transition(still ? .identity : .move(edge: .top)) } }.clipped().animation(still ? nil : Motion.change, value: note)
                     UneHeader(model: model, tone: front.tone)
-                    // Il descend de sous l’en-tête et y remonte, bord net.
-                    ZStack { if let note { OfflineBanner(text: note).padding(.top, T.s2).transition(still ? .identity : .move(edge: .top)) } }.clipped().animation(still ? nil : Motion.change, value: note)
                 }
                 .background(front.tone.ground.padding(.top, -900)).id(HomeView.topID).zIndex(1)
                 .background(GeometryReader { g in Color.clear.onAppear { head = g.size.height }.onChange(of: g.size.height) { head = $0 } })
-                UneView(model: model, store: store, front: front, now: now, lit: lit, active: active, from: head)
+                UneView(model: model, store: store, front: front, now: now, lit: lit, active: active, from: head, up: up)
                 Group {
                     if first, let selection { SelectionBlock(selection: selection.0, cafes: selection.1, now: now).id(Part.selection).padding(.top, T.s6) }
-                    if fresh(front) { if coupon { panel } } else { Pointille().padding(.horizontal, T.s4).padding(.top, T.s4); panel } // une visite vient d'être confirmée : ni objectif ni progression par-dessus
+                    if told(front) {} else if fresh(front) { if coupon { panel } } else { Pointille().padding(.horizontal, T.s4).padding(.top, T.s4); panel } // une visite vient d'être confirmée : ni objectif ni progression par-dessus
                     if !first, let selection { SelectionBlock(selection: selection.0, cafes: selection.1, now: now).id(Part.selection).padding(.top, T.s6) }
                     quartiers(now).id(Part.quartiers)
                     GuideEnd(model: model, store: store, up: up).padding(.top, T.s5).id(Part.fin)
@@ -63,9 +64,12 @@ struct HomePage: View {
     }
 
     private var panel: some View { PassportPanel(model: model, store: store, member: member).padding(.top, T.s5).id(Part.passeport) }
+    /// Le bon que la une porte déjà ne se rappelle pas une deuxième fois dessous.
+    private func told(_ front: Une) -> Bool { if case .close(let cafe, let near) = front, near.bon, case .bon(_, _, let at, _) = model.mine(on: Clock.now())?.reminder { return at == cafe.name } else { return false } }
     private func fresh(_ front: Une) -> Bool { if case .carnet = front { return true } else { return false } }
     /// Hors ligne, ou le site se tait : de quand date ce qu'on lit.
     private var note: String? {
+        if !dock.online { return "Hors ligne\u{00A0}: tu vois la dernière page gardée." }
         if let since = model.since, !store.refreshing { return "\(Trouble.now.title). Édition du \(ExploreView.stamp(since))." }
         return store.refreshing ? nil : store.staleSince.map(ExploreView.dated)
     }

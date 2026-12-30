@@ -54,6 +54,8 @@ struct UneView: View {
     let active: Bool
     /// La hauteur de l'en-tête et de son bandeau : la photo se règle sur ce qui reste jusqu'à la barre.
     let from: CGFloat
+    /// Une envie choisie page descendue : la une revient en haut.
+    let up: () -> Void
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.firstScreen) private var screen
@@ -101,7 +103,7 @@ struct UneView: View {
             if let cafe = store.cafes.first(where: { $0.id == cover.cafe }) {
                 CafeDoor(cafe: cafe, status: cafe.status(at: now)) {
                     VStack(alignment: .leading, spacing: T.s2) {
-                        UnePhoto(cafe: cafe, ratio: big ? 1 : short ? 1.42 : 1.04, widest: big ? nil : 2.4, tilt: -1.2)
+                        UnePhoto(cafe: cafe, ratio: big ? 1 : short ? 1.42 : 1.04, widest: big ? nil : 1.95, tilt: -1.2)
                             .overlay(alignment: .topLeading) { Etiquette(text: "À la une").offset(x: 18, y: -9) }
                             .overlay(alignment: .bottomLeading) { if !big { name(cafe).padding(.trailing, short ? 108 : 124).offset(x: 4, y: 6) } }
                             .overlay(alignment: .bottomTrailing) { if !big { GrainCut(.photo, side: short ? 124 : 152).offset(x: 8, y: 20) } }
@@ -172,7 +174,7 @@ struct UneView: View {
             .padding(.horizontal, T.s4).padding(.top, short ? T.s3 : T.s4).part(.command)
             SideBySide(alignment: .center, gap: T.s3, stacked: T.s3) {
                 ForEach(idea.others, id: \.self) { mood in
-                    Button(mood == .usual ? "Comme d’hab" : mood == .different ? "Un peu différent" : "Surprends-moi") { move { model.change(mood) } }
+                    Button(mood == .usual ? "Comme d’hab" : mood == .different ? "Un peu différent" : "Surprends-moi") { move { model.change(mood) }; up() }
                         .buttonStyle(UneAct(main: false, quiet: true))
                 }
             }
@@ -207,7 +209,7 @@ struct UneView: View {
             .padding(.horizontal, T.s4).padding(.top, short && !big ? T.s2 : T.s4).padding(.bottom, short ? T.s3 : T.s4).frame(maxWidth: .infinity, alignment: .leading).background(T.cobalt)
             CafeDoor(cafe: cafe, status: cafe.status(at: now), opened: opened) {
                 VStack(alignment: .leading, spacing: short ? T.s2 : T.s5) {
-                    UnePhoto(cafe: cafe, ratio: big ? 2.1 : short ? 1.95 : 1.56, widest: big ? nil : 2.6, tilt: -1.6)
+                    UnePhoto(cafe: cafe, ratio: big ? 2.1 : short ? 1.95 : 1.56, widest: big ? nil : 2.4, tilt: -1.6) // plus plate que 1,95 seulement pour garder les deux autres envies au-dessus de la barre (petit écran, bandeau hors ligne)
                         .overlay(alignment: .topLeading) { Scotch(width: 78, tilt: -9).offset(x: 18, y: -5) }
                         .overlay(alignment: .bottomTrailing) { Scotch(width: 64, tilt: -9).offset(x: -16, y: 5) }
                         .padding(.horizontal, 14).background { VStack(spacing: 0) { T.cobalt.topTitle(); T.crema } }
@@ -253,21 +255,28 @@ struct UneView: View {
                 .overlay(alignment: .bottomTrailing) { if !big { GrainCut(.orient, side: short ? 92 : 128).offset(x: short ? 22 : 6, y: short ? 30 : 26) } }
                 .padding(.horizontal, short ? 32 : 14).padding(.top, T.s4).zIndex(1).part(.photo)
             UneMain(title: "Explorer \(model.name)") { HomeDoor.catalogue() }.padding(.horizontal, T.s4).padding(.top, T.s4 + T.s5).part(.command)
-            if let (cafe, near) = model.near(store, now: now) {
-                HStack(spacing: T.s3) { UnePoster("À deux pas", cap: 24, lines: 1...1).frame(maxWidth: 172, alignment: .leading); Rectangle().fill(T.cobalt).frame(height: T.stroke) }.padding(.horizontal, T.s4).padding(.vertical, T.s4)
-                CafeDoor(cafe: cafe, status: cafe.status(at: now)) {
-                    HStack(spacing: T.s4) {
-                        if !big { TirageUne(tilt: -2, border: 0) { PrintedPhoto(cafe.photo, key: cafe.slug, width: 320, ratio: 1.35).frame(width: 84) }.overlay(alignment: .top) { Scotch(width: 40, tilt: -2).offset(y: -5) } }
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(cafe.shortName).font(.title3.bold())
-                            Text([near.bon ? "Un bon à utiliser" : "À visiter", cafe.status(at: now).lead, Cafes.label(meters: near.meters)].joined(separator: " · ")).font(.subheadline).multilineTextAlignment(.leading)
-                        }
-                        Spacer(minLength: 0); KitIcon(.chevronRight, size: 22)
+            firstStop
+            doorAround.padding(.top, T.s2).part(.command)
+        }
+    }
+    /// Une première adresse, sous le bouton : un bon ou une adresse gardée tout près, sinon la une de la ville.
+    @ViewBuilder private var firstStop: some View {
+        let near = model.near(store, now: now), cover = near == nil ? Une.cover(model, store, now: now) : nil
+        if let cafe = near?.cafe ?? cover?.cafe {
+            let line = (near.map { [$0.close.bon ? "Un bon à utiliser" : "À visiter", cafe.status(at: now).lead, Cafes.label(meters: $0.close.meters)] } ?? [cover?.angle ?? "", cafe.status(at: now).lead]).filter { !$0.isEmpty }.joined(separator: " · ")
+            HStack(spacing: T.s3) { UnePoster(near == nil ? "Premier arrêt" : "À deux pas", cap: 24, lines: 1...1).frame(maxWidth: near == nil ? 214 : 172, alignment: .leading); Rectangle().fill(T.cobalt).frame(height: T.stroke) }.padding(.horizontal, T.s4).padding(.vertical, T.s4)
+            CafeDoor(cafe: cafe, status: cafe.status(at: now)) {
+                HStack(spacing: T.s4) {
+                    if !big { TirageUne(tilt: -2, border: 0) { PrintedPhoto(cafe.photo, key: cafe.slug, width: 320, ratio: 1.35).frame(width: 84) }.overlay(alignment: .top) { Scotch(width: 40, tilt: -2).offset(y: -5) } }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(cafe.shortName).font(.title3.bold())
+                        Text(line).font(.subheadline).multilineTextAlignment(.leading)
                     }
-                    .padding(.horizontal, T.s4).contentShape(Rectangle())
+                    Spacer(minLength: 0); KitIcon(.chevronRight, size: 22)
                 }
-                .grainAside().part(.command)
-            } else { doorAround.padding(.top, T.s4).part(.command) }
+                .padding(.horizontal, T.s4).contentShape(Rectangle())
+            }
+            .grainAside().part(.command)
         }
     }
     private var elsewhere: some View {
@@ -284,12 +293,15 @@ struct UneView: View {
                     .overlay(alignment: .top) { Scotch(width: 96, tilt: 1).offset(y: -12) }
             }
             .padding(.horizontal, model.ville?.stamp == nil ? (short ? 96 : 60) : short ? 56 : 14).padding(.top, T.s4 + T.s2).padding(.bottom, T.s2).part(.photo)
-            VStack(alignment: .leading, spacing: T.s2) {
-                UnePoster((model.mine?.progress?.visited ?? 0) > 0 ? tally : "Premier arrêt", cap: 27, lines: 1...1)
-                Text((model.mine?.progress?.visited ?? 0) > 0 ? "Te revoilà." : "Une première adresse pour ton carnet.").font(.body).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true)
+            if Une.cover(model, store, now: now) == nil {
+                VStack(alignment: .leading, spacing: T.s2) {
+                    UnePoster("Premier arrêt", cap: 27, lines: 1...1)
+                    Text("Une première adresse pour ton carnet.").font(.body).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, T.s4).padding(.top, T.s4)
             }
-            .padding(.horizontal, T.s4).padding(.top, T.s4)
             UneMain(title: "Explorer \(model.name)") { HomeDoor.catalogue() }.padding(.horizontal, T.s4).padding(.top, T.s4).part(.command)
+            firstStop
             text("Mes villes") { AppRouter.shared.show(.cities) }.padding(.top, T.s4).part(.command)
         }
     }
@@ -381,7 +393,12 @@ struct Timbre: View {
             }
         default: break
         }
-        let covers = [mine?.cover].compactMap { $0 } + (model.edition?.covers ?? []) + (store.cafes.isEmpty ? [] : Accueil.fallback(store.cafes, now: now).covers)
-        return covers.first { by($0.cafe) != nil }.map { .magazine($0) } ?? .empty
+        return cover(model, store, now: now).map { .magazine(.init(cafe: $0.cafe.id, angle: $0.angle)) } ?? .empty
+    }
+    /// L'adresse à la une de la ville, avec ce qu'on en dit.
+    static func cover(_ model: AccueilModel, _ store: ExploreStore, now: Date) -> (cafe: Cafe, angle: String)? {
+        let covers = [model.mine(on: now)?.cover].compactMap { $0 } + (model.edition?.covers ?? []) + (store.cafes.isEmpty ? [] : Accueil.fallback(store.cafes, now: now).covers)
+        for c in covers { if let cafe = store.cafes.first(where: { $0.id == c.cafe }) { return (cafe, c.angle) } }
+        return nil
     }
 }
