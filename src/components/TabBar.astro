@@ -95,11 +95,51 @@ const parent = sub ? { path: `/${lang}/${toMoi ? 'profil' : 'passport'}/`, name:
     const stamp = dock.querySelector<HTMLButtonElement>('[data-stamp]');
     const doc = document.documentElement, reach = () => doc.scrollHeight - doc.clientHeight;
     let turn = scrollY, lastY = turn, height = reach(), ticking = false, pressed = false; // turn : où le défilement a changé de sens
+    // ── Le grain s'écarte ── Replié et à l'arrêt, il ne reste jamais sur une commande ni, si possible, sur un texte : il glisse à droite, à gauche ou plus haut (issue 219).
+    // Une photo n'est pas gênée par lui, un bouton plein l'est en entier, un lien par ses mots et son icône.
+    const bar = dock.querySelector<HTMLElement>('.tabbar')!;
+    let rest = 0;
+    const place = (x = 0, y = 0, k = 1) => { for (const [name, v] of [['--gx', `${x}px`], ['--gy', `${y}px`], ['--gk', String(k)]]) bar.style.setProperty(name, v); };
+    const dodge = () => {
+      if (!dock.classList.contains('is-collapsed') || document.querySelector('dialog[open], :popover-open')) return;
+      const d = dock.getBoundingClientRect(), size = bar.offsetHeight, cx = d.left + d.width / 2, cy = d.bottom - size / 2, side = (d.width - size) / 2, UP = 182, SMALL = 44 / size, AIR = 5;
+      const top = cy - UP - size, busy: [DOMRect, number][] = [];
+      const within = (r: DOMRect) => r.width > 0 && r.bottom > top && r.top < innerHeight;
+      for (const el of document.querySelectorAll<HTMLElement>('main :is(a, button, input, select, summary, label, p, h1, h2, h3, li, dt, dd, figcaption, small, time), footer :is(a, p, li)')) {
+        const box = el.getBoundingClientRect();
+        if (!within(box) || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+        const hit = el.closest('a, button, input, select, summary, label'), weight = hit ? 10 : 1;
+        if (hit === el && box.height < 90 && (el.matches('input, select, .act') || getComputedStyle(el).borderStyle !== 'none')) { busy.push([box, weight]); continue; }
+        for (const n of el.childNodes) {
+          if (n.nodeType === 3 && n.nodeValue!.trim()) { const range = document.createRange(); range.selectNodeContents(n); for (const r of range.getClientRects()) if (within(r)) busy.push([r, weight]); }
+          else if (n instanceof SVGElement || (n instanceof HTMLElement && !n.matches('a, button, input, select, summary, label, p, h1, h2, h3, li, dt, dd, figcaption, small, time'))) {
+            for (const x of [n, ...n.querySelectorAll('svg, span, strong, b, em')]) {
+              const r = x.getBoundingClientRect();
+              if (!within(r) || r.height > 90) continue;
+              if (x instanceof SVGElement || [...x.childNodes].some((t) => t.nodeType === 3 && t.nodeValue!.trim())) busy.push([r, weight]);
+            }
+          }
+        }
+      }
+      // Distance du centre du grain au rectangle : il le touche s'il est plus près que son rayon.
+      const cost = (x: number, y: number, near: number) => busy.reduce((n, [r, w]) => { const dx = Math.max(r.left - (cx + x), 0, cx + x - r.right), dy = Math.max(r.top - (cy + y), 0, cy + y - r.bottom); return n + (dx * dx + dy * dy < near * near ? w : 0); }, 0);
+      // D'abord tout près, à sa taille ; sinon plus petit (44 px, la cible minimale) dans le creux entre deux lignes ; sinon plus haut.
+      let best = { x: 0, y: 0, k: 1, c: Infinity };
+      search: for (const [k, from, to] of [[1, 0, 98], [SMALL, 0, 98], [1, 105, UP]]) for (let y = from; y <= to; y += 7) for (const x of [0, side, -side, side / 2, -side / 2]) {
+        const c = cost(x, -y, size * k / 2 + AIR);
+        if (c < best.c) best = { x, y: -y, k, c };
+        if (!c) break search;
+      }
+      place(best.x, best.y, best.k);
+    };
+    const settleBean = () => { clearTimeout(rest); rest = window.setTimeout(dodge, 140); };
+    gone.addEventListener('abort', () => clearTimeout(rest));
     const setCollapsed = (on: boolean) => {
       doc.toggleAttribute('data-compact', on); // l'en-tête suit : logo complet ou W?
       if (dock.classList.contains('is-collapsed') === on) return;
       dock.classList.toggle('is-collapsed', on);
       open.inert = !on; items.inert = on; if (stamp) stamp.inert = on; // la moitié cachée sort du clavier et des lecteurs d'écran
+      if (on) settleBean(); else { clearTimeout(rest); place(); }
       open.setAttribute('aria-expanded', String(!on));
       const here = dock.querySelector('.items [aria-current="page"]')?.textContent?.trim();
       open.setAttribute('aria-label', here ? `${here}. ${action}` : action);
@@ -107,6 +147,7 @@ const parent = sub ? { path: `/${lang}/${toMoi ? 'profil' : 'passport'}/`, name:
     // Rien ne se replie sous un doigt posé, un foyer clavier, une feuille ouverte ou une saisie en cours.
     const occupied = () => pressed || dock.querySelector(':focus-visible') || document.querySelector('dialog[open], :popover-open') || document.activeElement?.matches('input, textarea, select');
     addEventListener('scroll', () => {
+      if (dock.classList.contains('is-collapsed')) settleBean();
       if (ticking) return;
       ticking = true;
       requestAnimationFrame(() => {
@@ -252,7 +293,8 @@ const parent = sub ? { path: `/${lang}/${toMoi ? 'profil' : 'passport'}/`, name:
     box-shadow: 0 6px 24px color-mix(in oklab, var(--ink) 18%, transparent);
     color: var(--ink);
     overflow: hidden;
-    transition: width .24s var(--bubble), background-color .2s ease;
+    translate: var(--gx, 0) var(--gy, 0); scale: var(--gk, 1);
+    transition: width .24s var(--bubble), background-color .2s ease, translate .3s var(--bubble), scale .3s var(--bubble);
   }
   .items { height: 100%; transition: opacity .16s ease, scale .24s var(--bubble); }
   ul {
@@ -295,7 +337,7 @@ const parent = sub ? { path: `/${lang}/${toMoi ? 'profil' : 'passport'}/`, name:
   }
 
   /* Replié : la pilule se resserre en grain Cobalt ; le toucher rouvre la barre (le grain couvre tout, aucun onglet n'est atteint). */
-  .is-collapsed .tabbar { width: var(--bar-h); background: var(--ink); }
+  .is-collapsed .tabbar { width: var(--bar-h); background: var(--ink); box-shadow: 0 0 0 3px var(--paper); } /* filet crème : il se détache aussi sur un fond Cobalt */
   .is-collapsed .items { opacity: 0; scale: .85; pointer-events: none; }
   .is-collapsed .bean { opacity: 1; scale: 1; pointer-events: auto; transition-delay: .06s; }
   .dock > :global(:not(.tabbar, [popover], .stamp)) { transition: opacity .2s ease, translate .3s var(--bubble); } /* la feuille et le tampon ont leurs propres transitions */

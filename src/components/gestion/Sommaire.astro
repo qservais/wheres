@@ -15,7 +15,7 @@ interface Props { a: ReturnType<typeof accueilPublic>; ville: Ville }
 const { a: { numero, une: [une], selection: s, quartier: q }, ville } = Astro.props;
 const court = (name: string) => splitCafeName(name).main;
 const RAPPEL = {
-  premier: { titre: 'Ton premier tampon', texte: 'Sur place, touche le tampon.', dessin: '08-collection' },
+  premier: { titre: 'Ton premier tampon', texte: 'Au comptoir, tamponne ta visite.', dessin: '08-collection' },
   objectif: { titre: 'Encore 2 cafés', texte: q ? `Pour finir ${leQuartier(q.name)}.` : `Pour le sticker de ${ville.name}.`, dessin: '02-explore' },
   bon: { titre: 'Un bon t’attend', texte: 'Un café offert, jusqu’à dimanche.', dessin: '05-coffee-break' },
 };

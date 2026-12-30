@@ -5,13 +5,14 @@ import Icon from '../Icon.astro';
 import Avatar from '../Avatar.astro';
 interface Props { lang: string; ville: string; plusieurs: boolean; moment: string; explorer: string; initiale: string | null }
 const { lang, ville, plusieurs, moment, explorer, initiale } = Astro.props;
-const n = Math.max(...ville.split(/[\s-]+/).map((m) => m.length)); // un long nom (Maastricht) rétrécit au lieu de se couper
+// Un long nom rétrécit au lieu de se couper. Jusqu'à quinze lettres, il tient sur une ligne (Maastricht, Chaudfontaine) ; au-delà, sur deux, plus petites (Louvain-la-Neuve).
+const deux = ville.length > 15, n = deux ? Math.max(Math.ceil(ville.length / 2) + 1, ...ville.split(/[\s-]+/).map((m) => m.length)) : ville.length;
 ---
 <div class="ville-bar">
   <div class="vb">
     {plusieurs
-      ? <button type="button" class="vb-ville" popovertarget="villes" aria-haspopup="dialog"><span class="visually-hidden">Ville : </span><span class="vb-nom" style={`--n:${n}`}>{ville}</span><span class="visually-hidden">. Changer de ville</span><Icon name="chevron-down" size={24} /></button>
-      : <p class="vb-ville"><span class="vb-nom" style={`--n:${n}`}>{ville}</span></p>}
+      ? <button type="button" class="vb-ville" popovertarget="villes" aria-haspopup="dialog"><span class="visually-hidden">Ville : </span><span class:list={['vb-nom', { deux }]} style={`--n:${n}`}>{ville}</span><span class="visually-hidden">. Changer de ville</span><Icon name="chevron-down" size={24} /></button>
+      : <p class="vb-ville"><span class:list={['vb-nom', { deux }]} style={`--n:${n}`}>{ville}</span></p>}
     <div class="vb-pres" data-nearby-zone>
       <a href={explorer} data-nearby><Icon name="locate" size={20} /><span data-nearby-label>Autour de moi</span></a>
       <p class="indice" data-nearby-hint role="status"></p>

@@ -21,6 +21,7 @@ const MISE: Record<IdeeId, { haut: string; bas: string; bouton: string; geste?: 
 };
 const on = (id: IdeeId) => ({ 'data-idee': id, 'data-on': id === choisie ? '' : undefined, inert: id === choisie ? undefined : true });
 const nom = (c: AccueilCafe) => keepHyphens(splitCafeName(c.name).main);
+const mot = (c: AccueilCafe) => `--n:${Math.max(...splitCafeName(c.name).main.split(' ').map((m) => m.length))}`; // le mot le plus long règle la taille du nom
 ---
 <section class="une idees" data-une="dhab" data-idees data-vue={vue} aria-labelledby="une-titre">
   <div class="aplat">
@@ -31,7 +32,7 @@ const nom = (c: AccueilCafe) => keepHyphens(splitCafeName(c.name).main);
       <div class="pile id-pose">{idees.map((x) => <span {...on(x.id)}><Pose geste={MISE[x.id].geste} dessin={MISE[x.id].dessin} /></span>)}</div>
     </div>
     <div class="tirage id-photo">
-      <div class="cadre pile">
+      <div class="cadre pile" data-cede>
         {idees.map((x) => (
           <a href={x.href} {...on(x.id)} aria-label={x.cafe.name} data-touche>
             {x.cafe.photo
@@ -45,7 +46,11 @@ const nom = (c: AccueilCafe) => keepHyphens(splitCafeName(c.name).main);
     <div class="pile id-infos" aria-live="polite">
       {idees.map((x) => (
         <div {...on(x.id)}>
-          <h2><a href={x.href} data-touche><span>{nom(x.cafe)}</span><Icon name="chevron-right" size={28} /></a></h2>
+          {/* L'adresse proposée d'abord : son bouton est à la hauteur du nom. Les deux autres envies restent des choix, plus bas. */}
+          <div class="id-nom" style={mot(x.cafe)}>
+            <h2><a href={x.href} data-touche>{nom(x.cafe)}</a></h2>
+            <a class="act act-main act-sm voir-nom" href={x.href} data-touche>Voir le café</a>
+          </div>
           {x.note && <p class="note">{x.note}</p>}
           <p class="phrase">{x.phrase}</p>
           {/* L'heure change chaque minute : elle ne se redit pas toute seule. */}
@@ -60,7 +65,7 @@ const nom = (c: AccueilCafe) => keepHyphens(splitCafeName(c.name).main);
         return (
           <div {...on(x.id)} class:list={{ seule: !autres.length }}>
             <a class="act act-main fleche voir" href={x.href} data-touche><span>Voir le café</span><Icon name="arrow-right" size={22} /></a>
-            {autres.map((y, i) => <button type="submit" name="envie" value={y.id} class:list={['act', { 'act-main': i === autres.length - 1 }]} data-envie={y.id}>{MISE[y.id].bouton}</button>)}
+            {autres.map((y) => <button type="submit" name="envie" value={y.id} class="act" data-envie={y.id}>{MISE[y.id].bouton}</button>)}
           </div>
         );
       })}
@@ -68,6 +73,7 @@ const nom = (c: AccueilCafe) => keepHyphens(splitCafeName(c.name).main);
   </div>
   <div class="sous">
     <LiensVille ville={ville} explorer={explorer} />
-    <form method="post" action="/api/comme-dhab/" class="masquer"><input type="hidden" name="next" value={`/${lang}/${villeParam ? `?ville=${villeParam}` : ''}`} /><button type="submit">Masquer pour aujourd’hui</button></form>
+    {/* Deux portées, deux gestes : le masque tombe à minuit, le réglage reste. */}
+    <form method="post" action="/api/comme-dhab/" class="masquer"><input type="hidden" name="next" value={`/${lang}/${villeParam ? `?ville=${villeParam}` : ''}`} /><button type="submit">Masquer pour aujourd’hui</button><a href={`/${lang}/profil/parametres/#comme-dhab`}>Régler les suggestions</a></form>
   </div>
 </section>

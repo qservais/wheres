@@ -105,9 +105,9 @@ test('aperçu : les rubriques dans leur ordre réel pour trois lecteurs, sans ri
   for (const javaScriptEnabled of [true, false]) {
     const ctx = await as(browser, baseURL!, admin!, { viewport: { width: 320, height: 640 }, javaScriptEnabled }), page = await ctx.newPage(), posts: string[] = [];
     page.on('request', (r) => { if (r.method() !== 'GET' && r.url().includes('/selections/')) posts.push(r.url()); });
-    const liste = async () => (await (await ctx.request.get(`${S}?ville=liege`)).text()).match(/selections\/\w+\//g);
-    const avant = await liste();
+    const titre = `Aperçu seulement ${javaScriptEnabled}`; // reconnaissable : d'autres tests créent des sélections en même temps
     await page.goto(`${S}nouvelle/`);
+    await page.locator('[name=titre]').fill(titre);
     const rubs = () => page.locator('[data-rub]:visible').evaluateAll((l) => l.map((x) => (x as HTMLElement).dataset.rub)), box = page.locator('[name=avant]');
     const lecteur = (name: string) => page.locator('.sel-qui label').filter({ hasText: new RegExp(`^${name}$`) }).click();
     const cocher = async (on: boolean) => { await box.setChecked(on); if (!javaScriptEnabled) await page.getByRole('button', { name: 'Actualiser l’aperçu' }).click(); };
@@ -133,7 +133,7 @@ test('aperçu : les rubriques dans leur ordre réel pour trois lecteurs, sans ri
     for (const x of await page.locator('.sel-tabs label').all()) expect((await x.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(await wide(page)).toBeLessThanOrEqual(0);
     expect(posts).toEqual([]);
-    expect(await liste()).toEqual(avant);
+    expect(await (await ctx.request.get(`${S}?ville=liege`)).text()).not.toContain(titre);
     await ctx.close();
   }
 });

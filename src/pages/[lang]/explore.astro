@@ -164,6 +164,8 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
       {dhab && dhabCafe && (
         <section class="dhab" data-dhab data-vue={dhabPrefs && dhabPrefs.last === local(now).day ? now.toDateString() : undefined} aria-labelledby="ex-dhab" data-none={DHAB_NONE} data-key={JSON.stringify([panels.map((p) => [p.cafe?.id, p.why, p.cafe && open.times(p.cafe)]), dhab.ferme])}>
           <h2 id="ex-dhab">Comme d’hab ?</h2>
+          {/* Venu de l'Accueil, qui la montrait déjà : une ligne, et la liste tout de suite. Le café garde son rang dans le tri. */}
+          <button type="button" class="dhab-retour" data-dhab-retour aria-expanded="false" hidden><Icon name="history" size={20} /><span>Retrouver mon idée</span><b data-dhab-nom></b><Icon name="chevron-down" size={20} /></button>
           <form class="dhab-picks" method="get" action={`/${lang}/explore/`} role="group" aria-label="Ton envie du moment">
             {param && <input type="hidden" name="ville" value={param} />}
             {triUrl && <input type="hidden" name="tri" value={triUrl} />}
@@ -171,7 +173,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
           </form>
           <div class="dhab-panels" aria-live="polite">
             {panels.map(({ id, cafe, why }) => (
-              <div class="dhab-panel" data-dhab-panel={id} hidden={id !== choisie} data-hours={cafe && JSON.stringify(open.times(cafe))} data-lat={cafe?.lat} data-lon={cafe?.lon}>
+              <div class="dhab-panel" data-dhab-panel={id} data-nom={cafe?.name} hidden={id !== choisie} data-hours={cafe && JSON.stringify(open.times(cafe))} data-lat={cafe?.lat} data-lon={cafe?.lon}>
                 {cafe ? (
                   <>
                     {id === 'dhab' && dhabShut && <p class="dhab-shut">{dhabShutOpen ? `${dhabShut.name} ferme bientôt ou a des horaires particuliers aujourd’hui.` : `Pas d’ouverture confirmée chez ${dhabShut.name} en ce moment.`} À la place :</p>}
@@ -285,6 +287,15 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   @keyframes dhab-out { from { clip-path: inset(0); } to { clip-path: inset(0 0 100% 0); } }
   .dhab h2 { margin: 0; font: var(--display-weight) var(--fs-md)/1 var(--font-display); text-transform: uppercase; }
   .dhab p { margin: 0; font-size: var(--fs-sm); }
+  .dhab-retour { display: flex; align-items: center; gap: var(--s-2); min-height: 52px; padding: 0 var(--s-3); border: var(--rule); background: var(--paper-hi); color: var(--ink); font: 700 var(--fs-sm)/1.2 var(--font-ui); text-align: left; cursor: pointer; }
+  .dhab-retour[hidden] { display: none; }
+  .dhab-retour > span { flex: none; }
+  .dhab-retour b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .dhab-retour :global(.icon) { flex: none; }
+  .dhab-retour:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .dhab.replie > :not(.dhab-retour) { display: none; }
+  .dhab.replie { margin-top: var(--s-4); }
+  .dhab.ouvre > :not(.dhab-retour) { animation: dhab-in .32s var(--ease-out) backwards; }
   .dhab-card { display: grid; min-width: 0; border: var(--rule); background: var(--paper-hi); }
   .dhab-card :global(.like) { display: none; } /* le cœur est sur la fiche : ici, une adresse et deux gestes */
   /* Trois pastilles sur une seule ligne, même à 320 px : le libellé passe sur deux lignes plutôt que la rangée. */
@@ -419,6 +430,22 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     const show = () => { if (from) from.hidden = true; to.hidden = false; if (animated) enter(to); };
     if (from && animated) leave(from, show); else show();
   }
+  // Venu de sa une, « Comme d'hab ? » a déjà été lue : elle tient en une ligne qui rouvre l'idée choisie là-bas (scripts/accueil.ts, `wc:une`).
+  function replier() {
+    const el = dhab(), b = el?.querySelector<HTMLButtonElement>('[data-dhab-retour]');
+    let idee: string | null = null;
+    try { idee = sessionStorage.getItem('wc:une'); } catch { /* sans mémoire : la suggestion en entier */ }
+    if (!el || !b || !idee || el.dataset.lue) return;
+    el.dataset.lue = '';
+    pick(idee, false);
+    b.querySelector('[data-dhab-nom]')!.textContent = el.querySelector<HTMLElement>('[data-dhab-panel]:not([hidden])')?.dataset.nom ?? '';
+    b.hidden = false; el.classList.add('replie');
+    b.addEventListener('click', () => {
+      try { sessionStorage.removeItem('wc:une'); } catch { /* déjà sans mémoire */ }
+      el.classList.remove('replie'); el.classList.add('ouvre'); b.hidden = true;
+      const titre = el.querySelector<HTMLElement>('h2')!; titre.tabIndex = -1; titre.focus({ preventScroll: true }); // le bouton s'efface : le foyer passe au titre
+    });
+  }
   // Espacement (issue 192) : vue un jour, touchée ou non (scripts/dhab-signal.ts, partagé avec l'Accueil).
   function dhabSeen() {
     const el = dhab();
@@ -436,9 +463,10 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   }, true);
   const filter = initCafeFilter(root, items, (s) => { late(); dhabKeep(s); });
   root.addEventListener('wc:tick', () => { late(); dhabKeep(); dhabSeen(); });
-  dhabSeen();
+  replier(); dhabSeen();
   // Le routeur a pu reposer le bloc rendu par le serveur : l'envie choisie reste la sienne.
-  root.addEventListener('wc:sync', () => { if (envie) pick(envie, false); dhabKeep(); dhabSeen(); });
+  root.addEventListener('wc:sync', () => { if (envie) pick(envie, false); replier(); dhabKeep(); dhabSeen(); });
+  document.addEventListener('astro:after-swap', () => { if (root.isConnected) replier(); }, { signal: gone });
   // « Masquer pour aujourd'hui » : la route pose le cookie, la suggestion repart par son masque. Sans JS, le formulaire recharge la liste.
   root.addEventListener('submit', async (e) => {
     const form = (e.target as Element).closest<HTMLFormElement>('[data-dhab-hide]'), el = dhab();

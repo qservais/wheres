@@ -99,7 +99,7 @@ export function accueilPublic(e: Edition) {
 // ── Membre ───────────────────────────────────────────────────────────────────
 
 /** Les réglages de l'appareil (src/lib/comme-dhab.ts). `dhab` : coupée, masquée aujourd'hui ou en silence, la suggestion ne se calcule pas. */
-export interface Reglages { dhab: boolean; since?: string; pres: boolean }
+export interface Reglages { dhab: boolean; /** Masquée aujourd'hui, donc à un geste de revenir. */ masquee?: boolean; since?: string; pres: boolean }
 
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const partie = (min: number) => (min < 11 * 60 + 30 ? 'matin' : min < 14 * 60 ? 'midi' : min < 18 * 60 ? 'après-midi' : 'soir');
@@ -135,7 +135,7 @@ export async function accueilMembre(db: Db, me: SessionUser, e: Edition, r: Regl
 
   // Un seul journal pour les habitudes, mais la liste d'une seule ville : une habitude de Liège ne sort pas à Namur.
   const guide = cafes.map((c) => ({ id: c.id, quartier: c.quartier, status: c.status, times: c.times, tags: c.tags })), prefs = { since: r.since || undefined };
-  const envies: Intentions | null = r.dhab ? intentions(journal, guide, now, prefs) : null;
+  const possibles: Intentions | null = r.dhab || r.masquee ? intentions(journal, guide, now, prefs) : null, envies = r.dhab ? possibles : null;
   const kind = envies && habitudes(journal, guide, now, prefs).find((h) => h.cafeId === envies.dhab.cafeId)?.kind;
 
   const dernier = ici.filter((v) => v.confirmation === 'confirmed' && v.confirmedAt && v.confirmedAt <= now).sort((a, b) => +b.confirmedAt! - +a.confirmedAt!)[0];
@@ -178,7 +178,7 @@ export async function accueilMembre(db: Db, me: SessionUser, e: Edition, r: Regl
     return [{ id: c.id, name: c.name, href: `/fr/${c.countrySlug}/${c.citySlug}/${c.slug}/`, lat: c.lat, lon: c.lon, hours: c.times, bon: !!bon, ends: bon?.endsAt ? +bon.endsAt : null }];
   });
   return {
-    une, prenom: (me.publicName || me.name || '').trim().split(/\s+/)[0] || null, couverture,
+    une, masquee: !!r.masquee && !!possibles, prenom: (me.publicName || me.name || '').trim().split(/\s+/)[0] || null, couverture,
     envies: envies && { ...envies, phrase: kind ? habituel(kind, now, ville.timezone) : null }, tampon, rappel, progres, deuxPas,
     ...suite(e, haut.filter((id): id is string => !!id)),
   };

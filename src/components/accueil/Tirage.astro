@@ -6,12 +6,12 @@ interface Props {
   photo: Photo | null; sizes: string; class?: string;
   /** Bouts de scotch : aucun, un en haut au milieu, ou deux (en haut à gauche, en bas à droite). */
   scotch?: 0 | 1 | 2;
-  alt?: string; priority?: boolean;
+  alt?: string; priority?: boolean; /** La photo de la une : elle cède de sa hauteur aux commandes qui la suivent (scripts/caler-une.js). */ cede?: boolean;
 }
-const { photo, sizes, class: cls, scotch = 0, alt = '', priority = false } = Astro.props;
+const { photo, sizes, class: cls, scotch = 0, alt = '', priority = false, cede = false } = Astro.props;
 ---
 <span class:list={['tirage', cls]}>
-  <span class="cadre">
+  <span class="cadre" data-cede={cede ? '' : undefined}>
     {photo
       ? <img src={photoUrl(photo, 640)} srcset={photoSrcset(photo)} sizes={sizes} style={focus(photo)} alt={alt} loading={priority ? 'eager' : 'lazy'} fetchpriority={priority ? 'high' : undefined} decoding="async" />
       : <img class="repli" src="/brand/fallback/cafe-praline.svg" alt="" width="480" height="184" />}

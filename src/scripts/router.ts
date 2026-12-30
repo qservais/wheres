@@ -485,6 +485,7 @@ new PerformanceObserver((list) => {
   later(800);
   if (list.getEntries().some((r) => r.name.includes('/api/') && r.startTime < since)) refresh(shown);
 }).observe({ type: 'resource' });
+document.addEventListener('wc:relire', () => { epoch++; refresh(shown); }); // l'écran sait que ce qu'il dit vient de finir (scripts/accueil.ts)
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }

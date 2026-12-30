@@ -9,8 +9,8 @@ import Tirage from './Tirage.astro';
 import { keepHyphens, splitCafeName } from '../../lib/names';
 import type { OpenStatus } from '../../lib/open-status';
 import type { Couverture, Ville } from '../../domain/accueil';
-interface Props { membre: boolean; ville: Ville; numero: number; couverture: Couverture | null; href?: string; open?: OpenStatus; explorer: string }
-const { membre, ville, numero, couverture, href, open, explorer } = Astro.props;
+interface Props { membre: boolean; /** « Comme d'hab ? » masquée aujourd'hui : l'adresse où revenir une fois rappelée. */ masquee?: string; ville: Ville; numero: number; couverture: Couverture | null; href?: string; open?: OpenStatus; explorer: string }
+const { membre, masquee, ville, numero, couverture, href, open, explorer } = Astro.props;
 const nom = couverture && splitCafeName(couverture.cafe.name).main;
 ---
 <section class="une magazine" data-une="magazine" aria-labelledby="une-titre">
@@ -22,7 +22,7 @@ const nom = couverture && splitCafeName(couverture.cafe.name).main;
   {couverture && href && open && nom ? (
     <>
       <a class="mag-photo" href={href} aria-label={`À la une : ${couverture.cafe.name}`}>
-        <Tirage photo={couverture.cafe.photo} alt="" sizes="(min-width: 64rem) 560px, (min-width: 36rem) 540px, 94vw" priority>
+        <Tirage photo={couverture.cafe.photo} alt="" sizes="(min-width: 64rem) 560px, (min-width: 36rem) 540px, 94vw" priority cede>
           <span class="etiq tomate">À la une</span>
           <span class="etiq papier" style={`--n:${Math.max(...nom.split(' ').map((m) => m.length), nom.length > 12 ? Math.ceil(nom.length / 2) + 1 : nom.length)}`}><span class="nom">{keepHyphens(nom)}</span><Scribble kind="underline" delay={0.6} /></span>
         </Tirage>
@@ -32,7 +32,8 @@ const nom = couverture && splitCafeName(couverture.cafe.name).main;
         <p class="mag-ligne"><Statut cafe={couverture.cafe} open={open}><span class="angle">{couverture.angle}</span></Statut></p>
         <a class="act act-main fleche" href={href} data-voir><span>Voir le café</span><Icon name="arrow-right" size={24} /></a>
         <LiensVille ville={ville.name} explorer={explorer} />
+        {masquee && <form method="post" action="/api/comme-dhab/" class="masquer"><input type="hidden" name="action" value="annuler" /><input type="hidden" name="next" value={masquee} /><span>« Comme d’hab ? » revient demain.</span><button type="submit">La revoir</button></form>}
       </div>
     </>
-  ) : <div class="mag-bas"><a class="act act-main fleche" href={explorer}><span>Explorer {ville.name}</span><Icon name="arrow-right" size={24} /></a></div>}
+  ) : <div class="mag-bas"><a class="act act-main fleche" href={explorer}><span>Explorer {keepHyphens(ville.name)}</span><Icon name="arrow-right" size={24} /></a></div>}
 </section>
