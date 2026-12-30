@@ -6,14 +6,14 @@ import LiensVille from './LiensVille.astro';
 import Pose from './Pose.astro';
 import Statut from './Statut.astro';
 import { focus, photoSrcset, photoUrl } from '../../domain/cafes';
-import { keepHyphens, splitCafeName } from '../../lib/names';
+import { keepHyphens, lettres, splitCafeName } from '../../lib/names';
 import type { AccueilCafe } from '../../domain/accueil';
 import type { OpenStatus } from '../../lib/open-status';
 import type { MotionName } from '../../scripts/page-motion';
 export type IdeeId = 'dhab' | 'different' | 'surprise';
 export interface Idee { id: IdeeId; cafe: AccueilCafe; href: string; phrase: string; note?: string; open: OpenStatus }
-interface Props { lang: string; prenom: string | null; idees: Idee[]; choisie: IdeeId; ville: string; explorer: string; villeParam: string | null; vue?: string }
-const { lang, prenom, idees, choisie, ville, explorer, villeParam, vue } = Astro.props;
+interface Props { lang: string; prenom: string | null; idees: Idee[]; choisie: IdeeId; ville: string; villeSlug: string; explorer: string; villeParam: string | null; vue?: string }
+const { lang, prenom, idees, choisie, ville, villeSlug, explorer, villeParam, vue } = Astro.props;
 const MISE: Record<IdeeId, { haut: string; bas: string; bouton: string; geste?: MotionName; dessin?: string }> = {
   dhab: { haut: 'Comme', bas: 'd’hab ?', bouton: 'Comme d’hab', dessin: '18-latte' },
   different: { haut: 'On', bas: 'change ?', bouton: 'Un peu différent', dessin: '02-explore' },
@@ -21,9 +21,9 @@ const MISE: Record<IdeeId, { haut: string; bas: string; bouton: string; geste?: 
 };
 const on = (id: IdeeId) => ({ 'data-idee': id, 'data-on': id === choisie ? '' : undefined, inert: id === choisie ? undefined : true });
 const nom = (c: AccueilCafe) => keepHyphens(splitCafeName(c.name).main);
-const mot = (c: AccueilCafe) => `--n:${Math.max(...splitCafeName(c.name).main.split(' ').map((m) => m.length))}`; // le mot le plus long règle la taille du nom
+const mot = (c: AccueilCafe) => `--n:${lettres(splitCafeName(c.name).main, true)}`; // le nom partage sa ligne avec le bouton : il peut passer sur deux
 ---
-<section class="une idees" data-une="dhab" data-idees data-vue={vue} aria-labelledby="une-titre">
+<section class="une idees" data-une="dhab" data-idees={villeSlug} data-vue={vue} aria-labelledby="une-titre">
   <div class="aplat">
     <div class="id-tete">
       <p class="salut">{prenom ? `Bonjour ${prenom}` : 'Bonjour'}</p>
@@ -32,7 +32,7 @@ const mot = (c: AccueilCafe) => `--n:${Math.max(...splitCafeName(c.name).main.sp
       <div class="pile id-pose">{idees.map((x) => <span {...on(x.id)}><Pose geste={MISE[x.id].geste} dessin={MISE[x.id].dessin} /></span>)}</div>
     </div>
     <div class="tirage id-photo">
-      <div class="cadre pile" data-cede>
+      <div class="cadre pile" data-cede="0.38">
         {idees.map((x) => (
           <a href={x.href} {...on(x.id)} aria-label={x.cafe.name} data-touche>
             {x.cafe.photo
@@ -58,7 +58,7 @@ const mot = (c: AccueilCafe) => `--n:${Math.max(...splitCafeName(c.name).main.sp
         </div>
       ))}
     </div>
-    <form class="pile id-gestes" method="get" action={`/${lang}/`} role="group" aria-label="Ton envie du moment">
+    <form class="pile id-gestes" data-pousse method="get" action={`/${lang}/`} role="group" aria-label="Ton envie du moment">
       {villeParam && <input type="hidden" name="ville" value={villeParam} />}
       {idees.map((x) => {
         const autres = idees.filter((y) => y.id !== x.id);
@@ -74,6 +74,6 @@ const mot = (c: AccueilCafe) => `--n:${Math.max(...splitCafeName(c.name).main.sp
   <div class="sous">
     <LiensVille ville={ville} explorer={explorer} />
     {/* Deux portées, deux gestes : le masque tombe à minuit, le réglage reste. */}
-    <form method="post" action="/api/comme-dhab/" class="masquer"><input type="hidden" name="next" value={`/${lang}/${villeParam ? `?ville=${villeParam}` : ''}`} /><button type="submit">Masquer pour aujourd’hui</button><a href={`/${lang}/profil/parametres/#comme-dhab`}>Régler les suggestions</a></form>
+    <form method="post" action="/api/comme-dhab/" class="masquer" data-pousse><input type="hidden" name="next" value={`/${lang}/${villeParam ? `?ville=${villeParam}` : ''}`} /><button type="submit">Masquer pour aujourd’hui</button><a href={`/${lang}/profil/parametres/#comme-dhab`}>Régler les suggestions</a></form>
   </div>
 </section>

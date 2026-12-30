@@ -236,10 +236,10 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
   body:has(> :global(.app-footer)) { padding-bottom: 0; }
   :global(html) { scroll-padding-bottom: calc(var(--tabbar-h) + 24px + var(--safe-bottom)); }
   .skip {
-    position: absolute; left: var(--s-4); top: -100px; z-index: 100;
+    position: absolute; left: var(--s-4); top: 0; translate: 0 -110%; z-index: 100;
     background: var(--ink); color: var(--paper); padding: var(--s-3) var(--s-4); font-weight: 600;
   }
-  .skip:focus { top: var(--s-4); }
+  .skip:focus { top: var(--s-4); translate: none; }
   .site-header { border-bottom: var(--rule); }
   /* Contenu de l'en-tête aligné sur le conteneur des pages (mêmes gouttières, même largeur max). */
   .hdr { display: flex; align-items: center; gap: var(--s-3); width: min(100% - 2 * var(--gutter), var(--page-max)); margin-inline: auto; }

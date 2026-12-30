@@ -1,27 +1,51 @@
-// La une au repos, au téléphone : chaque commande est entière au-dessus de la barre, ou entière dessous (issue 219).
-// La photo cède d'abord de sa hauteur (`--retrait`) pour remonter la dernière ligne de la une ; si la place manque, elle s'ajuste de quelques
-// points et la ligne passe d'un bloc sous la barre. `.seuil` marque le haut de la barre et de son tampon : aucune mesure n'est recopiée ici.
+// La une au repos, au téléphone : rien d'elle, ni nom, ni horaire, ni bouton, n'est coupé par la barre ou ne dépasse dessous (issue 219).
+// Deux réglages : la photo cède de sa hauteur (`--retrait`, au plus la part écrite dans `data-cede`) et ce qui ne tient pas passe d'un bloc sous l'écran
+// (marge en plus sur un `data-pousse`). Le calage retenu coûte le moins : photo entière, bouton principal visible, peu de blanc.
+// `.seuil` marque le haut de la barre et de son tampon : aucune mesure n'est recopiée ici. `data-court` : écran court, titres et marges serrés (accueil.css).
 // Écrite dans la page avant sa première image (index.astro, ?raw) et rappelée par scripts/accueil.ts : rien d'importé, rien de typé.
 // `ac` : l'Accueil à mesurer. Pendant un changement d'écran, l'ancien et le nouveau sont ensemble dans le document.
 export function calerUne(ac) {
   const seuil = ac && ac.querySelector('.seuil');
   if (!seuil) return;
+  const ecran = innerHeight, une = [...ac.querySelectorAll('[data-une]')].find((x) => !x.hidden), page = ac.querySelector('.suite');
   ac.style.removeProperty('--retrait');
-  const une = [...ac.querySelectorAll('[data-une]')].find((x) => !x.hidden), photo = une && une.querySelector('[data-cede]'), suite = photo || (une && une.querySelector('[data-pousse]'));
-  if (!suite || !seuil.getClientRects().length) return; // ordinateur : pas de barre, `.seuil` n'est pas affiché
+  for (const x of ac.querySelectorAll('[data-pousse]')) x.style.removeProperty('margin-top');
+  ac.dataset.court = ecran < 600 ? 'tres' : ecran < 700 ? 'oui' : 'non';
+  if (!une || !seuil.getClientRects().length) return; // ordinateur : pas de barre, `.seuil` n'est pas affiché
   // Un écran qui arrive en glissant est mesuré à sa place d'arrivée, pas en route ; `bottom`, parce qu'un parent qui glisse emporte aussi ses éléments fixes.
   let place = 0;
   for (let x = ac; x; x = x.offsetParent) place += x.offsetTop;
-  const bas = innerHeight - parseFloat(getComputedStyle(seuil).bottom), y = place - ac.getBoundingClientRect().top, h = suite.getBoundingClientRect(), sous = photo ? h.bottom - 8 : h.top;
-  // Le texte d'un lien compte, pas l'air autour de sa cible ; un bouton plein compte en entier.
-  const lignes = [...ac.querySelectorAll('a, button')].flatMap((x) => {
-    const r = x.getBoundingClientRect();
-    if (!r.width || x.closest('[inert]') || r.top < sous || r.height > 120) return [];
-    const m = (r.top + r.bottom) / 2 + y, d = x.classList.contains('act') ? r.height / 2 : Math.min(r.height / 2, 16);
-    return [{ haut: m - d, bas: m + d, une: une.contains(x) && !x.closest('.masquer') }];
+  const bas = ecran - parseFloat(getComputedStyle(seuil).bottom), y = place - ac.getBoundingClientRect().top;
+  const photo = une.querySelector('[data-cede]'), h = photo && photo.getBoundingClientRect();
+  // Les lignes d'un bloc : le texte d'un lien compte, pas l'air autour de sa cible ; un bouton plein compte en entier.
+  const lignes = (bloc, depuis) => [...bloc.querySelectorAll('a, button, h2, p')].flatMap((x) => {
+    const r = x.getBoundingClientRect(), plein = x.matches('.act, .ligne, h2, p');
+    if (!r.width || r.top < depuis || r.height > 130 || x.closest('[inert]') || !x.textContent.trim()) return [];
+    const m = (r.top + r.bottom) / 2 + y, d = plein ? r.height / 2 : Math.min(r.height / 2, 16);
+    return [{ x, haut: m - d, bas: m + d, cle: x.matches('.act-main') }];
   });
-  const coupe = (n) => lignes.some((l) => l.haut - n < bas + 8 && l.bas - n > bas), fin = Math.max(0, ...lignes.filter((l) => l.une).map((l) => l.bas));
-  const max = photo ? Math.round(h.height * 0.3) : 14, entiere = Math.max(0, Math.ceil(fin - bas)), suiteDe = (a, b) => Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => a + i);
-  const n = [...suiteDe(entiere, max), ...suiteDe(0, max), ...suiteDe(1, 72).map((i) => -i)].find((i) => !coupe(i)) || 0;
-  if (n) ac.style.setProperty('--retrait', n + 'px');
+  // Un groupe par bloc qu'on peut pousser : ce qui le précède ne bouge pas, ce qui le suit descend avec lui.
+  const crans = [...une.querySelectorAll('[data-pousse]')], groupes = [null, ...crans].map((x) => ({ x, l: [] }));
+  for (const l of lignes(une, h ? h.bottom - 8 : 0)) groupes[crans.filter((c) => c.contains(l.x) || c.compareDocumentPosition(l.x) & 4).length].l.push(l);
+  const essai = (n) => {
+    let cout = Math.abs(n) + (h && h.bottom - n + y > bas ? 300 : 0), descente = 0, fin = 0; // la photo porte le nom : elle tient toute au-dessus
+    const pousses = groupes.map(({ x, l }) => {
+      const dans = (p) => l.reduce((c, k) => c + (k.bas - n + descente + p > bas && k.haut - n + descente + p < ecran ? 200 : 0) + (k.cle && k.bas - n + descente + p > bas ? 90 : 0), 0);
+      let p = 0, c = dans(0);
+      if (x && c) for (let q = 4; q < 150; q += 4) { const d = dans(q) + Math.max(0, bas - fin); if (d < c) { c = d; p = q; } }
+      cout += c; descente += p;
+      for (const k of l) if (k.bas - n + descente <= bas) fin = Math.max(fin, k.bas - n + descente);
+      return p;
+    });
+    return { n, cout, pousses };
+  };
+  const mieux = [0], part = parseFloat(getComputedStyle(document.documentElement).fontSize) < 24 ? 1 : 0.4; // très grand texte : la page défile de toute façon, l'illustration reste lisible
+  if (h) for (let i = 2; i <= h.height * photo.dataset.cede * part; i += 2) mieux.push(i);
+  if (h) for (let i = 2; i <= 60; i += 2) mieux.push(-i);
+  const choix = mieux.map(essai).reduce((a, b) => (b.cout < a.cout ? b : a)), pousser = (x, p) => { if (p) x.style.marginTop = parseFloat(getComputedStyle(x).marginTop) + p + 'px'; };
+  if (choix.n) ac.style.setProperty('--retrait', choix.n + 'px');
+  choix.pousses.forEach((p, i) => pousser(groupes[i].x, p));
+  if (!page) return; // premier passage : la suite n'est pas encore lue
+  const suite = lignes(page, 0), coupee = (p) => suite.some((k) => k.bas + p > bas && k.haut + p < ecran), marge = Array.from({ length: 36 }, (_, i) => i * 4).find((p) => !coupee(p));
+  pousser(page, marge || 0);
 }

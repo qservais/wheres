@@ -5,7 +5,7 @@ import { keepHyphens } from '../../lib/names';
 interface Props { ville: string; explorer: string }
 const { ville, explorer } = Astro.props;
 ---
-<div class="liens" data-nearby-zone>
+<div class="liens" data-nearby-zone data-pousse>
   <a href={explorer} data-nearby><Icon name="locate" size={22} /><span data-nearby-label>Autour de moi</span></a>
   <a href={explorer}><span>Explorer {keepHyphens(ville)}</span><Icon name="arrow-right" size={20} /></a>
   <p class="indice" data-nearby-hint role="status"></p>

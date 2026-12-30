@@ -95,19 +95,20 @@ const parent = sub ? { path: `/${lang}/${toMoi ? 'profil' : 'passport'}/`, name:
     const stamp = dock.querySelector<HTMLButtonElement>('[data-stamp]');
     const doc = document.documentElement, reach = () => doc.scrollHeight - doc.clientHeight;
     let turn = scrollY, lastY = turn, height = reach(), ticking = false, pressed = false; // turn : où le défilement a changé de sens
-    // ── Le grain s'écarte ── Replié et à l'arrêt, il ne reste jamais sur une commande ni, si possible, sur un texte : il glisse à droite, à gauche ou plus haut (issue 219).
+    // ── Le grain s'écarte ── Replié et à l'arrêt, il ne reste jamais sur une commande (issue 219). Il ne bouge que pour ça, et reste où il est allé tant qu'il n'y gêne rien :
+    // un bouton qui se promène ne se retrouve pas. En route, il préfère une place sans texte. Rouvrir la barre le ramène au centre.
     // Une photo n'est pas gênée par lui, un bouton plein l'est en entier, un lien par ses mots et son icône.
     const bar = dock.querySelector<HTMLElement>('.tabbar')!;
-    let rest = 0;
-    const place = (x = 0, y = 0, k = 1) => { for (const [name, v] of [['--gx', `${x}px`], ['--gy', `${y}px`], ['--gk', String(k)]]) bar.style.setProperty(name, v); };
+    let rest = 0, at = { x: 0, y: 0, k: 1 };
+    const place = (x = 0, y = 0, k = 1) => { at = { x, y, k }; for (const [name, v] of [['--gx', `${x}px`], ['--gy', `${y}px`], ['--gk', String(k)]]) bar.style.setProperty(name, v); };
     const dodge = () => {
-      if (!dock.classList.contains('is-collapsed') || document.querySelector('dialog[open], :popover-open')) return;
+      if (!dock.isConnected || !dock.classList.contains('is-collapsed') || document.querySelector('dialog[open], :popover-open')) return;
       const d = dock.getBoundingClientRect(), size = bar.offsetHeight, cx = d.left + d.width / 2, cy = d.bottom - size / 2, side = (d.width - size) / 2, UP = 182, SMALL = 44 / size, AIR = 5;
       const top = cy - UP - size, busy: [DOMRect, number][] = [];
       const within = (r: DOMRect) => r.width > 0 && r.bottom > top && r.top < innerHeight;
       for (const el of document.querySelectorAll<HTMLElement>('main :is(a, button, input, select, summary, label, p, h1, h2, h3, li, dt, dd, figcaption, small, time), footer :is(a, p, li)')) {
         const box = el.getBoundingClientRect();
-        if (!within(box) || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+        if (!within(box) || !(el.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true)) continue;
         const hit = el.closest('a, button, input, select, summary, label'), weight = hit ? 10 : 1;
         if (hit === el && box.height < 90 && (el.matches('input, select, .act') || getComputedStyle(el).borderStyle !== 'none')) { busy.push([box, weight]); continue; }
         for (const n of el.childNodes) {
@@ -123,6 +124,7 @@ const parent = sub ? { path: `/${lang}/${toMoi ? 'profil' : 'passport'}/`, name:
       }
       // Distance du centre du grain au rectangle : il le touche s'il est plus près que son rayon.
       const cost = (x: number, y: number, near: number) => busy.reduce((n, [r, w]) => { const dx = Math.max(r.left - (cx + x), 0, cx + x - r.right), dy = Math.max(r.top - (cy + y), 0, cy + y - r.bottom); return n + (dx * dx + dy * dy < near * near ? w : 0); }, 0);
+      if (cost(at.x, at.y, size * at.k / 2 + 2) < 10) return;
       // D'abord tout près, à sa taille ; sinon plus petit (44 px, la cible minimale) dans le creux entre deux lignes ; sinon plus haut.
       let best = { x: 0, y: 0, k: 1, c: Infinity };
       search: for (const [k, from, to] of [[1, 0, 98], [SMALL, 0, 98], [1, 105, UP]]) for (let y = from; y <= to; y += 7) for (const x of [0, side, -side, side / 2, -side / 2]) {
@@ -147,6 +149,7 @@ const parent = sub ? { path: `/${lang}/${toMoi ? 'profil' : 'passport'}/`, name:
     // Rien ne se replie sous un doigt posé, un foyer clavier, une feuille ouverte ou une saisie en cours.
     const occupied = () => pressed || dock.querySelector(':focus-visible') || document.querySelector('dialog[open], :popover-open') || document.activeElement?.matches('input, textarea, select');
     addEventListener('scroll', () => {
+      if (!dock.isConnected) return; // une fiche quittée, gardée en vie : sa barre ne calcule plus rien
       if (dock.classList.contains('is-collapsed')) settleBean();
       if (ticking) return;
       ticking = true;
