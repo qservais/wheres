@@ -39,7 +39,7 @@ Un seul Accueil, sur iPhone, web mobile et bureau, dont la une change selon le c
 | Ordre | Une | Condition |
 |---|---|---|
 | 1 | Escale | ville choisie pour la première fois (`&escale`, retiré de l'adresse après affichage) |
-| 2 | Dans ton passeport | visite confirmée dans cette ville depuis moins de 120 minutes |
+| 2 | Dans ton carnet | visite confirmée dans cette ville depuis moins de 120 minutes |
 | 3 | Comme d'hab ? | membre, réglage actif, habitude fiable selon `habitudes.ts` |
 | 4 | Magazine | tous les autres cas |
 
@@ -48,9 +48,9 @@ Un seul Accueil, sur iPhone, web mobile et bureau, dont la une change selon le c
 - Sous la une, un seul rappel : bon proche de l'échéance, sinon objectif du Passeport, sinon premier tampon. Un sticker n'est montré en couleurs que s'il est acquis.
 - Puis la sélection, un quartier, « Tous les cafés », « Un café au hasard » et « Remonter à la une ». Une rubrique sans contenu disparaît. Une adresse n'apparaît qu'une fois sur la page.
 
-**Vocabulaire.** Les maquettes disent « carnet ». Le projet impose « passeport » (`AGENTS.md`, `vocabulaire.spec.ts`) : on écrit « Dans ton passeport ». Écart signalé dans le dossier de revue.
+**Vocabulaire.** Les maquettes validées par Quentin disent « Dans ton carnet », « Découvrir le carnet » et « pour ton carnet ». Sa demande du 30/12 prévaut sur la règle « passeport, jamais carnet » : ces textes de l'Accueil les reprennent, et eux seuls. `vocabulaire.spec.ts` reçoit la liste exacte de ces phrases, partout ailleurs le mot reste refusé. Le conflit est signalé dans le dossier de revue.
 
-**Mouvement.** Le dossier propose d'essayer un fondu court. La règle du projet l'exclut : au changement d'idée, le papier se pose, la ville, le cadre et la barre restent immobiles. « Réduire les animations » remplace l'image sans mouvement.
+**Mouvement.** Au changement d'idée, la ville, le cadre et la barre restent immobiles. La photo, le motif et la pose du grain changent ensemble, avec un fondu court et un mouvement discret, comme le demande le dossier : jamais un fondu seul, donc la règle du projet tient. « Réduire les animations » remplace l'image sans mouvement.
 
 ## 5. Les sélections
 

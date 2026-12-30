@@ -65,3 +65,8 @@ export function readDevice(cookies: AstroCookies, uid: string) {
   const s = readState(cookies, uid);
   return { dhab: !s.off, dhabSince: s.since || null, manies: !maniesOff(cookies, uid), pres: !presOff(cookies, uid) };
 }
+/** Ce que l'Accueil a le droit de proposer sur cet appareil : réglage coupé, suggestion masquée aujourd'hui ou en silence, elle ne se calcule pas. */
+export function reglages(cookies: AstroCookies, uid: string, now: Date) {
+  const s = readState(cookies, uid), today = local(now).day;
+  return { dhab: !s.off && cookies.get(DHAB_COOKIE)?.value !== today && !quiet(s, today), since: s.since || undefined, pres: !presOff(cookies, uid) };
+}

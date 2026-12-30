@@ -8,6 +8,9 @@ Décision du 27/12/2026 (`docs/DECISIONS.md`, issue 219) : la cible est un parco
 
 | Route | Contenu | Cache |
 |---|---|---|
+| `GET /api/villes.json` | Villes que l'on peut choisir. | 5 minutes |
+| `GET /api/accueil/{ville}.json` | Accueil d'un invité dans une ville : couvertures du jour, sélection, quartier. | 5 minutes au plus, jamais au-delà de `until` |
+| `GET /api/me/accueil/?ville=` | Accueil d'un membre dans une ville. `escale` : ville choisie pour la première fois. | jamais |
 | `GET /api/cafes.json` | Liste des cafés listés, avec horaires et jours particuliers. Paramètres : `city`, `tags`, `q`, `near`. | 5 minutes, jamais avec `near` |
 | `GET /api/cafes/{citySlug}/{cafeSlug}.json` | Détail d'un café | 5 minutes |
 
@@ -422,6 +425,35 @@ Rôle administrateur, relu en base à chaque appel : 401 sans session, **404 pou
 Une page : `slug`, `url`, `label`, `title`, `intro`, `faq`, `sticker` (PNG du quartier, ou `null`), `tourMeters` (longueur du tour à vol d'oiseau, `null` hors quartier) et `cafes`, dans l'ordre de marche pour un quartier : `id`, `name`, `fact`, `note`, `hours` (`day`, `slots`). Photo, position et ouverture : `/api/cafes.json`, par `id`. Cafés déjà vus : `cafes` de `GET /api/me/journal/`.
 
 « Ouverts aujourd'hui » se calcule dans l'app avec les horaires de `/api/cafes.json`. La source de chaque annonce est dans le détail du café.
+
+## Accueil
+
+Trois lectures, une seule logique (`src/domain/accueil.ts`) : le site mobile, le bureau et l'app montrent la même une. Les cafés y sont des identifiants ; photo, horaires, position, `likes` et `visites` sont dans `/api/cafes.json?city=`.
+
+`GET /api/villes.json` : `cities`, par pays puis par nom. `slug`, `name`, `countryName`, `lat`, `lon`, `timezone`, `cafeCount`, `url`, `stamp` (PNG ou `null`), `map` (SVG du site ou `null` : prendre le timbre). Une ville non publiée ou sans café n'y est pas. Une seule ville : pas de sélecteur.
+
+`GET /api/accueil/{ville}.json`, public :
+
+| Champ | Sens |
+|---|---|
+| `issue` | Le « N° » du magazine, semaine ISO. |
+| `covers` | Cinq adresses au plus, la première est la une. `angle` : un fait de la fiche. |
+| `selection` | `title`, `intro`, `cafes` (les deux adresses de l'aperçu), `count`, `url` (`null` : deux liens directs), `featured` (à placer avant le rappel), `until`. `null` : la rubrique disparaît. |
+| `quartier` | `name`, `url`, `cafeCount`, `tourMeters` (à vol d'oiseau), `sticker`, `cafe`. Peut être `null`. |
+| `until` | Prochain changement de sélection. Une réponse gardée au-delà se relit avant d'afficher la sélection. |
+
+`GET /api/me/accueil/?ville=`, membre, jamais en cache partagé :
+
+| Champ | Sens |
+|---|---|
+| `front` | `escale`, `carnet` (tampon confirmé depuis moins de deux heures dans cette ville), `dhab` ou `magazine`. |
+| `cover` | L'adresse du magazine pour ce membre, inédite s'il en reste. |
+| `suggestion` | `usual` (`line` : « Ton café du mercredi matin. », `reason`, `drink`, `closed`), `different`, `surprise`. Une envie `null` ne s'affiche pas. |
+| `stamp` | La visite : `cafe`, `time` (heure de la ville), `first`, `count`, `progress`, `stickers` gagnés depuis. |
+| `reminder` | Un seul : `bon` (finit dans la semaine), `objectif` (`left`, `cafe` quand une seule adresse manque ; `sticker` non acquis, à montrer en creux) ou `premier`. |
+| `nearby` | « À deux pas » : bons à utiliser et « À visiter ». L'app choisit seule, avec les règles de `src/lib/pres.ts`. Aucune position n'est envoyée. |
+
+L'app garde ces réponses **par ville** et jette celle d'une ville quittée entre-temps. Une ville inconnue répond 404 : revenir au choix de ville, jamais à Liège.
 
 ## Carte
 

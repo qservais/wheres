@@ -1,0 +1,194 @@
+// L'Accueil par ville : édition publique, vue du membre, sélections de la rédaction, et l'étanchéité entre Liège, Namur et Maastricht.
+import { eq } from 'drizzle-orm';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { Db } from '../../src/db/client';
+import * as s from '../../src/db/schema';
+import { accueilMembre, accueilPublic, lireEdition, villes, type Reglages } from '../../src/domain/accueil';
+import { aLAffiche, cacheJusqua, controler, corrigerSelection, creerSelection, dupliquerSelection, editionPublique, historique, lireSelection, publierSelection, retirerSelection, SelectionError, type Saisie } from '../../src/domain/selections';
+import { GET as getAccueil } from '../../src/pages/api/accueil/[city].json';
+import { GET as getMien } from '../../src/pages/api/me/accueil';
+import { GET as getVilles } from '../../src/pages/api/villes.json';
+import { callApp } from '../helpers/app';
+import { NOW, seedUser, seedWorld } from '../helpers/fixtures';
+
+const T0 = new Date('2026-12-30T09:00:00Z'), h = (n: number) => new Date(+T0 + n * 36e5), TZ = 'Europe/Brussels';
+const ON: Reglages = { dhab: true, pres: true };
+let db: Db;
+
+async function cafe(id: string, cityId: string, o: Partial<typeof s.cafes.$inferInsert> = {}) {
+  await db.insert(s.cafes).values({ id, cityId, slug: id, name: `Café ${id}`, address: 'Rue', lat: 50.4, lon: 4.8, status: 'published', quartier: 'Centre', tags: ['patisserie'], createdAt: NOW, updatedAt: NOW, ...o }).onConflictDoNothing();
+  await db.insert(s.cafeMedia).values({ id: `m-${id}`, cafeId: id, r2Key: `cafes/${id}/1.webp`, sourceUrl: 'https://x.test', author: 'X', platform: 'site officiel', retrievedAt: NOW, position: 1 }).onConflictDoNothing();
+  await db.insert(s.openingHours).values([0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ cafeId: id, weekday, opens: '08:00', closes: '20:00', source: 'x', verifiedAt: NOW }))).onConflictDoNothing();
+}
+beforeEach(async () => {
+  db = await seedWorld(0);
+  // La base est la même d'un test à l'autre : on repart d'un guide intact, sans membre ni sélection.
+  for (const t of [s.selections, s.auditLog, s.visits, s.favorites, s.userBadges, s.woffeeLedger, s.collectionItems, s.openingHours, s.cafeMedia, s.cafes]) await db.delete(t);
+  await db.update(s.cities).set({ status: 'published' });
+  await db.insert(s.countries).values({ id: 'nl', slug: 'pays-bas', nameFr: 'Pays-Bas', currency: 'EUR', status: 'published' }).onConflictDoNothing();
+  await db.insert(s.cities).values([
+    { id: 'na', countryId: 'be', slug: 'namur', nameFr: 'Namur', lat: 50.4, lon: 4.8, status: 'published', updatedAt: NOW },
+    { id: 'ma', countryId: 'nl', slug: 'maastricht', nameFr: 'Maastricht', lat: 50.8, lon: 5.6, timezone: 'Europe/Amsterdam', status: 'published', updatedAt: NOW },
+    { id: 'mo', countryId: 'be', slug: 'mons', nameFr: 'Mons', lat: 50.4, lon: 3.9, status: 'published', updatedAt: NOW },
+  ]).onConflictDoNothing();
+  for (const i of [1, 2, 3, 4, 5, 6]) await cafe(`l${i}`, 'lg');
+  for (const i of [1, 2, 3, 4]) await cafe(`n${i}`, 'na');
+  for (const i of [1, 2]) await cafe(`x${i}`, 'ma');
+});
+const ville = async (slug: string) => (await villes(db)).find((v) => v.slug === slug)!;
+const edition = async (slug: string, now = T0) => lireEdition(db, await ville(slug), now);
+const saisie = (o: Partial<Saisie> = {}): Saisie => ({ theme: 'patisseries', title: 'La pause sucrée', intro: null, pinned: [], excluded: [], featured: false, ...o });
+const row = async (id: string) => (await lireSelection(db, id))!.row;
+
+it('villes : publiées avec un café, avec leur pays et leur fuseau ; une ville vide ou retirée n’y est pas', async () => {
+  const { body, res } = await callApp(getVilles);
+  expect(body.cities.map((c: any) => [c.slug, c.countryName, c.cafeCount])).toEqual([['liege', 'Belgique', 6], ['namur', 'Belgique', 4], ['maastricht', 'Pays-Bas', 2]]);
+  expect(body.cities[2]).toMatchObject({ timezone: 'Europe/Amsterdam', url: '/fr/pays-bas/maastricht/', stamp: expect.stringContaining('maastricht'), map: null });
+  expect(res.headers.get('cache-control')).toBe('public, s-maxage=300');
+  await db.update(s.cities).set({ status: 'draft' }).where(eq(s.cities.id, 'na'));
+  expect((await villes(db)).map((v) => v.slug)).toEqual(['liege', 'maastricht']);
+});
+
+it('édition publique : que des cafés de la ville, chacun une seule fois ; petite ville sans sélection', async () => {
+  for (const [slug, p] of [['liege', 'l'], ['namur', 'n'], ['maastricht', 'x']] as const) {
+    const { body } = await callApp(getAccueil, { params: { city: slug } });
+    const all = [...body.covers.map((c: any) => c.cafe), ...(body.selection?.cafes ?? []), ...(body.quartier ? [body.quartier.cafe] : [])];
+    expect(all.length).toBeGreaterThan(0);
+    expect(all.every((id: string) => id.startsWith(p))).toBe(true);
+    const shown = [body.covers[0].cafe, ...(body.selection?.cafes ?? []), ...(body.quartier ? [body.quartier.cafe] : [])];
+    expect(new Set(shown).size).toBe(shown.length);
+  }
+  expect((await callApp(getAccueil, { params: { city: 'maastricht' } })).body).toMatchObject({ selection: null, quartier: null });
+  expect((await callApp(getAccueil, { params: { city: 'mons' } })).status).toBe(404);
+});
+
+describe('sélections', () => {
+  const publier = async (city: string, o: Partial<Saisie>, from: Date, to: Date | null, now = T0) => {
+    const id = await creerSelection(db, 'chef', city, saisie(o), now);
+    await publierSelection(db, 'chef', await row(id), { startsAt: from, endsAt: to }, TZ, now);
+    return id;
+  };
+  it('début inclus, fin exclue, puis retour à l’automatique ; les autres villes ne bougent pas', async () => {
+    const id = await publier('lg', { title: 'Le dossier', pinned: ['l5', 'l2'], excluded: ['l1'] }, h(1), h(3));
+    const at = async (now: Date) => accueilPublic(await edition('liege', now)).selection;
+    expect((await at(new Date(+h(1) - 1)))?.id).toBeNull();
+    expect(await at(h(1))).toMatchObject({ id, title: 'Le dossier', n: 5, lien: 'page' });
+    expect((await at(h(1)))!.cafes.slice(0, 2).map((c) => c.id)).toEqual(['l5', 'l2']);
+    expect((await at(new Date(+h(3) - 1)))?.id).toBe(id);
+    expect((await at(h(3)))?.id).toBeNull();
+    expect(accueilPublic(await edition('namur', h(2))).selection?.id).toBeNull();
+    expect(await editionPublique(db, 'lg', id, h(2))).toMatchObject({ id });
+    expect(await editionPublique(db, 'lg', id, h(3))).toBeNull();
+    expect(await editionPublique(db, 'na', id, h(2))).toBeNull();
+  });
+  it('le cache s’arrête à la prochaine borne', async () => {
+    await publier('lg', {}, new Date(+T0 + 90_000), h(3));
+    const { next } = await aLAffiche(db, 'lg', T0);
+    expect(cacheJusqua(next, T0)).toBe('public, s-maxage=90');
+    expect(cacheJusqua(null, T0)).toBe('public, s-maxage=300');
+    expect((await aLAffiche(db, 'na', T0)).next).toBeNull();
+  });
+  it('un brouillon ne sort jamais ; retiré, il s’en va tout de suite', async () => {
+    const id = await creerSelection(db, 'chef', 'lg', saisie({ title: 'Secret' }), T0);
+    expect(JSON.stringify((await callApp(getAccueil, { params: { city: 'liege' } })).body)).not.toContain('Secret');
+    expect(await editionPublique(db, 'lg', id, T0)).toBeNull();
+    await publierSelection(db, 'chef', await row(id), { startsAt: T0, endsAt: null }, TZ, T0);
+    expect((await aLAffiche(db, 'lg', T0)).edition?.id).toBe(id);
+    await retirerSelection(db, 'chef', await row(id), h(1));
+    expect((await aLAffiche(db, 'lg', h(1))).edition).toBeNull();
+    await expect(publierSelection(db, 'chef', await row(id), { startsAt: h(2), endsAt: null }, TZ, h(1))).rejects.toThrow(SelectionError);
+    expect((await historique(db, id)).map((x) => x.action).sort()).toEqual(['selection.created', 'selection.published', 'selection.withdrawn']);
+  });
+  it('collision dans la même ville : refusée sans rien écrire, avec un créneau à la suite', async () => {
+    await publier('lg', { title: 'Première' }, h(1), h(3));
+    const id = await creerSelection(db, 'chef', 'lg', saisie({ title: 'Seconde' }), T0);
+    const err: SelectionError = await publierSelection(db, 'chef', await row(id), { startsAt: h(2), endsAt: h(4) }, TZ, T0).then(() => { throw new Error('acceptée'); }, (e) => e);
+    expect(err).toBeInstanceOf(SelectionError);
+    expect(err.message).toContain('« Première »');
+    expect(err.conflit?.propose).toEqual({ startsAt: h(3), endsAt: h(5) });
+    expect(await row(id)).toMatchObject({ status: 'draft', startsAt: null });
+    expect((await historique(db, id)).map((x) => x.action)).toEqual(['selection.created']);
+    await publierSelection(db, 'chef', await row(id), err.conflit!.propose!, TZ, T0);
+    await publier('na', {}, h(1), h(3)); // une autre ville : aucun conflit
+  });
+  it('corriger : refuse une version périmée ; dupliquer donne un brouillon', async () => {
+    const id = await creerSelection(db, 'chef', 'lg', saisie(), T0), r = await row(id);
+    await corrigerSelection(db, 'chef', r, saisie({ title: 'Un' }), +r.updatedAt, h(1));
+    await expect(corrigerSelection(db, 'autre', r, saisie({ title: 'Deux' }), +r.updatedAt, h(2))).rejects.toThrow('entre-temps');
+    expect(await row(id)).toMatchObject({ title: 'Un' });
+    expect(await row(await dupliquerSelection(db, 'chef', await row(id), h(3)))).toMatchObject({ title: 'Un', status: 'draft', startsAt: null });
+  });
+  it('contrôle : doublon, autre ville, thème absent, titre trop long', async () => {
+    const { cafes, day } = await edition('liege');
+    const no = (o: Partial<Saisie>) => () => controler(saisie(o), cafes, day);
+    expect(no({ pinned: ['l1', 'l1'] })).toThrow('deux fois');
+    expect(no({ pinned: ['l1'], excluded: ['l1'] })).toThrow('à la fois');
+    expect(no({ pinned: ['n1'] })).toThrow('plus dans le guide');
+    expect(no({ theme: 'matcha', pinned: ['l1'] })).toThrow('ne porte pas ce thème');
+    expect(no({ title: 'x'.repeat(37) })).toThrow('36');
+    expect(no({ theme: null, pinned: ['l1'] })).toThrow('dossier libre');
+    expect(controler(saisie({ title: '  La   pause ', excluded: ['l1', 'n1'] }), cafes, day)).toMatchObject({ title: 'La pause', excluded: ['l1'] });
+  });
+  it('une adresse dépubliée est remplacée par une autre de la même ville', async () => {
+    await publier('lg', { pinned: ['l5', 'l2'] }, T0, null);
+    await db.update(s.cafes).set({ status: 'draft' }).where(eq(s.cafes.id, 'l5'));
+    const sel = accueilPublic(await edition('liege', h(1))).selection!;
+    expect(sel.cafes[0].id).toBe('l2');
+    expect(sel.cafes.map((c) => c.id)).not.toContain('l5');
+    expect(sel.n).toBe(5);
+  });
+});
+
+describe('membre', () => {
+  const visite = (id: string, userId: string, cafeId: string, at: Date, confirmed = true) => db.insert(s.visits).values({ id, userId, cafeId, visitedOn: at.toISOString().slice(0, 10), confirmation: confirmed ? 'confirmed' : 'declared', confirmedAt: confirmed ? at : null, createdAt: at });
+  it('invité de l’app : rien de personnel ; ville inconnue : 404', async () => {
+    expect((await callApp(getMien, { query: '?ville=liege' })).body).toEqual({ signedIn: false });
+    const user = await seedUser(db, 'zoe');
+    expect((await callApp(getMien, { user, query: '?ville=mons' })).status).toBe(404);
+    const { res, body } = await callApp(getMien, { user, query: '?ville=namur' });
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    expect(body).toMatchObject({ signedIn: true, city: 'namur', front: 'magazine', suggestion: null, reminder: { kind: 'premier' } });
+  });
+  it('habitude : à Liège seulement ; coupée, elle disparaît ; le tampon frais passe devant', async () => {
+    const me = await seedUser(db, 'max');
+    for (const [i, d] of [7, 14, 21].entries()) await visite(`v${i}`, 'max', 'l1', new Date(+T0 - d * 864e5));
+    const lire = async (slug: string, now = T0, r = ON, escale = false) => accueilMembre(db, me, await edition(slug, now), r, escale);
+    const m = await lire('liege');
+    expect(m).toMatchObject({ une: 'dhab', envies: { dhab: { cafeId: 'l1' }, phrase: 'Ton café du mercredi matin.' } });
+    const haut = [m.envies!.dhab.cafeId, m.envies!.different?.cafeId, m.envies!.surprise?.cafeId, ...m.selection?.apercu.map((c) => c.id) ?? [], m.quartier?.cafe.id].filter(Boolean);
+    expect(new Set(haut).size).toBe(haut.length);
+    expect((await lire('liege', T0, { ...ON, dhab: false })).une).toBe('magazine');
+    expect((await lire('namur')).une).toBe('magazine');
+    expect((await lire('namur', T0, ON, true)).une).toBe('escale');
+    await visite('v9', 'max', 'l1', new Date(+T0 - 10 * 60_000));
+    expect(await lire('liege')).toMatchObject({ une: 'carnet', tampon: { heure: '09:50', premier: false, passages: 4 } });
+    expect((await lire('namur')).une).toBe('magazine');
+  });
+  it('visite répétée : pas une adresse de plus ; première visite : une de plus', async () => {
+    const me = await seedUser(db, 'lea');
+    await db.insert(s.collections).values({ id: 'ref-lg', slug: 'liege-reference', kind: 'city_reference', cityId: 'lg', version: 1, titleFr: 'Liège' }).onConflictDoNothing();
+    await db.insert(s.collectionItems).values(['l1', 'l2', 'l3', 'l4', 'l5', 'l6'].map((cafeId) => ({ collectionId: 'ref-lg', version: 1, cafeId }))).onConflictDoNothing();
+    await visite('a1', 'lea', 'l1', new Date(+T0 - 60 * 60_000));
+    expect((await accueilMembre(db, me, await edition('liege'), ON)).tampon).toMatchObject({ premier: true, progres: { visited: 1, total: 6 } });
+    await visite('a2', 'lea', 'l1', new Date(+T0 + 23 * 36e5));
+    expect((await accueilMembre(db, me, await edition('liege', h(24)), ON)).tampon).toMatchObject({ premier: false, passages: 2, progres: { visited: 1, total: 6 } });
+  });
+  it('objectif : le café qui manque au quartier, jamais un sticker montré comme acquis', async () => {
+    const me = await seedUser(db, 'tom');
+    await db.insert(s.collections).values({ id: 'ref-lg', slug: 'liege-reference', kind: 'city_reference', cityId: 'lg', version: 1, titleFr: 'Liège' }).onConflictDoNothing();
+    await db.update(s.cafes).set({ quartier: 'Outremeuse' }).where(eq(s.cafes.cityId, 'lg'));
+    await db.insert(s.collectionItems).values(['l1', 'l2', 'l3', 'l4', 'l5', 'l6'].map((cafeId) => ({ collectionId: 'ref-lg', version: 1, cafeId }))).onConflictDoNothing();
+    for (const i of [1, 2, 3, 4, 5]) await visite(`t${i}`, 'tom', `l${i}`, new Date(+T0 - 40 * 864e5 - i * 864e5), false);
+    const m = await accueilMembre(db, me, await edition('liege'), ON);
+    expect(m.rappel).toMatchObject({ kind: 'objectif', reste: 1, id: 'quartier:liege:outremeuse', cafe: { id: 'l6' } });
+    expect(m.couverture?.cafe.id).toBe('l6'); // la seule adresse jamais visitée
+  });
+  it('« À deux pas » : la liste de l’appareil, vide si le réglage est coupé', async () => {
+    const me = await seedUser(db, 'ana');
+    await db.insert(s.favorites).values([{ userId: 'ana', cafeId: 'l2', createdAt: NOW }, { userId: 'ana', cafeId: 'n1', createdAt: NOW }]);
+    const at = async (slug: string, r = ON) => (await accueilMembre(db, me, await edition(slug), r)).deuxPas.map((p) => p.id);
+    expect(await at('liege')).toEqual(['l2']);
+    expect(await at('namur')).toEqual(['n1']);
+    expect(await at('liege', { ...ON, pres: false })).toEqual([]);
+  });
+});

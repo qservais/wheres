@@ -14,6 +14,7 @@ import { bonDates } from '../src/lib/offers';
 import { ogKey, openings, PHOTO_WIDTHS, variantKey } from '../src/domain/cafes';
 import { evaluateSecrets, markSecretsSeen } from '../src/domain/secret-stickers';
 import { appliquer, createOffer, publishCafe, setCafeStatus } from './ops/ops';
+import { villesDeTest } from './villes-test';
 
 if (existsSync('.dev.vars')) throw new Error('.dev.vars existe déjà : lancer ce script dans une copie neuve du dépôt.');
 const secret = randomBytes(32).toString('hex');
@@ -52,6 +53,9 @@ const files: Fake[] = [
 for (const { key } of await db.select({ key: cafeMedia.r2Key }).from(cafeMedia)) {
   for (const [name, body, contentType] of files) await env.MEDIA.put(name(key), body, { httpMetadata: { contentType } });
 }
+
+// Namur et Maastricht de test, en brouillon : les tests d'une seule ville ne les voient pas.
+await villesDeTest(db, env.MEDIA, now);
 
 // Trois membres : plus de 30 passages (journal en plusieurs tranches), un seul, aucun.
 const open = await db.select({ id: cafes.id }).from(cafes).where(eq(cafes.status, 'published')).orderBy(cafes.slug);
