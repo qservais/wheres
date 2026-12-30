@@ -292,7 +292,8 @@ const say = (text: string) => {
   // Hors ligne, bandeau à l'écran : c'est lui qui répond. Deux messages l'un sur l'autre couvriraient la ville.
   const b = document.querySelector<HTMLElement>('[data-hors]');
   if (b && 'refus' in b.dataset) { delete b.dataset.refus; if ('on' in b.dataset) b.firstElementChild!.textContent = HORS; }
-  const r = b?.getBoundingClientRect(), vu = !!b && 'on' in b.dataset && b.contains(document.elementFromPoint(innerWidth / 2, r!.top + r!.height / 2)); // ni passé sous l'en-tête, ni couvert par un plein écran
+  // Lisible en entier (8 px de marge au-dessus des mots) : ni passé sous l'en-tête, ni couvert par un plein écran, ni à moitié sorti par le défilement.
+  const r = b?.firstElementChild!.getBoundingClientRect(), vu = !!b && 'on' in b.dataset && r!.top >= -8 && b.contains(document.elementFromPoint(innerWidth / 2, r!.top + r!.height / 2));
   if (text && b && vu) {
     b.dataset.refus = ''; b.firstElementChild!.textContent = text; n.textContent = '';
     dit = window.setTimeout(() => say(''), 7000);
