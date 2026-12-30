@@ -294,7 +294,7 @@ struct UneView: View {
                 HStack(spacing: T.s4) {
                     if !big { TirageUne(tilt: -2, border: 0) { PrintedPhoto(cafe.photo, key: cafe.slug, width: 320, ratio: 1.35).frame(width: 84) }.overlay(alignment: .top) { Scotch(width: 40, tilt: -2).offset(y: -5) } }
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(cafe.shortName).font(.title3.bold())
+                        Text(cafe.shortName).font(.title3.weight(.bold))
                         ViewThatFits(in: .horizontal) { // sur une ligne, ou une ligne chacun : jamais un point seul en bout de ligne
                             Text(line).lineLimit(1)
                             VStack(alignment: .leading, spacing: 2) { ForEach(big ? line.replacingOccurrences(of: "\u{00A0}· ", with: " · ").components(separatedBy: " · ") : [why, when].filter { !$0.isEmpty }, id: \.self) { Text($0) } }
@@ -312,9 +312,9 @@ struct UneView: View {
     }
     private var elsewhere: some View {
         column {
-            UneTitle(spoken: "Escale à \(model.name)", lines: [.init(text: "Escale à", cap: 43), .init(text: model.name, cap: 56)], kicker: model.ville?.countryName, kickerSmall: true, underline: true, lit: lit) { GrainView(.explore).frame(width: 96, height: 96) }.padding(.horizontal, T.s4).padding(.top, T.s4) // un nom long rapetisse, il ne se coupe pas
+            UneTitle(spoken: "Escale à \(model.name)", lines: [.init(text: "Escale à", cap: 43), .init(text: model.name, cap: 48)], kicker: model.ville?.countryName, kickerSmall: true, underline: true, lit: lit) { GrainView(.explore).frame(width: 96, height: 96) }.padding(.horizontal, T.s4).padding(.top, T.s4) // un nom long rapetisse, il ne se coupe pas
             // Une ville sans timbre porte le visa de la maison, comme sur le site : jamais un papier vide.
-            Retrait(least: big ? 1 : model.ville?.stamp == nil ? 0.68 : 0.94) { // un timbre large garde sa taille : c'est « Mes villes » qui passe dessous
+            Retrait(least: big ? 1 : model.ville?.stamp == nil ? 0.68 : 0.88) { // un timbre large garde sa taille : c'est « Mes villes » qui passe dessous
                 TirageUne(tilt: -2, border: 12, perforated: true) { if let stamp = model.ville?.stamp { Timbre(path: stamp).frame(maxWidth: .infinity) } else { Image(decorative: "Visa-city-generic").resizable().scaledToFit() } }
                     .overlay(alignment: .top) { Scotch(width: 96, tilt: 1).offset(y: -12) }
             }

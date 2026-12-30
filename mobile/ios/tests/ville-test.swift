@@ -52,6 +52,7 @@ enum Trouble { static var now: (title: String, Void) { ("Pas de réseau", ()) } 
     }
     var sent: [(by: String?, form: [String: String])] = []
     func write(_ r: Route, by: String?, _ f: [String: String], stales: Bool) async -> SiteAnswer? { sent.append((by, f)); return nil }
+    func learned(signedIn s: Bool?) { signedIn = s }
     func show(_ s: Sheet) { shown.append(s) }
     func choose(_ t: AppTab) {}
     func say(_ text: String) {}

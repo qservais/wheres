@@ -442,12 +442,12 @@ struct CafeRow: View {
         (size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(alignment: large ? .center : .top, spacing: T.s3))) {
             if !after { photo }
             VStack(alignment: .leading, spacing: 4) {
-                if size.isAccessibilitySize { PosterFit(cafe.shortName, slams: false) } // sur deux lignes, la police laisserait un trou entre elles
+                if size.isAccessibilitySize { if let rank { PosterFit("\(rank)", ink: T.tomateText, slams: false) }; PosterFit(cafe.shortName, slams: false) } // sur deux lignes, la police laisserait un trou entre elles
                 else { (Text(rank.map { "\($0) " } ?? "").foregroundColor(T.tomateText) + Text(cafe.shortName.poster)).font(.custom("BowlbyOne-Regular", size: large ? 21 : 17, relativeTo: large ? .title3 : .headline)).foregroundStyle(T.cobalt) }
                 if let twin { Text(twin).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt) }
-                OpenLine(status: status, stacked: size.isAccessibilitySize)
+                OpenLine(status: status, stacked: size.isAccessibilitySize, whole: rank != nil)
                 if !place.isEmpty { WhereLine(place: place).font(.subheadline).foregroundStyle(T.muted) }
-                if rank != nil { Traits(tags: cafe.tags ?? []) }
+                if rank != nil { Traits(tags: cafe.tags ?? []).dynamicTypeSize(...DynamicTypeSize.accessibility1) }
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             if after { photo }
@@ -487,7 +487,7 @@ private struct Traits: View {
             ForEach(shown, id: \.self) { tag in box { KitIcon(ServiceRow.icon(tag), size: 20) } }
             if known.count > shown.count { box { Text("+").font(.subheadline.weight(.bold)) } }
         }
-        .foregroundStyle(T.cobalt).dynamicTypeSize(...DynamicTypeSize.accessibility2).padding(.top, 2)
+        .foregroundStyle(T.cobalt).padding(.top, 2)
     }
     private func box<C: View>(@ViewBuilder _ content: () -> C) -> some View { content().frame(width: side, height: side).overlay(Rectangle().strokeBorder(T.cobalt.opacity(0.45), lineWidth: 1)) }
 }

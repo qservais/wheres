@@ -65,6 +65,8 @@ import SwiftUI
     private static let mineFile = file("accueil-moi.json")
     /// Le compte du fichier gardé, en empreinte : son repère ne s'écrit jamais.
     private var keptFor: String?
+    /// Le jour du fichier est passé, dans sa ville.
+    private var keptOver: ((Date) -> Bool)?
     /// La dernière réponse, tant que son compte n'est pas connu pour la garder.
     private var unkept: [String: Any]?
     private static func mark(_ who: String) -> String { SHA256.hash(data: Data(who.utf8)).map { String(format: "%02x", $0) }.joined() }
@@ -83,23 +85,24 @@ import SwiftUI
               var read = (kept["une"] as? [String: Any]).flatMap(Accueil.Mine.init) else { return eraseMine() }
         read.timezone = kept["fuseau"] as? String
         guard !read.isOld(at: Clock.now()) else { return eraseMine() }
-        keptFor = account
+        keptFor = account; keptOver = { [read] in !read.isToday($0) }
         if read.city == city { mine = read }
     }
     private func keepMine(_ body: [String: Any]) {
+        if var read = Accueil.Mine(body) { read.timezone = timezone; keptOver = { [read] in !read.isToday($0) } }
         guard let who = AppRouter.shared.who, !who.isEmpty else { unkept = body; return }
         unkept = nil; keptFor = Self.mark(who)
         var kept: [String: Any] = ["compte": Self.mark(who), "une": body.filter { !["reminder", "nearby"].contains($0.key) }]
         kept["fuseau"] = timezone
         guard let data = try? JSONSerialization.data(withJSONObject: kept), (try? data.write(to: Self.mineFile, options: [.atomic, .completeFileProtection])) != nil else { return eraseMine() }
     }
-    private func eraseMine() { unkept = nil; keptFor = nil; try? FileManager.default.removeItem(at: Self.mineFile) }
+    private func eraseMine() { unkept = nil; keptFor = nil; keptOver = nil; try? FileManager.default.removeItem(at: Self.mineFile) }
     /// Le site dit qui est là (« » : un invité). Un autre que celui du fichier : rien du précédent ne reste.
     func heard(_ who: String?) {
         guard let who else { return }
-        if who.isEmpty { if mine != nil || keptFor != nil || waiting { forget() } }
-        else if let keptFor, keptFor != Self.mark(who) { forget() }
-        else if let unkept { keepMine(unkept) }
+        if who.isEmpty { if mine != nil || keptFor != nil || waiting { forget() } else { eraseMine() } } // un fichier illisible, téléphone verrouillé, part aussi
+        else if let keptFor, keptFor != Self.mark(who) { forget(); Task { await readMine() } }
+        else if let unkept { keepMine(unkept); sure = true }
     }
     /// Personne n'a répondu à temps : le magazine.
     func late() { if waiting { glide { waiting = false } } }
@@ -166,19 +169,20 @@ import SwiftUI
 
     func readMine() async {
         let router = AppRouter.shared, city = city, life = router.passport.life
+        if keptOver?(Clock.now()) == true { eraseMine() } // passé minuit, même sans réseau
         guard router.signedIn == true else { return }
-        if let mine, !mine.isToday(Clock.now()) { eraseMine() } // passé minuit, même sans réseau
         asked += 1; let turn = asked
         let answer = await router.relay("/api/me/accueil/?ville=\(city)" + (escale ? "&escale" : ""))
         guard turn == asked, city == self.city, life == router.passport.life, router.signedIn == true, !Task.isCancelled else { return }
         guard let answer else { return late() }
+        if answer.status == 200, answer.body["signedIn"] as? Bool == false { return router.learned(signedIn: false) }
         if answer.status == 404 { eraseMine(); mine = nil; waiting = false; mineAt = Date(); return }
         guard answer.status == 200, var new = Accueil.Mine(answer.body), new.city == city else { return late() }
         new.timezone = timezone
         mineAt = Date()
         keepMine(answer.body)
         if new != mine || waiting { glide { if new.suggestion != mine?.suggestion { mood = .usual }; mine = new; waiting = false } }
-        if !sure { sure = true }
+        if !sure, unkept == nil { sure = true } // son compte est dit : un geste peut partir en son nom
     }
     /// Un tampon vient d'être posé : le site a une autre une.
     func stamped() { escale = false; close = nil; Task { await readMine() } }

@@ -659,7 +659,7 @@ extension AppRouter {
                 if day == nil { try? await Task.sleep(nanoseconds: 400_000_000) }
             }
             guard mine == stampAsk, sheet == nil, login.opened == nil, at == place else { return }
-            guard let day else { return say(dock.online ? "\(Trouble.silent.title) encore. Touche «\u{00A0}Tamponner\u{00A0}» pour reprendre." : StampTrouble.notice) } // l'intention n'est pas perdue en silence
+            guard let day else { if Self.isV3 { nav.path = Stack.onTop(.cafe(cafe.route), in: nav.path) }; return say(dock.online ? "\(Trouble.silent.title) encore. Touche «\u{00A0}Tamponner\u{00A0}» pour reprendre." : StampTrouble.notice) } // l'intention n'est pas perdue en silence
             switch Self.isV3 ? Stamp.shell(closed: cafe.status == "closed", day: day) : Stamp.path(native: Self.nativeStamp, closed: cafe.status == "closed", day: day) {
             case .sheet, .back: show(.stamp(cafe, day, mine))
             default: break
