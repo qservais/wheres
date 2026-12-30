@@ -43,7 +43,7 @@ struct UneHeader: View {
         .buttonStyle(PressStyle()).dynamicTypeSize(.large).fixedSize()
     }
     /// Celle du prénom que l'Accueil affiche ; sans prénom, la casquette.
-    private var initial: String? { model.mine.map { $0.firstName?.first.map { String($0).uppercased() } ?? "" } ?? router.initial }
+    private var initial: String? { model.mine?.initial ?? router.initial }
 }
 
 struct UneView: View {
@@ -111,7 +111,7 @@ struct UneView: View {
             if let cafe = store.cafes.first(where: { $0.id == cover.cafe }) {
                 CafeDoor(cafe: cafe, status: cafe.status(at: now)) {
                     VStack(alignment: .leading, spacing: T.s2) {
-                        UnePhoto(cafe: cafe, ratio: big ? 1 : short ? 1.42 : 1.04, widest: big ? nil : 1.95, tilt: -1.2)
+                        UnePhoto(cafe: cafe, ratio: big ? 1.5 : short ? 1.42 : 1.04, widest: big ? nil : 1.95, tilt: -1.2)
                             .overlay(alignment: .topLeading) { Etiquette(text: "À la une").offset(x: 18, y: -9) }
                             .overlay(alignment: .bottomLeading) { if !big { name(cafe).padding(.trailing, short ? 108 : 124).offset(x: 4, y: 6) } }
                             .overlay(alignment: .bottomTrailing) { if !big { GrainCut(.photo, side: short ? 124 : 152).offset(x: 8, y: 20) } }
@@ -225,15 +225,15 @@ struct UneView: View {
                         .overlay(alignment: .bottomTrailing) { Scotch(width: 64, tilt: -9).offset(x: -16, y: 5) }
                         .padding(.horizontal, 14).background { VStack(spacing: 0) { T.cobalt.topTitle(); T.crema } }
                     VStack(alignment: .leading, spacing: short ? 5 : 10) {
-                        SideBySide(alignment: .center, gap: T.s3, stacked: T.s4) {
+                        SideBySide(alignment: .center, gap: T.s4, stacked: T.s4) {
                             ZStack(alignment: .leading) { cafeName(cafe.shortName, cap: 34).frame(maxWidth: .infinity, alignment: .leading).background(T.crema).id(cafe.id).transition(turn) }
                             if !big { UnePill(title: "Voir le café") }
                         }
+                        if big { UnePill(title: "Voir le café", wide: true).padding(.vertical, T.s2) } // avant la phrase : entière au-dessus de la barre
                         ZStack(alignment: .topLeading) { // la place de la phrase la plus longue, sous l'horaire : les boutons ne bougent pas quand l'idée change
                             if !big { ForEach(room, id: \.self) { said($0, cafe, meters).hidden() } }
                             said(reason, cafe, meters).background(T.crema).id(cafe.id).transition(turn)
                         }
-                        if big { UnePill(title: "Voir le café", wide: true).padding(.top, T.s2) }
                     }
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, T.s4).padding(.top, short ? T.s2 : 0)
                 }

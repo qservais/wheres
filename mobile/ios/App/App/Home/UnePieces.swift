@@ -221,12 +221,13 @@ struct UneLink: View {
     var ink = T.cobalt
     var spread = false
     let act: () -> Void
+    @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         Button(action: act) {
             HStack(spacing: T.s3) {
                 Text(title).font(.body.bold()).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 if spread { Spacer(minLength: 0) }
-                KitIcon(.arrowRight, size: 22)
+                if !(spread && type.isAccessibilitySize) { KitIcon(.arrowRight, size: 22) } // toute la largeur aux mots : « établisse-ment » se coupait
             }
             .foregroundStyle(ink).frame(minHeight: T.tap).contentShape(Rectangle())
         }

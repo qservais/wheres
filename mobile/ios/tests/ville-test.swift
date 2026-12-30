@@ -3,7 +3,8 @@ import SwiftUI
 
 // Le vrai AccueilModel avec un faux site, sur le Mac (README.md) : une réponse partie pour une ville quittée se jette, un choix perdu se dit.
 enum Haptic { static func action() {}; static func choice() {} }
-enum UIAccessibility { enum Notification { case announcement }; static func post(notification: Notification, argument: Any?) {} }
+enum Motion { static let change = Animation.default }
+enum UIAccessibility { static let isReduceMotionEnabled = true; enum Notification { case announcement }; static func post(notification: Notification, argument: Any?) {} }
 enum Clock { static let fixed: Date? = nil; static func now() -> Date { Date() } }
 enum MapCanvas { static let start = MapContext.Camera(lat: 50.64, lon: 5.57, zoom: 12) }
 
@@ -30,6 +31,7 @@ enum Trouble { static var now: (title: String, Void) { ("Pas de réseau", ()) } 
 }
 
 @MainActor final class AppRouter {
+    var initial: String?
     static let shared = AppRouter()
     enum Sheet { case cities }
     enum Route { case dhab }

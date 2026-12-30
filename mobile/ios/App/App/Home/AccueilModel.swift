@@ -116,6 +116,9 @@ import SwiftUI
     /// Ce que le site a dit aujourd'hui : un rappel ou une sélection d'hier ne se montre plus.
     func mine(on now: Date) -> Accueil.Mine? { mine.flatMap { $0.isToday(now) ? $0.valid(at: now) : nil } }
 
+    /// Une autre une que personne n'a touchée : le même bord qui monte que pour un choix.
+    private func glide(_ change: () -> Void) { UIAccessibility.isReduceMotionEnabled ? change() : withAnimation(Motion.change, change) }
+
     func readMine() async {
         let router = AppRouter.shared, city = city, life = router.passport.life
         guard router.signedIn == true else { return }
@@ -126,7 +129,8 @@ import SwiftUI
         guard answer.status == 200, var new = Accueil.Mine(answer.body), new.city == city else { return }
         new.timezone = timezone
         mineAt = Date()
-        if new != mine { if new.suggestion != mine?.suggestion { mood = .usual }; mine = new }
+        router.initial = new.initial
+        if new != mine { glide { if new.suggestion != mine?.suggestion { mood = .usual }; mine = new } }
     }
     /// Un tampon vient d'être posé : le site a une autre une.
     func stamped() { escale = false; close = nil; Task { await readMine() } }
@@ -226,7 +230,7 @@ import SwiftUI
         guard let here else { return say("Ta position n’est pas disponible. Tu peux l’autoriser dans les réglages de l’iPhone.") }
         let at = here.coordinate, readAt = Clock.fixed ?? here.timestamp
         if let hit = Accueil.nearest(mine?.nearby ?? [], in: router.store.cafes, lat: at.latitude, lon: at.longitude, readAt: readAt, now: Clock.now()) {
-            close = Close(route: hit.cafe.route, near: hit.near, meters: hit.meters, readAt: readAt)
+            glide { close = Close(route: hit.cafe.route, near: hit.near, meters: hit.meters, readAt: readAt) }
         } else if router.store.cafes.contains(where: { router.store.meters(to: $0) != nil }) {
             router.map.go(MapContext.Camera(lat: at.latitude, lon: at.longitude, zoom: 15), animated: false, fromHere: true)
             router.choose(.map)

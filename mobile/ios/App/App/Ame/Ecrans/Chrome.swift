@@ -52,13 +52,19 @@ struct StatusPaper: View {
     var tone = Tone.crema
     var covered = false
     @Environment(\.accessibilityReduceMotion) private var still
+    /// Le ton sous l'heure : elle ne passe en clair qu'une fois le Cobalt arrivé jusqu'à elle.
+    @State private var reached: Tone?
     var body: some View {
         ZStack {
             Rideau(tone: tone, wait: 0.18) { $0.ground }
             if tone != .crema { T.crema.modifier(Unveil(p: covered ? 1 : 0, from: .bottom)).animation(still ? nil : Motion.change, value: covered).transition(.identity) }
         }
         .ignoresSafeArea(edges: .top).frame(height: 0)
-        .background { if tone == .cobalt { ClockInk(light: !covered) } }
+        .background { if tone == .cobalt { ClockInk(light: !covered && reached ?? tone == .cobalt) } }
+        .task(id: tone) {
+            if reached != nil, tone == .cobalt, !still { do { try await Task.sleep(nanoseconds: 260_000_000) } catch { return } }
+            reached = tone
+        }
         .allowsHitTesting(false).accessibilityHidden(true)
     }
 }

@@ -106,6 +106,8 @@ enum Accueil {
         let hidden: Bool?
         /// Le fuseau de sa ville, posé par AccueilModel : cette réponse ne le dit pas.
         var timezone: String? = nil
+        /// Celle de la pastille « Moi ». Vide sans prénom : la casquette.
+        var initial: String { firstName?.first.map { String($0).uppercased() } ?? "" }
         private enum K: String, CodingKey { case city, day, front, firstName, cover, suggestion, stamp, reminder, progress, selection, quartier, until, nearby, hidden }
         /// Une rubrique que cette version ne sait pas lire manque ; la page reste.
         init(from decoder: Decoder) throws {

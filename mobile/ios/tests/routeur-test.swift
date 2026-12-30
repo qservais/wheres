@@ -14,7 +14,7 @@ enum UIAccessibility { enum Notification { case screenChanged }; static func pos
     struct Asked { let route: CafeRoute, what: CafeAsk }
     struct Answer { let status: Int, body: [String: Any] }
     final class Dock { func open() {} }
-    final class Accueil { var city: String?; func follow(_ c: String?) { city = c ?? city } }
+    final class Accueil { var mine: Int?; var city: String?; func follow(_ c: String?) { city = c ?? city } }
     final class Store { func learn(_ h: Any) {} }
     final class Stage { var owner: WebPage?, turn = 0, following = false, ys: [Int: Double] = [:] }
     final class PassportModel { var life = 0; func outdated() {}; func shown() {}; var aheads = 0; func ahead() { aheads += 1 } }

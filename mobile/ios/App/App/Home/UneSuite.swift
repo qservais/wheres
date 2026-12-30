@@ -161,7 +161,7 @@ struct QuartierBlock: View {
                 Text(HomeEdition.cafes(quartier.cafeCount) + (quartier.tourMeters > 0 ? ", \(Cafes.label(meters: Double(quartier.tourMeters))) à pied pour en faire le tour." : ".")).font(.body).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true)
                 SideBySide(alignment: .center, gap: T.s2) {
                     if let art = quartier.sticker { StickerView(art: art, id: art, side: 72) }
-                    ViewThatFits(in: .horizontal) { ForEach([cafe.shortName, "le café"], id: \.self) { name in UneLink(title: "Voir \(name)") { HomeDoor.cafe(cafe.route) } } }.accessibilityLabel("Voir \(cafe.shortName)")
+                    UneLink(title: "Voir \(cafe.shortName)") { HomeDoor.cafe(cafe.route) } // nommé, même sur deux lignes : au-dessus, on parle de tout un quartier
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
