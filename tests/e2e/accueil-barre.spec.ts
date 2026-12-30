@@ -79,6 +79,46 @@ test('texte à 200 % : une colonne, rien hors de l’écran, aucun mot coupé', 
   }))).toEqual([]);
 });
 
+test('texte à 200 % : les libellés de la barre restent entiers', async ({ page }) => {
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto('/fr/');
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    const cases = await page.locator('.dock .tab').evaluateAll((l) => l.map((t) => { const g = document.createRange(); g.selectNodeContents(t.querySelector('span')!); const a = g.getBoundingClientRect(), b = t.getBoundingClientRect(); return Math.round(Math.min(a.left - b.left, b.right - a.right)); }));
+    for (const marge of cases) expect(marge).toBeGreaterThanOrEqual(-1);
+  }
+});
+
+test('sur une fiche, le grain replié ne bouge pas quand rien n’est dessous', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/fr/belgique/liege/grain-liege/');
+  const dock = page.locator('main .dock'), places: string[] = [];
+  await page.evaluate(() => scrollTo(0, 420));
+  await expect(dock).toHaveClass(/is-collapsed/);
+  for (let i = 0; i < 8; i++) {
+    await page.waitForTimeout(220);
+    places.push(await dock.locator('.tabbar').evaluate((b) => b.style.getPropertyValue('--gx') + b.style.getPropertyValue('--gy')));
+    await page.evaluate(() => scrollBy(0, 3));
+  }
+  expect(new Set(places).size).toBeLessThanOrEqual(3); // 24 px de défilement : il s'écarte peut-être d'une ligne, il ne va pas et vient plus
+});
+
+test('hors ligne : l’avis ne couvre pas le bouton touché, puis s’en va', async ({ page, context }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/fr/');
+  await page.waitForLoadState('networkidle');
+  await context.setOffline(true);
+  const voir = page.locator('.une .act-main');
+  await voir.evaluate((a: HTMLAnchorElement) => { a.href = '/fr/belgique/liege/get-your-mug-carmes/'; }); // une adresse pas encore lue d'avance
+  await voir.click();
+  const net = page.locator('[data-net]');
+  await expect(net).toHaveText(/Pas de connexion/);
+  await expect(page.locator('main')).toHaveCount(1);
+  const [a, b] = [(await net.boundingBox())!, (await voir.boundingBox())!];
+  expect(a.y + a.height).toBeLessThan(b.y);
+  await expect(net).toBeEmpty({ timeout: 9000 });
+});
+
 test('le premier tampon s’enregistre là où on l’explique : la même feuille que la barre', async ({ page }) => {
   await page.goto('/fr/');
   const b = page.getByRole('button', { name: 'Tamponner sur place' });

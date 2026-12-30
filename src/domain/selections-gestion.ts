@@ -28,10 +28,12 @@ export async function ecranSelection(db: Db, ville: Ville, r: SelectionRow | nul
     : resoudre({ quand: depuis ? 'garder' : 'date', debut: champDe(r?.startsAt ?? null, tz), fin: champDe(r?.endsAt ?? null, tz) }, ville, now, depuis);
   // Terminée ou retirée : l'aperçu montre son créneau d'alors.
   const span = fini && r!.startsAt ? { startsAt: r!.startsAt, endsAt: r!.endsAt } : dates.span, start = span?.startsAt ?? now;
+  // Déjà à l'affiche : l'aperçu est celui de maintenant, pas du premier jour.
+  const vu = span && span.startsAt < now && (!span.endsAt || span.endsAt > now) ? now : start;
   /** Sans elle : à ces instants, son ancien créneau ne compte plus. */
   const lire = async (at: Date) => { const e = await lireEdition(db, ville, at); if (r && e.edition?.id === r.id) e.edition = null; return e; };
 
-  const base = await lireEdition(db, ville, start);
+  const base = await lireEdition(db, ville, vu);
   const admis = (slug: string | null) => base.cafes.filter((c) => !refus(themeOf(slug), c, base.day));
   const themes = THEMES.map((t) => ({ ...t, n: admis(t.slug).length }));
   const tape = !fini && form.has('titre');

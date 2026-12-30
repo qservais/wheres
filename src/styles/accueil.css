@@ -93,6 +93,7 @@ button.vb-ville { cursor: pointer; }
 .mag-photo .etiq .scribble { width: min(100%, 4.4em); margin-top: -.02em; }
 .mag-pose { position: absolute !important; z-index: 3; right: -1%; bottom: -5%; width: 33% !important; }
 .mag-bas { display: grid; gap: .55rem; margin-top: 1.6rem; }
+.mag-nom { display: none; }
 .mag-ligne { font-size: var(--fs-md); line-height: 1.35; }
 .mag-bas .act { margin-top: .4rem; }
 
@@ -119,7 +120,7 @@ button.vb-ville { cursor: pointer; }
 .idees .aplat { --tete: 11.5rem; --aplat: calc(1.35rem + var(--tete) + var(--photo) * .6); }
 .id-infos { margin-top: 1.5rem; }
 .id-nom { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem var(--s-3); }
-.id-infos h2 { flex: 1 1 9rem; min-width: 0; font-size: clamp(1.45rem, 46cqw / (var(--n, 6) * .7), min(8.6cqw, 2.4rem)); line-height: 1.08; }
+.id-infos h2 { flex: 1 1 9rem; min-width: 0; font-size: clamp(1.45rem, 46cqw / (var(--n, 6) * .7), min(8.6cqw, 2.4rem, (100cqw - 10.7rem) / (var(--l, 1) * .64))); line-height: 1.08; }
 .id-infos h2 a { display: flex; align-items: center; min-height: var(--tap); text-decoration: none; }
 .voir-nom { flex: none; white-space: nowrap; }
 .id-infos p { font-size: var(--fs-md); line-height: 1.4; }
@@ -134,7 +135,7 @@ button.vb-ville { cursor: pointer; }
 .id-gestes .act { padding-inline: var(--s-2); }
 @media (max-width: 22.49rem) { .id-gestes .act { white-space: nowrap; } }
 .id-gestes .act { min-height: 48px; background: transparent; font-size: var(--fs-sm); }
-.sous { width: var(--col); margin: .7rem auto 0; }
+.sous { display: flow-root; width: var(--col); margin: .7rem auto 0; } /* flow-root : la marge que pose caler-une.js ne se confond pas avec la sienne */
 .masquer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; column-gap: var(--s-4); font: 500 var(--fs-xs)/1.3 var(--font-ui); }
 .masquer a { display: inline-flex; align-items: center; }
 .masquer :is(button, a) { min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--muted); font: 600 var(--fs-xs)/1.2 var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
@@ -232,6 +233,8 @@ button.vb-ville { cursor: pointer; }
 .s-nom { display: flex; justify-content: space-between; align-items: center; gap: var(--s-2); margin-top: .8rem; font-size: var(--fs-md); line-height: 1.2; }
 .s-nom .icon { flex: none; }
 .s-rue { display: block; margin-top: .2rem; font-size: var(--fs-sm); line-height: 1.3; }
+/* Tablette : le trait s'arrête avant la mascotte, qui monte à sa hauteur. */
+@media (max-width: 63.99rem) { @container (min-width: 36rem) { .selection .filet { padding-right: 8.6rem; } } }
 
 .suite-2 { width: var(--col); margin: 2.2rem auto 0; }
 .quartiers { display: flex; align-items: center; justify-content: space-between; min-height: 76px; font: 700 var(--fs-md)/1.2 var(--font-ui); text-decoration: none; }
@@ -243,15 +246,18 @@ button.vb-ville { cursor: pointer; }
 .q-bas { display: flex; align-items: center; gap: .8rem; margin-top: .5rem; }
 .q-bas img { width: 5.1rem; height: auto; margin-left: -.4rem; }
 .q-bas .lien { gap: .5rem; }
+/* Téléphone : le nom du café a la largeur de la colonne, sous le sticker. */
+@container (max-width: 30rem) { .q-bas { flex-wrap: wrap; gap: 0; } .q-bas .lien { flex: 1 0 100%; } }
 .q-photo { --sw: 3.4rem; --sh: 1.1rem; }
 .q-photo .tirage { rotate: 2deg; }
 .q-photo .cadre { aspect-ratio: .74; border-width: 4px; }
 .themes { padding: 1.5rem 0 1.3rem; }
 .themes ul { list-style: none; display: flex; flex-wrap: wrap; gap: .1rem 1.3rem; margin: .5rem 0 0; padding: 0; }
-.themes a { display: inline-flex; align-items: center; min-height: var(--tap); font: 700 var(--fs-sm)/1.2 var(--font-ui); text-decoration: none; }
+.themes a { display: inline-flex; align-items: center; min-height: var(--tap); font: 700 var(--fs-sm)/1.2 var(--font-ui); text-decoration: underline 1.5px; text-underline-offset: .35em; }
 .fin { display: grid; margin-top: .4rem; padding-top: 1.35rem; background: repeating-linear-gradient(90deg, var(--ink) 0 7px, transparent 7px 14px) left top / 100% 1.5px no-repeat; }
 .hasard { display: flex; align-items: center; justify-content: center; gap: .8rem; min-height: 60px; margin-top: .3rem; font: 700 var(--fs-md)/1.2 var(--font-ui); text-decoration: none; }
 .remonter { display: flex; align-items: center; justify-content: space-between; min-height: 56px; margin-top: .6rem; font: 800 .8125rem/1.2 var(--font-ui); letter-spacing: .11em; text-transform: uppercase; text-decoration: none; background: repeating-linear-gradient(90deg, var(--ink) 0 7px, transparent 7px 14px) left top / 100% 1.5px no-repeat; }
+.remonter .icon { rotate: -90deg; }
 .preuve { display: flex; align-items: center; gap: var(--s-2); min-height: var(--tap); font-size: var(--fs-sm); font-weight: 600; line-height: 1.3; text-decoration: none; }
 .preuve .icon { flex: none; }
 
@@ -311,8 +317,11 @@ button.vb-ville { cursor: pointer; }
   .mag-photo .etiq.papier { max-width: 74%; font-size: min(1.5rem, 58cqw / (var(--n) * .82)); }
   .etiq { font-size: min(1.4rem, 8cqw) !important; }
   .mag-photo .etiq.papier { font-size: min(1.5rem, 56cqw / (var(--n) * .82)) !important; }
-  .idees .aplat { --tete: 9.6rem !important; }
-  .id-tete .salut { grid-column: 1 / -1; }
+  .idees .aplat { --tete: calc(2.1 * min(3.3rem, 14.2cqw) + 2.7rem) !important; }
+  .id-tete { align-content: end; }
+  .id-tete .salut { grid-column: 1 / -1; grid-row: 1; }
+  .id-tete .id-pose { grid-row: 2; }
+  .id-nom { margin-bottom: .5rem; }
   .id-photo, .poste { --sw: min(5.2rem, 24cqw); --sh: min(1.6rem, 7cqw); }
   .id-gestes > div { grid-template-columns: 1fr; }
   .id-infos h2 { flex-basis: 100%; font-size: min(1.6rem, 84cqw / (var(--n, 6) * .74)); }
@@ -362,7 +371,8 @@ button.vb-ville { cursor: pointer; }
   .mag-photo .etiq.tomate { font-size: 1.9rem; }
   .mag-photo .etiq.papier { font-size: clamp(1.8rem, 26cqw / (var(--n) * .82), 3.4rem); }
   .mag-pose { width: 30% !important; }
-  .mag-bas { align-content: start; gap: 1rem; margin-top: 1.6rem; }
+  .mag-bas { align-content: start; gap: 1rem; margin-top: 1.9rem; }
+  .mag-nom { display: block; margin-bottom: -.7rem !important; font: 700 2rem/1.15 var(--font-ui); }
 
   .idees .aplat { width: var(--w); grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr); grid-template-rows: auto auto 1fr; column-gap: 3rem; padding: 2.6rem 2.4rem 2.8rem 3.1rem; background: var(--ink); color: var(--paper); }
   .idees .aplat::before { display: none; }
@@ -467,6 +477,11 @@ button.vb-ville { cursor: pointer; }
 }
 /* Petit ordinateur, tablette couchée : le titre, le grain et les trois gestes tiennent à côté de la photo sans la toucher. */
 @media (min-width: 64rem) and (max-width: 79.99rem) {
+  .suite.duo:not(.avant) { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 2.2rem; }
+  .duo:not(.avant) .selection:not(.paire) { grid-template-columns: minmax(0, 1fr) 9.4rem; gap: 1.2rem; }
+  .duo:not(.avant) > .rappel { grid-template-columns: minmax(0, 1fr) 10.5rem; padding-inline: 2rem 1.4rem; }
+  .duo:not(.avant) > .rappel h2 { font-size: 2rem; }
+  .duo:not(.avant) .selection .s-tete .lien { white-space: nowrap; }
   .suite.avant.duo { column-gap: 2.2rem; }
   .suite.avant.duo > .selection { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 1.6rem; }
   .suite.avant.duo > .rappel { grid-template-columns: minmax(0, 1fr) 6.2rem; padding-inline: 1.5rem 1.2rem; }

@@ -173,7 +173,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
           </form>
           <div class="dhab-panels" aria-live="polite">
             {panels.map(({ id, cafe, why }) => (
-              <div class="dhab-panel" data-dhab-panel={id} data-nom={cafe?.name} hidden={id !== choisie} data-hours={cafe && JSON.stringify(open.times(cafe))} data-lat={cafe?.lat} data-lon={cafe?.lon}>
+              <div class="dhab-panel" data-dhab-panel={id} data-cafe={cafe?.id} data-nom={cafe?.name} hidden={id !== choisie} data-hours={cafe && JSON.stringify(open.times(cafe))} data-lat={cafe?.lat} data-lon={cafe?.lon}>
                 {cafe ? (
                   <>
                     {id === 'dhab' && dhabShut && <p class="dhab-shut">{dhabShutOpen ? `${dhabShut.name} ferme bientôt ou a des horaires particuliers aujourd’hui.` : `Pas d’ouverture confirmée chez ${dhabShut.name} en ce moment.`} À la place :</p>}
@@ -436,10 +436,10 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   // Venu de sa une, « Comme d'hab ? » a déjà été lue : elle tient en une ligne qui rouvre l'idée choisie là-bas (scripts/accueil.ts, `wc:une`).
   function replier() {
     const el = dhab(), b = el?.querySelector<HTMLButtonElement>('[data-dhab-retour]');
-    let lue: { idee: string; ville: string; jour: string } | null = null;
+    let lue: { idee: string; cafe: string; ville: string; jour: string } | null = null;
     try { lue = JSON.parse(sessionStorage.getItem('wc:une') ?? 'null'); } catch { /* sans mémoire : la suggestion en entier */ }
-    // Lue un autre jour, ou dans une autre ville : ce n'est plus la même suggestion.
-    if (!el || !b || !lue || el.dataset.lue !== undefined || lue.jour !== new Date().toDateString() || lue.ville !== el.dataset.ville) return;
+    // Lue un autre jour, dans une autre ville, ou pour un autre café (l'heure a tourné, un autre membre s'est connecté) : ce n'est plus la même suggestion.
+    if (!el || !b || !lue || el.dataset.lue !== undefined || lue.jour !== new Date().toDateString() || lue.ville !== el.dataset.ville || el.querySelector<HTMLElement>(`[data-dhab-panel="${CSS.escape(lue.idee)}"]`)?.dataset.cafe !== lue.cafe) return;
     el.dataset.lue = '';
     pick(lue.idee, false);
     b.querySelector('[data-dhab-nom]')!.textContent = el.querySelector<HTMLElement>('[data-dhab-panel]:not([hidden])')?.dataset.nom ?? '';

@@ -6,7 +6,7 @@ import LiensVille from './LiensVille.astro';
 import Pose from './Pose.astro';
 import Statut from './Statut.astro';
 import { focus, photoSrcset, photoUrl } from '../../domain/cafes';
-import { keepHyphens, lettres, splitCafeName } from '../../lib/names';
+import { keepHyphens, mesure, splitCafeName } from '../../lib/names';
 import type { AccueilCafe } from '../../domain/accueil';
 import type { OpenStatus } from '../../lib/open-status';
 import type { MotionName } from '../../scripts/page-motion';
@@ -21,7 +21,7 @@ const MISE: Record<IdeeId, { haut: string; bas: string; bouton: string; geste?: 
 };
 const on = (id: IdeeId) => ({ 'data-idee': id, 'data-on': id === choisie ? '' : undefined, inert: id === choisie ? undefined : true });
 const nom = (c: AccueilCafe) => keepHyphens(splitCafeName(c.name).main);
-const mot = (c: AccueilCafe) => `--n:${lettres(splitCafeName(c.name).main, true)}`; // le nom partage sa ligne avec le bouton : il peut passer sur deux
+const mot = (c: AccueilCafe) => mesure(splitCafeName(c.name).main); // le nom partage sa ligne avec le bouton : il peut passer sur deux
 ---
 <section class="une idees" data-une="dhab" data-idees={villeSlug} data-vue={vue} aria-labelledby="une-titre">
   <div class="aplat">
@@ -45,7 +45,7 @@ const mot = (c: AccueilCafe) => `--n:${lettres(splitCafeName(c.name).main, true)
     </div>
     <div class="pile id-infos" aria-live="polite">
       {idees.map((x) => (
-        <div {...on(x.id)}>
+        <div {...on(x.id)} data-cafe={x.cafe.id}>
           {/* L'adresse proposée d'abord : son bouton est à la hauteur du nom. Les deux autres envies restent des choix, plus bas. */}
           <div class="id-nom" style={mot(x.cafe)}>
             <h2><a href={x.href} data-touche>{nom(x.cafe)}</a></h2>
