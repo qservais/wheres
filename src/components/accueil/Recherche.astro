@@ -2,6 +2,7 @@
 // La loupe de l'Accueil : le champ du guide, posé en haut de l'écran, clavier ouvert. Sans JavaScript, la loupe mène à Explorer.
 import Icon from '../Icon.astro';
 import SearchBox from '../SearchBox.astro';
+import '../../styles/feuilles.css';
 import type { SuggestData } from '../../lib/search-suggest';
 interface Props { lang: string; ville: string; villeParam: string | null; data: SuggestData }
 const { lang, ville, villeParam, data } = Astro.props;

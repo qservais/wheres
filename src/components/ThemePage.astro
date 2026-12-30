@@ -15,6 +15,7 @@ import { getDb } from '../db/client';
 import { fold, frTypo, openings, photoUrl, visitedCafeIds, type CafeSummary } from '../domain/cafes';
 import type { Lang } from '../lib/i18n';
 import { factLine, loadSources, type loadCityPages } from '../lib/linking';
+import { versVille } from '../lib/once';
 import { OG_ALT, ogImage } from '../lib/og';
 import { jsonLdBreadcrumb, jsonLdItemList } from '../lib/seo';
 import { badgeArtSrc } from '../lib/stickers';
@@ -75,7 +76,7 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
         <p>{frTypo(`Dans l’ordre de marche, environ ${meters(page.tour)} à vol d’oiseau.`)}</p>
         {visited && <Progress label="Ton tour du quartier" value={cafes.filter((c) => visited.has(c.id)).length} max={cafes.length} />}
         <div class="acts">
-        <a class="act" href={`/${lang}/carte/?${new URLSearchParams({ q: page.label })}`}><Icon name="map" size={20} />Carte<span class="visually-hidden"> du tour</span></a>
+        <a class="act" href={await versVille(`/${lang}/carte/?${new URLSearchParams({ q: page.label })}`, city.slug)}><Icon name="map" size={20} />Carte<span class="visually-hidden"> du tour</span></a>
         {visited && cafes.some((c) => !visited.has(c.id)) && (
           <div class="live" data-coffee-tour data-path={path} data-label={page.label} data-ids={cafes.map((c) => c.id).join(' ')} hidden>
             <button type="button" class="act act-main">Commencer</button>

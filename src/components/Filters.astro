@@ -17,9 +17,11 @@ interface Props {
   placeholder?: string; searchLabel?: string; idPrefix?: string;
   /** Cafés et villes pour les suggestions du champ (SearchBox). */
   suggest?: SuggestData;
+  /** Ville consultée, à garder d'un filtre à l'autre (deux villes publiées au moins). */
+  ville?: string | null;
 }
 const {
-  action, q, tags, unvisited, showUnvisited, available, suggest, quickOpen = false,
+  action, q, tags, unvisited, showUnvisited, available, suggest, quickOpen = false, ville = null,
   placeholder = 'Café, rue, quartier…', searchLabel = 'Chercher un café, une rue ou un quartier', idPrefix = 'ex',
 } = Astro.props;
 const now = tags.includes(NOW_TAG);
@@ -50,6 +52,7 @@ const options: { id: string; value: string; label: string; icon: IconName; on: b
     )}
     <slot name="actions" />
   </div>
+  {ville && <input type="hidden" name="ville" value={ville} />}
   {tags.map((t) => <input type="hidden" name="tag" value={t} />)}
   {unvisited && <input type="hidden" name="nonvisites" value="1" />}
   {/* Sélecteur à choix multiple : un seul bouton, la feuille porte tous les choix. Le nombre dit ce qu'un choix laisserait dans la liste (cafe-filter.ts). */}

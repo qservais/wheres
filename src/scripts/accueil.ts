@@ -1,13 +1,12 @@
-// L'Accueil dans le navigateur : les envies, « Autour de moi » et « À deux pas », les heures, la ville choisie.
+// L'Accueil dans le navigateur : les envies, « Autour de moi » et « À deux pas », les heures. La ville choisie : scripts/ville.ts.
 // La position est demandée au toucher, reste sur l'appareil et ne vaut que cinq minutes (lib/pres).
-import { navigate } from 'astro:transitions/client';
 import { haversineMeters, type LatLon } from '../lib/geo';
 import { locate, locateMessage } from '../lib/locate';
 import { statusAt, type Times } from '../lib/open-status';
 import { meters, PRES_FRESH_MS, presPick, type Pres } from '../lib/pres';
-import { VILLE_COOKIE } from '../lib/ville';
 import { tell } from './dhab-signal';
 import { go, mount } from './screen';
+import { vue as villeVue } from './ville';
 
 type Ici = LatLon & { at: number };
 let ici: Ici | null = null; // lue par « Autour de moi », gardée dans la page seulement
@@ -15,29 +14,13 @@ const frais = () => (ici && Date.now() - ici.at < PRES_FRESH_MS ? ici : (ici = n
 const put = (el: Element | null | undefined, text: string) => { if (el && el.textContent !== text) el.textContent = text; };
 const reduit = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// ── Ville ── Le choix explicite est gardé par l'appareil ; l'affiche de bienvenue ne revient pas à chaque passage.
-const VUES = 'wc:villes';
-const vues = (): string[] => { try { return JSON.parse(localStorage.getItem(VUES) ?? '[]'); } catch { return []; } };
-function choisir(slug: string) {
-  document.cookie = `${VILLE_COOKIE}=${slug}; path=/; max-age=31536000; samesite=lax${location.protocol === 'https:' ? '; secure' : ''}`;
-  try { localStorage.setItem(VUES, JSON.stringify([...new Set([...vues(), slug])])); } catch { /* stockage refusé : l'affiche reviendra */ }
-}
-
 mount('[data-accueil]', (root, gone) => {
   const $ = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel);
   const idees = $('[data-idees]'), pres = $('[data-une="pres"]'), une = $('[data-une]:not([data-une="pres"])')!;
   const url = new URL(location.href), param = root.dataset.villeParam;
 
-  // L'écran sans ville dans son adresse revient de la mémoire du routeur : si on a changé de ville entre-temps, c'est la nouvelle qu'on ouvre.
-  const suivre = () => {
-    if (!root.isConnected || !param || new URL(location.href).searchParams.has('ville')) return;
-    const choisie = new RegExp(`(?:^|; )${VILLE_COOKIE}=([a-z0-9-]+)`).exec(document.cookie)?.[1];
-    if (choisie && choisie !== root.dataset.ville && document.querySelector(`#villes a[data-ville="${choisie}"]`)) navigate(`${location.pathname}?ville=${choisie}`, { history: 'replace' });
-  };
-  document.addEventListener('astro:page-load', suivre, { signal: gone });
-
   // « &escale » n'accueille qu'une fois : l'adresse redevient celle de la ville, et le retour montre l'Accueil ordinaire.
-  if (param && url.searchParams.get('ville') === param) choisir(param);
+  if (param && url.searchParams.get('ville') === param) villeVue(param);
   if (url.searchParams.has('escale')) { url.searchParams.delete('escale'); history.replaceState(history.state, '', url); }
 
   // ── Les envies ── Titre, pose, photo, motif et gestes changent ensemble ; ville, cadre et barre ne bougent pas.
@@ -139,17 +122,6 @@ mount('[data-accueil]', (root, gone) => {
   if (une.dataset.une === 'escale') deuxPas();
 
   $('[data-remonter]')?.addEventListener('click', (e) => { e.preventDefault(); scrollTo({ top: 0, behavior: reduit() ? 'auto' : 'smooth' }); }, true);
-});
-
-// ── « Mes villes » ── Une ville déjà ouverte ici ne rejoue pas son affiche.
-mount('[data-villes]', (sheet) => {
-  sheet.addEventListener('click', (e) => {
-    const a = (e.target as Element).closest<HTMLAnchorElement>('a[data-ville]');
-    if (!a) return;
-    if (vues().includes(a.dataset.ville!)) { const u = new URL(a.href); u.searchParams.delete('escale'); a.href = u.href; }
-    choisir(a.dataset.ville!);
-    sheet.hidePopover();
-  }, true);
 });
 
 // ── La loupe ── Le champ s'ouvre sur place, clavier compris ; ailleurs qu'à l'Accueil, elle mène à Explorer.

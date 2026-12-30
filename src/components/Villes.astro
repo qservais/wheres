@@ -1,10 +1,11 @@
 ---
 // « Mes villes » : les éditions publiées, avec leur pays. La position du téléphone n'y décide de rien.
-import Icon from '../Icon.astro';
-import { timbreDe, type Ville } from '../../domain/accueil';
-import { avecVille } from '../../lib/ville';
-interface Props { lang: string; villes: Ville[]; ici: string }
-const { lang, villes, ici } = Astro.props;
+import Icon from './Icon.astro';
+import '../styles/feuilles.css';
+import { timbreDe, type Ville } from '../domain/accueil';
+import { avecVille } from '../lib/ville';
+interface Props { lang: string; villes: Ville[]; ici: string; /** L'écran qu'on garde en changeant de ville. L'Accueil accueille (`&escale`), Explorer et la carte s'ouvrent directement. */ ecran?: '' | 'explore/' | 'carte/' }
+const { lang, villes, ici, ecran = '' } = Astro.props;
 const pays = [...new Set(villes.map((v) => v.countryName))];
 ---
 <div id="villes" popover class="sheet ac-feuille" role="dialog" aria-labelledby="villes-t" data-villes>
@@ -14,7 +15,7 @@ const pays = [...new Set(villes.map((v) => v.countryName))];
       <h3>{p}</h3>
       <ul role="list">
         {villes.filter((v) => v.countryName === p).map((v) => { const t = timbreDe(v.slug); return (
-          <li><a href={`${avecVille(`/${lang}/`, v.slug, true)}&escale`} data-ville={v.slug} aria-current={v.slug === ici ? 'true' : undefined}>
+          <li><a href={`${avecVille(`/${lang}/${ecran}`, v.slug, true)}${ecran ? '' : '&escale'}`} data-ville={v.slug} aria-current={v.slug === ici ? 'true' : undefined}>
             <img src={t.file} alt="" width={t.width} height={t.height} loading="lazy" />
             <span><strong>{v.name}</strong><span>{v.cafes} café{v.cafes > 1 ? 's' : ''}</span></span>
             <Icon name={v.slug === ici ? 'check' : 'chevron-right'} size={24} />
@@ -24,3 +25,7 @@ const pays = [...new Set(villes.map((v) => v.countryName))];
     </section>
   ))}
 </div>
+
+<script>
+  import '../scripts/ville';
+</script>

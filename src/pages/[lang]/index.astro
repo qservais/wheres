@@ -16,12 +16,13 @@ import UneIdees, { type Idee, type IdeeId } from '../../components/accueil/UneId
 import UneMagazine from '../../components/accueil/UneMagazine.astro';
 import UnePres from '../../components/accueil/UnePres.astro';
 import VilleBar from '../../components/accueil/VilleBar.astro';
-import Villes from '../../components/accueil/Villes.astro';
+import VilleInvite from '../../components/VilleInvite.astro';
+import Villes from '../../components/Villes.astro';
 import Pose from '../../components/accueil/Pose.astro';
 import Icon from '../../components/Icon.astro';
 import '../../styles/accueil.css';
 import { getDb } from '../../db/client';
-import { accueilMembre, accueilPublic, lireEdition, moment, villeDuMembre, villes, type AccueilCafe } from '../../domain/accueil';
+import { accueilMembre, accueilPublic, lireEdition, lireVille, moment, type AccueilCafe } from '../../domain/accueil';
 import { cheminVille } from '../../domain/accueil-view';
 import { FIRST_STAMP_WOFFEES } from '../../domain/badges';
 import { enviesFor } from '../../domain/cafes';
@@ -32,18 +33,15 @@ import { isPublishedLang } from '../../lib/i18n';
 import { isOpen, local, statusAt, TEMP_CLOSED } from '../../lib/open-status';
 import { toSuggestData } from '../../lib/search-suggest';
 import { jsonLdWebSite } from '../../lib/seo';
-import { avecVille, VILLE_COOKIE, VILLE_PARAM, villeConsultee } from '../../lib/ville';
+import { avecVille } from '../../lib/ville';
 
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 
 const db = getDb(env), user = Astro.locals.user, now = clock(Astro.cookies), sp = Astro.url.searchParams;
-const liste = await villes(db);
-// Le dernier choix n'est lu que pour un membre, dont la page n'est jamais partagée ; un invité est renvoyé vers `?ville=` par le script plus bas.
-const asked = sp.get(VILLE_PARAM), saved = user ? Astro.cookies.get(VILLE_COOKIE)?.value : null;
-const choix = villeConsultee(liste, { asked, saved, fallback: user && !asked && !saved && liste.length > 1 ? await villeDuMembre(db, user.id) : null });
+const choix = await lireVille(db, Astro);
 if (!choix) return Astro.redirect(`/${lang}/methode/`, 302); // guide sans aucune ville publiée : base neuve seulement
-const { ville, plusieurs } = choix, villeParam = plusieurs ? ville.slug : null;
+const { ville, plusieurs, liste, param: villeParam, asked } = choix;
 
 const e = await lireEdition(db, ville, now), escale = sp.has('escale');
 Astro.response.headers.set('Cache-Control', cacheJusqua(e.next, now));
@@ -79,12 +77,7 @@ const cities = liste.map((v) => ({ slug: v.slug, nameFr: v.name, countrySlug: v.
   canonical={new URL(`/${lang}/`, Astro.site).href}
   jsonLd={[jsonLdWebSite()]}
 >
-  {/* Invité, plusieurs villes : son dernier choix, lu ici, avant le premier rendu. Le serveur ne voit pas ce cookie, la page reste la même pour tous. */}
-  {!user && plusieurs && !asked && (
-    <script is:inline define:vars={{ ici: ville.slug, villes: liste.map((v) => v.slug), cookie: VILLE_COOKIE, param: VILLE_PARAM }}>
-      (function () { var m = document.cookie.match(new RegExp('(?:^|; )' + cookie + '=([a-z0-9-]+)')); if (m && m[1] !== ici && villes.indexOf(m[1]) > -1) { var u = new URL(location.href); u.searchParams.set(param, m[1]); location.replace(u); } })();
-    </script>
-  )}
+  {!user && plusieurs && !asked && <VilleInvite villes={liste} ici={ville.slug} />}
   <Intro lang={lang} city={ville.slug === 'liege' ? 'liege' : null} />
   <div class="ac" data-accueil data-ville={ville.slug} data-ville-param={villeParam} data-ton={une === 'dhab' ? 'cobalt' : undefined} id="une">
     <VilleBar lang={lang} ville={ville.name} plusieurs={plusieurs} moment={moment(now)} explorer={explorer} initiale={initiale} />

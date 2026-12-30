@@ -16,6 +16,7 @@ import { stampFor } from '../lib/city-stamps';
 import { bonState, offerText } from '../lib/offers';
 import { local, weekday, type Times } from '../lib/open-status';
 import type { Pres } from '../lib/pres';
+import { VILLE_COOKIE, VILLE_PARAM, villeConsultee } from '../lib/ville';
 import { cafeObjectiveIds, stickerName } from '../lib/sticker-collection';
 import { badgeArtSrc } from '../lib/stickers';
 import { editee, libre, selectionDuMoment, type SelCafe, type Selection } from '../lib/selections';
@@ -41,6 +42,14 @@ export async function villeDuMembre(db: Db, userId: string) {
   const r = await db.select({ slug: cities.slug }).from(visits).innerJoin(cafesTable, eq(cafesTable.id, visits.cafeId)).innerJoin(cities, eq(cities.id, cafesTable.cityId))
     .where(eq(visits.userId, userId)).orderBy(desc(visits.visitedOn), desc(visits.createdAt)).limit(1).get();
   return r?.slug ?? null;
+}
+
+/** La ville d'une page du guide (Accueil, Explorer, Carte) : `?ville=`, sinon le dernier choix ou la dernière visite d'un membre, sinon la plus fournie.
+ *  Pour un invité, rien d'autre que l'adresse : sa page est la même pour tous (VilleInvite reprend son choix dans le navigateur). */
+export async function lireVille(db: Db, { url, cookies, locals }: { url: URL; cookies: { get(name: string): { value: string } | undefined }; locals: { user?: { id: string } | null } }) {
+  const liste = await villes(db), asked = url.searchParams.get(VILLE_PARAM), saved = locals.user ? cookies.get(VILLE_COOKIE)?.value : null;
+  const choix = villeConsultee(liste, { asked, saved, fallback: locals.user && !asked && !saved && liste.length > 1 ? await villeDuMembre(db, locals.user.id) : null });
+  return choix && { ...choix, liste, asked, param: choix.plusieurs ? choix.ville.slug : null };
 }
 
 export type AccueilCafe = CafeSummary & SelCafe & { photo: CafeSummary['photo']; times: Times | null };

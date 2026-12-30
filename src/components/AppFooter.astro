@@ -3,13 +3,14 @@
 // « compact » : passeport et profil, une ligne de liens utiles sans polluer le passeport.
 // Pas de lien « Proposer un café », « Contact », « À propos » : ces pages n'existent pas.
 import type { Lang } from '../lib/i18n';
+import { villesDuGuide } from '../lib/once';
 import Mascot from './Mascot.astro';
 interface Props { lang: Lang; compact?: boolean }
 const { lang, compact = false } = Astro.props;
 const u = (p: string) => `/${lang}/${p}`;
-// shortcut: une seule ville publiée, son guide est lié en dur ; à l'ouverture d'une deuxième ville, lister les villes publiées.
+const guides = compact ? [] : (await villesDuGuide()).map((v) => [`Cafés à ${v.name}`, u(`${v.countrySlug}/${v.slug}/`)]);
 const cols = [
-  { title: 'Explorer', links: [['Cafés à Liège', u('belgique/liege/')], ['Les cafés', u('explore/')], ['La carte', u('carte/')], ['Le classement', u('classement/')]] },
+  { title: 'Explorer', links: [...guides, ['Les cafés', u('explore/')], ['La carte', u('carte/')], ['Le classement', u('classement/')]] },
   { title: 'Mon passeport', links: [['Mes tampons', u('passport/')], ['Mes stickers', u('passport/planche/')], ['Boutique', u('boutique/')]] },
   { title: "Where's Coffee?", links: [['Notre méthode', u('methode/')]] },
 ];

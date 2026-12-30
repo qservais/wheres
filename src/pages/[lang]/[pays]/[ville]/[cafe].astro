@@ -33,7 +33,7 @@ import { partnerStickerOf } from '../../../../lib/stickers';
 import { addressesOf, groupsOf } from '../../../../domain/cafe-groups';
 import { visitedCafeIds } from '../../../../domain/cafes';
 import { cafeLinks } from '../../../../lib/linking';
-import { cafeData } from '../../../../lib/once';
+import { cafeData, versVille } from '../../../../lib/once';
 import CafeMenu from '../../../../components/CafeMenu.astro';
 import { menuPriced } from '../../../../lib/menu';
 import { FIXED_OPEN } from '../../../../lib/open-status';
@@ -71,7 +71,8 @@ const path = `${cityPath}${slug}/`;
 const pages = cityPages({ slug: city.slug, name: city.nameFr, verified: [city.updatedAt] }, listed);
 const pageHref = (find: (p: (typeof pages)[number]) => boolean) => { const p = pages.find(find); return p && `${cityPath}${p.path}`; };
 // « Wi-Fi annoncé » mène au filtre du même nom : la page « Où travailler » est plus large que lui.
-const chipHref = (t: string) => (t === 'teletravail' ? `/${lang}/explore/?tag=${t}` : pageHref((p) => p.tag === t));
+const wifi = await versVille(`/${lang}/explore/?tag=teletravail`, city.slug);
+const chipHref = (t: string) => (t === 'teletravail' ? wifi : pageHref((p) => p.tag === t));
 const quartierHref = pageHref((p) => p.kind === 'quartier' && p.label === cafe.quartier);
 const canonical = new URL(path, Astro.site).href;
 const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
