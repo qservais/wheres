@@ -10,8 +10,8 @@ struct ClubDestination: View {
         case .member(let handle): MemberView(handle: handle, active: active)
         case .ranking(let filter): RankingView(filter: filter, active: active)
         case .text(let page, let anchor): TextPageView(page: page, anchor: anchor, active: active)
-        case .city(let city): CityView(city: city, active: active)
-        case .theme(let city, let path): ThemeView(city: city, path: path, active: active, store: store)
+        case .city(let city): CityView(city: city, active: active).onAppear { AppRouter.shared.accueil.follow(city) }
+        case .theme(let city, let path, let first): ThemeView(city: city, path: path, first: first ?? [], active: active, store: store).onAppear { AppRouter.shared.accueil.follow(city) }
         case .openDay(let city, let day): OpenDayView(day: day, active: active, store: store).onAppear { AppRouter.shared.accueil.follow(city) }
         case .owner: OwnerHomeView(active: active)
         case .managed(let id): OwnerCafeView(id: id, active: active)

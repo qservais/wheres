@@ -167,11 +167,11 @@ struct UneTitle<Side: View>: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: T.s2) {
-            VStack(alignment: .leading, spacing: air) {
+            VStack(alignment: .leading, spacing: type.isAccessibilitySize ? T.s4 : air) {
                 if let kicker {
                     if kickerSmall { Surtitre(text: kicker, ink: tone.ink) } else { Text(kicker).font(.body).foregroundStyle(tone.ink).fixedSize(horizontal: false, vertical: true) }
                 }
-                VStack(alignment: .leading, spacing: step) {
+                VStack(alignment: .leading, spacing: type.isAccessibilitySize ? T.s4 : step) {
                     ForEach(lines.indices, id: \.self) { UnePoster(lines[$0].text, cap: lines[$0].cap, tone: tone, lines: 1...1, ink: lines[$0].ink) }
                 }
                 .accessibilityElement(children: .ignore).accessibilityLabel(spoken).accessibilityAddTraits(.isHeader)

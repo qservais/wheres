@@ -56,6 +56,8 @@ struct UneView: View {
     @Environment(\.dynamicTypeSize) private var type
     private var big: Bool { type.isAccessibilitySize }
     private var short: Bool { ShellView.short }
+    /// Le bandeau « Édition du… » prend deux lignes : la photo les rend, le bouton reste au-dessus de la barre.
+    private var tight: Bool { short && !big && model.since != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -84,8 +86,8 @@ struct UneView: View {
                 VStack(spacing: 6) {
                     Rectangle().fill(T.cobalt).frame(height: T.stroke)
                     SideBySide(alignment: .firstTextBaseline) {
-                        Surtitre(text: "Le guide des cafés indépendants").minimumScaleFactor(0.7).lineLimit(big ? nil : 1).frame(maxWidth: .infinity, alignment: .leading)
-                        Text("N° \(String(format: "%02d", model.edition?.issue ?? Parution.issue(now)))").font(.footnote.bold()).tracking(1.2).fixedSize().accessibilityLabel("Numéro \(model.edition?.issue ?? Parution.issue(now))")
+                        Surtitre(text: "Le guide des cafés indépendants").minimumScaleFactor(0.7).lineLimit(big ? nil : 1).frame(maxWidth: .infinity, alignment: .leading).dynamicTypeSize(...DynamicTypeSize.accessibility1) // un ornement : la place va au café
+                        if !big { Text("N° \(String(format: "%02d", model.edition?.issue ?? Parution.issue(now)))").font(.footnote.bold()).tracking(1.2).fixedSize().accessibilityLabel("Numéro \(model.edition?.issue ?? Parution.issue(now))") }
                     }
                     Rectangle().fill(T.cobalt).frame(height: T.stroke)
                 }
@@ -94,7 +96,7 @@ struct UneView: View {
             if let cafe = store.cafes.first(where: { $0.id == cover.cafe }) {
                 CafeDoor(cafe: cafe, status: cafe.status(at: now)) {
                     VStack(alignment: .leading, spacing: T.s2) {
-                        UnePhoto(cafe: cafe, ratio: big ? 1 : short ? 1.42 : 1.04, tilt: -1.2)
+                        UnePhoto(cafe: cafe, ratio: big ? 1 : tight ? 1.85 : short ? 1.42 : 1.04, tilt: -1.2)
                             .overlay(alignment: .topLeading) { Etiquette(text: "À la une").offset(x: 18, y: -9) }
                             .overlay(alignment: .bottomLeading) { if !big { name(cafe).padding(.trailing, short ? 108 : 124).offset(x: 4, y: 6) } }
                             .overlay(alignment: .bottomTrailing) { if !big { GrainCut(.photo, side: short ? 124 : 152).offset(x: 8, y: 20) } }
@@ -180,7 +182,7 @@ struct UneView: View {
             .padding(.horizontal, T.s4).padding(.top, T.s4).padding(.bottom, T.s4).frame(maxWidth: .infinity, alignment: .leading).background(T.cobalt)
             CafeDoor(cafe: cafe, status: cafe.status(at: now), opened: opened) {
                 VStack(alignment: .leading, spacing: short ? T.s3 : T.s5) {
-                    UnePhoto(cafe: cafe, ratio: short ? 1.95 : 1.56, tilt: -1.6)
+                    UnePhoto(cafe: cafe, ratio: tight ? 2.6 : short ? 1.95 : 1.56, tilt: -1.6)
                         .overlay(alignment: .topLeading) { Scotch(width: 78, tilt: -9).offset(x: 18, y: -5) }
                         .overlay(alignment: .bottomTrailing) { Scotch(width: 64, tilt: -9).offset(x: -16, y: 5) }
                         .padding(.horizontal, 14).background { VStack(spacing: 0) { T.cobalt.topTitle(); T.crema } }
@@ -227,7 +229,7 @@ struct UneView: View {
                 .padding(.horizontal, short ? 32 : 14)
             UneMain(title: "Explorer Liège") { HomeDoor.catalogue() }.padding(.horizontal, T.s4).padding(.top, T.s5)
             if let (cafe, near) = model.near(store, now: now) {
-                HStack(spacing: T.s3) { UnePoster("À deux pas", cap: 24, lines: 1...1).frame(maxWidth: 172); Rectangle().fill(T.cobalt).frame(height: T.stroke) }.padding(.horizontal, T.s4)
+                HStack(spacing: T.s3) { UnePoster("À deux pas", cap: 24, lines: 1...1).frame(maxWidth: 172, alignment: .leading); Rectangle().fill(T.cobalt).frame(height: T.stroke) }.padding(.horizontal, T.s4)
                 CafeDoor(cafe: cafe, status: cafe.status(at: now)) {
                     HStack(spacing: T.s4) {
                         if !big { TirageUne(tilt: -2, border: 0) { PrintedPhoto(cafe.photo, key: cafe.slug, width: 320, ratio: 1.35).frame(width: 84) }.overlay(alignment: .top) { Scotch(width: 40, tilt: -2).offset(y: -5) } }
@@ -250,7 +252,7 @@ struct UneView: View {
                 UnePoster(model.name, cap: 46, lines: 1...2).accessibilityHidden(true)
                 Scribble(.underline, width: 168, delay: 0.5, when: lit)
             }
-            .padding(.horizontal, T.s4).padding(.top, -12)
+            .padding(.horizontal, T.s4).padding(.top, big ? 0 : -12)
             TirageUne(tilt: -2, border: 8) { Timbre(path: model.ville?.stamp).frame(maxWidth: .infinity) }
                 .overlay(alignment: .top) { Scotch(width: 96, tilt: 1).offset(y: -12) }
                 .padding(.horizontal, short ? 84 : 14).padding(.vertical, T.s2)
@@ -270,9 +272,9 @@ struct UneView: View {
 
     private func carnet(_ stamp: Accueil.Stamp) -> some View {
         let route = CafeRoute(city: model.city, slug: stamp.cafe.slug)
-        return VStack(alignment: .leading, spacing: T.s4) {
+        return VStack(alignment: .leading, spacing: big ? T.s6 : T.s4) {
             UneTitle(spoken: "Dans ton carnet", lines: [.init(text: "Dans ton", cap: 38), .init(text: "carnet", cap: 46)], underline: true, lit: lit) { GrainView(.celebrate).frame(width: 128, height: 128) }.padding(.horizontal, T.s4)
-            VStack(alignment: .leading, spacing: T.s3) {
+            VStack(alignment: .leading, spacing: big ? T.s5 : T.s3) {
                 VStack(spacing: T.s3) {
                     SideBySide(alignment: .firstTextBaseline) { Surtitre(text: "Visite confirmée").frame(maxWidth: .infinity, alignment: .leading); Text(stamp.time.replacingOccurrences(of: ":", with: " h ")).font(.subheadline.bold()) }
                     Rectangle().fill(T.cobalt).frame(height: T.stroke)
@@ -288,12 +290,12 @@ struct UneView: View {
                         Text(stamp.first ? "Premier passage chez \(stamp.cafe.name)." : "\(stamp.count)e passage chez \(stamp.cafe.name).").font(.subheadline).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true).padding(.top, T.s3)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    if let won = stamp.stickers.first { StickerView(art: won.art, id: won.name, side: 116, label: "Sticker gagné : \(won.name)") }
+                    if let won = stamp.stickers.first { StickerView(art: won.art, id: won.name, side: short && !big ? 100 : 116, label: "Sticker gagné : \(won.name)") } else { TirageUne(tilt: 4, border: 4) { Timbre(path: model.ville?.stamp) }.frame(width: 124) } // jamais un sticker qu'on n'a pas
                 }
                 .padding(.top, T.s3)
             }
             .padding(T.s4).padding(.vertical, T.s1).background(T.paperHi).rotationEffect(.degrees(big ? 0 : -1)).padding(.horizontal, 14)
-            UneMain(title: "Ouvrir mon passeport") { AppRouter.shared.choose(.passport) }.padding(.horizontal, T.s4).padding(.top, T.s3)
+            UneMain(title: "Ouvrir mon passeport") { AppRouter.shared.choose(.passport) }.padding(.horizontal, T.s4).padding(.top, short && !big ? 0 : T.s3)
             text("Revoir ma visite") { HomeDoor.cafe(route) }
         }
         .padding(.top, T.s4)
@@ -312,14 +314,16 @@ struct UneView: View {
 /// Le timbre « Coffee Post » d'une ville. Celui de Liège est dans l'app : il est là sans réseau.
 struct Timbre: View {
     let path: String?
-    @State private var image: UIImage?
+    /// Avec son adresse : le timbre d'une ville ne reste pas sous le nom de la suivante.
+    @State private var loaded: (path: String?, image: UIImage?)
+    init(path: String?) { self.path = path; _loaded = State(initialValue: (path, nil)) }
     var body: some View {
         ZStack {
             T.paperHi // les dents du timbre sont découpées dans le dessin : dessous, le blanc du cadre
-            if let image = path == "/brand/city-stamps/png/liege.png" ? UIImage(named: "TimbreLiege") : image { Image(uiImage: image).resizable().transition(.identity) }
+            if let image = path == "/brand/city-stamps/png/liege.png" ? UIImage(named: "TimbreLiege") : loaded.path == path ? loaded.image : nil { Image(uiImage: image).resizable().transition(.identity) }
         }
         .aspectRatio(800 / 571, contentMode: .fit).accessibilityHidden(true)
-        .task(id: path) { if let url = Site.media(path) { image = await RemoteImage.load(url) } }
+        .task(id: path) { if let url = Site.media(path) { let image = await RemoteImage.load(url); if !Task.isCancelled { loaded = (path, image) } } }
     }
 }
 
@@ -331,7 +335,7 @@ struct Timbre: View {
     var tone: Tone { switch self { case .idea, .close: .cobalt; default: .crema } }
 
     static func pick(_ model: AccueilModel, _ store: ExploreStore, now: Date) -> Une {
-        let mine = model.mine.flatMap { $0.day == Parution.key(now) ? $0 : nil } // hier : ses habitudes ne disent rien d'aujourd'hui
+        let mine = model.mine(on: now) // hier : ses habitudes ne disent rien d'aujourd'hui
         let near = model.near(store, now: now)
         let by = { (id: String?) in id.flatMap { id in store.cafes.first { $0.id == id } } }
         switch Accueil.front(escale: model.escale, near: near != nil, mine: mine, now: now, known: { by($0) != nil }) {

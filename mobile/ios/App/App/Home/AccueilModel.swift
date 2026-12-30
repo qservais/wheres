@@ -58,6 +58,7 @@ import SwiftUI
     /// Au retour sur la page ou au premier plan : après cinq minutes, au changement de jour, ou quand la sélection montrée a expiré.
     func refreshIfOld() async {
         let now = Clock.now(), old = Date().timeIntervalSince(readAt) > 300 || edition?.isOld(at: now) ?? false || since != nil
+        if old, readAt != .distantPast { escale = false } // vue : la page du jour reprend. Une ville qu'on vient de choisir n'a encore rien lu
         if old { await refresh() } else if Date().timeIntervalSince(mineAt) > 300 || mine?.isOld(at: now) ?? false { await readMine() }
     }
     func refresh() async {
@@ -76,7 +77,7 @@ import SwiftUI
         try? data.write(to: Self.villes, options: .atomic)
         let pick = Ville.pick(UserDefaults.standard.string(forKey: API.cityKey), known: cities)
         if pick.lost {
-            if many { lost = true; AppRouter.shared.show(.cities) } else if let only = pick.slug { go(only) }
+            if many { if !lost { lost = true; AppRouter.shared.show(.cities) } } else if let only = pick.slug { go(only) }
             return
         }
         if let slug = pick.slug, slug != city { go(slug) }
@@ -100,6 +101,9 @@ import SwiftUI
             since = (try? Data(contentsOf: Self.file("accueil-\(city).json"))).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) }?.at
         }
     }
+
+    /// Ce que le site a dit aujourd'hui : un rappel ou une sélection d'hier ne se montre plus.
+    func mine(on now: Date) -> Accueil.Mine? { mine.flatMap { $0.day == Parution.key(now) ? $0 : nil } }
 
     func readMine() async {
         let router = AppRouter.shared, city = city, life = router.passport.life
@@ -129,7 +133,7 @@ import SwiftUI
     private func go(_ slug: String, first: Bool = false) {
         let old = city, router = AppRouter.shared
         UserDefaults.standard.set(slug, forKey: API.cityKey)
-        city = slug; mine = nil; mineAt = .distantPast; mood = .usual; close = nil; said = nil
+        city = slug; lost = false; mine = nil; mineAt = .distantPast; mood = .usual; close = nil; said = nil
         escale = first && many
         seen.insert(slug)
         recall()

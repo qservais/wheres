@@ -285,7 +285,7 @@ enum PassportScreen: Hashable, Codable {
 enum ClubScreen: Hashable, Codable {
     case member(String), ranking(RankingFilter)
     case text(TextPage.Name, anchor: String?)
-    case city(String), theme(city: String, path: String), openDay(city: String, day: String?)
+    case city(String), theme(city: String, path: String, first: [String]? = nil), openDay(city: String, day: String?)
     case owner, managed(String), claim(CafeRoute)
     case queue(QueueFilter), proposal(String), decisions
 
@@ -315,7 +315,7 @@ enum ClubScreen: Hashable, Codable {
             let city = p[2]
             if p.count == 5, p[3] == "cafes", p[4] == "ouverts-aujourdhui" { self = .openDay(city: city, day: text("jour")); return }
             if p.count == 3 { self = .city(city) } // filtrée : l'Accueil d'abord (SiteLink), tant que le guide n'a qu'une ville
-            else if p.count == 5, p[3] == "cafes" || p[3] == "quartier" { self = .theme(city: city, path: "\(p[3])/\(p[4])") }
+            else if p.count == 5, p[3] == "cafes" || p[3] == "quartier" { self = .theme(city: city, path: "\(p[3])/\(p[4])", first: q["dabord"].map { $0.split(separator: ",").prefix(2).map(String.init) }) } // venue de l'Accueil : ses deux adresses en tête
             else if p.count == 5, p[4] == "revendiquer" { self = .claim(CafeRoute(city: city, slug: p[3])) }
             else { return nil }
             return
@@ -332,7 +332,12 @@ enum ClubScreen: Hashable, Codable {
     /// Le même écran, quels que soient ses filtres.
     func same(as other: ClubScreen?) -> Bool { page == other?.page }
     /// L'écran sans ses filtres ni son ancre.
-    var page: ClubScreen { switch self { case .ranking: .ranking(RankingFilter()); case .queue: .queue(QueueFilter()); case .text(let n, _): .text(n, anchor: nil); case .openDay(let c, _): .openDay(city: c, day: nil); default: self } }
+    var page: ClubScreen { switch self { case .ranking: .ranking(RankingFilter()); case .queue: .queue(QueueFilter()); case .text(let n, _): .text(n, anchor: nil); case .openDay(let c, _): .openDay(city: c, day: nil); case .theme(let c, let p, _): .theme(city: c, path: p); default: self } }
+    /// Ces adresses d'abord, dans leur ordre ; le reste garde le sien. Un slug inconnu ne déplace rien.
+    static func lead<S>(_ list: [S], with first: [String], slug: (S) -> String?) -> [S] {
+        let head = first.compactMap { f in list.firstIndex { slug($0) == f } }
+        return head.map { list[$0] } + list.indices.filter { !head.contains($0) }.map { list[$0] }
+    }
 }
 
 /// Le classement : tous les temps, ce mois-ci, ou une ville ; jamais deux à la fois, comme le site.
