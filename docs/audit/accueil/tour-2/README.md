@@ -5,7 +5,7 @@ Demande de Quentin du 30/12/2026, 16 h : traiter tous les P1 et P2 de la [revue 
 | | |
 |---|---|
 | Branche et PR | `qs/project-thread-rbpebg`, PR 257 (brouillon) |
-| Commit du site | `ebc2b4c`. Les commits suivants ne touchent que ce dossier et l'iPhone |
+| Commit du site | `fe03f82`. Planches 03, 04 et 07 : `fe03f82`. Les autres : `ebc2b4c`, avant les finitions citées plus bas |
 | Commit et build iPhone | @@IPHONE@@ |
 | Avant | `a7e9463`, le commit relu par ChatGPT |
 
@@ -54,7 +54,11 @@ Quatre relectures du site par des agents qui n'avaient rien écrit, et deux du c
 - horaire coupé par la barre après un changement d'idée : la place de la phrase la plus longue est réservée ;
 - message de panne posé sur le bouton touché ;
 - rappel de bon affiché deux fois quand « À deux pas » en parle déjà ;
-- bandeau hors ligne caché sur la Carte ;
+- bandeau hors ligne caché sur la Carte, ou à moitié sorti de l'écran quand il répond à un toucher ;
+- ville unique : le nom, la loupe, le signet et Moi se collaient à gauche ;
+- 375 x 553 : l'horaire d'une envie à deux lignes passait sous la barre ;
+- ticket : « 1 café visité », « 10 h 36 », et plus de photo entre les dents de l'étiquette ;
+- « Explorer Maastricht » sur deux lignes : le nom de la ville s'efface quand il ne tient pas ;
 - texte à 200 % : une colonne, aucun mot coupé (planche 12).
 
 ## Choix assumés
@@ -70,7 +74,7 @@ Quatre relectures du site par des agents qui n'avaient rien écrit, et deux du c
 
 - Types : 0 erreur. Build de production : réussi.
 - 1 258 tests unitaires et de service verts.
-- 178 parcours de navigateur verts en local sur les pages touchées, un ignoré. CI complète (Chromium et WebKit) : @@CI@@
+- 178 parcours de navigateur verts en local sur les pages touchées, un ignoré. CI entièrement verte à `@@CI@@`, Chromium et WebKit.
 - iPhone : @@TESTS_IPHONE@@
 
 ## À vérifier sur un appareil réel

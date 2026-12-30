@@ -16,12 +16,12 @@ const nom = splitCafeName(t.name).main, [sticker] = t.stickers, timbre = timbreD
     <Pose geste="celebrate" class="car-pose" />
   </div>
   <div class="feuillet">
-    <p class="f-haut"><span>Visite confirmée</span><time>{t.heure}</time></p>
+    <p class="f-haut"><span>Visite confirmée</span><time datetime={t.heure}>{t.heure.replace(':', '\u00A0h\u00A0')}</time></p>
     <h2 style={`--n:${Math.max(...nom.split(' ').map((m) => m.length))}`}>{nom}</h2>
     <p class="f-lieu">{[t.quartier, ville.name].filter(Boolean).join('\u00A0· ')}</p>
     <div class="f-bas">
       <div>
-        {t.progres && <p class="f-compte"><strong>{t.progres.visited} sur {t.progres.total}</strong> cafés visités à {ville.name}</p>}
+        {t.progres && <p class="f-compte"><strong>{t.progres.visited} sur {t.progres.total}</strong> {t.progres.visited > 1 ? 'cafés visités' : 'café visité'} à {ville.name}</p>}
         <p class="f-fait">{t.premier ? `Premier passage chez ${nom}.` : `${t.passages}e passage chez ${nom}.`}</p>
         {sticker && <p class="f-fait">Nouveau sticker : {sticker.name}.</p>}
       </div>
