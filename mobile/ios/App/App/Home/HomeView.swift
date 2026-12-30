@@ -59,7 +59,7 @@ struct HomeView: View {
             withAnimation(.easeInOut(duration: 1.2)) { proxy.scrollTo(part, anchor: .top) }
             AppRouter.shared.anchor = nil
         } else if step.hasPrefix("ville:") { model.choose(String(step.dropFirst(6))); AppRouter.shared.anchor = nil
-        } else if step.hasPrefix("idee:") { model.change(step == "idee:usual" ? .usual : step == "idee:different" ? .different : .surprise); AppRouter.shared.anchor = nil
+        } else if step.hasPrefix("idee:") { move(still ? nil : Motion.change) { model.change(step == "idee:usual" ? .usual : step == "idee:different" ? .different : .surprise) }; AppRouter.shared.anchor = nil
         } else if step == "autour" { Task { await model.around() }; AppRouter.shared.anchor = nil
         } else if step == "villes" { AppRouter.shared.show(.cities); AppRouter.shared.anchor = nil
         } else if step == "filtres" || step == "recherche" || store.cafes.contains(where: { $0.slug == step }) {
