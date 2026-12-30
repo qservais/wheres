@@ -29,7 +29,7 @@ test.describe('invité', () => {
     const rappel = main.locator('.rappel');
     await expect(rappel).toHaveCount(1); // un seul rappel, jamais une pile
     await expect(rappel.getByRole('heading')).toHaveText('Ton premier tampon');
-    await expect(rappel.getByRole('link', { name: 'Découvrir le carnet' })).toHaveAttribute('href', '/fr/passport/');
+    await expect(rappel.getByRole('link', { name: 'Découvrir le passeport' })).toHaveAttribute('href', '/fr/passport/');
     for (const a of await main.locator('.s-photos a').all()) await expect(a).toHaveAccessibleName(/\S+, \S+/); // le nom et la rue, même quand l'ordinateur ne montre que la photo
     const hrefs = await main.locator('.s-photos a').evaluateAll((l) => l.map((a) => a.getAttribute('href') ?? ''));
     expect(hrefs.length).toBeGreaterThan(0);

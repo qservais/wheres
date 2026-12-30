@@ -1,0 +1,115 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// La barre du bas et son grain laissent toujours une commande entière (issue 219) : au repos, chaque ligne est au-dessus de la barre ou dessous ;
+// replié et arrêté, le grain ne reste sur aucun bouton ni aucun lien. Plus ce que la une propose : l'adresse d'abord, le masque du jour et son retour.
+const DHAB = process.env.DHAB_COOKIE, MARDI = new Date('2026-12-22T10:00:00Z');
+test.beforeEach(({}, info) => { test.skip(info.project.name !== 'mobile', 'la barre du bas est au téléphone ; les tailles sont posées ici'); });
+
+async function habitue(page: Page, baseURL: string) {
+  const { hostname: domain } = new URL(baseURL);
+  await page.context().addCookies([{ name: 'wc_maintenant', value: MARDI.toISOString(), domain, path: '/' }, { name: '__Secure-better-auth.session_token', value: DHAB!, domain, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]);
+  await page.clock.setFixedTime(MARDI);
+}
+/** Les commandes à cheval sur le haut de la barre. Un bouton plein compte en entier, un lien par son texte. */
+const aCheval = (page: Page) => page.evaluate(() => {
+  const haut = Math.min(...['.dock .tabbar', '.dock .stamp'].map((s) => document.querySelector(s)!.getBoundingClientRect().top));
+  return [...document.querySelectorAll<HTMLElement>('main .une :is(a, button), main .rappel :is(a, button)')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest('[inert]')).filter((e) => {
+    const g = document.createRange(); g.selectNodeContents(e);
+    const r = (e.matches('.act') ? e : g).getBoundingClientRect();
+    return r.height > 0 && r.height < 120 && r.top < haut - 1 && r.bottom > haut + 1;
+  }).map((e) => e.innerText);
+});
+const sousLeGrain = (page: Page) => page.evaluate(() => {
+  const dock = document.querySelector('.dock')!;
+  if (!dock.classList.contains('is-collapsed')) return null;
+  const t = dock.querySelector('.tabbar')!.getBoundingClientRect(), x = t.left + t.width / 2, y = t.top + t.height / 2, R = t.width / 2;
+  return { taille: Math.round(t.width), touche: [...document.querySelectorAll<HTMLElement>('main :is(a, button)')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest('[popover]')).filter((e) => {
+    const rects: DOMRect[] = e.matches('.act') ? [e.getBoundingClientRect()] : [], w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) if (w.currentNode.nodeValue!.trim()) { const g = document.createRange(); g.selectNodeContents(w.currentNode); rects.push(...g.getClientRects()); }
+    return rects.some((r) => r.height < 90 && Math.max(r.left - x, 0, x - r.right) ** 2 + Math.max(r.top - y, 0, y - r.bottom) ** 2 < R * R);
+  }).map((e) => e.innerText) };
+});
+
+for (const [width, height] of [[320, 568], [375, 553], [375, 667], [390, 844], [430, 932]]) test(`${width} × ${height} : rien à moitié sous la barre, rien sous le grain à l’arrêt`, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width, height });
+  await page.goto('/fr/');
+  await page.evaluate(() => document.fonts.ready);
+  await expect.poll(() => aCheval(page)).toEqual([]);
+  const fin = await page.evaluate(() => document.querySelector('.ac')!.getBoundingClientRect().bottom - innerHeight);
+  let replie = 0;
+  for (let y = 150; y < fin; y += 170) {
+    await page.evaluate((to) => scrollTo(0, to), y);
+    await expect.poll(async () => (await sousLeGrain(page))?.touche ?? [], { message: `arrêt à ${y}` }).toEqual([]);
+    const g = await sousLeGrain(page);
+    if (g) { replie++; expect(g.taille).toBeGreaterThanOrEqual(44); }
+  }
+  expect(replie).toBeGreaterThan(5);
+  // Rouverte, la barre reprend sa place et sa taille.
+  await page.getByRole('button', { name: 'Ouvrir la navigation' }).click();
+  await expect(page.locator('.dock .stamp')).toBeInViewport({ ratio: 1 });
+  expect((await page.locator('.dock .tabbar').boundingBox())!.width).toBeGreaterThan(280);
+});
+
+test('le premier tampon s’enregistre là où on l’explique : la même feuille que la barre', async ({ page }) => {
+  await page.goto('/fr/');
+  const b = page.getByRole('button', { name: 'Tamponner sur place' });
+  await b.scrollIntoViewIfNeeded();
+  await b.click();
+  await expect(page.locator('#tampon')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Où es-tu ?' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#tampon')).toBeHidden();
+  await expect(b).toBeFocused();
+});
+
+test('« Dans ton carnet » finie, page restée ouverte : l’Accueil se relit', async ({ page }) => {
+  await page.goto('/fr/');
+  await page.waitForLoadState('networkidle');
+  const relu = page.waitForRequest((r) => new URL(r.url()).pathname === '/fr/' && r.method() === 'GET');
+  await page.evaluate(() => { document.querySelector<HTMLElement>('main [data-une]')!.dataset.jusqua = new Date(Date.now() - 1000).toISOString(); document.dispatchEvent(new Event('visibilitychange')); });
+  await relu;
+});
+
+test.describe('habitué', () => {
+  test.skip(!DHAB, 'DHAB_COOKIE absent : pas de membre avec une habitude');
+  test.beforeEach(({ page, baseURL }) => habitue(page, baseURL!));
+
+  test('l’adresse d’abord : « Voir le café » au niveau du nom, les deux autres envies à égalité', async ({ page }) => {
+    await page.goto('/fr/');
+    const infos = page.locator('.id-infos [data-on]'), voir = infos.getByRole('link', { name: 'Voir le café' }), nom = infos.getByRole('heading');
+    const [a, b] = [(await voir.boundingBox())!, (await nom.boundingBox())!];
+    expect(Math.abs(a.y + a.height / 2 - b.y - b.height / 2)).toBeLessThan(24);
+    expect(a.height).toBeGreaterThanOrEqual(44);
+    await expect(voir).toHaveAttribute('href', (await nom.getByRole('link').getAttribute('href'))!);
+    const autres = page.locator('.id-gestes [data-on] button');
+    await expect(autres).toHaveCount(2);
+    const fonds = await autres.evaluateAll((l) => l.map((x) => getComputedStyle(x).backgroundColor + getComputedStyle(x).fontWeight));
+    expect(fonds[0]).toBe(fonds[1]);
+    await expect(page.locator('.une .act-main:visible')).toHaveCount(1);
+  });
+
+  test('masquée pour aujourd’hui, elle se rappelle depuis le magazine ; le réglage durable est à part', async ({ page }) => {
+    await page.goto('/fr/');
+    await expect(page.getByRole('link', { name: 'Régler les suggestions' })).toHaveAttribute('href', '/fr/profil/parametres/#comme-dhab');
+    await page.getByRole('button', { name: 'Masquer pour aujourd’hui' }).click();
+    await expect(page.locator('[data-une="magazine"]')).toBeVisible();
+    await page.getByRole('button', { name: 'La revoir' }).click();
+    await expect(page.locator('[data-une="dhab"]')).toBeVisible();
+  });
+
+  test('de sa une à Explorer : la suggestion tient en une ligne, qui rouvre l’idée choisie', async ({ page }) => {
+    await page.goto('/fr/');
+    await page.locator('.id-gestes [data-on] button').last().click();
+    const nom = await page.locator('.id-infos [data-on] h2').innerText();
+    await page.locator('.liens').getByRole('link', { name: /^Explorer/ }).click();
+    await page.waitForURL('**/fr/explore/**');
+    const ligne = page.getByRole('button', { name: /Retrouver mon idée/ });
+    await expect(ligne).toBeVisible();
+    await expect(page.locator('.dhab-panels')).toBeHidden();
+    expect((await ligne.innerText()).toLowerCase()).toContain(nom.toLowerCase().split(/\s/)[0]);
+    await ligne.click();
+    await expect(page.locator('[data-dhab-panel]:not([hidden]) .dhab-card')).toBeVisible();
+    await expect(page.locator('[data-dhab-pick][aria-pressed="true"]')).not.toHaveText('Comme d’hab');
+  });
+});

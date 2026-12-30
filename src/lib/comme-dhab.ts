@@ -76,5 +76,6 @@ export function readDevice(cookies: AstroCookies, uid: string) {
 /** Ce que l'Accueil a le droit de proposer sur cet appareil : réglage coupé, suggestion masquée aujourd'hui ou en silence, elle ne se calcule pas. `tz` : fuseau de la ville consultée. */
 export function reglages(cookies: AstroCookies, uid: string, now: Date, tz?: string) {
   const s = readState(cookies, uid), today = local(now).day;
-  return { dhab: !s.off && !masquee(cookies, now, tz) && !quiet(s, today), since: s.since || undefined, pres: !presOff(cookies, uid) };
+  const dite = !s.off && !quiet(s, today), cachee = dite && masquee(cookies, now, tz); // masquée par un geste d'aujourd'hui, et par rien d'autre : elle peut revenir
+  return { dhab: dite && !cachee, masquee: cachee, since: s.since || undefined, pres: !presOff(cookies, uid) };
 }

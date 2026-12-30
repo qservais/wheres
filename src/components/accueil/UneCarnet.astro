@@ -9,7 +9,7 @@ interface Props { lang: string; ville: Ville; tampon: NonNullable<AccueilMembre[
 const { lang, ville, tampon: t } = Astro.props;
 const nom = splitCafeName(t.name).main, [sticker] = t.stickers, timbre = timbreDe(ville.slug);
 ---
-<section class="une carnet" data-une="carnet" aria-labelledby="une-titre">
+<section class="une carnet" data-une="carnet" data-jusqua={t.jusqua.toISOString()} aria-labelledby="une-titre">
   <div class="car-tete">
     <h1 id="une-titre"><span>Dans ton</span> <span class="grand">carnet</span></h1>
     <Scribble kind="underline" delay={0.5} />
@@ -29,7 +29,7 @@ const nom = splitCafeName(t.name).main, [sticker] = t.stickers, timbre = timbreD
       {sticker?.src ? <img src={sticker.src} alt="" width="512" height="512" /> : <img class="f-timbre" src={timbre.file} alt="" width={timbre.width} height={timbre.height} />}
     </div>
   </div>
-  <div class="car-bas">
+  <div class="car-bas" data-pousse>
     <a class="act act-main fleche" href={`/${lang}/passport/`}><span>Ouvrir mon passeport</span><Icon name="arrow-right" size={24} /></a>
     <a class="lien-centre" href={`/${lang}/passport/journal/#v-${t.visite}`}>Revoir ma visite</a>
   </div>

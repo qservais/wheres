@@ -1,6 +1,7 @@
 // L'Accueil dans le navigateur : les envies, « Autour de moi » et « À deux pas », les heures. La ville choisie : scripts/ville.ts.
 // La position est demandée au toucher, reste sur l'appareil et ne vaut que cinq minutes (lib/pres).
 import { haversineMeters, type LatLon } from '../lib/geo';
+import { calerUne } from './caler-une.js';
 import { locate, locateMessage } from '../lib/locate';
 import { statusAt, type Times } from '../lib/open-status';
 import { meters, PRES_FRESH_MS, presPick, type Pres } from '../lib/pres';
@@ -33,10 +34,14 @@ mount('[data-accueil]', (root, gone) => {
     if (b || t.closest('[data-touche]')) tell('touche');
     if (!b) return;
     e.preventDefault();
-    montrer(b.dataset.envie!);
+    montrer(b.dataset.envie!); vue();
     idees.querySelector<HTMLElement>('.id-gestes [data-on] :is(button, a:not(.voir))')?.focus({ preventScroll: true }); // le bouton touché vient de s'effacer, au doigt comme au lecteur d'écran
   }, true);
-  const vue = () => { if (!document.hidden && idees?.getClientRects().length && idees.dataset.vue !== new Date().toDateString()) tell('vue'); };
+  const vue = () => {
+    if (document.hidden || !idees?.getClientRects().length) return;
+    try { sessionStorage.setItem('wc:une', idees.querySelector<HTMLElement>('.id-infos [data-on]')!.dataset.idee!); } catch { /* Explorer montrera la suggestion en entier */ }
+    if (idees.dataset.vue !== new Date().toDateString()) tell('vue');
+  };
 
   // ── « À deux pas » ── Un seul motif exact : le bon d'abord, sinon une adresse gardée. Ouverte pour sûr, à moins de 300 m.
   const liste = (): (Pres & { id: string; nom: string; img: string | null; cadrage: string })[] => JSON.parse(pres?.dataset.pres ?? '[]');
@@ -69,7 +74,7 @@ mount('[data-accueil]', (root, gone) => {
     photo(pres.querySelector<HTMLImageElement>('[data-p-img]')!, p);
     put(pres.querySelector('[data-p-nom]'), p.nom); put(pres.querySelector('[data-p-motif]'), motif); put(pres.querySelector('[data-p-statut]'), `${ouvert} · ${meters(hit.m)}`);
     pres.querySelector<HTMLElement>('[data-p-bon]')!.hidden = !p.bon;
-    if (pres.hidden) { une.hidden = true; pres.hidden = false; root.dataset.ton = 'cobalt'; }
+    if (pres.hidden) { une.hidden = true; pres.hidden = false; root.dataset.ton = 'cobalt'; calerUne(root); }
     if (focus) pres.querySelector<HTMLElement>('#pres-titre')!.focus({ preventScroll: true });
     return true;
   }
@@ -77,6 +82,7 @@ mount('[data-accueil]', (root, gone) => {
   function revenir(focus = false) {
     pres!.hidden = true; une.hidden = false;
     if (ton) root.dataset.ton = ton; else delete root.dataset.ton;
+    calerUne(root);
     if (focus) { const h = une.querySelector<HTMLElement>('h1')!; h.tabIndex = -1; h.focus({ preventScroll: true }); }
   }
   pres?.querySelector('[data-revenir]')!.addEventListener('click', () => revenir(true));
@@ -112,13 +118,23 @@ mount('[data-accueil]', (root, gone) => {
     }
   }
   let timer = 0;
-  const tour = () => { if (root.isConnected) { heures(); if (pres && (!pres.hidden || zone?.dataset.pres !== undefined)) deuxPas(); vue(); } };
+  // « Dans ton carnet » dure deux heures, page restée ouverte comprise : la suivante se relit au serveur.
+  const passee = () => !document.hidden && !!une.dataset.jusqua && Date.now() >= Date.parse(une.dataset.jusqua);
+  const tour = () => { if (root.isConnected) { if (passee()) document.dispatchEvent(new Event('wc:relire')); heures(); if (pres && (!pres.hidden || zone?.dataset.pres !== undefined)) deuxPas(); vue(); } };
   const tick = () => { tour(); timer = window.setTimeout(tick, 60_050 - (Date.now() % 60_000)); };
   // L'horloge figée des tests ne vaut que pour le serveur : le premier passage ne réécrit que ce qui a changé depuis.
   tick();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tour(); }, { signal: gone });
   document.addEventListener('astro:after-swap', tour, { signal: gone });
   gone.addEventListener('abort', () => clearTimeout(timer));
+  // La place des commandes : mesurée avant la première image, puis quand les polices arrivent, quand l'écran tourne ou qu'on y revient.
+  // La hauteur seule ne compte pas : au défilement, Safari replie sa barre d'adresse.
+  let large = innerWidth;
+  const caler = () => { if (root.isConnected) calerUne(root); };
+  caler();
+  document.fonts?.ready.then(caler);
+  addEventListener('resize', () => { if (innerWidth !== large) { large = innerWidth; caler(); } }, { signal: gone });
+  document.addEventListener('astro:after-swap', caler, { signal: gone });
   if (une.dataset.une === 'escale') deuxPas();
 
   $('[data-remonter]')?.addEventListener('click', (e) => { e.preventDefault(); scrollTo({ top: 0, behavior: reduit() ? 'auto' : 'smooth' }); }, true);

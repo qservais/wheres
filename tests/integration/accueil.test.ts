@@ -189,6 +189,34 @@ describe('membre', () => {
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     expect(body).toMatchObject({ signedIn: true, city: 'namur', front: 'magazine', suggestion: null, reminder: { kind: 'premier' } });
   });
+  it('« Dans ton carnet » dure deux heures pile et ne réclame rien ; première visite et retour ; un bon qui finit reste', async () => {
+    const me = await seedUser(db, 'rose'), min = (n: number) => new Date(+T0 + n * 60_000);
+    const lire = async (now: Date) => accueilMembre(db, me, await edition('liege', now), ON);
+    // Le quartier est presque fini : l'objectif existe, il se tait pendant deux heures.
+    await db.insert(s.collections).values({ id: 'ref-lg', slug: 'liege-reference', kind: 'city_reference', cityId: 'lg', version: 1, titleFr: 'Liège' }).onConflictDoNothing();
+    await db.update(s.cafes).set({ quartier: 'Outremeuse' }).where(eq(s.cafes.cityId, 'lg'));
+    await db.insert(s.collectionItems).values(['l1', 'l2', 'l3', 'l4', 'l5', 'l6'].map((cafeId) => ({ collectionId: 'ref-lg', version: 1, cafeId }))).onConflictDoNothing();
+    for (const i of [2, 3, 4, 5]) await visite(`d${i}`, 'rose', `l${i}`, new Date(+T0 - (40 + i) * 864e5), false);
+    await visite('r1', 'rose', 'l1', T0);
+    expect(await lire(min(119))).toMatchObject({ une: 'carnet', rappel: null, tampon: { premier: true, passages: 1, jusqua: min(120) } });
+    const apres = await lire(min(120));
+    expect([apres.une, apres.tampon]).toEqual(['magazine', null]);
+    expect(apres.rappel?.kind).toBe('objectif'); // l'objectif revient avec la une ordinaire
+    await visite('r2', 'rose', 'l1', h(24));
+    expect(await lire(new Date(+h(24) + 119 * 60_000))).toMatchObject({ une: 'carnet', rappel: null, tampon: { premier: false, passages: 2 } });
+    // À la même seconde, un bon qui finit dans trois jours, lui, se rappelle : il ne demande pas une visite de plus, il évite de la perdre.
+    await db.insert(s.offers).values({ id: 'o-rose', cafeId: 'l2', title: 'Un cookie', cost: 10, stock: 5 });
+    await db.insert(s.redemptions).values({ id: 'b-rose', offerId: 'o-rose', userId: 'rose', code: 'ROSE-ROSE', createdAt: NOW, title: 'Un cookie', expiresAt: h(24 * 4) });
+    expect(await lire(new Date(+h(24) + 60_000))).toMatchObject({ une: 'carnet', rappel: { kind: 'bon', id: 'b-rose' } });
+  });
+  it('masquée pour aujourd’hui : le magazine sait qu’il peut la rappeler ; sans habitude, il n’en dit rien', async () => {
+    const me = await seedUser(db, 'lou');
+    const lire = async (r: Reglages) => accueilMembre(db, me, await edition('liege'), r);
+    expect(await lire({ dhab: false, masquee: true, pres: true })).toMatchObject({ une: 'magazine', masquee: false });
+    for (const [i, d] of [7, 14, 21].entries()) await visite(`q${i}`, 'lou', 'l1', new Date(+T0 - d * 864e5));
+    expect(await lire({ dhab: false, masquee: true, pres: true })).toMatchObject({ une: 'magazine', envies: null, masquee: true });
+    expect(await lire({ dhab: false, pres: true })).toMatchObject({ masquee: false }); // coupée pour de bon : c'est l'affaire des Paramètres
+  });
   it('habitude : à Liège seulement ; coupée, elle disparaît ; le tampon frais passe devant', async () => {
     const me = await seedUser(db, 'max');
     for (const [i, d] of [7, 14, 21].entries()) await visite(`v${i}`, 'max', 'l1', new Date(+T0 - d * 864e5));

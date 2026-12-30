@@ -81,7 +81,7 @@ test('« Masquer pour aujourd’hui » : elle repart par son masque et ne revien
   await block(page).getByRole('button', { name: 'Masquer pour aujourd’hui' }).click();
   await expect(block(page)).toHaveCount(0);
   expect(await page.evaluate(() => (window as never as { out: string }).out)).toContain('dhab-out');
-  expect((await context.cookies()).find((c) => c.name === 'wc_dhab')).toMatchObject({ value: '2026-12-22', httpOnly: true });
+  expect((await context.cookies()).find((c) => c.name === 'wc_dhab')).toMatchObject({ value: expect.stringMatching(/^2026-12-22T/), httpOnly: true });
 
   await page.locator('[data-results] > li:not([hidden]) a.hit').first().click();
   await expect(page).not.toHaveURL(/\/explore\//);

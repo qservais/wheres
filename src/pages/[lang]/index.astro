@@ -35,6 +35,7 @@ import { toSuggestData } from '../../lib/search-suggest';
 import { devant as passeDevant } from '../../lib/selections';
 import { jsonLdWebSite } from '../../lib/seo';
 import { avecVille } from '../../lib/ville';
+import codeCaler from '../../scripts/caler-une.js?raw';
 
 const { lang } = Astro.params;
 if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
@@ -70,6 +71,7 @@ const themes = enviesFor(e.cafes).map((x) => ({ title: x.title, href: `${guide}$
 const initiale = user ? ((user.publicName || user.name || '').trim()[0]?.toUpperCase() ?? null) : null;
 // Des quartiers seulement là où la ville en a : sinon le lien mènerait nulle part.
 const quartiers = e.pages.some((p) => p.kind === 'quartier');
+const caler = `(()=>{${codeCaler.replace(/^export /gm, '')}\ncalerUne(document.currentScript.parentElement)})()`;
 const cities = liste.map((v) => ({ slug: v.slug, nameFr: v.name, countrySlug: v.countrySlug }));
 ---
 <Base
@@ -86,7 +88,10 @@ const cities = liste.map((v) => ({ slug: v.slug, nameFr: v.name, countrySlug: v.
     {une === 'escale' ? <UneEscale ville={ville} visites={m?.progres?.visited ?? null} couverture={couverture} href={couverture ? fiche(couverture.cafe) : undefined} open={couverture ? etat(couverture.cafe) : undefined} explorer={explorer} plusieurs={plusieurs} />
       : une === 'carnet' ? <UneCarnet lang={lang} ville={ville} tampon={m!.tampon!} />
       : une === 'dhab' ? <UneIdees lang={lang} prenom={m!.prenom} idees={idees} choisie={choisie} ville={ville.name} explorer={explorer} villeParam={villeParam} vue={vueLe} />
-      : <UneMagazine membre={!!user} ville={ville} numero={e.numero} couverture={couverture} href={couverture ? fiche(couverture.cafe) : undefined} open={couverture ? etat(couverture.cafe) : undefined} explorer={explorer} />}
+      : <UneMagazine membre={!!user} masquee={m?.masquee ? `/${lang}/${villeParam ? `?ville=${villeParam}` : ''}` : undefined} ville={ville} numero={e.numero} couverture={couverture} href={couverture ? fiche(couverture.cafe) : undefined} open={couverture ? etat(couverture.cafe) : undefined} explorer={explorer} />}
+    {/* Avant que la page ne se peigne : la photo cède quelques points pour qu'aucune commande ne reste à moitié sous la barre. */}
+    <i class="seuil" aria-hidden="true"></i>
+    <script is:inline data-astro-rerun set:html={caler}></script>
     {m && m.deuxPas.length > 0 && <UnePres lang={lang} liste={m.deuxPas} cafes={by} />}
 
     <div class:list={['suite', { duo: (rappel || (m && une === 'escale')) && selection, avant: devant }]}>
