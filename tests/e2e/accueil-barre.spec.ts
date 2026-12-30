@@ -43,7 +43,7 @@ test('une seule ville : son nom à gauche, la loupe, le signet et Moi à droite'
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/fr/');
   // Le guide peut n'avoir qu'une ville : son nom est alors un paragraphe, plus un bouton.
-  await page.evaluate(() => { const b = document.querySelector('.vb-ville')!, p = document.createElement('p'); p.className = 'vb-ville'; p.append(...b.querySelectorAll('.vb-nom')); b.replaceWith(p); });
+  await page.evaluate(() => { const b = document.querySelector('.vb-ville')!, p = document.createElement('p'); p.className = 'vb-ville'; p.append(b.querySelector('.vb-nom')!); b.replaceWith(p); });
   const [barre, outils] = await Promise.all(['.vb', '.vb-outils'].map((s) => page.locator(s).boundingBox()));
   expect(Math.abs(barre!.x + barre!.width - outils!.x - outils!.width)).toBeLessThan(6);
 });
