@@ -3,9 +3,9 @@ import { and, asc, count, desc, eq, gte, inArray } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import { OFFER_STATUS, cafeGroupMembers, cafeGroups, cafeMedia, cafes, cities, contributions, fieldSources, openingExceptions, openingHours, placeLinks } from '../../db/schema';
 import { normalizeName, resolveCafe } from '../cafe-ops';
+import { jourDuCafe } from '../cafes';
 import { isClaimed } from '../claims';
 import { OPEN_STATUS } from '../contributions';
-import { todayInBrussels } from '../secret-stickers';
 import { need } from './cafes';
 import { auditPriorites, auditVoir } from './controle';
 import type { Args } from './engine';
@@ -23,10 +23,10 @@ async function chercher(db: Db, args: Args) {
 }
 
 async function voir(db: Db, args: Args, now: Date) {
-  const c = await resolveCafe(db, need(args.cafe, 'cafe'));
+  const c = await resolveCafe(db, need(args.cafe, 'cafe')), today = await jourDuCafe(db, c.id, now);
   const [hours, dates, photos, sources, group, place, tenu, waiting] = await Promise.all([
     db.select().from(openingHours).where(eq(openingHours.cafeId, c.id)).orderBy(asc(openingHours.weekday), asc(openingHours.opens)),
-    db.select().from(openingExceptions).where(and(eq(openingExceptions.cafeId, c.id), gte(openingExceptions.date, todayInBrussels(now)))).orderBy(asc(openingExceptions.date)),
+    db.select().from(openingExceptions).where(and(eq(openingExceptions.cafeId, c.id), gte(openingExceptions.date, today))).orderBy(asc(openingExceptions.date)),
     db.select().from(cafeMedia).where(eq(cafeMedia.cafeId, c.id)).orderBy(asc(cafeMedia.position), asc(cafeMedia.id)),
     db.select().from(fieldSources).where(eq(fieldSources.cafeId, c.id)).orderBy(desc(fieldSources.verifiedAt)),
     db.select({ slug: cafeGroups.slug, nom: cafeGroups.name }).from(cafeGroupMembers).innerJoin(cafeGroups, eq(cafeGroups.id, cafeGroupMembers.groupId)).where(eq(cafeGroupMembers.cafeId, c.id)).get(),

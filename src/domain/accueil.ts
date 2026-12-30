@@ -10,7 +10,7 @@ import { cityProgress, cityReferenceCafeIds, listFavorites, listVisits } from '.
 import { badgeKind, evaluateBadges, FIRST_STAMP_WOFFEES, listUserBadges, type BadgeInfo, type Progress } from './badges';
 import { aLAffiche } from './selections';
 import { myRedemptions } from './shop';
-import { habitudes, intentions, type Intentions, type Kind } from '../lib/habitudes';
+import { habitudes, intentions, PAUSE, type Intentions, type Kind } from '../lib/habitudes';
 import { heureLocale } from '../lib/heure-ville';
 import { stampFor } from '../lib/city-stamps';
 import { bonState, offerText } from '../lib/offers';
@@ -60,7 +60,8 @@ export async function lireEdition(db: Db, ville: Ville, now: Date) {
   // Les pages de thème et de quartier qui existent, au même seuil qu'en ligne. Seuls leur adresse et leurs cafés servent ici, pas leurs dates.
   const hours: HourRow[] = cafes.flatMap((c) => (c.times?.h ?? []).map(([weekday, opens, closes]) => ({ cafeId: c.id, weekday, opens, closes, verifiedAt: now })));
   const pages = cityPages({ slug: ville.slug, name: ville.name, verified: [now] }, cafes, hours);
-  return { ville, now, day: local(now).day, numero: numero(local(now).day), cafes, pages, themes: new Map(pages.filter((p) => p.kind === 'cafes').map((p) => [p.slug, p.cafes.map((x) => x.cafe.id)])), ...affiche };
+  const { day } = local(now, ville.timezone); // la une, le numéro et la sélection de la semaine tournent à minuit dans la ville
+  return { ville, now, day, numero: numero(day), cafes, pages, themes: new Map(pages.filter((p) => p.kind === 'cafes').map((p) => [p.slug, p.cafes.map((x) => x.cafe.id)])), ...affiche };
 }
 export type Edition = Awaited<ReturnType<typeof lireEdition>>;
 
@@ -102,11 +103,11 @@ export interface Reglages { dhab: boolean; since?: string; pres: boolean }
 
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const partie = (min: number) => (min < 11 * 60 + 30 ? 'matin' : min < 14 * 60 ? 'midi' : min < 18 * 60 ? 'après-midi' : 'soir');
-/** « Mercredi matin » : en tête de l'Accueil, sur ordinateur. */
-export const moment = (now: Date) => { const { day, min } = local(now), j = JOURS[weekday(day)]; return `${j[0].toUpperCase()}${j.slice(1)} ${partie(min)}`; };
+/** « Mercredi matin », à l'heure de la ville : en tête de l'Accueil, sur ordinateur. */
+export const moment = (now: Date, tz: string) => { const { day, min } = local(now, tz), j = JOURS[weekday(day)]; return `${j[0].toUpperCase()}${j.slice(1)} ${partie(min)}`; };
 /** « Ton café du mercredi matin. » : seulement ce que les passages établissent, le jour, le moment, ou les deux. */
-export function habituel(kind: Kind, now: Date) {
-  const { day, min } = local(now), m = partie(min), j = JOURS[weekday(day)];
+export function habituel(kind: Kind, now: Date, tz: string) {
+  const { day, min } = local(now, tz), m = partie(min), j = JOURS[weekday(day)];
   if (kind === 'jour') return `Ton café du ${j}.`;
   return kind === 'creneau' ? `Ton café ${m === 'après-midi' ? 'de l’après-midi' : `du ${m}`}.` : `Ton café du ${j} ${m}.`;
 }
@@ -146,13 +147,16 @@ export async function accueilMembre(db: Db, me: SessionUser, e: Edition, r: Regl
     return {
       visite: dernier.id, cafe: by.get(dernier.cafeId) ?? null, name: dernier.cafeName, slug: dernier.cafeSlug, heure: heureLocale(dernier.confirmedAt!, ville.timezone).slice(11), quartier: by.get(dernier.cafeId)?.quartier ?? null,
       premier: !ici.some((v) => v.cafeId === dernier.cafeId && v.id !== dernier.id), passages: ici.filter((v) => v.cafeId === dernier.cafeId).length, progres,
+      jusqua: new Date(+dernier.confirmedAt! + PAUSE * 60_000),
       stickers: gagnes.map((b) => ({ name: stickerName(ev.info[b.badgeId]), src: badgeArtSrc(b.badgeId) ?? null })),
     };
   })() : null;
 
+  // Tant que « Dans ton carnet » est là, rien ne réclame déjà la visite suivante : seul un bon qui finit se rappelle.
   const rappel = await (async (): Promise<Rappel | null> => {
     const bon = bons.filter((b) => b.citySlug === ville.slug && b.endsAt && bonState(b, now) === 'active' && +b.endsAt - +now < BON_JOURS * 864e5).sort((a, b) => +a.endsAt! - +b.endsAt!)[0];
     if (bon) return { kind: 'bon', id: bon.id, title: offerText(bon.title), cafe: bon.cafeName, endsAt: bon.endsAt! };
+    if (une === 'carnet') return null;
     const o = objectif(ville.slug, ev);
     if (o) {
       const manque = o.reste === 1 && ['quartier', 'theme'].includes(badgeKind(o.id)) ? new Set(await cityReferenceCafeIds(db, ville.id)) : null;
@@ -175,7 +179,7 @@ export async function accueilMembre(db: Db, me: SessionUser, e: Edition, r: Regl
   });
   return {
     une, prenom: (me.publicName || me.name || '').trim().split(/\s+/)[0] || null, couverture,
-    envies: envies && { ...envies, phrase: kind ? habituel(kind, now) : null }, tampon, rappel, progres, deuxPas,
+    envies: envies && { ...envies, phrase: kind ? habituel(kind, now, ville.timezone) : null }, tampon, rappel, progres, deuxPas,
     ...suite(e, haut.filter((id): id is string => !!id)),
   };
 }

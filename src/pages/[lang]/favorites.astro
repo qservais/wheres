@@ -24,7 +24,7 @@ const byId = new Map(published.map((c) => [c.id, c]));
 const summary = (f: (typeof favs)[number]): CafeSummary => byId.get(f.cafeId) ?? {
   id: f.cafeId, slug: f.cafeSlug, name: f.cafeName, address: `${f.cafeAddress}, ${f.cityName}`, postalCode: null,
   lat: 0, lon: 0, quartier: null, tags: [], specialties: [], status: f.cafeStatus, toConfirm: false,
-  citySlug: f.citySlug, cityName: f.cityName, countrySlug: f.countrySlug, photo: null,
+  citySlug: f.citySlug, cityName: f.cityName, countrySlug: f.countrySlug, timezone: f.timezone, photo: null,
 };
 ---
 <Base lang={lang} title="À visiter" description="Tes cafés à visiter." canonical={new URL(self, Astro.site).href} noindex>

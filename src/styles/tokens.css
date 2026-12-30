@@ -48,6 +48,7 @@
   --cobalt: #2044B8;
   --miel: #F5C232;
   --praline: #F3A5BC;
+  --encre-praline: #183893; /* petits textes, surtitres et liens sur Praline : 5,4:1 ; les grands titres restent Cobalt */
   /* Rôles sémantiques. */
   --paper: var(--crema);
   /* Direction « Encre bleue » : le trait riso est Cobalt (Crema dessus ≈ 7:1). L'Espresso ne reste que là où il faut un noir (voiles sur photo, stickers). */

@@ -27,7 +27,6 @@ import StatusChip from '../../../../components/StatusChip.astro';
 import { getDb } from '../../../../db/client';
 import { OG_SIZE, frTypo, getCafe, getCity, listPublishedCafes, ogKey, packTimes, photoUrl, served, tagLabel } from '../../../../domain/cafes';
 import { cityProgress } from '../../../../domain/collection';
-import { todayInBrussels } from '../../../../domain/secret-stickers';
 import { lastVisitLine, visitStatus } from '../../../../lib/cafe-status';
 import { partnerStickerOf } from '../../../../lib/stickers';
 import { addressesOf, groupsOf } from '../../../../domain/cafe-groups';
@@ -36,7 +35,7 @@ import { cafeLinks } from '../../../../lib/linking';
 import { cafeData, versVille } from '../../../../lib/once';
 import CafeMenu from '../../../../components/CafeMenu.astro';
 import { menuPriced } from '../../../../lib/menu';
-import { FIXED_OPEN } from '../../../../lib/open-status';
+import { FIXED_OPEN, local } from '../../../../lib/open-status';
 import { ECLAIREURS } from '../../../../lib/features';
 import { isPublishedLang, t } from '../../../../lib/i18n';
 import { addressLabel, branchInAddress, keepHyphens, splitCafeName } from '../../../../lib/names';
@@ -113,7 +112,7 @@ const tabs = [
 const vue = tabs.find((x) => x.id === Astro.url.searchParams.get('vue'))?.id ?? 'infos';
 const vueHref = (id: string) => `${path}${id === 'infos' ? '' : `?vue=${id}`}#vues`;
 const hoursHref = vue === 'infos' ? '#horaires' : `${path}#horaires`;
-const last = lastVisitLine(mine, todayInBrussels())?.replace(/^Dernier passage( daté)?/, 'Dernier') ?? null;
+const last = lastVisitLine(mine, local(new Date(), cafe.timezone).day)?.replace(/^Dernier passage( daté)?/, 'Dernier') ?? null;
 const passDay = (v: (typeof mine)[number]) => v.retro === 'unknown' ? 'Sans date'
   : new Date(`${v.on}T12:00:00Z`).toLocaleDateString('fr-BE', { day: v.retro === 'month' ? undefined : 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const passStatus = (v: (typeof mine)[number]) => visitStatus({ confirmation: v.c, retro: v.retro });
@@ -177,10 +176,10 @@ const passStatus = (v: (typeof mine)[number]) => visitStatus({ confirmation: v.c
 
       <aside class="side" aria-label="Disponibilité et actions" data-side>
         {/* Ligne de disponibilité : vers le détail des horaires, des annonces et de leur source (onglet Infos). */}
-        {cafe.status === 'temp_closed' || cafe.status === 'closed' ? <OpenRow href={hoursHref} fixed={FIXED_OPEN[cafe.status]} /> : <OpenRow href={hoursHref} times={packTimes(cafe)} />}
+        {cafe.status === 'temp_closed' || cafe.status === 'closed' ? <OpenRow href={hoursHref} fixed={FIXED_OPEN[cafe.status]} /> : <OpenRow href={hoursHref} times={packTimes(cafe, cafe)} />}
         {/* Fermé pour un temps ou pour de bon : la ligne du dessus le dit déjà, pas de second message. */}
-        {cafe.status === 'published' && <TodayNotice times={packTimes(cafe)} sources={Object.fromEntries(cafe.exceptions.flatMap((e) => (e.source ? [[e.date, e.source]] : [])))} />}
-        <CafeActions back={{ path: cityPath, name: city.nameFr }} cafeId={cafe.id} cafeSlug={cafe.slug} next={path} city={{ slug: city.slug, name: city.nameFr, country: city.countryName }} go={{ id: goId, lat: cafe.lat, lon: cafe.lon, name: cafe.name }} place={{ quartier: cafe.quartier, tags: cafe.tags }} />
+        {cafe.status === 'published' && <TodayNotice times={packTimes(cafe, cafe)} sources={Object.fromEntries(cafe.exceptions.flatMap((e) => (e.source ? [[e.date, e.source]] : [])))} />}
+        <CafeActions back={{ path: cityPath, name: city.nameFr }} cafeId={cafe.id} cafeSlug={cafe.slug} next={path} timezone={cafe.timezone} city={{ slug: city.slug, name: city.nameFr, country: city.countryName }} go={{ id: goId, lat: cafe.lat, lon: cafe.lon, name: cafe.name }} place={{ quartier: cafe.quartier, tags: cafe.tags }} />
         <FriendsHere cafeId={cafe.id} />
       </aside>
 

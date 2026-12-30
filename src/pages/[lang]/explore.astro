@@ -13,7 +13,7 @@ import { DRINKS, isDrink, listFavorites, listVisits } from '../../domain/collect
 import { cafeTallies } from '../../domain/likes';
 import { groupByBrand, groupsOf, visitedCount } from '../../domain/cafe-groups';
 import { groupStatus, lateText, local, nextOpening, tomorrowSearch } from '../../lib/open-status';
-import { clock, DHAB_COOKIE, presOff, quiet, readState } from '../../lib/comme-dhab';
+import { clock, masquee, presOff, quiet, readState } from '../../lib/comme-dhab';
 import { bonState } from '../../lib/offers';
 import type { Pres } from '../../lib/pres';
 import { myRedemptions } from '../../domain/shop';
@@ -107,7 +107,7 @@ const QUARTIERS_MAX = 8;
 // Jamais pour un invité : sa réponse est la seule qu'un cache partagé peut garder, et elle ne lit ni compte ni cookie.
 // Phase 4 (issue 192) : coupée dans Paramètres, remise à zéro, ou ignorée trois jours (silence de sept), elle ne se calcule pas.
 const dhabPrefs = user && readState(Astro.cookies, user.id);
-const envies = user && dhabPrefs && !q && !tags.length && !unvisited && Astro.cookies.get(DHAB_COOKIE)?.value !== local(now).day && !quiet(dhabPrefs, local(now).day)
+const envies = user && dhabPrefs && !q && !tags.length && !unvisited && !masquee(Astro.cookies, now, ville?.timezone) && !quiet(dhabPrefs, local(now).day)
   ? intentions(journal, all.map((c) => ({ id: c.id, quartier: c.quartier, status: c.status, times: open.times(c), tags: c.tags })), now, { off: dhabPrefs.off, since: dhabPrefs.since || undefined }) : null;
 const dhab = envies?.dhab, dhabCafe = dhab && all.find((c) => c.id === dhab.cafeId), dhabShut = dhab?.ferme && all.find((c) => c.id === dhab.ferme);
 // L'habituel écarté peut être ouvert sans que ce soit sûr : il ferme bientôt, ou c'est un jour particulier. On ne dit pas « fermé » à sa place.
@@ -141,7 +141,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   {!user && plusieurs && !asked && <VilleInvite villes={liste} ici={ville!.slug} />}
   <div class="explore wrap" data-explore data-keep data-lang={lang} data-ville-param={param}>
     <header class="ex-head">
-      <Filters action={`/${lang}/explore/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} quickOpen ville={param} suggest={toSuggestData(guide, cities, lang, suggestEnvies(all), param)}>
+      <Filters action={`/${lang}/explore/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} quickOpen ville={param} lieu={ville} suggest={toSuggestData(guide, cities, lang, suggestEnvies(all), param)}>
         <div slot="lead" class:list={['tete', { villes: param }]}>
           <h1>Explorer</h1>
           {param && <button type="button" class="ville" popovertarget="villes" aria-haspopup="dialog"><span class="visually-hidden">Ville : </span>{ville!.name}<span class="visually-hidden">. Changer de ville</span><Icon name="chevron-down" size={22} /></button>}

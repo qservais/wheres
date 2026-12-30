@@ -2,8 +2,16 @@
 import type { AstroCookies } from 'astro';
 import { local, plus } from './open-status';
 
-/** Le jour (AAAA-MM-JJ, Bruxelles) où le membre a masqué la suggestion : elle revient le lendemain. Sur l'appareil, rien en base. */
+/** Quand le membre a masqué la suggestion : l'instant (ISO), ou le jour de Bruxelles (AAAA-MM-JJ) écrit jusqu'ici. Elle revient le lendemain. Sur l'appareil, rien en base. */
 export const DHAB_COOKIE = 'wc_dhab';
+/** Masquée pour aujourd'hui ? Un instant se relit au jour de la ville consultée : le masque tient jusqu'à minuit là-bas, ni rouvert après une demi-heure à Tokyo,
+ *  ni prolongé d'une soirée à New York. Un simple jour garde la lecture de Bruxelles, celle qui l'a écrit. */
+export function masquee(cookies: Pick<AstroCookies, 'get'>, now: Date, tz?: string) {
+  const v = cookies.get(DHAB_COOKIE)?.value ?? '';
+  if (DAY.test(v)) return v === local(now).day;
+  const at = Date.parse(v);
+  return !Number.isNaN(at) && local(new Date(at), tz).day === local(now, tz).day;
+}
 
 /** L'heure du rendu. Tests de navigateur seulement (serveur de dev) : le cookie `wc_maintenant` la fige. Retiré du build de production. */
 export function clock(cookies: AstroCookies) {
@@ -11,7 +19,7 @@ export function clock(cookies: AstroCookies) {
   return Number.isNaN(fixed) ? new Date() : new Date(fixed);
 }
 
-// Phase 4 (issue 192) : le réglage durable et l'espacement. Sur l'appareil, dans un cookie illisible par les scripts : rien en base, donc pas de migration.
+// Phase 4 (issue 192) : le réglage durable et l'espacement. Ses jours restent ceux de Bruxelles : un seul compte par appareil, toutes villes confondues, écrit et relu au même fuseau. Sur l'appareil, dans un cookie illisible par les scripts : rien en base, donc pas de migration.
 export const DHAB_PREFS = 'wc_dhab_prefs';
 export const IGNORED_MAX = 3; // jours où la suggestion a été vue sans être touchée, avant de se taire
 export const QUIET_DAYS = 7; // jours de silence qui suivent
@@ -65,8 +73,8 @@ export function readDevice(cookies: AstroCookies, uid: string) {
   const s = readState(cookies, uid);
   return { dhab: !s.off, dhabSince: s.since || null, manies: !maniesOff(cookies, uid), pres: !presOff(cookies, uid) };
 }
-/** Ce que l'Accueil a le droit de proposer sur cet appareil : réglage coupé, suggestion masquée aujourd'hui ou en silence, elle ne se calcule pas. */
-export function reglages(cookies: AstroCookies, uid: string, now: Date) {
+/** Ce que l'Accueil a le droit de proposer sur cet appareil : réglage coupé, suggestion masquée aujourd'hui ou en silence, elle ne se calcule pas. `tz` : fuseau de la ville consultée. */
+export function reglages(cookies: AstroCookies, uid: string, now: Date, tz?: string) {
   const s = readState(cookies, uid), today = local(now).day;
-  return { dhab: !s.off && cookies.get(DHAB_COOKIE)?.value !== today && !quiet(s, today), since: s.since || undefined, pres: !presOff(cookies, uid) };
+  return { dhab: !s.off && !masquee(cookies, now, tz) && !quiet(s, today), since: s.since || undefined, pres: !presOff(cookies, uid) };
 }

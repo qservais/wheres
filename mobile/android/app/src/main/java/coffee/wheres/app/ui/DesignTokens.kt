@@ -13,6 +13,7 @@ object DesignTokens {
     const val cobalt: Long = 0xFF2044B8
     const val miel: Long = 0xFFF5C232
     const val praline: Long = 0xFFF3A5BC
+    const val encrePraline: Long = 0xFF183893
     const val tomateText: Long = 0xFFB8381F
     const val paperHi: Long = 0xFFFFFDF7
     const val muted: Long = 0xFF4D5A94

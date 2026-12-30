@@ -4,11 +4,12 @@ import type { SessionUser } from '../auth/auth';
 import type { Db } from '../db/client';
 import { cafes, cities, countries, editRequests, openingExceptions, openingHours } from '../db/schema';
 import { civilDay } from '../lib/offers';
+import { jourDuCafe } from './cafes';
 import { CLAIM_LABEL, claimsOf, isActiveManager, managedCafes, officialDomain, openClaims, pendingClaim, seenHours, seenInfos } from './claims';
 import { listReviews } from './reviews';
-import { todayInBrussels } from './secret-stickers';
 
-export async function loadOwned(db: Db, cafeId: string, today = todayInBrussels()) {
+export async function loadOwned(db: Db, cafeId: string, today?: string) {
+  today ??= await jourDuCafe(db, cafeId);
   const [cafe, hours, exceptions, pending, reviews] = await Promise.all([
     db.select({ id: cafes.id, slug: cafes.slug, name: cafes.name, address: cafes.address, website: cafes.website, phone: cafes.phone, instagram: cafes.instagram, facebook: cafes.facebook, ville: cities.slug, pays: countries.slug })
       .from(cafes).innerJoin(cities, eq(cities.id, cafes.cityId)).innerJoin(countries, eq(countries.id, cities.countryId)).where(eq(cafes.id, cafeId)).get(),

@@ -13,6 +13,7 @@ enum DesignTokens {
     static let cobalt: UInt32 = 0x2044B8
     static let miel: UInt32 = 0xF5C232
     static let praline: UInt32 = 0xF3A5BC
+    static let encrePraline: UInt32 = 0x183893
     static let tomateText: UInt32 = 0xB8381F
     static let paperHi: UInt32 = 0xFFFDF7
     static let muted: UInt32 = 0x4D5A94

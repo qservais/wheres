@@ -23,7 +23,7 @@ function head(g: Graph, u: (p: string) => string) {
     'Une page par intention, seulement quand elle liste au moins 3 cafés :',
     '',
     ...g.cities.flatMap((c) => c.pages.filter((p) => p.kind === 'cafes').map((p) => `- [${p.h1}](${u(p.path)}): ${plural(p.cafes.length, 'café', 'cafés')}`)),
-    ...g.cities.map((c) => `- [Les cafés ouverts aujourd’hui à ${c.name}](${u(`${c.path}${OPEN_DAY.path}`)}): ouverts maintenant, plus tard, jours suivants et jours fériés, à l’heure de Bruxelles`),
+    ...g.cities.map((c) => `- [Les cafés ouverts aujourd’hui à ${c.name}](${u(`${c.path}${OPEN_DAY.path}`)}): ouverts maintenant, plus tard, jours suivants et jours fériés, à l’heure de la ville`),
     '',
     '## Quartiers',
     '',
