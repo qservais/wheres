@@ -61,6 +61,7 @@ test('hors de l’app : le bandeau du site est là sur chaque page de la liste',
   for (const [name, path] of PAGES) {
     await web.goto(path);
     await expect(web.locator('html'), name).not.toHaveAttribute('data-app');
+    if (name === 'accueil') { await expect(web.locator('.ville-bar'), name).toBeVisible(); continue; } // au téléphone, la ville, la loupe et le signet tiennent lieu de bandeau
     await expect(web.getByRole('link', { name: "Accueil Where's Coffee?" }), name).toBeVisible();
     expect(await web.locator('.site-header').evaluate((h) => h.getBoundingClientRect().height), name).toBeGreaterThanOrEqual(40);
   }

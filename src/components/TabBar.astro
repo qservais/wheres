@@ -25,6 +25,12 @@ const tabs: { key: string; icon: IconName; label: string; href: string; active: 
   { key: 'passport', icon: 'nav-passport', label: 'Passeport', href: `/${lang}/passport/`, active: path.startsWith(`/${lang}/passport/`) },
   { key: 'profile', icon: 'nav-profile', label: 'Moi', href: `/${lang}/profil/`, active: path.startsWith(`/${lang}/profil/`) },
 ];
+// Ordinateur : les rubriques du site, en texte. Moi y est l'avatar de l'en-tête (Base), le tampon n'existe que sur téléphone.
+const rubriques = [
+  { label: 'Accueil', href: `/${lang}/`, active: path === `/${lang}/` },
+  ...tabs.slice(0, 3),
+  { label: 'Boutique', href: `/${lang}/boutique/`, active: path.startsWith(`/${lang}/boutique/`) },
+];
 const Tag = actions ? 'div' : 'nav';
 // Tampon central : une action, pas un onglet. Il occupe la case du milieu (.gap) et ouvre la feuille « Où es-tu ? » (StampSheet).
 const mid = tabs.length / 2, on = tabs.findIndex((t) => t.active);
@@ -39,12 +45,9 @@ const parent = sub ? { path: `/${lang}/${toMoi ? 'profil' : 'passport'}/`, name:
 {placement === 'header' ? (
   <nav class="main-nav" aria-label="Navigation principale">
     <ul>
-      {tabs.map((t) => (
+      {rubriques.map((t) => (
         <li>
-          <a class:list={['mtab', { 'is-active': t.active }]} href={t.href} aria-current={t.active ? 'page' : undefined}>
-            <Icon name={t.icon} size={22} />
-            <span>{t.label}</span>
-          </a>
+          <a class:list={['mtab', { 'is-active': t.active }]} href={t.href} aria-current={t.active ? 'page' : undefined}><span>{t.label}</span></a>
         </li>
       ))}
     </ul>
@@ -369,17 +372,14 @@ const parent = sub ? { path: `/${lang}/${toMoi ? 'profil' : 'passport'}/`, name:
   @media (max-width: 22.49rem) { [data-sub] .tabbar :global(.tab) { font-size: .625rem; letter-spacing: -.02em; } }
   @media (max-width: 17.5rem) { [data-variant='nav'] .tabbar :global(.tab > span:last-child:not(:first-child)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 
-  /* En-tête desktop : onglets avec libellés, l'actif en pastille Cobalt / Crème. Pas de nom de transition (pas d'animation de la nav). */
+  /* En-tête desktop : les rubriques en texte, celle qu'on lit soulignée au trait Tomate. Pas de nom de transition (pas d'animation de la nav). */
   .main-nav { display: none; }
-  .main-nav ul { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--s-1); }
-  .mtab {
-    display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); padding: 0 var(--s-4);
-    border-radius: 999px; color: var(--ink); text-decoration: none; font: 700 var(--fs-sm)/1 var(--font-ui); white-space: nowrap;
-    transition: background-color .15s ease, color .15s ease;
-  }
-  .mtab.is-active { background: var(--ink); color: var(--paper); }
-  .mtab.is-active:focus-visible { outline-color: var(--ink); outline-offset: 2px; }
-  @media (hover: hover) { .mtab:not(.is-active):hover { background: color-mix(in oklab, var(--ink) 8%, transparent); } }
+  .main-nav ul { list-style: none; margin: 0; padding: 0; display: flex; gap: clamp(.75rem, 2.2vw, 2.4rem); }
+  .mtab { position: relative; display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s-2); color: var(--ink); text-decoration: none; font: 600 var(--fs-md)/1 var(--font-ui); white-space: nowrap; }
+  .mtab::after { content: ''; position: absolute; left: var(--s-2); right: var(--s-2); bottom: 3px; height: 3px; background: var(--tomate); scale: 0 1; transform-origin: 0 50%; transition: scale .28s var(--ease-out); }
+  .mtab.is-active { font-weight: 800; }
+  .mtab.is-active::after { scale: 1 1; }
+  @media (hover: hover) { .mtab:not(.is-active):hover::after { scale: 1 1; background: var(--ink); } }
 
   /* Desktop : la navigation passe dans l'en-tête, plus aucune barre en bas (ni onglets, ni actions de fiche). */
   @media (min-width: 64rem) {

@@ -5,9 +5,9 @@
 // « manual » seulement après un vrai succès (playMascot). Décorative : aria-hidden, aucun clic, taille réservée.
 import { MOTIONS, type MotionName } from '../scripts/page-motion';
 
-interface Props { name: MotionName; trigger?: 'enter' | 'idle' | 'manual'; class?: string; [attr: `data-${string}`]: unknown }
-const { name, trigger = 'enter', class: cls, ...rest } = Astro.props;
+interface Props { name: MotionName; trigger?: 'enter' | 'idle' | 'manual'; class?: string; fond?: string; [attr: `data-${string}`]: unknown }
+const { name, trigger = 'enter', class: cls, fond, ...rest } = Astro.props;
 const m = MOTIONS[name];
 ---
 <span class:list={['wc-mascot', cls]} data-wc-mascot={name} data-wc-trigger={trigger} aria-hidden="true"
-  style={m.still ? `--wc-sprite:url(${m.still})` : `--wc-sprite:url(${m.sprite});--wc-strip:${m.frames * 100}%`} {...rest}></span>
+  style={(fond ? `--wc-fond:${fond};` : '') + (m.still ? `--wc-sprite:url(${m.still})` : `--wc-sprite:url(${m.sprite});--wc-strip:${m.frames * 100}%`)} {...rest}></span>

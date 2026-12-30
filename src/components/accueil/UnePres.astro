@@ -1,0 +1,27 @@
+---
+// « À deux pas » : le même cadre que « Comme d'hab ? », rempli par le téléphone après « Autour de moi ». Rien ici ne vient de la position.
+import Icon from '../Icon.astro';
+import Pose from './Pose.astro';
+import type { AccueilCafe, AccueilMembre } from '../../domain/accueil';
+import { focus, photoUrl } from '../../domain/cafes';
+import { splitCafeName } from '../../lib/names';
+interface Props { lang: string; liste: AccueilMembre['deuxPas']; cafes: Map<string, AccueilCafe> }
+const { lang, liste, cafes } = Astro.props;
+const data = liste.map((p) => { const photo = cafes.get(p.id)?.photo; return { ...p, nom: splitCafeName(p.name).main, img: photo ? photoUrl(photo, 640) : null, cadrage: (photo && focus(photo)) ?? '' }; });
+---
+<section class="une idees pres" data-une="pres" data-pres={JSON.stringify(data)} aria-labelledby="pres-titre" hidden>
+  <div class="aplat">
+    <div class="id-tete">
+      <p class="salut">Autour de toi</p>
+      <h2 id="pres-titre" class="titre" tabindex="-1"><span>À deux</span> <span class="miel">pas</span></h2>
+      <div class="id-pose"><Pose dessin="04-nearby" /></div>
+    </div>
+    <div class="tirage id-photo"><div class="cadre"><a data-p-href><img data-p-img src="/brand/fallback/cafe-praline.svg" alt="" /></a></div><i class="scotch haut"></i><i class="scotch bas"></i></div>
+    <div class="id-infos"><div>
+      <h3><a data-p-href><span data-p-nom></span><Icon name="chevron-right" size={28} /></a></h3>
+      <p class="phrase"><span data-p-motif></span><a data-p-bon href={`/${lang}/passport/portefeuille/`} hidden>Voir mes bons</a></p>
+      <p><span class="statut"><i class="point"></i><strong data-p-statut></strong></span></p>
+    </div></div>
+    <div class="id-gestes"><div class="seule"><a class="act act-main fleche voir" data-p-href><span>Voir le café</span><Icon name="arrow-right" size={22} /></a><button type="button" class="lien-centre" data-revenir>Revenir à la une</button></div></div>
+  </div>
+</section>

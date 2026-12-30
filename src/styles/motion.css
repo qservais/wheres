@@ -3,7 +3,7 @@
    page-motion.ts ne change que --wc-frame, le temps d'une courte séquence. */
 .wc-mascot {
   display: block; flex: none; width: var(--wc-size, 112px); aspect-ratio: 1;
-  background: var(--wc-sprite) no-repeat; background-size: var(--wc-strip, 100%) 100%; background-position: var(--wc-frame, 0%) 0;
+  background: var(--wc-sprite) no-repeat, var(--wc-fond, none) no-repeat; background-size: var(--wc-strip, 100%) 100%; background-position: var(--wc-frame, 0%) 0;
   pointer-events: none; user-select: none; contain: layout paint;
 }
 .wc-ornament { display: block; height: auto; pointer-events: none; user-select: none; }

@@ -65,7 +65,8 @@ export function mountPageMotion(root: Document | HTMLElement = document, idleMs 
     const img = new Image(); img.onload = () => ok(true); img.onerror = () => ok(false); img.src = src;
   })).get(src)!;
   const setFrame = (el: HTMLElement, m: Motion, n: number) => el.style.setProperty('--wc-frame', framePos(m, n));
-  const useSprite = (el: HTMLElement, m: Motion) => { el.style.setProperty('--wc-sprite', `url(${m.sprite})`); el.style.setProperty('--wc-strip', `${m.frames * 100}%`); };
+  // `data-wc-fond` : le papier découpé sous le dessin (scripts/mascot-fonds.mjs) suit la même bande d'images.
+  const useSprite = (el: HTMLElement, m: Motion) => { el.style.setProperty('--wc-sprite', `url(${m.sprite})`); el.style.setProperty('--wc-strip', `${m.frames * 100}%`); if (el.dataset.wcFond) el.style.setProperty('--wc-fond', `url(/motion/fonds/${el.dataset.wcFond}.webp)`); };
 
   function cancel() {
     if (raf) cancelAnimationFrame(raf);

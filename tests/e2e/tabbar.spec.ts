@@ -237,11 +237,12 @@ test.describe('Barre de navigation', () => {
       await expect(page.locator('[data-tabbar]')).toBeVisible({ visible: !desktop });
       await expect(page.locator('header .main-nav')).toBeVisible({ visible: desktop });
       if (!desktop) continue;
-      await expect(nav.getByRole('link')).toHaveText(['Explorer', 'Carte', 'Passeport', 'Moi']);
+      await expect(nav.getByRole('link')).toHaveText(['Accueil', 'Explorer', 'Carte', 'Passeport', 'Boutique']);
       const active = nav.locator('[aria-current="page"]');
       await expect(active).toHaveText('Explorer');
-      await expect(active).toHaveCSS('background-color', 'rgb(32, 68, 184)');
-      await expect(active).toHaveCSS('color', 'rgb(245, 237, 218)');
+      // Soulignée au trait Tomate, comme sur la maquette : la rubrique ouverte ne tient pas qu'à la graisse du texte.
+      expect(await active.evaluate((el) => { const c = getComputedStyle(el, '::after'); return [c.backgroundColor, c.scale]; })).toEqual(['rgb(236, 76, 47)', '1']);
+      await expect(page.locator('.site-header').getByRole('link', { name: 'Moi' })).toBeVisible();
       for (const link of await page.locator('.site-header a:visible').all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       // En-tête aligné sur le conteneur des pages.
       const hdr = (await page.locator('header .hdr').boundingBox())!;
@@ -271,7 +272,7 @@ test.describe('Barre de navigation', () => {
   test('en-tête : le trophée du classement attend trois participants, puis porte un nom accessible', async ({ page }) => {
     await page.goto('/fr/classement/');
     const ranked = await page.locator('ol.podium li, ol.rows li').count();
-    await page.goto('/fr/');
+    await page.goto('/fr/explore/'); // l'Accueil a sa propre tête au téléphone
     const link = page.getByRole('navigation', { name: 'Rubriques' }).getByRole('link', { name: 'Classement' });
     await expect(page.getByRole('contentinfo').getByRole('link', { name: /classement/i })).toBeVisible(); // toujours au pied de page
     if (ranked < 3) return expect(link).toHaveCount(0);

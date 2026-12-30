@@ -1,0 +1,22 @@
+---
+// Une photo tirée sur papier : bord blanc, posée de travers, tenue par un ou deux bouts de scotch. Styles : styles/accueil.css (.tirage).
+// Sans photo : l'illustration de repli du kit, jamais un cadre vide. Le slot reçoit ce qui se colle dessus (étiquettes, grain).
+import { focus, photoSrcset, photoUrl, type Photo } from '../../domain/cafes';
+interface Props {
+  photo: Photo | null; sizes: string; class?: string;
+  /** Bouts de scotch : aucun, un en haut au milieu, ou deux (en haut à gauche, en bas à droite). */
+  scotch?: 0 | 1 | 2;
+  alt?: string; priority?: boolean;
+}
+const { photo, sizes, class: cls, scotch = 0, alt = '', priority = false } = Astro.props;
+---
+<span class:list={['tirage', cls]}>
+  <span class="cadre">
+    {photo
+      ? <img src={photoUrl(photo, 640)} srcset={photoSrcset(photo)} sizes={sizes} style={focus(photo)} alt={alt} loading={priority ? 'eager' : 'lazy'} fetchpriority={priority ? 'high' : undefined} decoding="async" />
+      : <img class="repli" src="/brand/fallback/cafe-praline.svg" alt="" width="480" height="184" />}
+  </span>
+  {scotch > 0 && <i class={scotch === 1 ? 'scotch milieu' : 'scotch haut'}></i>}
+  {scotch === 2 && <i class="scotch bas"></i>}
+  <slot />
+</span>

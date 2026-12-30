@@ -1,0 +1,10 @@
+---
+// Le grain d'une situation, découpé dans son papier : le geste animé du kit motion quand il existe, sinon le dessin d'origine. Toujours décoratif.
+import Mascot from '../Mascot.astro';
+import type { MotionName } from '../../scripts/page-motion';
+interface Props { geste?: MotionName; dessin?: string; class?: string }
+const { geste, dessin, class: cls } = Astro.props;
+const fond = (n: string) => `url(/motion/fonds/${n}.webp)`; // scripts/mascot-fonds.mjs
+---
+{geste ? <Mascot name={geste} class={`pose ${cls ?? ''}`} fond={fond(`${geste}-still`)} data-wc-fond={geste} />
+  : <img class:list={['pose', cls]} src={`/brand/mascots/${dessin}.svg`} style={`background:${fond(dessin!)} 0 0/100% 100%`} alt="" width="256" height="256" decoding="async" />}

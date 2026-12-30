@@ -7,6 +7,7 @@ import '../styles/img-load.css';
 import { ClientRouter } from 'astro:transitions';
 import { env } from 'cloudflare:workers';
 import TabBar from '../components/TabBar.astro';
+import Avatar from '../components/Avatar.astro';
 import AppFooter from '../components/AppFooter.astro';
 import StickerReveal from '../components/StickerReveal.astro';
 import SecretReveal from '../components/SecretReveal.astro';
@@ -111,9 +112,13 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
         {ranking && <a class="icon-link" href={`/${lang}/classement/`} aria-label="Classement" title="Classement" aria-current={path.startsWith(`/${lang}/classement/`) ? 'page' : undefined}><Icon name="nav-trophy" size={24} /></a>}
         {!user && <a class="shop" href={`/${lang}/boutique/`} aria-current={path.startsWith(`/${lang}/boutique/`) ? 'page' : undefined}>Boutique</a>}
       </nav>
+      <div class="tools">
       {SCANNER && user && (
         <button type="button" class="scan-open" data-scan-open aria-label="Scanner un tampon" title="Scanner un tampon"><Icon name="qr" size={22} /></button>
       )}
+      {/* Ordinateur : la loupe et Moi, à droite. Au téléphone, la barre du bas porte Moi et l'Accueil sa propre loupe. */}
+      <a class="outil large" href={`/${lang}/explore/#chercher`} data-chercher aria-label="Chercher un café" title="Chercher un café"><Icon name="search" size={24} /></a>
+      {!user && <a class="outil large" href={`/${lang}/favorites/`} aria-label="À visiter" title="À visiter"><Icon name="bookmark" size={24} /></a>}
       {user && <a class="saved" href={`/${lang}/favorites/`} aria-label="À visiter" title="À visiter" aria-current={path.startsWith(`/${lang}/favorites/`) ? 'page' : undefined}><Icon name="bookmark" size={22} /></a>}
       {user && (
         <span class="woffees" data-woffee-slot>
@@ -122,6 +127,8 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
           </a>
         </span>
       )}
+      <span class="large moi"><Avatar lang={lang} initiale={user ? ((user.publicName || user.name || '').trim()[0]?.toUpperCase() ?? null) : null} current={path.startsWith(`/${lang}/profil/`)} /></span>
+      </div>
       </div>
     </header>
     <p class="net" data-net role="status"></p>
@@ -279,13 +286,13 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
   .top-nav a.icon-link { justify-content: center; min-width: var(--tap); padding: 0; color: var(--ink); transition: scale .15s var(--ease-out); }
   .top-nav a.icon-link:active, .saved:active { scale: .96; }
   /* À visiter : la liste gardée, à un toucher de partout. */
-  .saved { display: grid; place-items: center; min-width: var(--tap); min-height: var(--tap); margin-right: calc(-1 * var(--s-2)); color: var(--ink); transition: scale .15s var(--ease-out); }
+  :is(.saved, .outil) { display: grid; place-items: center; min-width: var(--tap); min-height: var(--tap); margin-right: calc(-1 * var(--s-2)); color: var(--ink); transition: scale .15s var(--ease-out); }
   .top-nav a:last-child { padding-right: 0; }
   .top-nav a[aria-current='page'] { background: var(--ink); color: var(--paper); text-decoration: none; }
   /* Dernier lien actif : l'aplat déborde de 8 px dans la gouttière, le libellé ne colle plus à son bord droit. */
   .top-nav a[aria-current='page']:last-child:not(.icon-link) { padding-right: var(--s-2); margin-right: calc(-1 * var(--s-2)); }
   /* Actif : disque de 34 px dessiné au centre de la cible : 3 px d'air dans les 40 px de l'en-tête au défilement. */
-  .saved[aria-current='page'] { color: var(--paper); }
+  :is(.saved, .outil)[aria-current='page'] { color: var(--paper); }
   :is(.top-nav a.icon-link, .saved)[aria-current='page'] { background: radial-gradient(circle 17px at center, var(--ink) 16.5px, transparent 17px); }
   /* Raccourci scanner : un seul pour tout le site, à côté du solde. */
   .scan-open {
@@ -340,14 +347,21 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
     100% { opacity: 0; transform: rotate(var(--a)) translateX(30px) scale(1); }
   }
   @media (max-width: 22.4rem) { .top-nav a { font-size: var(--fs-xs); } }
+  .tools { display: contents; }
+  @media (max-width: 63.99rem) { .large { display: none; } }
   @media (min-width: 64rem) {
     /* Plus de barre en bas : tout ce qui se calait au-dessus d'elle (pied de page, CTA collants) retombe à sa place. */
     :global(:root) { --tabbar-h: 0px; }
     body { padding-bottom: var(--s-8); }
-    .hdr { gap: var(--s-2); min-height: 72px; }
-    .home { margin-right: var(--s-4); }
-    .home .logo-full { height: 30px; }
-    .top-nav { margin-left: auto; }
-    .top-nav a { padding-inline: var(--s-3); }
+    /* Le filet s'arrête au texte, comme sur la couverture : l'en-tête et la page partagent la même feuille. */
+    .site-header { border-bottom: 0; }
+    .hdr { gap: var(--s-1); min-height: 84px; border-bottom: 1.5px solid var(--ink); }
+    .home { flex: 1; margin-right: 0; }
+    .home .logo-full { height: 34px; }
+    /* La Boutique est dans la navigation, le classement au pied de page et dans Moi. */
+    .top-nav { display: none; }
+    .tools { flex: 1; display: flex; align-items: center; justify-content: flex-end; gap: var(--s-1); }
+    :is(.saved, .outil) { margin-right: 0; }
+    .moi { margin-left: var(--s-2); }
   }
 </style>

@@ -1,0 +1,13 @@
+---
+// L'accès à Moi, en haut à droite : l'initiale du membre, ou la casquette du grain pour un invité.
+import Icon from './Icon.astro';
+interface Props { lang: string; initiale: string | null; current?: boolean }
+const { lang, initiale, current } = Astro.props;
+---
+<a class="avatar" href={`/${lang}/profil/`} aria-label="Moi" title="Moi" aria-current={current ? 'page' : undefined}>{initiale ? <span aria-hidden="true">{initiale}</span> : <Icon name="nav-profile" size={24} />}</a>
+
+<style>
+  .avatar { flex: none; display: grid; place-items: center; width: var(--tap); height: var(--tap); color: var(--avatar-fg, var(--paper)); background: radial-gradient(circle 20px at center, var(--avatar, var(--ink)) 19.5px, transparent 20px); font: 800 var(--fs-md)/1 var(--font-ui); text-decoration: none; }
+  .avatar:active { scale: .96; }
+  .avatar:focus-visible { border-radius: 50%; }
+</style>

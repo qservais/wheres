@@ -329,6 +329,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   import { addrMatches, addrsOf, initCafeFilter } from '../../scripts/cafe-filter';
   import { lateText, nextOpening, statusAt, tomorrowSearch, type Times } from '../../lib/open-status';
   import { keepOpenStatus } from '../../scripts/open-status';
+  import { tell } from '../../scripts/dhab-signal';
   mount('[data-explore]', (root, gone) => {
     const list = root.querySelector<HTMLOListElement>('[data-results]')!;
   const items = [...list.querySelectorAll<HTMLLIElement>(':scope > li')];
@@ -399,16 +400,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     const show = () => { if (from) from.hidden = true; to.hidden = false; if (animated) enter(to); };
     if (from && animated) leave(from, show); else show();
   }
-  // Espacement (issue 192) : vue un jour, touchée ou non. Deux signaux, gardés dans un cookie de l'appareil ; hors ligne, rien ne part et rien ne casse.
-  // Un envoi à la fois, dans l'ordre : chacun relit le cookie que le précédent a posé. Un par jour et par signal suffit.
-  let queue: Promise<unknown> = Promise.resolve();
-  const told: Record<string, string> = {};
-  function tell(action: 'vue' | 'touche') {
-    const today = new Date().toDateString();
-    if (told[action] === today) return;
-    told[action] = today;
-    queue = queue.then(() => fetch('/api/comme-dhab/', { method: 'POST', body: new URLSearchParams({ action }), keepalive: true })).catch(() => null);
-  }
+  // Espacement (issue 192) : vue un jour, touchée ou non (scripts/dhab-signal.ts, partagé avec l'Accueil).
   function dhabSeen() {
     const el = dhab();
     // Onglet en arrière-plan, écran gardé en mémoire par le routeur, ou jour déjà compté par le serveur (data-vue) : rien à dire.
@@ -440,6 +432,12 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     leave(el, () => { slot.replaceChildren(); if (inside) { count.tabIndex = -1; count.focus({ preventScroll: true }); } }); // le bouton s'en va : le focus passe au titre de la liste
   }, true);
   keepOpenStatus(root, items, gone);
+
+  // La loupe de l'en-tête mène ici (`#chercher`) : le champ est prêt à écrire.
+  const chercher = () => { if (root.isConnected && location.hash === '#chercher') root.querySelector<HTMLInputElement>('input[type=search]')?.focus(); };
+  chercher();
+  document.addEventListener('astro:page-load', chercher, { signal: gone });
+  addEventListener('hashchange', chercher, { signal: gone });
 
   // « À deux pas » (issue 194) : avec la position lue par « Autour de moi », une adresse « À visiter » ou un bon à utiliser à moins de 300 m, ouverte pour sûr.
   // Revérifié chaque minute et au retour sur la liste (heure, bon, liste relue par le routeur) ; cinq minutes après la lecture, la position ne vaut plus.

@@ -1,0 +1,36 @@
+---
+// La double page de la rédaction : un titre, deux adresses en photo. Automatique ou composée dans la Gestion (src/lib/selections.ts).
+import Icon from '../Icon.astro';
+import Scribble from '../Scribble.astro';
+import Pose from './Pose.astro';
+import Tirage from './Tirage.astro';
+import { lienSelection } from '../../domain/accueil-view';
+import { splitCafeName } from '../../lib/names';
+import { streetOf } from '../../lib/search-suggest';
+import type { Selection } from '../../lib/selections';
+import type { AccueilCafe, Ville } from '../../domain/accueil';
+interface Props { lang: string; ville: Ville; selection: Selection<AccueilCafe> }
+const { lang, ville, selection: s } = Astro.props;
+const lien = lienSelection(ville, s);
+---
+<section class="selection" aria-labelledby="sel-t">
+  <div class="s-tete">
+    <p class="sur filet"><span>La sélection</span></p>
+    <h2 id="sel-t">{lien ? <a href={lien}>{s.title}</a> : s.title}</h2>
+    <Scribble kind="underline" />
+    {s.intro && <p class="s-intro">{s.intro}</p>}
+    {lien && <a class="lien" href={lien}>Voir la sélection<Icon name="arrow-right" size={20} /></a>}
+    <Pose dessin="20-cups" class="s-pose" />
+  </div>
+  <ul class="s-photos" role="list">
+    {s.apercu.map((c, i) => (
+      <li>
+        <a href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`}>
+          <Tirage photo={c.photo} scotch={1} sizes="(min-width: 64rem) 260px, 48vw" />
+          <span class="s-nom"><strong>{splitCafeName(c.name).main}</strong><Icon name="arrow-up-right" size={22} /></span>
+          <span class="s-rue">{streetOf(c.address)}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+</section>

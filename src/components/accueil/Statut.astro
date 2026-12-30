@@ -1,0 +1,10 @@
+---
+// « Ouvert jusqu'à 18 h · 450 m ». L'heure est tenue à jour par scripts/accueil.ts ; la distance n'apparaît qu'après « Autour de moi ».
+import type { OpenStatus } from '../../lib/open-status';
+import type { AccueilCafe } from '../../domain/accueil';
+interface Props { cafe: Pick<AccueilCafe, 'times' | 'lat' | 'lon'>; open: OpenStatus; point?: boolean; class?: string }
+const { cafe, open, point = false, class: cls } = Astro.props;
+---
+<span class:list={['statut', cls]} data-statut data-hours={cafe.times ? JSON.stringify(cafe.times) : undefined} data-lat={cafe.lat} data-lon={cafe.lon} data-open-status={open.state}>
+  {point && <i class="point"></i>}<strong data-open-text>{open.text}</strong><slot /><span data-distance hidden></span>
+</span>

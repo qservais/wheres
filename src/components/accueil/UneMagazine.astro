@@ -1,0 +1,38 @@
+---
+// La couverture : le titre de marque, le numéro de la semaine et une adresse. Pour l'invité, et pour le membre sans habitude fiable.
+import Icon from '../Icon.astro';
+import Scribble from '../Scribble.astro';
+import LiensVille from './LiensVille.astro';
+import Pose from './Pose.astro';
+import Statut from './Statut.astro';
+import Tirage from './Tirage.astro';
+import { keepHyphens, splitCafeName } from '../../lib/names';
+import type { OpenStatus } from '../../lib/open-status';
+import type { Couverture, Ville } from '../../domain/accueil';
+interface Props { membre: boolean; ville: Ville; numero: number; couverture: Couverture | null; href?: string; open?: OpenStatus; explorer: string }
+const { membre, ville, numero, couverture, href, open, explorer } = Astro.props;
+const nom = couverture && splitCafeName(couverture.cafe.name).main;
+---
+<section class="une magazine" data-une="magazine" aria-labelledby="une-titre">
+  <div class="mag-tete">
+    <h1 id="une-titre"><img src="/brand/logos/logo-horizontal.svg" alt="Where's Coffee?" width="720" height="120" /><span class="visually-hidden"> Les cafés indépendants de {ville.name}</span></h1>
+    <p class="filets"><span>Le guide des cafés indépendants</span><span>N°&nbsp;{String(numero).padStart(2, '0')}</span></p>
+    {!membre && <p class="mag-lead">{ville.cafes} cafés choisis à {ville.name}, un par un. Et un passeport à tamponner au comptoir.</p>}
+  </div>
+  {couverture && href && open && nom ? (
+    <>
+      <a class="mag-photo" href={href} aria-label={`À la une : ${couverture.cafe.name}`}>
+        <Tirage photo={couverture.cafe.photo} alt="" sizes="(min-width: 64rem) 560px, (min-width: 36rem) 540px, 94vw" priority>
+          <span class="etiq tomate">À la une</span>
+          <span class="etiq papier" style={`--n:${Math.max(...nom.split(' ').map((m) => m.length), nom.length > 12 ? Math.ceil(nom.length / 2) + 1 : nom.length)}`}><span class="nom">{keepHyphens(nom)}</span><Scribble kind="underline" delay={0.6} /></span>
+        </Tirage>
+        <Pose dessin="13-photo" class="mag-pose" />
+      </a>
+      <div class="mag-bas">
+        <p class="mag-ligne"><Statut cafe={couverture.cafe} open={open}><span class="angle">{couverture.angle}</span></Statut></p>
+        <a class="act act-main fleche" href={href} data-voir><span>Voir le café</span><Icon name="arrow-right" size={24} /></a>
+        <LiensVille ville={ville.name} explorer={explorer} />
+      </div>
+    </>
+  ) : <div class="mag-bas"><a class="act act-main fleche" href={explorer}><span>Explorer {ville.name}</span><Icon name="arrow-right" size={24} /></a></div>}
+</section>

@@ -17,4 +17,4 @@ export function presPick(list: Pres[], pos: LatLon, now: Date) {
 }
 
 /** « 120 m », « 1,2 km ». */
-export const meters = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
+export const meters = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10}\u00A0m` : `${(m / 1000).toFixed(1).replace('.', ',')}\u00A0km`);

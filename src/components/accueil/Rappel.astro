@@ -1,0 +1,47 @@
+---
+// Un seul rappel sous la une : un bon qui finit bientôt, sinon l'objectif le plus proche, sinon le premier tampon. Rien de plus.
+import Icon from '../Icon.astro';
+import Pose from './Pose.astro';
+import { reachHref } from '../../lib/sticker-collection';
+import { leQuartier } from '../../lib/quartier-nom';
+import { longDate, local } from '../../lib/open-status';
+import type { Rappel, Ville } from '../../domain/accueil';
+interface Props { lang: string; ville: Ville; rappel: Rappel; membre: boolean }
+const { lang, ville, rappel: r, membre } = Astro.props;
+const reach = r.kind === 'objectif' ? reachHref(r.id, r.info, lang, new Map([[ville.slug, ville.countrySlug]])).href : null;
+const fini = r.kind === 'objectif' && (r.info.family === 'quartier' ? `Pour finir ${leQuartier(r.info.name)}.` : `Pour le sticker «\u00A0${r.name.replace(' · ', '\u00A0·\u00A0')}\u00A0».`);
+---
+{r.kind === 'premier' ? (
+  <section class="rappel premier" aria-labelledby="rappel-t">
+    <div class="r-txt">
+      <p class="sur">Le passeport</p>
+      <h2 id="rappel-t">Ton premier tampon</h2>
+      {/* La barre du bas n'existe pas sur ordinateur : on n'y renvoie que là où elle est. */}
+      <p class="mob">Sur place, touche le tampon au milieu de la barre.</p>
+      <p class="ordi">Sur place, ouvre le site sur ton téléphone et touche le tampon.</p>
+      <p class="gain">{r.woffees}&nbsp;woffees, les points de la maison, dès la première visite confirmée.</p>
+      <a class="lien" href={`/${lang}/passport/`}>{membre ? 'Ouvrir mon passeport' : 'Découvrir le carnet'}<Icon name="arrow-right" size={20} /></a>
+    </div>
+    <Pose geste="stamp" class="r-img" />
+  </section>
+) : r.kind === 'bon' ? (
+  <section class="rappel" aria-labelledby="rappel-t">
+    <div class="r-txt">
+      <p class="sur">Ton passeport</p>
+      <h2 id="rappel-t">Un bon t’attend</h2>
+      <p>{r.title}, chez {r.cafe}. Jusqu’au {longDate(local(r.endsAt).day)}.</p>
+      <a class="lien" href={`/${lang}/passport/portefeuille/`}>Voir mes bons<Icon name="arrow-right" size={20} /></a>
+    </div>
+    <Pose dessin="05-coffee-break" class="r-img" />
+  </section>
+) : (
+  <section class="rappel" aria-labelledby="rappel-t">
+    <div class="r-txt">
+      <p class="sur">Ton passeport</p>
+      <h2 id="rappel-t">{r.reste === 1 ? 'Encore un café !' : `Encore ${r.reste} cafés`}</h2>
+      <p>{fini}</p>
+      <a class="lien" href={r.cafe ? `/${lang}/${r.cafe.countrySlug}/${r.cafe.citySlug}/${r.cafe.slug}/` : reach!}>{r.cafe ? 'Voir le café manquant' : 'Voir où aller'}<Icon name="arrow-right" size={20} /></a>
+    </div>
+    {r.sticker ? <img class="r-img" src={r.sticker} alt="" width="512" height="512" loading="lazy" decoding="async" /> : <Pose geste="lookout" class="r-img" />}
+  </section>
+)}
