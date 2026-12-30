@@ -39,6 +39,15 @@ const sousLeGrain = (page: Page) => page.evaluate(() => {
   }).map((e) => e.innerText) };
 });
 
+test('une seule ville : son nom à gauche, la loupe, le signet et Moi à droite', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/fr/');
+  // Le guide peut n'avoir qu'une ville : son nom est alors un paragraphe, plus un bouton.
+  await page.evaluate(() => { const b = document.querySelector('.vb-ville')!, p = document.createElement('p'); p.className = 'vb-ville'; p.append(...b.querySelectorAll('.vb-nom')); b.replaceWith(p); });
+  const [barre, outils] = await Promise.all(['.vb', '.vb-outils'].map((s) => page.locator(s).boundingBox()));
+  expect(Math.abs(barre!.x + barre!.width - outils!.x - outils!.width)).toBeLessThan(6);
+});
+
 for (const [width, height] of [[320, 568], [375, 553], [375, 667], [390, 664], [390, 844], [430, 932]]) test(`${width} × ${height} : rien à moitié sous la barre, rien sous le grain à l’arrêt`, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width, height });
