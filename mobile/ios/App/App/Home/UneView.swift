@@ -144,10 +144,12 @@ struct UneView: View {
         SideBySide(alignment: .center, gap: 0) {
             around.fixedSize(horizontal: !big, vertical: false)
             if !big { Rectangle().fill(T.cobalt).frame(width: T.stroke, height: 20).padding(.horizontal, T.s4) }
-            UneLink(title: short && !big && model.name.count > 8 ? "Explorer" : "Explorer \(model.name)", spread: true) { HomeDoor.catalogue() }.lineLimit(big ? nil : 1).minimumScaleFactor(0.8)
+            // Un nom trop long ne se coupe pas : la ville est déjà dite en haut de la page.
+            if big { explore("Explorer \(model.name)") } else { ViewThatFits(in: .horizontal) { explore("Explorer \(model.name)").lineLimit(1); explore("Explorer").accessibilityLabel("Explorer \(model.name)") } }
         }
         .padding(.horizontal, T.s4)
     }
+    private func explore(_ title: String) -> some View { UneLink(title: title, spread: true) { HomeDoor.catalogue() } }
     private var around: some View {
         Button { Task { await model.around() } } label: {
             HStack(spacing: T.s2) { if model.searching { GrainTurn(side: 22) } else { KitIcon(.locate, size: 22) }; Text("Autour de moi").font(.body.bold()) }
@@ -275,15 +277,12 @@ struct UneView: View {
                 Scribble(.underline, width: min(320, max(120, CGFloat(model.name.count) * 33)), delay: 0.5, when: lit)
             }
             .padding(.horizontal, T.s4).padding(.top, big ? T.s4 : T.s4 - 12)
-            // Une ville sans timbre montre un de ses cafés : jamais un papier vide.
-            let stamp = model.ville?.stamp, face = store.cafes.first { $0.photo != nil }
-            if stamp != nil || face != nil {
-                Retrait(least: big ? 1 : 0.68) {
-                    TirageUne(tilt: -2, border: 8) { if let stamp { Timbre(path: stamp).frame(maxWidth: .infinity) } else if let face { PrintedPhoto(face.photo, key: face.slug, width: 1080, ratio: 800 / 571).frame(maxWidth: .infinity).accessibilityHidden(true) } }
-                        .overlay(alignment: .top) { Scotch(width: 96, tilt: 1).offset(y: -12) }
-                }
-                .padding(.horizontal, short ? 56 : 14).padding(.top, T.s4 + T.s2).padding(.bottom, T.s2).part(.photo)
+            // Une ville sans timbre porte le visa de la maison, comme sur le site : jamais un papier vide.
+            Retrait(least: big ? 1 : 0.68) {
+                TirageUne(tilt: -2, border: 8) { if let stamp = model.ville?.stamp { Timbre(path: stamp).frame(maxWidth: .infinity) } else { Image(decorative: "Visa-city-generic").resizable().scaledToFit().padding(T.s3) } }
+                    .overlay(alignment: .top) { Scotch(width: 96, tilt: 1).offset(y: -12) }
             }
+            .padding(.horizontal, model.ville?.stamp == nil ? (short ? 96 : 60) : short ? 56 : 14).padding(.top, T.s4 + T.s2).padding(.bottom, T.s2).part(.photo)
             VStack(alignment: .leading, spacing: T.s2) {
                 UnePoster((model.mine?.progress?.visited ?? 0) > 0 ? tally : "Premier arrêt", cap: 27, lines: 1...1)
                 Text((model.mine?.progress?.visited ?? 0) > 0 ? "Te revoilà." : "Une première adresse pour ton carnet.").font(.body).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true)
