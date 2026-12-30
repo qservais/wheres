@@ -2,15 +2,15 @@
 
 Réponse à la [revue du 30/12/2026](https://github.com/qservais/wheres/issues/219#issuecomment-8224263896) (8,2/10).
 
-- **App** : commit `9cd47457`, compilée en Debug, version 1.0.0, build 1. Rien n'a été envoyé sur TestFlight.
-- **Site comparé** : même code que `0f712a7d`, rendu dans WebKit.
+- **App** : commit `7242e755`, compilée en Debug, version 1.0.0, build 1. Rien n'a été envoyé sur TestFlight.
+- **Site comparé** : même code que `fb9b6f79`, rendu dans WebKit.
 - **Mêmes données des deux côtés** : `scripts/demo-accueil.ts --photos`, mardi 22/12/2026 à 11 h, heure de Bruxelles.
 - Les membres, les visites, la sélection et les cafés de Namur, de Maastricht et de Port-Exemple sont inventés. Les cafés de Liège sont vrais, avec leurs vraies photos ; aucun ne porte une offre inventée.
 - Le premier dossier est à côté, dans `../planches` et `../films`.
 
 ## Planches
 
-Planche 09 (sauf « Dans ton carnet » et « Premier tampon ») et « La sélection » de la planche 08 : `9cd47457`. Les autres datent de `73eb0da7` à `3600afdd`. Une seule différence visible depuis : le lien sous « Côté Hors-Château » nomme maintenant le café. L'espace entre un nom long et « Voir le café » a gagné 4 points.
+Toutes refaites avec l'app du 30/12/2026 au soir : `c3ca4700` à `ece81086` pour les écrans de l'app, `fb9b6f79` pour le site. Dans la planche 01, « Avant » vient du premier dossier.
 
 | Planche | Contenu |
 |---|---|
@@ -26,22 +26,23 @@ Planche 09 (sauf « Dans ton carnet » et « Premier tampon ») et « La sélect
 
 ## Films
 
-Vrai rendu du simulateur, dans `films/`, au moins 440 pixels de large. Les gestes sont déclenchés par des arguments de lancement. Certains commencent par une ou deux secondes de la une d'un invité, le temps que le compte de démonstration soit lu.
+Vrai rendu du simulateur, dans `films/`, au moins 440 pixels de large. Les gestes sont déclenchés par des arguments de lancement. Les films non refaits (01, 04, 07 à 12) montrent encore les graisses et le logo d'avant.
 
 | Film | Contenu | App |
 |---|---|---|
 | `01-premier-tampon` | « Tamponner sur place », visite confirmée, stickers, puis « Dans ton carnet » en haut de page. À l'heure réelle, d'où « Fermé ». | `e72cd527` |
-| `02-invite-tamponner` | Un invité touche « Tamponner sur place » : « Connecte-toi pour tamponner », le café gardé ; la croix ne couvre plus le titre | `9974c463` |
-| `03-envies` | Comme d'hab, un peu différent, surprends-moi, et retour : le même geste dans les deux sens | `3600afdd` |
+| `02-invite-tamponner` | Un invité touche « Tamponner sur place » : « Connecte-toi pour tamponner », le café gardé ; un seul écran, sans la fiche dessous | `bf416655` |
+| `03-envies` | Comme d'hab, un peu différent, surprends-moi, et retour : le même geste dans les deux sens | `bf416655` |
 | `04-masquer-retrouver` | Masquer pour aujourd'hui, puis « La revoir » : un seul bord monte jusqu'à l'heure | `3600afdd` |
-| `05-a-deux-pas` | « Autour de moi » à Namur, café et bon inventés | `9cd47457` |
-| `06-changer-de-ville` | De Liège à Port-Exemple par « Mes villes », ville fictive à l'heure de New York : 5 h du matin, donc fermé | `9cd47457` |
+| `05-a-deux-pas` | « Autour de moi » à Namur, café et bon inventés | `ece81086` |
+| `06-changer-de-ville` | De Liège à Port-Exemple par « Mes villes », ville fictive à l'heure de New York : 5 h du matin, donc fermé | `bf416655` |
 | `07-selection-et-retour` | La sélection s'ouvre, le retour rend la même place | `73eb0da7` |
 | `08-coupure-et-retour` | Le réseau part, le bandeau pousse la page ; le réseau revient, il repart avec ses mots | `e72cd527` |
 | `09-barre-et-grain` | La barre se replie, le grain s'écarte, puis se rouvre | `9cd47457` |
 | `10-petit-iphone-defilement` | Toute la page sur iPhone SE | `9974c463` |
 | `11-tres-grand-texte` | Toute la page avec la plus grande taille de texte | `9cd47457` |
 | `12-mouvement-reduit` | Envies, masquer, retrouver, coupure et retour, « Réduire les animations » actif : tout change d'un coup | `73eb0da7` |
+| `13-ouverture-habitue` | Lancement à froid d'un habitué : « Comme d'hab ? » dès que l'introduction se lève, sans passer par le magazine | `bf416655` |
 
 ## Défauts trouvés en filmant, corrigés
 
@@ -70,29 +71,35 @@ Vrai rendu du simulateur, dans `films/`, au moins 440 pixels de large. Les geste
 - **Visuelle** : 8,7/10, aucun blocage. Six points corrigés. Non repris : l'ordre du titre avec un bon, trois points à la place de la roue dentée, le mot « carnet » (maquette validée), l'alignement de « Cafés Ubuntu », la ligne pointillée.
 - **Visuelle, deuxième, sur ces planches et ces films** : 7,5/10, aucun blocage, neuf points gênants. L'objectif de 9 n'est pas atteint selon cette relecture. Suite donnée, sans nouvelle note depuis :
   - Corrigés : passage crema vers cobalt d'un seul bord, heure qui ne blanchit qu'une fois le cobalt arrivé ; « Voir le café » entier en très grand texte ; « établissement » plus coupé ; initiale gardée d'un écran à l'autre ; café nommé sous le quartier.
-  - En partie : à l'ouverture, un habitué voit encore la une du magazine une à trois secondes, puis la sienne. L'app ne garde pas ses habitudes sur le téléphone, elle attend le site.
-  - Laissés, à décider : trait foncé des dessins sur cobalt ; page de sélection plus simple que sur le site ; deux écrans qui s'enchaînent quand un invité tamponne.
-  - Détails non repris : pointillé isolé au-dessus de « Masquer pour aujourd'hui », barre rouverte au retour d'une sélection, bas du cadre « À deux pas », point en fin de ligne à Port-Exemple, taille du timbre de Namur.
+  - Corrigés ensuite, avec les dix remarques de la relecture d'ensemble :
+    - À l'ouverture, un habitué retrouve tout de suite sa une du jour. Elle est gardée sur l'iPhone, liée au compte, à la ville et au jour, sans position ni bon ; effacée à la déconnexion, au changement de compte et le lendemain. Sans copie gardée, la place attend 2,5 s au plus. Conserver cette suggestion sur le téléphone est un choix à confirmer par Quentin.
+    - Un invité qui tamponne voit un seul écran, la connexion, café gardé.
+    - Page de sélection : numéro, adresse et attributs, comme sur le site.
+    - Graisses du site sur les liens, les boutons, les surtitres et la ligne d'horaire ; pas de point d'état sur la une du magazine.
+    - Marge sous le trait de l'étiquette ; timbre de Namur à la taille du site ; bord perforé du visa ; plus de point en fin de ligne à Port-Exemple.
+    - L'initiale de l'en-tête suit la règle du site.
+    - Les dessins sur cobalt venaient d'un cache de la démonstration, pas de l'app.
+    - Le logo de la une était écrasé en hauteur (720 × 88 au lieu de 720 × 120) : il garde ses proportions, seules ses marges vides sont rognées. Aucun autre dessin n'est forcé dans un rapport qui n'est pas le sien.
+  - Assumés : pointillé au-dessus de « Masquer pour aujourd'hui » (il sépare le réglage du choix), barre rouverte au retour d'une sélection (la page reprend sa place, ses commandes aussi).
 - **Code, première** : onze points, corrigés.
+- **Code, troisième** (`9cd47457` et `90dd562d`) : aucun blocage, un point gênant et sept petits. Sept corrigés dans `c3ca4700`, dont un geste qui aurait pu partir avant que le compte soit reconnu. Assumé : après un tampon, la une gardée s'efface au bout de deux heures, avec « Dans ton carnet ». Les commits suivants (initiale, logo, rang) n'ont pas été relus.
 - **Code, deuxième** : neuf points, corrigés dans `5e2af247`. Les plus gênants : une sélection en cours annoncée disparue quand une vieille copie sortait d'abord, une liste vide sans explication au changement de ville, « à tout près » lu par VoiceOver sur la fiche. Une sélection finie mène à son thème si l'app le connaît, sinon vers le guide de la ville. Corrigés dans le code et compilés, pas rejoués un par un à l'écran.
 
 ## Tests
 
-26 suites Swift sur 26 à `9cd47457`.
+26 suites Swift sur 26 à `7242e755`, dont l'effacement de la une gardée : déconnexion, autre compte, invité, lendemain, autre ville, fichier illisible.
 
 ## Écarts qui restent entre le site et l'app
 
 - « Voir mes bons » est un lien dans la phrase sur le site, un bouton dans l'app : la phrase y est déjà dans le bouton du café, et un bouton dans un bouton n'est pas lisible par VoiceOver.
 - La barre du bas : Accueil, Carte, Passeport, Boutique dans l'app ; Explorer, Carte, Passeport, Moi sur le site.
 - La photo des envies peut s'aplatir jusqu'à 2,5 pour 1 dans l'app sur petit écran (2,2 sinon), pour garder les deux autres envies au-dessus de la barre. Sur petit iPhone hors ligne, elles passent quand même dessous, en entier.
-- Page de la sélection : numéros, cœurs et textes sur le site ; liste courte dans l'app.
-- Tant que l'Accueil n'a pas été lu, l'app montre l'initiale donnée par le compte, qui peut différer de celle du prénom affiché. À aligner côté serveur.
+- Page de la sélection : les cœurs et la phrase par café restent sur le site, l'app n'en reçoit pas les données.
 - Une action refusée hors ligne garde dans l'app son message court au-dessus de la barre.
 
 ## Non vérifié
 
 - **Un vrai iPhone** : fluidité, VoiceOver à l'oreille, mode avion.
 - **De vrais touchers** : dans le simulateur, les gestes sont déclenchés par des arguments de lancement. La zone sous le doigt n'est pas prouvée.
-- Le dernier code (`9cd47457`) n'a pas été relu par un autre agent.
 - iOS 16 et le paysage.
 - Le réglage permanent des suggestions et la sélection mise en avant par la rédaction n'ont pas été rejoués à l'écran.
