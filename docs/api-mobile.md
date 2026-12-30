@@ -197,9 +197,11 @@ S'y ajoute la lecture de la session, commune à toutes les routes. Le détail pu
 ### Moi
 
 ```json
-{ "signedIn": true, "name": "@lea-cafe", "initial": "L", "image": null, "woffees": 370, "profileUrl": "/fr/membres/lea-cafe/", "manager": false, "admin": false,
+{ "signedIn": true, "name": "@lea-cafe", "initial": "L", "headerInitial": "L", "image": null, "woffees": 370, "profileUrl": "/fr/membres/lea-cafe/", "manager": false, "admin": false,
   "counts": { "passages": 36, "cafes": 12, "stickers": 9, "toVisit": 4, "friendRequests": 1, "gestion": 0 } }
 ```
+
+`headerInitial` : l'initiale de l'en-tête, comme sur le site. `null` sans nom public : l'en-tête montre la casquette. `initial` retombe, elle, sur le pseudo ou l'adresse.
 
 `profileUrl` : `null` si le profil est privé. `manager` et `admin` disent quoi montrer ; chaque page vérifie elle-même les droits. `counts.stickers` ne compte pas les stickers secrets, comme la page Moi.
 

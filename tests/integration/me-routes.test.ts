@@ -112,8 +112,11 @@ describe('lectures de membre (/api/me/)', () => {
 describe('Moi', () => {
   it('membre : nom, solde, droits, compteurs', async () => {
     await db.insert(s.businessManagers).values({ userId: 'ada', cafeId: 'k3', grantedAt: now } as never);
-    expect((await call('moi', ada)).body).toMatchObject({ signedIn: true, name: 'ada', initial: 'A', image: null, woffees: 200, profileUrl: null, manager: true, admin: false, counts: { passages: 3, cafes: 2, toVisit: 1, friendRequests: 0, gestion: 0 } });
+    expect((await call('moi', ada)).body).toMatchObject({ signedIn: true, name: 'ada', initial: 'A', headerInitial: 'A', image: null, woffees: 200, profileUrl: null, manager: true, admin: false, counts: { passages: 3, cafes: 2, toVisit: 1, friendRequests: 0, gestion: 0 } });
     expect((await call('moi', { ...zoe, role: 'admin' })).body).toMatchObject({ admin: true, manager: false });
+  });
+  it('sans nom public, l’en-tête montre la casquette, comme sur le site', async () => {
+    expect((await call('moi', { ...vide, name: '', publicName: null } as never)).body).toMatchObject({ headerInitial: null, initial: expect.stringMatching(/./) });
   });
   it('membre sans rien : des zéros, jamais de champ absent', async () => {
     expect((await call('moi', vide)).body.counts).toEqual({ passages: 0, cafes: 0, stickers: 0, toVisit: 0, friendRequests: 0, gestion: 0 });
