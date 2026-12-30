@@ -34,19 +34,65 @@ struct TirageUne<Picture: View>: View {
 struct UnePhoto: View {
     let cafe: Cafe
     let ratio: CGFloat
+    /// Le cadre le plus large qu'elle accepte quand la place manque (UneColumn). nil : elle garde `ratio`.
+    var widest: CGFloat?
     var tilt = -1.5
     var width = 1080
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         TirageUne(tilt: tilt) {
-            ZStack {
-                PrintedPhoto(cafe.photo, key: cafe.slug, width: width, ratio: ratio).source(of: cafe.route)
-                    .id(cafe.id).transition(still ? .identity : .idea)
+            PhotoSouple(ratio: ratio, widest: widest ?? ratio) {
+                ZStack {
+                    PrintedPhoto(cafe.photo, key: cafe.slug, width: width, ratio: nil).source(of: cafe.route)
+                        .id(cafe.id).transition(still ? .identity : .idea)
+                }
+                .clipped()
             }
-            .aspectRatio(ratio, contentMode: .fit).clipped()
         }
     }
 }
+
+/// Toute la largeur, à son format ; proposée moins haute, elle s'élargit jusqu'à `widest`.
+private struct PhotoSouple: Layout {
+    let ratio: CGFloat, widest: CGFloat
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width, tall = width / ratio
+        return CGSize(width: width, height: min(tall, max(width / widest, proposal.height ?? tall)))
+    }
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) { for v in subviews { v.place(at: b.origin, proposal: ProposedViewSize(b.size)) } }
+}
+
+/// La une, pièce sous pièce. À l'arrivée, aucune commande n'est à moitié sous la barre : la photo cède d'abord, puis la ligne passe sous l'écran.
+struct UneColumn: Layout {
+    /// `fold` : le pointillé qui se pose dans le blanc laissé sous la barre quand une ligne est passée dessous. Sans blanc, il ne se voit pas.
+    enum Part { case plain, photo, command, fold }
+    struct Key: LayoutValueKey { static let defaultValue = Part.plain }
+    /// La hauteur de l'en-tête, au-dessus.
+    let from: CGFloat
+    let screen: FirstScreen
+
+    private func rows(_ width: CGFloat, _ subviews: Subviews) -> [(top: CGFloat, height: CGFloat)] {
+        let rows = subviews.filter { $0[Key.self] != .fold }.map { v -> HeroHeight.Row in
+            let tall = v.sizeThatFits(ProposedViewSize(width: width, height: nil)).height, part = v[Key.self]
+            return .init(height: tall, least: part == .photo ? v.sizeThatFits(ProposedViewSize(width: width, height: 0)).height : nil, command: part == .command)
+        }
+        return HeroHeight.column(rows, from: from, room: from > 0 ? screen.room : 0, below: screen.below)
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width, last = rows(width, subviews).last
+        return CGSize(width: width, height: last.map { $0.top + $0.height } ?? 0)
+    }
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let all = rows(b.width, subviews), parts = subviews.filter { $0[Key.self] != .fold }
+        let gap = zip(all, all.dropFirst()).map { (end: $0.top + $0.height, room: $1.top - $0.top - $0.height) }.max { $0.room < $1.room }
+        for v in subviews where v[Key.self] == .fold {
+            let shown = gap.map { $0.room > 1 } ?? false
+            v.place(at: CGPoint(x: b.minX + T.s4, y: b.minY + (gap.map { $0.end + $0.room / 2 } ?? 0)), anchor: .leading, proposal: ProposedViewSize(width: shown ? b.width - 2 * T.s4 : 0, height: nil))
+        }
+        for (v, row) in zip(parts, all) { v.place(at: CGPoint(x: b.minX, y: b.minY + row.top), proposal: ProposedViewSize(width: b.width, height: row.height)) }
+    }
+}
+extension View { func part(_ part: UneColumn.Part) -> some View { layoutValue(key: UneColumn.Key.self, value: part) } }
 
 /// Un titre d'affiche de l'Accueil. En très grand texte il grandit aussi : il reste plus gros que la phrase qui le suit.
 struct UnePoster: View {
@@ -88,16 +134,17 @@ struct Etiquette: View {
     }
 }
 
-/// La pilule de l'Accueil : Miel à plat, ou un simple trait.
+/// La pilule de l'Accueil : Miel à plat, ou un simple trait. `quiet` : un choix à côté de l'action, plus léger, la même cible.
 struct UneAct: ButtonStyle {
     var main = true
+    var quiet = false
     @Environment(\.accessibilityReduceMotion) private var still
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.body.bold()).foregroundStyle(T.cobalt).multilineTextAlignment(.center)
-            .padding(.horizontal, T.s4).padding(.vertical, T.s2).frame(maxWidth: .infinity, minHeight: 50)
-            .background { if main { Self.shape.fill(T.miel) } else { Self.shape.strokeBorder(T.cobalt, lineWidth: 2) } }
-            .contentShape(Self.shape)
+            .font(quiet ? .subheadline.bold() : .body.bold()).foregroundStyle(T.cobalt).multilineTextAlignment(.center)
+            .padding(.horizontal, quiet ? T.s2 : T.s4).padding(.vertical, T.s2).frame(maxWidth: .infinity, minHeight: quiet ? T.tap : 50)
+            .background { if main { Self.shape.fill(T.miel) } else { Self.shape.strokeBorder(T.cobalt, lineWidth: quiet ? 1.5 : 2) } }
+            .contentShape(Self.shape).grainAside()
             .opacity(configuration.isPressed && still ? 0.8 : 1).scaleEffect(configuration.isPressed && !still ? 0.97 : 1).animation(Motion.touch, value: configuration.isPressed)
     }
     private static let shape = RoundedRectangle(cornerRadius: 25, style: .circular)
@@ -132,7 +179,7 @@ struct UneLink: View {
             }
             .foregroundStyle(ink).frame(minHeight: T.tap).contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle())
+        .buttonStyle(PressStyle()).grainAside()
     }
 }
 

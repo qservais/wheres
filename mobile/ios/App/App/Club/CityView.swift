@@ -556,19 +556,19 @@ struct OpenDayView: View {
 
     var body: some View {
         TimelineView(.everyMinute) { tick in
-            let now = Clock.now(tick.date), days = OpenDay.days(from: now), date = days.first { Heure.key($0) == day } ?? now
+            let now = Clock.now(tick.date), cal = store.cafes.first?.calendar ?? Cafe.calendar, days = OpenDay.days(from: now, in: cal), date = days.first { Heure.key($0, in: cal) == day } ?? now
             GuidePage(title: "Ouverts", active: active, tone: .crema, read: { await store.refresh() }) {
-                GuideName(text: Heure.key(date) == Heure.key(now) ? "Ouverts aujourd’hui" : (days.prefix(7).contains(date) ? "Ouverts \(Heure.jours[Heure.weekday(date)])" : "Ouverts le \(Heure.day(date, now: now))"))
+                GuideName(text: Heure.key(date, in: cal) == Heure.key(now, in: cal) ? "Ouverts aujourd’hui" : (days.prefix(7).contains(date) ? "Ouverts \(Heure.jours[Heure.weekday(date, in: cal)])" : "Ouverts le \(Heure.day(date, now: now, in: cal))"))
             } content: {
                 VStack(alignment: .leading, spacing: T.s2) {
-                    Text(Heure.long(date).prefix(1).uppercased() + Heure.long(date).dropFirst()).font(.subheadline.weight(.semibold))
-                    if let name = Feries.name(date) { Text("\(name)\u{00A0}: les horaires habituels sont à vérifier auprès du café.").font(.subheadline).fixedSize(horizontal: false, vertical: true) }
+                    Text(Heure.long(date, in: cal).prefix(1).uppercased() + Heure.long(date, in: cal).dropFirst()).font(.subheadline.weight(.semibold))
+                    if let name = Feries.name(date, in: cal) { Text("\(name)\u{00A0}: les horaires habituels sont à vérifier auprès du café.").font(.subheadline).fixedSize(horizontal: false, vertical: true) }
                 }
                 .foregroundStyle(T.cobalt)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: T.s2) {
                         ForEach(Array(days.enumerated()), id: \.offset) { i, d in
-                            FilterChip(label: (i == 0 ? "Aujourd’hui" : i == 1 ? "Demain" : i < 7 ? Heure.jours[Heure.weekday(d)].capitalized : Heure.day(d, now: now)) + (Feries.name(d).map { " · \($0)" } ?? ""), on: Heure.key(d) == Heure.key(date)) { day = i == 0 ? nil : Heure.key(d) }
+                            FilterChip(label: (i == 0 ? "Aujourd’hui" : i == 1 ? "Demain" : i < 7 ? Heure.jours[Heure.weekday(d, in: cal)].capitalized : Heure.day(d, now: now, in: cal)) + (Feries.name(d, in: cal).map { " · \($0)" } ?? ""), on: Heure.key(d, in: cal) == Heure.key(date, in: cal)) { day = i == 0 ? nil : Heure.key(d, in: cal) }
                         }
                     }
                     .padding(.horizontal, T.s4)

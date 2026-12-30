@@ -33,6 +33,9 @@ final class Dock: ObservableObject {
     /// Le téléphone a un réseau (AppRouter.watchNetwork).
     @Published var online = true
     private var grain = Grain()
+    /// Ce dont le grain replié monte pour ne couvrir aucune commande à l'arrêt.
+    @Published private(set) var aside: CGFloat = 0
+    private var settling: Task<Void, Never>?
 
     /// Très grand texte : la navigation a sa bande de papier sous le contenu, qui s'arrête au-dessus d'elle (DockRoom). Se replier ne rendrait aucune
     /// place à la lecture : la barre reste ouverte, avec ses noms. C'est la barre qui le dit, à l'affichage et quand le réglage change.
@@ -47,10 +50,22 @@ final class Dock: ObservableObject {
         // VoiceOver garde ses onglets sous le doigt ; une décision reste atteignable ; en très grand texte, rien à gagner.
         grain.scrolled(to: y, end: end, held: typing || apart || UIAccessibility.isVoiceOverRunning || !actions(for: AppRouter.shared.nav.tab).isEmpty)
         if grain.collapsed != collapsed { collapsed = grain.collapsed }
+        settle()
     }
-    func open() { grain.open(); if collapsed { collapsed = false } }
+    func open() { grain.open(); if collapsed { collapsed = false }; settle() }
+    /// La page s'est arrêtée : le grain se range hors des commandes. Rouverte, la barre reprend sa place tout de suite.
+    private func settle() {
+        settling?.cancel()
+        guard collapsed else { if aside != 0 { aside = 0 }; return }
+        settling = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 160_000_000)
+            guard !Task.isCancelled, let self, self.collapsed, let screen = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.bounds else { return }
+            let up = DockMetrics(screen: screen.width, home: Self.safeBottom > 0).aside(in: screen, commands: GrainAside.frames(on: AppRouter.shared.nav.tab))
+            if up != self.aside { self.aside = up }
+        }
+    }
     #if DEBUG
-    func fold() { if !apart { collapsed = true } } // pilote : replier où que l'on soit, même en plein mouvement
+    func fold() { if !apart { collapsed = true; settle() } } // pilote : replier où que l'on soit, même en plein mouvement
     #endif
 
     // MARK: Les actions d'un écran, à la place des onglets

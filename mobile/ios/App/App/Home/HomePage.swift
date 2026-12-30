@@ -25,24 +25,25 @@ struct HomePage: View {
     let up: () -> Void
     /// L'intro est partie : le trait de feutre peut se tracer.
     @State private var lit = !LaunchIntro.shared.isUp
+    @State private var head: CGFloat = 0
 
     /// Les ancres des sections, pour le pilote.
     enum Part: String, CaseIterable { case passeport, selection, quartiers, fin }
 
     var body: some View {
         TimelineView(.everyMinute) { tick in // un écran resté ouvert : « Ouvert » devient « Fermé » à l'heure
-            let now = Clock.now(tick.date), front = Une.pick(model, store, now: now), selection = selection(now), first = selection?.0.featured == true && !coupon
+            let now = Clock.now(max(tick.date, Date())), front = Une.pick(model, store, now: now), selection = selection(now), first = selection?.0.featured == true && !coupon
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     UneHeader(model: model, tone: front.tone)
                     if let note { OfflineBanner(text: note).padding(.top, T.s2) }
                 }
                 .background(front.tone.ground.padding(.top, -900)).id(HomeView.topID).zIndex(1)
-                UneView(model: model, store: store, front: front, now: now, lit: lit, active: active)
+                .background(GeometryReader { g in Color.clear.onAppear { head = g.size.height }.onChange(of: g.size.height) { head = $0 } })
+                UneView(model: model, store: store, front: front, now: now, lit: lit, active: active, from: head)
                 Group {
                     if first, let selection { SelectionBlock(selection: selection.0, cafes: selection.1, now: now).id(Part.selection).padding(.top, T.s6) }
-                    if case .carnet = front {} else { Pointille().padding(.horizontal, T.s4).padding(.top, T.s4) }
-                    PassportPanel(model: model, store: store, member: member).padding(.top, T.s5).id(Part.passeport)
+                    if fresh(front) { if coupon { panel } } else { Pointille().padding(.horizontal, T.s4).padding(.top, T.s4); panel } // une visite vient d'être confirmée : ni objectif ni progression par-dessus
                     if !first, let selection { SelectionBlock(selection: selection.0, cafes: selection.1, now: now).id(Part.selection).padding(.top, T.s6) }
                     quartiers(now).id(Part.quartiers)
                     GuideEnd(model: model, store: store, up: up).padding(.top, T.s5).id(Part.fin)
@@ -52,12 +53,15 @@ struct HomePage: View {
             .padding(.bottom, T.s5)
             .background(GrainProbe())
         }
+        .task(id: model.due(after: Clock.now())) { await model.wait() } // un tampon de deux heures, un bon qui finit : à l'instant, pas à la minute suivante
         .task {
             while LaunchIntro.shared.isUp { do { try await Task.sleep(nanoseconds: 100_000_000) } catch { return } }
             lit = true
         }
     }
 
+    private var panel: some View { PassportPanel(model: model, store: store, member: member).padding(.top, T.s5).id(Part.passeport) }
+    private func fresh(_ front: Une) -> Bool { if case .carnet = front { return true } else { return false } }
     /// Hors ligne, ou le site se tait : de quand date ce qu'on lit.
     private var note: String? {
         if let since = model.since, !store.refreshing { return "\(Trouble.now.title). Édition du \(ExploreView.stamp(since))." }

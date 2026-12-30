@@ -91,10 +91,15 @@ import Foundation
         let apres = Cafe.calendar.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 1))!
         precondition(OpenDay.row(nuit, on: apres, now: apres).group == .unsure, "le créneau de la veille court peut-être encore")
         let ete = Heure.date("2026-06-15")!, jours = OpenDay.days(from: ete)
-        precondition(jours.count == 8 && Heure.key(jours[7]) == "2026-07-21", "\(jours.map(Heure.key))")
+        precondition(jours.count == 8 && Heure.key(jours[7]) == "2026-07-21", "\(jours.map { Heure.key($0) })")
         precondition(OpenDay.row(ouvert, on: jours[7], now: ete).group == .unsure, "au-delà de trente jours, la liste du site ne dit rien du férié")
         precondition(OpenDay.row(cafe("o", "[\(tout)]", exceptions: #"[{"date":"2026-07-21","closed":false,"opens":"09:00","closes":"12:00"}]"#), on: jours[7], now: ete).group == .open, "une annonce du café l'emporte")
         precondition(["2026-04-06", "2026-05-14", "2026-05-25", "2027-03-29", "2027-01-01"].allSatisfy { Feries.name(Heure.date($0)!) != nil } && Feries.name(Heure.date("2026-04-05")!) == nil)
+        // Le calendrier du pays de la ville : ni 21 juillet à Maastricht, ni férié inventé à New York.
+        let ferie = { (day: String, zone: String) in Feries.name(Heure.date(day)!.addingTimeInterval(43200), in: Cafe.calendar(in: zone)) }
+        precondition(ferie("2026-07-21", "Europe/Brussels") == "Fête nationale" && ferie("2026-07-21", "Europe/Amsterdam") == nil && ferie("2026-04-27", "Europe/Brussels") == nil)
+        precondition(ferie("2026-04-27", "Europe/Amsterdam") == "Fête du Roi" && ferie("2025-04-26", "Europe/Amsterdam") == "Fête du Roi" && ferie("2025-04-27", "Europe/Amsterdam") == nil && ferie("2026-05-14", "Europe/Amsterdam") == "Ascension")
+        precondition(["2026-12-25", "2026-07-21", "2026-05-14"].allSatisfy { ferie($0, "America/New_York") == nil && ferie($0, "Asia/Tokyo") == nil })
         precondition(TourStart.length(847) == "850\u{00A0}m" && TourStart.length(1234) == "1,2\u{00A0}km")
     }
 

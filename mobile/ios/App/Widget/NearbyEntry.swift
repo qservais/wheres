@@ -92,7 +92,7 @@ struct NearbyEntry: TimelineEntry {
         let quarter = 900.0, first = (now.timeIntervalSince1970 / quarter).rounded(.down) * quarter
         let dates = [now] + (1...48).map { Date(timeIntervalSince1970: first + Double($0) * quarter) }
         let entries: [NearbyEntry] = dates.reduce(into: []) { entries, date in
-            let hour = Cafe.calendar.component(.hour, from: date), soir = !(5..<19).contains(hour)
+            let hour = nearest[0].calendar.component(.hour, from: date), soir = !(5..<19).contains(hour)
             let spot = soir ? nil : nearest.first { $0.isOpen(at: date) }.map { Spot(name: $0.shortName, address: $0.address, meters: $0.meters(from: here), url: $0.url) }
             let message: Message
             if hour < 11 && !soir { message = .bonjour } // même avant l'ouverture : « demain » serait faux

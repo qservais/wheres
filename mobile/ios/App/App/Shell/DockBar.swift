@@ -88,6 +88,7 @@ struct DockBar: View {
         .accessibilityElement(children: .contain).accessibilitySortPriority(-1) // d'une pièce, lue après l'écran comme une barre du système
         .padding(.top, DockMetrics.rise + T.s2) // de quoi sortir tout entière, tampon compris
         .padding(.bottom, m.foot)
+        .offset(y: -dock.aside).animation(pace, value: dock.aside)
     }
     private var pace: Animation { (still ? Motion.touch : Motion.morph).speed(Self.speed) }
     /// `-WCSlow 10` (debug) : la morphose dix fois plus lente, pour la regarder.

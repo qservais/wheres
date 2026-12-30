@@ -24,8 +24,9 @@ struct HomeView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                HomePage(store: store, model: model, member: member, active: active) { move(still ? nil : Motion.morph) { proxy.scrollTo(Self.topID, anchor: .top) } }
+                HomePage(store: store, model: model, member: member, active: active) { move(still ? nil : Motion.morph) { proxy.scrollTo(Self.topID, anchor: .top) } }.firstScreenPage()
             }
+                .firstScreen()
                 .modifier(GrainScroll(active: active))
                 .refreshable { await renew() }
                 .onChange(of: toTop) { _ in if active { move(still ? nil : Motion.morph) { proxy.scrollTo(Self.topID, anchor: .top) } } }

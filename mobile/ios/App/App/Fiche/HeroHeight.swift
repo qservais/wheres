@@ -85,6 +85,25 @@ struct HeroHeight: Equatable {
         guard height > 0, room > 0, top < (clear ? room + below : limit), top + height > limit else { return 0 }
         return room + below - top
     }
+    /// Une pièce de la une de l'Accueil. `least` : la photo, et ce qu'elle garde au moins. `command` : ce qui se touche.
+    struct Row: Equatable { var height: CGFloat, least: CGFloat? = nil, command = false }
+    /// La une posée sous l'en-tête (`from`, sa hauteur) : la photo rend d'abord de la place à autant de commandes qu'elle peut ; celle qui ne tient
+    /// toujours pas entière au-dessus de la barre commence sous l'écran (`push`). `room` nul : pas de barre par-dessus la page, rien ne bouge.
+    static func column(_ rows: [Row], from: CGFloat, room: CGFloat, below: CGFloat) -> [(top: CGFloat, height: CGFloat)] {
+        var heights = rows.map(\.height)
+        if room > 0, let photo = rows.firstIndex(where: { $0.least != nil }), let least = rows[photo].least {
+            for k in rows.indices.reversed() where k > photo && rows[k].command {
+                let over = from + heights[0...k].reduce(0, +) - room
+                if over <= max(0, heights[photo] - least) { heights[photo] -= max(0, over); break }
+            }
+        }
+        var top: CGFloat = 0
+        return rows.indices.map { i in
+            if rows[i].command { top += push(top: from + top, height: heights[i], room: room, below: below, clear: true) }
+            defer { top += heights[i] }
+            return (top, heights[i])
+        }
+    }
     /// Ce dont les intercalaires peuvent mordre sur la réserve de la barre sans toucher le sommet du tampon.
     static let air: CGFloat = 6
 }

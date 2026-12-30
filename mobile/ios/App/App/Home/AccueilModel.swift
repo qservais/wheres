@@ -5,7 +5,8 @@ import SwiftUI
 /// habitudes ne s'écrivent pas sur le téléphone). Une réponse partie pour une ville quittée entre-temps se jette. Les règles sont dans Shared/Accueil.swift.
 @MainActor final class AccueilModel: ObservableObject {
     enum Mood: Equatable { case usual, different, surprise }
-    struct Close: Equatable { let route: CafeRoute, bon: Bool, meters: Double, readAt: Date }
+    /// `ends` : la fin, exclue, du bon qui la signale.
+    struct Close: Equatable { let route: CafeRoute, bon: Bool, ends: Date?, meters: Double, readAt: Date }
 
     @Published private(set) var cities: [Ville]
     @Published private(set) var city = API.city
@@ -20,11 +21,20 @@ import SwiftUI
     @Published private(set) var searching = false
     /// Ce que « Autour de moi » a à dire quand il n'ouvre rien.
     @Published private(set) var said: String?
+    /// Le jour où le membre a masqué la suggestion. Elle reste masquée même si le site n'a pas pu l'apprendre.
+    @Published private var maskedOn: String?
+    /// Elle vient de l'être : « Annuler » est encore à l'écran.
+    @Published private(set) var undoable = false
+    private var masked: Accueil.Mine?
+    var hidden: Bool { maskedOn != nil && maskedOn == mine?.day }
     /// La ville choisie a quitté le guide : c'est au visiteur d'en prendre une autre.
     @Published private(set) var lost = false
 
     var ville: Ville? { cities.first { $0.slug == city } ?? (edition?.city.slug == city ? edition?.city : nil) }
     var name: String { ville?.name ?? AppRouter.shared.store.cafes.first?.cityName ?? city.capitalized }
+    private var timezone: String? { ville?.timezone ?? edition?.city.timezone }
+    /// Le jour et l'heure de la ville consultée.
+    var calendar: Calendar { Cafe.calendar(in: timezone) }
     /// Une seule ville : pas de sélecteur.
     var many: Bool { cities.count > 1 }
 
@@ -58,6 +68,7 @@ import SwiftUI
     /// Au retour sur la page ou au premier plan : après cinq minutes, au changement de jour, ou quand la sélection montrée a expiré.
     func refreshIfOld() async {
         let now = Clock.now(), old = Date().timeIntervalSince(readAt) > 300 || edition?.isOld(at: now) ?? false || since != nil
+        if old { undoable = false }
         if old, readAt != .distantPast { escale = false } // vue : la page du jour reprend. Une ville qu'on vient de choisir n'a encore rien lu
         if old { await refresh() } else if Date().timeIntervalSince(mineAt) > 300 || mine?.isOld(at: now) ?? false { await readMine() }
     }
@@ -68,7 +79,7 @@ import SwiftUI
         _ = await (page, own)
     }
     /// Tiré à la main : l'escale a été vue, la page du jour reprend.
-    func renew() async { escale = false; close = nil; said = nil; await refresh() }
+    func renew() async { escale = false; close = nil; undoable = false; said = nil; await refresh() }
 
     private func readCities() async {
         // Un site d'avant ces routes répond 404 : une ville, pas de sélecteur.
@@ -103,7 +114,7 @@ import SwiftUI
     }
 
     /// Ce que le site a dit aujourd'hui : un rappel ou une sélection d'hier ne se montre plus.
-    func mine(on now: Date) -> Accueil.Mine? { mine.flatMap { $0.day == Parution.key(now) ? $0 : nil } }
+    func mine(on now: Date) -> Accueil.Mine? { mine.flatMap { $0.isToday(now) ? $0 : nil } }
 
     func readMine() async {
         let router = AppRouter.shared, city = city, life = router.passport.life
@@ -112,7 +123,8 @@ import SwiftUI
         let answer = await router.relay("/api/me/accueil/?ville=\(city)" + (escale ? "&escale" : ""))
         guard turn == asked, city == self.city, life == router.passport.life, router.signedIn == true, !Task.isCancelled, let answer else { return }
         if answer.status == 404 { mine = nil; mineAt = Date(); return }
-        guard answer.status == 200, let new = Accueil.Mine(answer.body), new.city == city else { return }
+        guard answer.status == 200, var new = Accueil.Mine(answer.body), new.city == city else { return }
+        new.timezone = timezone
         mineAt = Date()
         if new != mine { if new.suggestion != mine?.suggestion { mood = .usual }; mine = new }
     }
@@ -120,7 +132,7 @@ import SwiftUI
     func stamped() { escale = false; close = nil; Task { await readMine() } }
     /// Une page d'une autre ville que celle choisie : la ville la suit, sinon ses cafés seraient ceux d'ailleurs.
     func follow(_ slug: String?) { if let slug, slug != city, cities.contains(where: { $0.slug == slug }) { go(slug) } }
-    func forget() { mine = nil; mineAt = .distantPast; mood = .usual; close = nil; said = nil; told = "" }
+    func forget() { maskedOn = nil; masked = nil; undoable = false; mine = nil; mineAt = .distantPast; mood = .usual; close = nil; said = nil; told = "" }
 
     // MARK: Changer de ville
 
@@ -133,7 +145,7 @@ import SwiftUI
     private func go(_ slug: String, first: Bool = false) {
         let old = city, router = AppRouter.shared
         UserDefaults.standard.set(slug, forKey: API.cityKey)
-        city = slug; lost = false; mine = nil; mineAt = .distantPast; mood = .usual; close = nil; said = nil
+        city = slug; lost = false; undoable = false; masked = nil; mine = nil; mineAt = .distantPast; mood = .usual; close = nil; said = nil
         escale = first && many
         seen.insert(slug)
         recall()
@@ -162,6 +174,38 @@ import SwiftUI
         telling = Task { await before?.value; _ = await router.write(.dhab, by: who, ["action": action], stales: false) }
     }
 
+    /// « Masquer pour aujourd'hui » : la une revient au magazine tout de suite, puis le site range le reste de la page. Le réglage permanent n'y est pour rien.
+    func hide() {
+        guard let mine else { return }
+        masked = mine; maskedOn = mine.day; undoable = true; close = nil; said = nil
+        UIAccessibility.post(notification: .announcement, argument: "Suggestion masquée jusqu’à demain.")
+        keep([:])
+    }
+    func unhide() {
+        Haptic.choice()
+        maskedOn = nil; undoable = false; asked += 1 // une lecture d'avant l'annulation dirait encore « masquée »
+        if let masked, masked.city == city, masked.day == mine?.day { mine = masked }
+        masked = nil
+        keep(["action": "annuler"])
+    }
+    private func keep(_ form: [String: String]) {
+        let router = AppRouter.shared, who = router.who, before = telling
+        telling = Task { await before?.value; if let done = await router.write(.dhab, by: who, form, stales: false), done.status < 400 { await readMine() } }
+    }
+
+    // MARK: À l'heure dite
+
+    /// Le prochain instant où la une change sans que personne n'y touche.
+    func due(after now: Date) -> Date? {
+        [mine?.stamp?.until?.date, close?.ends, close?.readAt.addingTimeInterval(Accueil.fresh), mine?.selection?.until?.date, edition?.selection?.until?.date].compactMap { $0 }.filter { $0 > now }.min()
+    }
+    func wait() async {
+        guard Clock.fixed == nil, let due = due(after: Clock.now()) else { return }
+        do { try await Task.sleep(nanoseconds: UInt64((due.timeIntervalSince(Clock.now()) + 0.05) * 1e9)) } catch { return }
+        objectWillChange.send()
+        await refreshIfOld()
+    }
+
     // MARK: À deux pas
 
     /// « Autour de moi » : la position se demande au toucher, et ne quitte pas le téléphone. Rien à signaler tout près : la Carte, centrée sur soi.
@@ -176,16 +220,18 @@ import SwiftUI
         guard let here else { return say("Ta position n’est pas disponible. Tu peux l’autoriser dans les réglages de l’iPhone.") }
         let at = here.coordinate, readAt = Clock.fixed ?? here.timestamp
         if let hit = Accueil.nearest(mine?.nearby ?? [], in: router.store.cafes, lat: at.latitude, lon: at.longitude, readAt: readAt, now: Clock.now()) {
-            close = Close(route: hit.cafe.route, bon: hit.near.bon, meters: hit.meters, readAt: readAt)
+            close = Close(route: hit.cafe.route, bon: hit.near.bon, ends: hit.near.ends?.date, meters: hit.meters, readAt: readAt)
         } else if router.store.cafes.contains(where: { router.store.meters(to: $0) != nil }) {
             router.map.go(MapContext.Camera(lat: at.latitude, lon: at.longitude, zoom: 15), animated: false, fromHere: true)
             router.choose(.map)
         } else { say("Aucun café du guide près de toi. Tu regardes \(name).") }
     }
     private func say(_ text: String) { said = text; UIAccessibility.post(notification: .announcement, argument: text) }
-    /// L'adresse à deux pas, tant que la position est fraîche et le café ouvert.
+    /// L'adresse à deux pas, tant que la position est fraîche, le bon valable et le café ouvert pour sûr.
     func near(_ store: ExploreStore, now: Date) -> (cafe: Cafe, close: Close)? {
-        guard let close, now.timeIntervalSince(close.readAt) <= Accueil.fresh, let cafe = store.cafe(close.route), cafe.status(at: now).state == .open else { return nil }
+        guard let close, now.timeIntervalSince(close.readAt) <= Accueil.fresh, close.ends.map({ $0 > now }) ?? true, let cafe = store.cafe(close.route) else { return nil }
+        let status = cafe.status(at: now)
+        guard status.state == .open, !status.saved else { return nil }
         return (cafe, close)
     }
     func back() { Haptic.choice(); close = nil }

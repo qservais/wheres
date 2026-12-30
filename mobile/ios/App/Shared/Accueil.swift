@@ -10,6 +10,8 @@ struct Ville: Codable, Equatable, Identifiable {
     var stamp: String? = nil
     /// Le plan dessiné existe. Son SVG ne se lit pas dans l'app : elle a le sien (AmeArt.liegeCarte).
     var map: String? = nil
+    /// Son fuseau (IANA). Absent ou illisible : Bruxelles.
+    var timezone: String? = nil
     var id: String { slug }
 
     struct Page: Codable { let cities: [Ville] }
@@ -19,6 +21,18 @@ struct Ville: Codable, Equatable, Identifiable {
         guard !known.isEmpty else { return (last, false) }
         if let last, known.contains(where: { $0.slug == last }) { return (last, false) }
         return (known[0].slug, last != nil)
+    }
+}
+
+extension Ville {
+    /// Dans une extension : l'initialiseur par champs reste. Un fuseau illisible ne fait perdre ni la ville ni son édition.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(slug: try c.decode(String.self, forKey: .slug), name: try c.decode(String.self, forKey: .name),
+                  countrySlug: try c.decode(String.self, forKey: .countrySlug), countryName: try c.decode(String.self, forKey: .countryName),
+                  lat: try c.decode(Double.self, forKey: .lat), lon: try c.decode(Double.self, forKey: .lon), cafeCount: try c.decode(Int.self, forKey: .cafeCount),
+                  stamp: try c.decodeIfPresent(String.self, forKey: .stamp), map: try c.decodeIfPresent(String.self, forKey: .map),
+                  timezone: (try? c.decodeIfPresent(String.self, forKey: .timezone)) ?? nil)
     }
 }
 
@@ -34,8 +48,8 @@ enum Accueil {
     struct Edition: Codable, Equatable {
         let city: Ville, day: String, issue: Int, covers: [Cover]
         var selection: Selection?, quartier: Quartier?, until: Moment?
-        /// À relire : un autre jour, ou une sélection qui a changé depuis.
-        func isOld(at now: Date) -> Bool { day != Parution.key(now) || until.map { $0.date <= now } ?? false }
+        /// À relire : un autre jour dans la ville, ou une sélection qui a changé depuis.
+        func isOld(at now: Date) -> Bool { day != Parution.key(now, in: Cafe.calendar(in: city.timezone)) || until.map { $0.date <= now } ?? false }
     }
 
     enum Front: String, Codable { case escale, carnet, dhab, magazine }
@@ -47,6 +61,8 @@ enum Accueil {
         struct Place: Codable, Equatable { let slug: String, name: String, quartier: String? }
         struct Sticker: Codable, Equatable { let name: String, art: String? }
         let visit: String, cafe: Place, time: String, first: Bool, count: Int, progress: Progress?, stickers: [Sticker]
+        /// La fin de « Dans ton carnet » : deux heures après le tampon.
+        var until: Moment? = nil
     }
     enum Reminder: Equatable, Decodable {
         /// `last` : le dernier jour compris, dit par le site. `ends` est une fin exclue.
@@ -70,6 +86,8 @@ enum Accueil {
     struct Mine: Decodable, Equatable {
         let city: String, day: String, front: Front, firstName: String?, cover: Cover?, suggestion: Suggestion?, stamp: Stamp?, reminder: Reminder?
         let progress: Progress?, selection: Selection?, quartier: Quartier?, until: Moment?, nearby: [Near]
+        /// Le fuseau de sa ville, posé par AccueilModel : cette réponse ne le dit pas.
+        var timezone: String? = nil
         private enum K: String, CodingKey { case city, day, front, firstName, cover, suggestion, stamp, reminder, progress, selection, quartier, until, nearby }
         /// Une rubrique que cette version ne sait pas lire manque ; la page reste.
         init(from decoder: Decoder) throws {
@@ -86,7 +104,9 @@ enum Accueil {
             guard let data = try? JSONSerialization.data(withJSONObject: body), let read = try? JSONDecoder().decode(Mine.self, from: data) else { return nil }
             self = read
         }
-        func isOld(at now: Date) -> Bool { day != Parution.key(now) || until.map { $0.date <= now } ?? false }
+        /// Le site l'a dit aujourd'hui, à l'heure de la ville.
+        func isToday(_ now: Date) -> Bool { day == Parution.key(now, in: Cafe.calendar(in: timezone)) }
+        func isOld(at now: Date) -> Bool { !isToday(now) || [until, stamp?.until].contains { $0.map { $0.date <= now } ?? false } }
     }
 
     /// Un instant du site : `toISOString()`, avec ses millièmes.
@@ -109,10 +129,12 @@ enum Accueil {
 
     /// Le site n'a pas encore ces routes (404) : la même une que lui, tirée de la liste des cafés (src/lib/une.ts). Ni sélection ni quartier de la semaine.
     static func fallback(_ cafes: [Cafe], now: Date) -> (issue: Int, covers: [Cover]) {
-        (Parution.issue(now), magazine(cafes, now: now).prefix(5).map { Cover(cafe: $0.id, angle: angle($0)) })
+        (Parution.issue(now, in: calendar(cafes)), magazine(cafes, now: now).prefix(5).map { Cover(cafe: $0.id, angle: angle($0)) })
     }
+    /// Une seule ville à la fois : son fuseau est celui de ses cafés.
+    private static func calendar(_ cafes: [Cafe]) -> Calendar { cafes.first?.calendar ?? Cafe.calendar }
     static func magazine(_ cafes: [Cafe], now: Date) -> [Cafe] {
-        let tour = cafes.filter { $0.status == "published" && $0.photo != nil }.sorted { (mix($0.id), $0.id) < (mix($1.id), $1.id) }, n = Parution.number(now)
+        let tour = cafes.filter { $0.status == "published" && $0.photo != nil }.sorted { (mix($0.id), $0.id) < (mix($1.id), $1.id) }, n = Parution.number(now, in: calendar(cafes))
         let half = { (side: Int) -> [Cafe] in
             let l = tour.enumerated().filter { $0.offset % 2 == side }.map(\.element), at = l.isEmpty ? 0 : n / 2 % l.count
             return Array(l[at...] + l[..<at])
@@ -153,9 +175,9 @@ enum Accueil {
     static func front(escale: Bool, near: Bool, mine: Mine?, now: Date, known: (String) -> Bool) -> Front? {
         if escale { return .escale }
         if near { return nil }
-        guard let mine, mine.day == Parution.key(now) else { return .magazine }
+        guard let mine, mine.isToday(now) else { return .magazine }
         switch mine.front {
-        case .carnet: return .carnet
+        case .carnet: return mine.stamp?.until.map { $0.date > now } ?? true ? .carnet : .magazine
         case .dhab: return mine.suggestion.map { known($0.usual.cafe) } == true ? .dhab : .magazine
         default: return .magazine
         }
@@ -177,17 +199,14 @@ enum QuartierNom {
     }
 }
 
-/// Le jour à l'heure du guide.
+/// Le jour à l'heure de la ville consultée ; sans calendrier, celle de Bruxelles.
 enum Parution {
-    static func key(_ now: Date) -> String {
-        let c = Cafe.calendar.dateComponents([.year, .month, .day], from: now)
-        return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
-    }
+    static func key(_ now: Date, in calendar: Calendar = Cafe.calendar) -> String { Heure.key(now, in: calendar) }
     /// Depuis le 1er janvier 1970.
-    static func number(_ now: Date) -> Int {
+    static func number(_ now: Date, in calendar: Calendar = Cafe.calendar) -> Int {
         var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
-        return Int(utc.date(from: Cafe.calendar.dateComponents([.year, .month, .day], from: now))!.timeIntervalSince1970 / 86400)
+        return Int(utc.date(from: calendar.dateComponents([.year, .month, .day], from: now))!.timeIntervalSince1970 / 86400)
     }
     /// « N° 01 » : la semaine ISO.
-    static func issue(_ now: Date) -> Int { var iso = Calendar(identifier: .iso8601); iso.timeZone = Cafe.calendar.timeZone; return iso.component(.weekOfYear, from: now) }
+    static func issue(_ now: Date, in calendar: Calendar = Cafe.calendar) -> Int { var iso = Calendar(identifier: .iso8601); iso.timeZone = calendar.timeZone; return iso.component(.weekOfYear, from: now) }
 }

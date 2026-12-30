@@ -60,7 +60,7 @@ struct FicheInfos: View {
     // MARK: Quand ?
 
     private var hours: some View {
-        let now = Clock.now(), today = Heure.jours[Heure.weekday(now)]
+        let now = Clock.now(), today = Heure.jours[Heure.weekday(now, in: cafe.calendar)]
         let all = cafe.specialDays(from: now), days = cafe.specialDays(from: now, changed: true)
         return VStack(alignment: .leading, spacing: T.s4) {
             TapedTitle("Horaires", tilt: 1.5).padding(.horizontal, T.s4)

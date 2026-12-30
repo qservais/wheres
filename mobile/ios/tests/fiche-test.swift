@@ -115,6 +115,13 @@ import Foundation
         precondition(HeroHeight.push(top: 640, height: 60, room: 627, below: 102, clear: true) == 89, "son haut dépasserait de la capsule : elle descend aussi")
         precondition(HeroHeight.push(top: 729, height: 60, room: 627, below: 102, clear: true) == 0, "déjà sous l'écran : elle ne bouge pas")
         precondition(HeroHeight.push(top: 594, height: 0, room: 627, below: 102) == 0 && HeroHeight.push(top: 594, height: 83, room: 0, below: 0) == 0, "pas de pièce, ou pas encore de mesure")
+        // La une de l'Accueil : la photo cède d'abord, puis la ligne passe entière sous l'écran. Titre, photo, action, liens.
+        let une = { (photo: CGFloat, from: CGFloat, room: CGFloat) in HeroHeight.column([.init(height: 80), .init(height: photo, least: 150), .init(height: 60, command: true), .init(height: 56, command: true)], from: from, room: room, below: 92) }
+        precondition(une(240, 60, 520).map(\.height) == [80, 240, 60, 56] && une(240, 60, 520).map(\.top) == [0, 80, 320, 380], "tout tient : rien ne bouge")
+        precondition(une(240, 104, 520).map(\.height) == [80, 220, 60, 56] && une(240, 104, 520)[3].top + 56 + 104 == 520, "le bandeau de panne : la photo rend sa hauteur, la ligne finit à la barre")
+        precondition(une(240, 200, 520).map(\.height) == [80, 180, 60, 56] && une(240, 200, 520)[3].top + 200 == 612, "les liens ne tiennent pas : ils commencent sous l'écran, l'action tient")
+        precondition(une(240, 270, 520).map(\.height) == [80, 240, 60, 56] && une(240, 270, 520).map(\.top) == [0, 80, 342, 402], "rien ne tient : la photo garde son format, l'action part sous l'écran et la suite avec elle")
+        precondition(une(240, 300, 0).map(\.top) == [0, 80, 320, 380], "très grand texte : la barre a sa bande")
         precondition(HeroHeight.fold(block: 0, strip: 56, room: 627, below: 102) == nil && HeroHeight.fold(block: 900, strip: 0, room: 627, below: 102) == nil, "pas encore mesuré, ou pas d'intercalaires")
     }
 

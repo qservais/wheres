@@ -12,10 +12,12 @@ enum MapCanvas { static let start = MapContext.Camera(lat: 50.64, lon: 5.57, zoo
     static var city: String { UserDefaults.standard.string(forKey: cityKey) ?? "liege" }
     static let base = URL(string: "https://essai.invalid")!
     static var day = Parution.key(Date())
+    /// Le fuseau que le site donne aux villes ; nil : un site d'avant.
+    static var zone: String?
     static var villes = ["liege", "namur", "maastricht"]
     /// Les réponses attendent qu'on les lâche, dans l'ordre voulu.
     static var held: Set<String> = [], waiting: Set<String> = [], lost: Set<String> = []
-    static func ville(_ s: String) -> String { #"{"slug":"\#(s)","name":"\#(s)","countrySlug":"belgique","countryName":"Belgique","lat":50,"lon":5,"cafeCount":3}"# }
+    static func ville(_ s: String) -> String { #"{"slug":"\#(s)","name":"\#(s)","countrySlug":"belgique","countryName":"Belgique","lat":50,"lon":5,"cafeCount":3\#(zone.map { #","timezone":"\#($0)""# } ?? "")}"# }
     static func pass(_ key: String) async { waiting.insert(key); while held.contains(key) { await Task.yield() } }
     static func get(_ url: URL) async throws -> Data {
         if url.path == "/api/villes.json" { return Data(#"{"cities":[\#(villes.map(ville).joined(separator: ","))]}"#.utf8) }
@@ -44,9 +46,9 @@ enum MapCanvas { static let start = MapContext.Camera(lat: 50.64, lon: 5.57, zoo
     func relay(_ path: String) async -> SiteAnswer? {
         let s = String(path.split(separator: "=")[1].prefix { $0 != "&" })
         await API.pass("moi-" + s)
-        return SiteAnswer(status: 200, body: ["city": s, "day": Parution.key(Date()), "front": "magazine", "firstName": s])
+        return SiteAnswer(status: 200, body: ["city": s, "day": API.day, "front": "magazine", "firstName": s])
     }
-    func write(_ r: Route, by: String?, _ f: [String: String], stales: Bool) async -> Int? { nil }
+    func write(_ r: Route, by: String?, _ f: [String: String], stales: Bool) async -> SiteAnswer? { nil }
     func show(_ s: Sheet) { shown.append(s) }
     func choose(_ t: AppTab) {}
 }
@@ -109,6 +111,13 @@ typealias ExploreStore = AppRouter.Store
         precondition(!m.escale, "la page du jour reprend")
         m.choose("liege")
         await until("Liège relue") { m.mine?.firstName == "liege" }
+
+        // Le jour du site est celui de la ville : à toute heure, une de ces deux-là n'a pas la date de Bruxelles.
+        let zone = ["Pacific/Kiritimati", "Pacific/Midway"].first { Parution.key(Date(), in: Cafe.calendar(in: $0)) != Parution.key(Date()) }!
+        API.zone = zone; API.day = Parution.key(Date(), in: Cafe.calendar(in: zone)); await m.refresh()
+        precondition(m.calendar.timeZone.identifier == zone && m.mine?.timezone == zone && m.mine(on: Date()) != nil && m.edition?.isOld(at: Date()) == false && m.mine?.isOld(at: Date()) == false)
+        API.zone = nil; API.day = Parution.key(Date()); await m.refresh()
+        precondition(m.calendar == Cafe.calendar && m.mine(on: Date()) != nil, "sans fuseau : Bruxelles")
 
         // Une ville que le guide ne connaît pas ne se choisit pas.
         m.choose("atlantide"); m.follow("atlantide")
