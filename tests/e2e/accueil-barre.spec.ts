@@ -103,20 +103,61 @@ test('sur une fiche, le grain replié ne bouge pas quand rien n’est dessous', 
   expect(new Set(places).size).toBeLessThanOrEqual(3); // 24 px de défilement : il s'écarte peut-être d'une ligne, il ne va pas et vient plus
 });
 
+// Un dessin ne sort jamais de l'écran (`overflow-x: clip` le cacherait aux autres contrôles) et ne se pose jamais sur le titre.
+const dessins = (page: Page) => page.evaluate(() => {
+  const w = document.createTreeWalker(document.querySelector('.une:not([hidden]) h1')!, NodeFilter.SHOW_TEXT), titres: DOMRect[] = [], out: string[] = [];
+  while (w.nextNode()) if (w.currentNode.nodeValue!.trim() && !w.currentNode.parentElement!.closest('[inert]')) { const g = document.createRange(); g.selectNodeContents(w.currentNode); titres.push(...g.getClientRects()); }
+  for (const i of document.querySelectorAll('.une:not([hidden]) :is(.esc-timbre, .esc-pose, .car-pose, .id-pose, .poste, .tirage)')) {
+    const a = i.getBoundingClientRect(), m = a.width * .06; // l'air du dessin et l'inclinaison
+    if (a.width && (a.right > innerWidth + 10 || a.left < -10)) out.push(`hors de l'écran : ${i.className}`);
+    if (!i.matches('.poste, .tirage')) for (const r of titres) if (r.right > a.left + m && r.left < a.right - m && r.bottom - r.height * .2 > a.top + m && r.top + r.height * .2 < a.bottom - m) out.push(`sur le titre : ${i.className}`);
+  }
+  return out;
+});
+for (const ville of ['liege', 'namur', 'maastricht']) test(`escale à ${ville} : aucun dessin hors de l’écran ni sur le titre, rien sous la barre`, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [width, height] of [[320, 568], [360, 800], [375, 812], [390, 664], [390, 844], [430, 932], [768, 1024], [1024, 768], [1100, 800], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(`/fr/?ville=${ville}&escale`);
+    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(() => dessins(page), { message: `${width} × ${height}` }).toEqual([]);
+    if (width < 1024) await expect.poll(() => sousLaBarre(page), { message: `${width} × ${height}` }).toEqual([]);
+  }
+});
+
+test('hors ligne : un bandeau le dit, il pousse l’Accueil sans rien couvrir, et repart au retour du réseau', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/fr/');
+  const bandeau = page.locator('[data-hors]'), titre = page.locator('.une h1');
+  expect((await bandeau.boundingBox())!.height).toBe(0);
+  await context.setOffline(true);
+  await expect(bandeau).toHaveText(/Hors ligne/);
+  await expect.poll(async () => (await bandeau.boundingBox())!.height).toBeGreaterThan(30);
+  const [a, b] = [(await bandeau.boundingBox())!, (await titre.boundingBox())!];
+  expect(a.y + a.height).toBeLessThan(b.y);
+  await expect.poll(() => sousLaBarre(page)).toEqual([]);
+  await context.setOffline(false);
+  await expect.poll(async () => (await bandeau.boundingBox())!.height).toBe(0);
+  await expect(bandeau).toHaveText('');
+});
+
 test('hors ligne : l’avis ne couvre pas le bouton touché, puis s’en va', async ({ page, context }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/fr/');
   await page.waitForLoadState('networkidle');
   await context.setOffline(true);
+  await expect.poll(async () => (await page.locator('[data-hors]').boundingBox())!.height).toBeGreaterThan(30);
+  await expect.poll(() => sousLaBarre(page)).toEqual([]); // le bandeau a poussé la page, la une s'est recalée
   const voir = page.locator('.une .act-main');
   await voir.evaluate((a: HTMLAnchorElement) => { a.href = '/fr/belgique/liege/get-your-mug-carmes/'; }); // une adresse pas encore lue d'avance
   await voir.click();
-  const net = page.locator('[data-net]');
+  const net = page.locator('[data-hors]'); // le bandeau est à l'écran : c'est lui qui répond, aucun avis par-dessus
   await expect(net).toHaveText(/Pas de connexion/);
+  await expect(page.locator('[data-net]')).toBeEmpty();
   await expect(page.locator('main')).toHaveCount(1);
   const [a, b] = [(await net.boundingBox())!, (await voir.boundingBox())!];
   expect(a.y + a.height).toBeLessThan(b.y);
-  await expect(net).toBeEmpty({ timeout: 9000 });
+  await expect(net).toHaveText(/Hors ligne/, { timeout: 9000 });
 });
 
 test('le premier tampon s’enregistre là où on l’explique : la même feuille que la barre', async ({ page }) => {

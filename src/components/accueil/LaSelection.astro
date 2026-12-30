@@ -6,6 +6,7 @@ import Pose from './Pose.astro';
 import Tirage from './Tirage.astro';
 import { lienSelection } from '../../domain/accueil-view';
 import { splitCafeName } from '../../lib/names';
+import { poseSelection } from '../../lib/selections';
 import { streetOf } from '../../lib/search-suggest';
 import type { Selection } from '../../lib/selections';
 import type { AccueilCafe, Ville } from '../../domain/accueil';
@@ -20,7 +21,7 @@ const lien = lienSelection(ville, s);
     <Scribble kind="underline" />
     {s.intro && <p class="s-intro">{s.intro}</p>}
     {lien && <a class="lien" href={lien}>Voir la sélection<Icon name="arrow-right" size={20} /></a>}
-    <Pose dessin="20-cups" class="s-pose" />
+    <Pose dessin={poseSelection(s.theme)} class="s-pose" />
   </div>
   <ul class="s-photos" role="list">
     {s.apercu.map((c, i) => (

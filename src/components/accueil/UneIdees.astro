@@ -32,7 +32,7 @@ const mot = (c: AccueilCafe) => mesure(splitCafeName(c.name).main); // le nom pa
       <div class="pile id-pose">{idees.map((x) => <span {...on(x.id)}><Pose geste={MISE[x.id].geste} dessin={MISE[x.id].dessin} /></span>)}</div>
     </div>
     <div class="tirage id-photo">
-      <div class="cadre pile" data-cede="0.38">
+      <div class="cadre pile" data-cede="0.38" data-plancher="1.95">
         {idees.map((x) => (
           <a href={x.href} {...on(x.id)} aria-label={x.cafe.name} data-touche>
             {x.cafe.photo

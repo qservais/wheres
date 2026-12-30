@@ -3,21 +3,22 @@
 import Icon from '../Icon.astro';
 import Tirage from './Tirage.astro';
 import { cheminVille } from '../../domain/accueil-view';
-import { splitCafeName } from '../../lib/names';
+import { keepHyphens, splitCafeName } from '../../lib/names';
 import { quartierCourt } from '../../lib/quartier-nom';
 import { meters } from '../../lib/pres';
 import type { Quartier, Ville } from '../../domain/accueil';
 interface Props { lang: string; ville: Ville; quartier: Quartier }
 const { lang, ville, quartier: q } = Astro.props;
+const nom = quartierCourt(q.name), mots = `Voir ${splitCafeName(q.cafe.name).main}`.split(' '), dernier = mots.pop(); // la flèche tient au dernier mot
 const page = `${cheminVille(ville, lang)}${q.path}`, cafe = `/${lang}/${q.cafe.countrySlug}/${q.cafe.citySlug}/${q.cafe.slug}/`;
 ---
 <section class="quartier" aria-labelledby="qu-t">
   <div class="q-txt">
-    <h2 id="qu-t"><a href={page}>Côté {quartierCourt(q.name)}</a></h2>
+    <h2 id="qu-t" style={`--n:${Math.max(...nom.split(/[ /]+/).map((x) => x.length))}`}><a href={page}>Côté {keepHyphens(nom)}</a></h2>
     <p>{q.n} cafés{q.metres > 0 && <>, {meters(q.metres)} à pied pour en faire le tour</>}.</p>
     <div class="q-bas">
       {q.sticker && <img src={q.sticker} alt="" width="512" height="512" loading="lazy" decoding="async" />}
-      <a class="lien" href={cafe}>Voir {splitCafeName(q.cafe.name).main}<Icon name="arrow-right" size={20} /></a>
+      <a class="lien" href={cafe}><span>{mots.join(' ')} <span class="colle">{dernier}<Icon name="arrow-right" size={20} /></span></span></a>
     </div>
   </div>
   <a class="q-photo" href={cafe} tabindex="-1" aria-hidden="true"><Tirage photo={q.cafe.photo} scotch={1} sizes="(min-width: 64rem) 220px, 34vw" /></a>

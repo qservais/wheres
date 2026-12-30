@@ -115,6 +115,8 @@ describe('sélections', () => {
     const [age, invite] = await lire({}), [, membre] = await lire({ user });
     expect(age).toBeLessThanOrEqual(60);
     expect(invite.selection.title).toBe('Bornée');
+    expect(invite.selection.list?.length ?? null).toBe(invite.selection.url?.includes('/selections/') ? invite.selection.count : null); // l'app dessine la page du dossier
+    expect(invite.selection.pose).toMatch(/^\d\d-[a-z-]+$/);
     expect(membre).toEqual(invite);
   });
   it('une paire à l’affiche : la une ne prend jamais une de ses adresses ; deux cafés en tout, elle s’affiche quand même', async () => {

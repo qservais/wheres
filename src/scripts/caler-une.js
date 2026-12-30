@@ -7,15 +7,16 @@
 export function calerUne(ac) {
   const seuil = ac && ac.querySelector('.seuil');
   if (!seuil) return;
-  const ecran = innerHeight, une = [...ac.querySelectorAll('[data-une]')].find((x) => !x.hidden), page = ac.querySelector('.suite');
+  const ecran = innerHeight + 8, une = [...ac.querySelectorAll('[data-une]')].find((x) => !x.hidden), page = ac.querySelector('.suite');
   ac.style.removeProperty('--retrait');
   for (const x of ac.querySelectorAll('[data-pousse]')) x.style.removeProperty('margin-top');
-  ac.dataset.court = ecran < 600 ? 'tres' : ecran < 700 ? 'oui' : 'non';
+  ac.dataset.court = innerHeight < 600 ? 'tres' : innerHeight < 700 ? 'oui' : 'non';
+  // `ecran` a 8 px de plus que l'écran : les lettres d'un titre dépassent un peu de sa ligne.
   if (!une || !seuil.getClientRects().length) return; // ordinateur : pas de barre, `.seuil` n'est pas affiché
   // Un écran qui arrive en glissant est mesuré à sa place d'arrivée, pas en route ; `bottom`, parce qu'un parent qui glisse emporte aussi ses éléments fixes.
   let place = 0;
   for (let x = ac; x; x = x.offsetParent) place += x.offsetTop;
-  const bas = ecran - parseFloat(getComputedStyle(seuil).bottom), y = place - ac.getBoundingClientRect().top;
+  const bas = innerHeight - parseFloat(getComputedStyle(seuil).bottom), y = place - ac.getBoundingClientRect().top;
   const photo = une.querySelector('[data-cede]'), h = photo && photo.getBoundingClientRect();
   // Les lignes d'un bloc : le texte d'un lien compte, pas l'air autour de sa cible ; un bouton plein compte en entier.
   const lignes = (bloc, depuis) => [...bloc.querySelectorAll('a, button, h2, p')].flatMap((x) => {
@@ -32,7 +33,7 @@ export function calerUne(ac) {
     const pousses = groupes.map(({ x, l }) => {
       const dans = (p) => l.reduce((c, k) => c + (k.bas - n + descente + p > bas && k.haut - n + descente + p < ecran ? 200 : 0) + (k.cle && k.bas - n + descente + p > bas ? 90 : 0), 0);
       let p = 0, c = dans(0);
-      if (x && c) for (let q = 4; q < 150; q += 4) { const d = dans(q) + Math.max(0, bas - fin); if (d < c) { c = d; p = q; } }
+      if (x && c) for (let q = 4; q < 150; q += 4) { const d = dans(q) + Math.max(0, bas - fin, q - 40); if (d < c) { c = d; p = q; } }
       // Les deux autres envies valent qu'on rogne la photo : sans elles au premier écran, rien ne dit qu'on peut changer d'idée.
       if (x && x.matches('.id-gestes') && l.length && l[0].haut - n + descente + p >= bas) c += 130;
       cout += c; descente += p;
@@ -41,9 +42,11 @@ export function calerUne(ac) {
     });
     return { n, cout, pousses };
   };
-  const mieux = [0], part = parseFloat(getComputedStyle(document.documentElement).fontSize) < 24 ? 1 : 0.4; // très grand texte : la page défile de toute façon, l'illustration reste lisible
-  if (h) for (let i = 2; i <= h.height * photo.dataset.cede * part; i += 2) mieux.push(i);
-  if (h) for (let i = 2; i <= 90; i += 2) mieux.push(-i);
+  // Une photo ne devient pas une frise : `data-plancher`, sa largeur sur sa hauteur au plus (un peu plus sur un écran très court). Un timbre (`data-fixe`) ne grandit pas : il sortirait de l'écran.
+  const mieux = [0], cede = h ? Math.min(h.height * photo.dataset.cede, photo.dataset.plancher ? h.height - photo.offsetWidth / (innerHeight < 600 ? 2.2 : photo.dataset.plancher) : Infinity) : 0;
+  const part = parseFloat(getComputedStyle(document.documentElement).fontSize) < 24 ? 1 : 0.4; // très grand texte : la page défile de toute façon, l'illustration reste lisible
+  if (h) for (let i = 2; i <= cede * part; i += 2) mieux.push(i);
+  if (h && !('fixe' in photo.dataset)) for (let i = 2; i <= 90; i += 2) mieux.push(-i);
   const choix = mieux.map(essai).reduce((a, b) => (b.cout < a.cout ? b : a)), pousser = (x, p) => { if (p) x.style.marginTop = parseFloat(getComputedStyle(x).marginTop) + p + 'px'; };
   if (choix.n) ac.style.setProperty('--retrait', choix.n + 'px');
   choix.pousses.forEach((p, i) => pousser(groupes[i].x, p));

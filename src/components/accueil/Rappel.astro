@@ -7,15 +7,16 @@ import { leQuartier } from '../../lib/quartier-nom';
 import { longDate } from '../../lib/open-status';
 import { lastCivilDay } from '../../lib/offers';
 import type { Rappel, Ville } from '../../domain/accueil';
-interface Props { lang: string; ville: Ville; rappel: Rappel; membre: boolean }
-const { lang, ville, rappel: r, membre } = Astro.props;
+interface Props { lang: string; ville: Ville; rappel: Rappel; membre: boolean; prenom?: string | null }
+const { lang, ville, rappel: r, membre, prenom } = Astro.props;
 const reach = r.kind === 'objectif' ? reachHref(r.id, r.info, lang, new Map([[ville.slug, ville.countrySlug]])).href : null;
 const fini = r.kind === 'objectif' && (r.info.family === 'quartier' ? `Pour finir ${leQuartier(r.info.name)}.` : `Pour le sticker «\u00A0${r.name.replace(' · ', '\u00A0·\u00A0')}\u00A0».`);
 ---
 {r.kind === 'premier' ? (
   <section class="rappel premier" aria-labelledby="rappel-t">
     <div class="r-txt">
-      <p class="sur">Le passeport</p>
+      {/* Le nouveau membre est attendu : c'est ici que son passeport commence. */}
+      <p class="sur">{membre ? (prenom ? `Bienvenue, ${prenom}` : 'Bienvenue') : 'Le passeport'}</p>
       <h2 id="rappel-t">Ton premier tampon</h2>
       <p class="mob">Au comptoir, tamponne ta visite&nbsp;: ton passeport garde la trace du café.</p>
       <p class="ordi">Au comptoir, ouvre le site sur ton téléphone pour tamponner ta visite.</p>
@@ -28,7 +29,7 @@ const fini = r.kind === 'objectif' && (r.info.family === 'quartier' ? `Pour fini
     </div>
   </section>
 ) : r.kind === 'bon' ? (
-  <section class="rappel" aria-labelledby="rappel-t">
+  <section class="rappel" data-bon={r.cafe} aria-labelledby="rappel-t">
     <div class="r-txt">
       <p class="sur">Ton passeport</p>
       <h2 id="rappel-t">Un bon t’attend</h2>

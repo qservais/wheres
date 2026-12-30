@@ -440,7 +440,7 @@ Trois lectures, une seule logique (`src/domain/accueil.ts`) : le site mobile, le
 |---|---|
 | `issue` | Le « N° » du magazine, semaine ISO. |
 | `covers` | Cinq adresses au plus, la première est la une. `angle` : un fait de la fiche. |
-| `selection` | `title`, `intro`, `cafes` (les deux adresses de l'aperçu), `count`, `url` (`null` : deux liens directs ; une page de thème porte `?dabord=` et commence par les deux adresses de l'aperçu), `featured` (à placer avant le rappel), `until`. `null` : la rubrique disparaît. |
+| `selection` | `title`, `intro`, `cafes` (les deux adresses de l'aperçu), `count`, `url` (`null` : deux liens directs ; une page de thème porte `?dabord=` et commence par les deux adresses de l'aperçu), `featured` (à placer avant le rappel), `until`, `list` (tous les cafés dans l'ordre de la page, `count` éléments, quand `url` est une page `selections/{id}/` ; `null` sinon), `pose` (le dessin du grain, nom du fichier de `/brand/mascots/`, choisi selon le thème). `null` : la rubrique disparaît. |
 | `quartier` | `name`, `url`, `cafeCount`, `tourMeters` (à vol d'oiseau), `sticker`, `cafe`. Peut être `null`. |
 | `until` | Prochain changement de sélection. Une réponse gardée au-delà se relit avant d'afficher la sélection. |
 

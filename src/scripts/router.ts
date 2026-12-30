@@ -283,14 +283,36 @@ const rest = () => {
   busy = false;
 };
 let dit = 0;
+const HORS = 'Hors ligne : tu vois la dernière page gardée.';
 /** L'avis repart de lui-même : il laisse la page à celui qui veut réessayer. */
 const say = (text: string) => {
   const n = document.querySelector<HTMLElement>('[data-net]');
   clearTimeout(dit);
   if (!n) return;
+  // Hors ligne, bandeau à l'écran : c'est lui qui répond. Deux messages l'un sur l'autre couvriraient la ville.
+  const b = document.querySelector<HTMLElement>('[data-hors]');
+  if (b) { delete b.dataset.refus; if ('on' in b.dataset) b.firstElementChild!.textContent = HORS; }
+  if (text && b && 'on' in b.dataset && b.getBoundingClientRect().bottom > 20) {
+    b.dataset.refus = ''; b.firstElementChild!.textContent = text; n.textContent = '';
+    dit = window.setTimeout(() => say(''), 7000);
+    return;
+  }
   delete n.dataset.part; n.textContent = text;
   if (text) dit = window.setTimeout(() => { n.dataset.part = ''; dit = window.setTimeout(() => { n.textContent = ''; delete n.dataset.part; }, 300); }, 7000);
 };
+
+// Le bandeau « Hors ligne » : dans la page, il pousse l'écran gardé au lieu de le couvrir, et repart au retour du réseau.
+const hors = () => {
+  const b = document.querySelector<HTMLElement>('[data-hors]'), on = !navigator.onLine;
+  if (!b || on === 'on' in b.dataset) return;
+  if (on) b.firstElementChild!.textContent = HORS;
+  b.toggleAttribute('data-on', on); delete b.dataset.refus;
+  window.setTimeout(() => { if (!('on' in b.dataset)) b.firstElementChild!.textContent = ''; document.dispatchEvent(new Event('wc:hors')); }, 300);
+};
+addEventListener('online', hors);
+addEventListener('offline', hors);
+document.addEventListener('astro:after-swap', hors);
+hors();
 
 document.addEventListener('astro:before-preparation', (e) => {
   acted();

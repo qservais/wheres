@@ -117,7 +117,7 @@ button.vb-ville { cursor: pointer; }
 .id-photo .cadre a { display: block; overflow: hidden; height: 100%; }
 .id-photo .cadre.pile { display: grid; grid-template-rows: 100%; }
 .idees { --photo: calc((var(--col-l) + 12px) / 1.53 - var(--retrait, 0px)); }
-.idees .aplat { --tete: 11.5rem; --aplat: calc(1.35rem + var(--tete) + var(--photo) * .6); }
+.idees .aplat { --tete: 10.4rem; --aplat: calc(1.35rem + var(--tete) + var(--photo) * .6); }
 .id-infos { margin-top: 1.5rem; }
 .id-nom { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem var(--s-3); }
 .id-infos h2 { flex: 1 1 9rem; min-width: 0; font-size: clamp(1.45rem, 46cqw / (var(--n, 6) * .7), min(8.6cqw, 2.4rem, (100cqw - 10.7rem) / (var(--l, 1) * .64))); line-height: 1.08; }
@@ -148,10 +148,10 @@ button.vb-ville { cursor: pointer; }
 .esc-tete { position: relative; }
 .escale h1 { font-size: min(3.1rem, 13.2cqw); line-height: 1.04; }
 .escale h1 span { display: block; }
-.escale h1 .grand { font-size: min(1.18em, 86cqw / (var(--n) * .86)); }
-.esc-tete .scribble, .car-tete .scribble { width: 45%; margin-top: .1rem; }
+.escale h1 .grand { font-size: min(1.18em, var(--col-l) * .69 / (var(--n) * .7)); } /* le grain garde sa part de la colonne, tablette comprise */
+.esc-tete .scribble, .car-tete .scribble { width: 45%; max-width: 15rem; margin-top: .1rem; }
 .pays { margin-bottom: .55rem !important; font: 800 .8125rem/1.2 var(--font-ui); letter-spacing: .13em; text-transform: uppercase; }
-.esc-timbre { position: absolute; z-index: 2; right: -12px; top: 1.1rem; width: 39.5cqw; max-width: 14rem; height: auto; rotate: 6deg; --p: 7px; }
+.esc-timbre { position: absolute; z-index: 2; right: -12px; top: 1.1rem; width: 36cqw; max-width: 12rem; height: auto; rotate: 6deg; --p: 7px; }
 .a-plan h1 { font-size: min(2.95rem, 12.4cqw); }
 .a-plan h1 .grand { font-size: min(1.36em, 52cqw / (var(--n) * .66)); }
 .esc-pose { position: absolute !important; right: -2%; top: -.4rem; width: 32% !important; }
@@ -162,12 +162,13 @@ button.vb-ville { cursor: pointer; }
 .esc-plan .etiq { left: -4px; bottom: -2.5%; rotate: -2deg; font-size: 1.3rem; padding: .5em .9em .44em; }
 .esc-orient { position: absolute !important; right: -2%; bottom: -8%; width: 38% !important; }
 .esc-poste { display: block; margin: 1.6rem -4px 0; }
-.poste { position: relative; display: block; width: calc(100% - 1.34 * var(--retrait, 0px)); margin-inline: auto; rotate: -2.5deg; --sw: 7.2rem; --sh: 1.7rem; }
+.poste { position: relative; display: block; width: min(100%, 100% - 1.34 * var(--retrait, 0px)); margin-inline: auto; rotate: -2.5deg; --sw: 7.2rem; --sh: 1.7rem; }
 .poste img { --p: 12px; display: block; width: 100%; height: auto; }
 .esc-bas { display: grid; gap: .9rem; margin-top: 1.7rem; }
 .arret h2 { font-size: 1.75rem; }
 .arret p { margin-top: .35rem; color: var(--espresso); }
 .esc-ligne h2 { margin: .4rem 0 .3rem; font-size: 1.6rem; }
+.esc-ligne h2 + p { color: var(--espresso); }
 .ligne { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr) auto; align-items: center; gap: 1.1rem; min-height: 88px; padding-top: .9rem; text-decoration: none; --sw: 3rem; --sh: 1rem; }
 .ligne .tirage { rotate: -2deg; }
 .ligne .cadre { aspect-ratio: 1.3; border-width: 0; }
@@ -240,12 +241,14 @@ button.vb-ville { cursor: pointer; }
 .quartiers { display: flex; align-items: center; justify-content: space-between; min-height: 76px; font: 700 var(--fs-md)/1.2 var(--font-ui); text-decoration: none; }
 .quartiers, .quartier, .themes { background: repeating-linear-gradient(90deg, var(--ink) 0 7px, transparent 7px 14px) left top / 100% 1.5px no-repeat; }
 .quartier { display: grid; grid-template-columns: minmax(0, 1fr) 34cqw; gap: 1rem; align-items: center; padding: 1.7rem 0 1.4rem; }
-.quartier h2 { font-size: clamp(1.45rem, 7cqw, 2rem); line-height: 1.12; }
+.quartier h2 { font-size: clamp(1.2rem, min(7cqw, (var(--col-l) - 34cqw - 1rem) / (var(--n, 8) * .74)), 2rem); line-height: 1.12; } /* « Hors-Château » ne se coupe pas */
 .quartier h2 a { display: inline-flex; align-items: center; min-height: var(--tap); text-decoration: none; }
 .quartier p { margin-top: .6rem; color: var(--espresso); line-height: 1.4; }
 .q-bas { display: flex; align-items: center; gap: .8rem; margin-top: .5rem; }
 .q-bas img { width: 5.1rem; height: auto; margin-left: -.4rem; }
 .q-bas .lien { gap: .5rem; }
+.q-bas .colle, .ac .q-bas .lien .icon { white-space: nowrap; vertical-align: -.25em; }
+.q-bas .colle .icon { display: inline; margin-left: .5rem; }
 /* Téléphone : le nom du café a la largeur de la colonne, sous le sticker. */
 @container (max-width: 30rem) { .q-bas { flex-wrap: wrap; gap: 0; } .q-bas .lien { flex: 1 0 100%; } }
 .q-photo { --sw: 3.4rem; --sh: 1.1rem; }
@@ -278,10 +281,11 @@ button.vb-ville { cursor: pointer; }
     :is(.magazine, .escale, .carnet) { padding-top: .8rem; }
     .mag-photo { margin-top: .9rem; }
     .mag-bas { gap: .3rem; margin-top: 1.25rem; }
-    .idees .aplat { --tete: 9.4rem; --aplat: calc(.8rem + var(--tete) + var(--photo) * .6); padding-top: .8rem; }
+    .idees .aplat { --tete: 8.1rem; --aplat: calc(.8rem + var(--tete) + var(--photo) * .6); padding-top: .8rem; }
     .id-tete { padding-bottom: .6rem; grid-template-columns: minmax(0, 1fr) 29cqw; }
-    .id-infos { margin-top: 1.1rem; }
-    .id-gestes { margin-top: .8rem; }
+    .id-tete :is(h1, .titre) { font-size: min(2.95rem, 13.2cqw); }
+    .id-infos { margin-top: 1rem; }
+    .id-gestes { margin-top: .65rem; }
     .esc-poste { margin-top: 1.2rem; }
     .esc-bas { gap: .5rem; margin-top: 1.1rem; }
     .feuillet { margin-top: 1.1rem; padding-block: 1.1rem; }
@@ -390,6 +394,7 @@ button.vb-ville { cursor: pointer; }
   .id-infos :is(.phrase, .note) { color: inherit; }
   .id-infos p:not(.note) { display: inline; font-size: 1.125rem; }
   .id-infos .phrase::after { content: ' '; white-space: pre; }
+  .pres .id-infos p { display: block !important; } /* « Voir mes bons » et l'horaire : deux lignes */
   .id-infos .statut .point { display: none; }
   .id-infos .statut strong { font-weight: 500; }
   .id-photo .scotch.bas { rotate: 2.5deg; }
@@ -407,19 +412,19 @@ button.vb-ville { cursor: pointer; }
   .escale { width: var(--w); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr); grid-template-rows: auto 1fr; column-gap: 4.5rem; padding-top: 1rem; }
   .esc-tete { align-self: end; }
   .escale h1 { font-size: min(4.6rem, 6cqw); }
-  .escale h1 .grand { font-size: min(1.18em, 42cqw / (var(--n) * .86)); }
-  .a-plan h1 { font-size: min(4.6rem, 6cqw); }
+  .escale h1 .grand { font-size: min(1.18em, 32cqw / (var(--n) * .74)); }
+  .a-plan h1 { font-size: min(4.6rem, 5.4cqw); }
   .a-plan h1 .grand { font-size: min(1.36em, 28cqw / (var(--n) * .66)); }
   .esc-plan, .esc-poste { grid-column: 2; grid-row: 1 / 3; margin: 0; align-self: center; }
   .esc-plan .cadre { height: auto; aspect-ratio: 1.24; }
   .esc-plan .etiq { font-size: 1.8rem; }
-  .esc-timbre { width: 12.5rem; top: -1rem; right: 0; }
-  .esc-pose { width: 9rem !important; right: 0; top: 0; }
+  .esc-timbre { width: min(12.5rem, 13cqw); top: -1rem; right: 0; }
+  .esc-pose { width: min(9rem, 13cqw) !important; right: 0; top: 0; }
   .esc-bas { align-content: start; }
 
   .carnet { width: var(--w); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr); grid-template-rows: auto 1fr; column-gap: 4.5rem; }
-  .carnet h1 { font-size: 4.2rem; }
-  .car-pose { width: 11rem !important; right: 0; top: 0; }
+  .carnet h1 { font-size: min(4.2rem, 5.5cqw); }
+  .car-pose { width: min(11rem, 14cqw) !important; right: 0; top: 0; }
   .feuillet { grid-column: 2; grid-row: 1 / 3; margin: 0; padding: 2.4rem 2.6rem; }
   .f-bas img { width: 11rem; }
 
@@ -437,11 +442,13 @@ button.vb-ville { cursor: pointer; }
   .suite.avant:not(.duo) > .selection { margin-bottom: 2rem; }
   .rappel { grid-template-columns: minmax(0, 1fr) 14rem; min-height: 19rem; padding: 2rem 2.4rem 2rem 2.6rem; }
   .rappel.seul { padding: 0; }
+  .suite:not(.duo) > .rappel:not(.seul) { min-height: 0; padding-block: 1.3rem; }
   .rappel h2 { font-size: 2.5rem; }
   .rappel p:not(.sur) { font-size: 1.2rem; }
   .rappel .mob, .ac .rappel.premier .act { display: none; }
   .r-gestes { grid-column: 1; margin-top: 0; }
   .rappel.premier { align-content: center; }
+  .rappel.premier .r-img { grid-column: 2; grid-row: 1 / 3; }
   .rappel.premier .lien { justify-self: start; margin-top: .6rem; }
   .rappel .ordi { display: block; }
   .rappel .lien { margin-top: 1.4rem; font-size: var(--fs-md); gap: 1.2rem; }
@@ -503,6 +510,10 @@ button.vb-ville { cursor: pointer; }
   /* Le grain arrive en marchant : trois pas, puis il s'arrête. */
   .ac .esc-pose { animation: ac-marche .9s .2s linear backwards; }
   .id-pose [data-on] > [src*='02-explore'] { animation: ac-marche .9s .1s linear backwards; }
+  /* « À deux pas » : l'aplat descend de la barre de la ville, bord net, puis la photo se pose. */
+  .ac:has(.pres:not([hidden])) .ville-bar { animation: ac-aplat .1s linear; }
+  .pres:not([hidden]) .aplat::before { animation: ac-aplat .24s .06s var(--ease-out) backwards; }
+  .pres:not([hidden]) .id-tete > * { animation: ac-grain .3s .16s var(--ease-out) backwards; } /* le titre Crema attend son aplat */
   .esc-timbre { animation: ac-pose .45s .15s var(--bond) both; }
   [data-idee] { transition: opacity .12s ease, translate .12s ease, visibility 0s .12s; translate: 0 -5px; }
   [data-idee][data-on] { transition: opacity .2s .08s ease, translate .32s .08s var(--ease-out), visibility 0s; translate: 0 0; } /* visible tout de suite : le foyer s'y pose */
@@ -513,6 +524,7 @@ button.vb-ville { cursor: pointer; }
 }
 @keyframes ac-pose { from { translate: 0 14px; rotate: 2.4deg; clip-path: inset(0 0 100% 0); } 60% { clip-path: inset(-20% -20% -20% -20%); } to { clip-path: inset(-20% -20% -20% -20%); } }
 @keyframes ac-marche { from { translate: 56px 0; rotate: 0deg; } 17% { translate: 46px -7px; rotate: -4deg; } 33% { translate: 37px 0; rotate: 0deg; } 50% { translate: 28px -7px; rotate: 4deg; } 67% { translate: 18px 0; rotate: 0deg; } 83% { translate: 9px -6px; rotate: -3deg; } to { translate: 0 0; rotate: 0deg; } }
+@keyframes ac-aplat { from { clip-path: inset(0 0 100% 0); } }
 @keyframes ac-scotch { from { scale: 0 1; } }
 @keyframes ac-etiq { from { clip-path: inset(0 100% 0 0); } }
 @keyframes ac-grain { from { translate: 0 18px; scale: .86; opacity: 0; } }
