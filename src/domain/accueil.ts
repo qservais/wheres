@@ -10,7 +10,7 @@ import { cityProgress, cityReferenceCafeIds, listFavorites, listVisits } from '.
 import { badgeKind, evaluateBadges, FIRST_STAMP_WOFFEES, listUserBadges, type BadgeInfo, type Progress } from './badges';
 import { aLAffiche } from './selections';
 import { myRedemptions } from './shop';
-import { habitudes, intentions, type Intentions, type Kind } from '../lib/habitudes';
+import { habitudes, intentions, PAUSE, type Intentions, type Kind } from '../lib/habitudes';
 import { heureLocale } from '../lib/heure-ville';
 import { stampFor } from '../lib/city-stamps';
 import { bonState, offerText } from '../lib/offers';
@@ -147,13 +147,16 @@ export async function accueilMembre(db: Db, me: SessionUser, e: Edition, r: Regl
     return {
       visite: dernier.id, cafe: by.get(dernier.cafeId) ?? null, name: dernier.cafeName, slug: dernier.cafeSlug, heure: heureLocale(dernier.confirmedAt!, ville.timezone).slice(11), quartier: by.get(dernier.cafeId)?.quartier ?? null,
       premier: !ici.some((v) => v.cafeId === dernier.cafeId && v.id !== dernier.id), passages: ici.filter((v) => v.cafeId === dernier.cafeId).length, progres,
+      jusqua: new Date(+dernier.confirmedAt! + PAUSE * 60_000),
       stickers: gagnes.map((b) => ({ name: stickerName(ev.info[b.badgeId]), src: badgeArtSrc(b.badgeId) ?? null })),
     };
   })() : null;
 
+  // Tant que « Dans ton carnet » est là, rien ne réclame déjà la visite suivante : seul un bon qui finit se rappelle.
   const rappel = await (async (): Promise<Rappel | null> => {
     const bon = bons.filter((b) => b.citySlug === ville.slug && b.endsAt && bonState(b, now) === 'active' && +b.endsAt - +now < BON_JOURS * 864e5).sort((a, b) => +a.endsAt! - +b.endsAt!)[0];
     if (bon) return { kind: 'bon', id: bon.id, title: offerText(bon.title), cafe: bon.cafeName, endsAt: bon.endsAt! };
+    if (une === 'carnet') return null;
     const o = objectif(ville.slug, ev);
     if (o) {
       const manque = o.reste === 1 && ['quartier', 'theme'].includes(badgeKind(o.id)) ? new Set(await cityReferenceCafeIds(db, ville.id)) : null;
