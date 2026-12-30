@@ -147,7 +147,7 @@ enum OpenDay {
 /// Les jours fériés légaux, comme src/lib/jours-feries.ts : la liste du site ne les annonce qu'à trente jours. Un pays sans liste
 /// n'en a aucun : on n'en invente pas.
 enum Feries {
-    static func name(_ date: Date, country: String = "belgique", in calendar: Calendar = Cafe.calendar) -> String? {
+    static func name(_ date: Date, country: String, in calendar: Calendar = Cafe.calendar) -> String? {
         let c = calendar.dateComponents([.year, .month, .day], from: date), year = c.year!, dutch = country == "pays-bas"
         guard dutch || country == "belgique" else { return nil }
         if dutch {

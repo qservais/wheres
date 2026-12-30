@@ -88,8 +88,10 @@ struct DockBar: View {
         .accessibilityElement(children: .contain).accessibilitySortPriority(-1) // d'une pièce, lue après l'écran comme une barre du système
         .padding(.top, DockMetrics.rise + T.s2) // de quoi sortir tout entière, tampon compris
         .padding(.bottom, m.foot)
-        .offset(y: -dock.aside).animation(pace, value: dock.aside)
+        .offset(y: -aside).animation(pace, value: aside)
     }
+    /// Un message bref se pose au-dessus de la barre : le grain lui laisse la place.
+    private var aside: CGFloat { dock.notice == nil && router.waiting == nil ? dock.aside : 0 }
     private var pace: Animation { (still ? Motion.touch : Motion.morph).speed(Self.speed) }
     /// `-WCSlow 10` (debug) : la morphose dix fois plus lente, pour la regarder.
     private static let speed: Double = {

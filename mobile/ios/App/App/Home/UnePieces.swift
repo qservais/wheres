@@ -221,6 +221,7 @@ struct UneTitle<Side: View>: View {
     var tone = Tone.crema
     var underline = false
     var lit = true
+    var mark: CGFloat = 168
     var air: CGFloat = 6
     var step: CGFloat = 9
     @ViewBuilder let side: Side
@@ -236,7 +237,7 @@ struct UneTitle<Side: View>: View {
                     ForEach(lines.indices, id: \.self) { UnePoster(lines[$0].text, cap: lines[$0].cap, tone: tone, lines: 1...1, ink: lines[$0].ink) }
                 }
                 .accessibilityElement(children: .ignore).accessibilityLabel(spoken).accessibilityAddTraits(.isHeader)
-                if underline { Scribble(.underline, width: 168, tone: tone, delay: 0.5, when: lit).padding(.top, -2) }
+                if underline { Scribble(.underline, width: mark, tone: tone, delay: 0.5, when: lit).padding(.top, -2) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if !type.isAccessibilitySize { side }

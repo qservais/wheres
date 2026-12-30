@@ -121,6 +121,11 @@ import Foundation
         precondition(une(240, 104, 520).map(\.height) == [80, 220, 60, 56] && une(240, 104, 520)[3].top + 56 + 104 == 520, "le bandeau de panne : la photo rend sa hauteur, la ligne finit à la barre")
         precondition(une(240, 200, 520).map(\.height) == [80, 180, 60, 56] && une(240, 200, 520)[3].top + 200 == 612, "les liens ne tiennent pas : ils commencent sous l'écran, l'action tient")
         precondition(une(240, 270, 520).map(\.height) == [80, 240, 60, 56] && une(240, 270, 520).map(\.top) == [0, 80, 342, 402], "rien ne tient : la photo garde son format, l'action part sous l'écran et la suite avec elle")
+        for k in 0..<3000 { // des tiers de point, comme à l'écran : une commande pour qui la photo a cédé reste au-dessus de la barre
+            let third = { (n: Int) in CGFloat(n) / 3 }, from = third(180 + k % 37), room = third(1700 + k % 53)
+            let rows = HeroHeight.column([.init(height: third(260 + k % 41)), .init(height: third(1240 + k % 97), least: 150), .init(height: third(180 + k % 7), command: true), .init(height: third(165 + k % 11), command: true)], from: from, room: room, below: 92)
+            precondition(rows[3].top + rows[3].height + from <= room + 0.01 && rows[3].top - rows[2].top - rows[2].height < 0.01, "arrondi : \(k)")
+        }
         precondition(une(240, 300, 0).map(\.top) == [0, 80, 320, 380], "très grand texte : la barre a sa bande")
         precondition(HeroHeight.fold(block: 0, strip: 56, room: 627, below: 102) == nil && HeroHeight.fold(block: 900, strip: 0, room: 627, below: 102) == nil, "pas encore mesuré, ou pas d'intercalaires")
     }

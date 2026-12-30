@@ -84,7 +84,10 @@ enum Accueil {
 
     /// GET /api/me/accueil/ : ce que ce membre voit. En mémoire seulement : ses habitudes ne s'écrivent pas sur le téléphone.
     struct Mine: Decodable, Equatable {
-        let city: String, day: String, front: Front, firstName: String?, cover: Cover?, suggestion: Suggestion?, stamp: Stamp?, reminder: Reminder?
+        let city: String, day: String, front: Front, firstName: String?, cover: Cover?, suggestion: Suggestion?, stamp: Stamp?
+        private(set) var reminder: Reminder?
+        /// La fin, exclue, du bon rappelé.
+        let bonEnds: Moment?
         let progress: Progress?, selection: Selection?, quartier: Quartier?, until: Moment?, nearby: [Near]
         /// Le fuseau de sa ville, posé par AccueilModel : cette réponse ne le dit pas.
         var timezone: String? = nil
@@ -96,6 +99,8 @@ enum Accueil {
             city = try c.decode(String.self, forKey: .city); day = try c.decode(String.self, forKey: .day)
             firstName = maybe(.firstName); cover = maybe(.cover); suggestion = maybe(.suggestion); stamp = maybe(.stamp); reminder = maybe(.reminder)
             progress = maybe(.progress); selection = maybe(.selection); quartier = maybe(.quartier); until = maybe(.until); nearby = maybe(.nearby) ?? []
+            struct End: Decodable { let endsAt: Moment }
+            bonEnds = (maybe(.reminder) as End?)?.endsAt
             // Une une sans son contenu n'a rien à montrer.
             let asked: Front = maybe(.front) ?? .magazine
             front = asked == .dhab && suggestion == nil || asked == .carnet && stamp == nil ? .magazine : asked
@@ -104,6 +109,8 @@ enum Accueil {
             guard let data = try? JSONSerialization.data(withJSONObject: body), let read = try? JSONDecoder().decode(Mine.self, from: data) else { return nil }
             self = read
         }
+        /// Sans le rappel d'un bon fini.
+        func valid(at now: Date) -> Mine { guard let bonEnds, bonEnds.date <= now else { return self }; var m = self; m.reminder = nil; return m }
         /// Le site l'a dit aujourd'hui, à l'heure de la ville.
         func isToday(_ now: Date) -> Bool { day == Parution.key(now, in: Cafe.calendar(in: timezone)) }
         func isOld(at now: Date) -> Bool { !isToday(now) || [until, stamp?.until].contains { $0.map { $0.date <= now } ?? false } }

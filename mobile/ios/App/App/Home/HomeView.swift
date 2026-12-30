@@ -39,6 +39,7 @@ struct HomeView: View {
         .background { SessionWatch(member: $member, known: passport) }
         .background { JournalAhead(active: active) }
         .task { await store.refreshIfOld() }
+        .onChange(of: active) { if !$0 { model.left() } }
         .task(id: active) { while active, !Task.isCancelled { await model.refreshIfOld(); try? await Task.sleep(nanoseconds: 60_000_000_000) } } // un écran resté ouvert passe minuit et la fin d’une sélection
         .onReceive(AppRouter.shared.passport.$round.dropFirst()) { _ in Task { await model.readMine() } }
         .onReceive(AppRouter.shared.dock.$online.dropFirst()) { _ in again() }

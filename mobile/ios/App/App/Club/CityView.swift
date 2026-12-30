@@ -568,7 +568,7 @@ struct OpenDayView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: T.s2) {
                         ForEach(Array(days.enumerated()), id: \.offset) { i, d in
-                            FilterChip(label: (i == 0 ? "Aujourd’hui" : i == 1 ? "Demain" : i < 7 ? Heure.jours[Heure.weekday(d, in: cal)].capitalized : Heure.day(d, now: now, in: cal)) + (Feries.name(d, in: cal).map { " · \($0)" } ?? ""), on: Heure.key(d, in: cal) == Heure.key(date, in: cal)) { day = i == 0 ? nil : Heure.key(d, in: cal) }
+                            FilterChip(label: (i == 0 ? "Aujourd’hui" : i == 1 ? "Demain" : i < 7 ? Heure.jours[Heure.weekday(d, in: cal)].capitalized : Heure.day(d, now: now, in: cal)) + (Feries.name(d, country: country, in: cal).map { " · \($0)" } ?? ""), on: Heure.key(d, in: cal) == Heure.key(date, in: cal)) { day = i == 0 ? nil : Heure.key(d, in: cal) }
                         }
                     }
                     .padding(.horizontal, T.s4)

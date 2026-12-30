@@ -183,9 +183,9 @@ struct GuideEnd: View {
         VStack(alignment: .leading, spacing: T.s3) {
             UneMain(title: "Tous les cafés de \(model.name)") { HomeDoor.catalogue() }
             if !store.cafes.isEmpty { RandomCafe(store: store).frame(maxWidth: .infinity) }
-            UneLink(title: "Aucun établissement ne paie pour figurer dans le guide.") { AppRouter.shared.nav.push(site: "/fr/methode/") }.accessibilityHint("Ouvre notre méthode")
+            UneLink(title: "Aucun établissement ne paie pour figurer dans le guide.", spread: true) { AppRouter.shared.nav.push(site: "/fr/methode/") }.accessibilityHint("Ouvre notre méthode")
             Pointille()
-            Button(action: up) { HStack { Surtitre(text: "Remonter à la une"); Spacer(); KitIcon(.arrowUpRight, size: 20) }.foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle()) }.buttonStyle(PressStyle()).grainAside()
+            Button(action: up) { HStack { Surtitre(text: "Remonter à la une"); Spacer(); KitIcon(.arrowRight, size: 20).rotationEffect(.degrees(-90)) }.foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle()) }.buttonStyle(PressStyle()).grainAside()
         }
         .padding(.horizontal, T.s4)
     }

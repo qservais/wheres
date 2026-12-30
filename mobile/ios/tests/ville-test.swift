@@ -51,6 +51,7 @@ enum MapCanvas { static let start = MapContext.Camera(lat: 50.64, lon: 5.57, zoo
     func write(_ r: Route, by: String?, _ f: [String: String], stales: Bool) async -> SiteAnswer? { nil }
     func show(_ s: Sheet) { shown.append(s) }
     func choose(_ t: AppTab) {}
+    func say(_ text: String) {}
 }
 typealias ExploreStore = AppRouter.Store
 

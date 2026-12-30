@@ -82,7 +82,7 @@ struct HeroHeight: Equatable {
     static func push(top: CGFloat, height: CGFloat, room: CGFloat, below: CGFloat, clear: Bool = false) -> CGFloat {
         let limit = clear ? room : room + below - dock + 1 // sur la fiche : la même ligne que celle où `visible` pose le bas du bon
         // Hors de la fiche, une pièce qui commence dans la bande de la barre descend aussi : son haut dépasserait de la capsule.
-        guard height > 0, room > 0, top < (clear ? room + below : limit), top + height > limit else { return 0 }
+        guard height > 0, room > 0, top < (clear ? room + below : limit), top + height > limit + 0.01 else { return 0 } // le même bas, additionné dans un autre ordre, dépasse d’un arrondi
         return room + below - top
     }
     /// Une pièce de la une de l'Accueil. `least` : la photo, et ce qu'elle garde au moins. `command` : ce qui se touche.

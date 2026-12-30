@@ -94,7 +94,7 @@ import Foundation
         precondition(jours.count == 8 && Heure.key(jours[7]) == "2026-07-21", "\(jours.map { Heure.key($0) })")
         precondition(OpenDay.row(ouvert, on: jours[7], now: ete).group == .unsure, "au-delà de trente jours, la liste du site ne dit rien du férié")
         precondition(OpenDay.row(cafe("o", "[\(tout)]", exceptions: #"[{"date":"2026-07-21","closed":false,"opens":"09:00","closes":"12:00"}]"#), on: jours[7], now: ete).group == .open, "une annonce du café l'emporte")
-        precondition(["2026-04-06", "2026-05-14", "2026-05-25", "2027-03-29", "2027-01-01"].allSatisfy { Feries.name(Heure.date($0)!) != nil } && Feries.name(Heure.date("2026-04-05")!) == nil)
+        precondition(["2026-04-06", "2026-05-14", "2026-05-25", "2027-03-29", "2027-01-01"].allSatisfy { Feries.name(Heure.date($0)!, country: "belgique") != nil } && Feries.name(Heure.date("2026-04-05")!, country: "belgique") == nil)
         // Le calendrier du pays de la ville : ni 21 juillet à Maastricht, ni férié inventé à New York.
         let ferie = { (day: String, country: String) in Feries.name(Heure.date(day)!, country: country) }
         precondition(ferie("2026-07-21", "belgique") == "Fête nationale" && ferie("2026-07-21", "pays-bas") == nil && ferie("2026-04-27", "belgique") == nil)

@@ -65,6 +65,8 @@ import Foundation
         precondition(mine(#""front":"dhab","suggestion":null"#)!.front == .magazine && mine(#""front":"carnet","stamp":null"#)!.front == .magazine, "une une vide cède au magazine")
         precondition(mine(#""front":"fete","reminder":{"kind":"inconnu"}"#)!.reminder == nil && mine(#""front":"fete""#)!.front == .magazine, "l'inconnu ne casse rien")
         precondition(mine(#""front":"magazine","reminder":{"kind":"bon","id":"b","title":"Un café offert","cafeName":"Grain","endsAt":"2027-01-02T23:00:00.000Z"}"#)!.reminder == .bon(id: "b", title: "Un café offert", cafe: "Grain", last: at("2027-01-02T22:59:59Z")))
+        let bon = mine(#""front":"magazine","reminder":{"kind":"bon","id":"b","title":"t","cafeName":"Grain","endsAt":"2027-01-02T23:00:00.000Z"}"#)!
+        precondition(bon.valid(at: at("2027-01-02T22:59:59Z")).reminder != nil && bon.valid(at: at("2027-01-02T23:00:00Z")).reminder == nil, "un bon fini ne se rappelle plus")
         if case .bon(_, _, _, let last)? = mine(#""front":"magazine","reminder":{"kind":"bon","id":"b","title":"t","cafeName":"Grain","endsAt":"2027-01-02T23:00:00.000Z","lastDay":"2027-01-02"}"#)!.reminder { precondition(Parution.key(last) == "2027-01-02") } else { preconditionFailure("bon attendu") }
         precondition(mine(#""front":"magazine","reminder":{"kind":"premier","woffees":80}"#)!.reminder == .first(woffees: 80))
 

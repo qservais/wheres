@@ -97,7 +97,7 @@ struct UneView: View {
                     Rectangle().fill(T.cobalt).frame(height: T.stroke)
                 }
             }
-            .padding(.horizontal, T.s4).padding(.top, model.undoable ? T.s2 : T.s4)
+            .padding(.horizontal, T.s4).padding(.top, model.undoable && !big ? T.s2 : T.s4)
             if let cafe = store.cafes.first(where: { $0.id == cover.cafe }) {
                 CafeDoor(cafe: cafe, status: cafe.status(at: now)) {
                     VStack(alignment: .leading, spacing: T.s2) {
@@ -114,7 +114,6 @@ struct UneView: View {
                 .padding(.top, T.s3).part(.photo)
                 UneMain(title: "Voir le café") { HomeDoor.cafe(cafe.route) }.padding(.horizontal, T.s4).padding(.top, T.s3).part(.command)
             }
-            said
             doors.padding(.top, T.s3).part(.command)
         }
     }
@@ -122,7 +121,7 @@ struct UneView: View {
     private var undo: some View {
         SideBySide(alignment: .center) {
             Text("Suggestion masquée jusqu’à demain.").font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            Button("Annuler") { move { model.unhide() } }.font(.subheadline.bold()).underline().frame(minWidth: T.tap, minHeight: T.tap).contentShape(Rectangle()).buttonStyle(PressStyle()).accessibilityHint("Remet la suggestion")
+            Button { move { model.unhide() } } label: { Text("Annuler").font(.subheadline.bold()).underline().frame(minWidth: T.tap, minHeight: T.tap).contentShape(Rectangle()) }.buttonStyle(PressStyle()).accessibilityHint("Remet la suggestion")
         }
     }
     private func name(_ cafe: Cafe) -> some View {
@@ -135,8 +134,8 @@ struct UneView: View {
     private func facts(_ cafe: Cafe, angle: String? = nil) -> some View {
         let more = store.distance(to: cafe) ?? angle
         return ViewThatFits(in: .horizontal) { // la suite tient sur la ligne, ou passe entière dessous
-            HStack(alignment: .firstTextBaseline, spacing: 5) { OpenLine(status: cafe.status(at: now), font: .body); if let more { Text("· \(more)").font(.body).lineLimit(1) } }.fixedSize()
-            VStack(alignment: .leading, spacing: 2) { OpenLine(status: cafe.status(at: now), font: .body); if let more { Text(more).font(.body).fixedSize(horizontal: false, vertical: true) } }
+            HStack(alignment: .firstTextBaseline, spacing: 5) { OpenLine(status: cafe.status(at: now), font: .body); if let more { Text("· \(more)").font(more == angle ? .body : .body.bold()).lineLimit(1) } }.fixedSize()
+            VStack(alignment: .leading, spacing: 2) { OpenLine(status: cafe.status(at: now), font: .body); if let more { Text(more).font(more == angle ? .body : .body.bold()).fixedSize(horizontal: false, vertical: true) } }
         }
     }
 
@@ -156,17 +155,14 @@ struct UneView: View {
         }
         .buttonStyle(PressStyle()).disabled(model.searching).grainAside()
     }
-    @ViewBuilder private var said: some View {
-        if let text = model.said { Text(text).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true).padding(.horizontal, T.s4).padding(.top, T.s3).transition(still ? .identity : .unveil(.top)) }
-    }
 
     // MARK: Comme d'hab, un peu différent, surprends-moi, à deux pas
 
     private func dhab(_ idea: Une.Idea) -> some View {
         column {
             cobalt(idea.mood == .usual ? ["Comme", "d’hab ?"] : idea.mood == .different ? ["On", "change ?"] : ["Cap sur", "ailleurs"],
-                   kicker: model.mine?.firstName.map { "Bonjour \($0)" }, pose: idea.mood == .usual ? .latte : idea.mood == .different ? .explore : .lookout, cafe: idea.cafe, reason: idea.line) { model.tell("touche") }
-            HStack(spacing: T.s3) {
+                   kicker: big ? nil : model.mine?.firstName.map { "Bonjour \($0)" }, pose: idea.mood == .usual ? .latte : idea.mood == .different ? .explore : .lookout, cafe: idea.cafe, reason: idea.line) { model.tell("touche") }
+            SideBySide(alignment: .center, gap: T.s3, stacked: T.s2) {
                 UneMain(title: "Voir le café") { model.tell("touche"); HomeDoor.cafe(idea.cafe.route) }
                 options
             }
@@ -178,7 +174,6 @@ struct UneView: View {
                 }
             }
             .padding(.horizontal, T.s4).padding(.top, T.s3).part(.command)
-            said
             doors.padding(.top, T.s2).part(.command)
         }
     }
@@ -188,7 +183,8 @@ struct UneView: View {
             Button("Masquer pour aujourd’hui") { Haptic.choice(); move { model.hide() } }
             Button("Régler les suggestions") { AppRouter.shared.open(.settings) }
         } label: {
-            KitIcon(.settings, size: 22).foregroundStyle(T.cobalt).frame(width: 50, height: 50).overlay { Circle().strokeBorder(T.cobalt, lineWidth: 1.5) }.contentShape(Circle())
+            if big { Text("Options de la suggestion").font(.body.bold()).underline().foregroundStyle(T.cobalt).multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading).contentShape(Rectangle()) }
+            else { KitIcon(.settings, size: 22).foregroundStyle(T.cobalt).frame(width: 50, height: 50).overlay { Circle().strokeBorder(T.cobalt, lineWidth: 1.5) }.contentShape(Circle()) }
         }
         .accessibilityLabel("Options de la suggestion").grainAside()
     }
@@ -202,13 +198,13 @@ struct UneView: View {
     /// Deux pièces de la colonne : le titre, puis le café.
     @ViewBuilder private func cobalt(_ title: [String], kicker: String?, pose: GrainPose, cafe: Cafe, reason: String, meters: Double? = nil, opened: @escaping () -> Void = {}) -> some View {
             ZStack {
-                UneTitle(spoken: title.joined(separator: " "), lines: [.init(text: title[0], ink: T.crema, cap: 46), .init(text: title[1], ink: T.miel, cap: 46)], kicker: kicker, tone: .cobalt, air: short ? 6 : 14, step: short ? 9 : 15) { GrainCut(pose, side: 124) }
+                UneTitle(spoken: title.joined(separator: " "), lines: [.init(text: title[0], ink: T.crema, cap: 46), .init(text: title[1], ink: T.miel, cap: 46)], kicker: kicker, tone: .cobalt, air: short ? 6 : 14, step: short ? 9 : 15) { GrainCut(pose, side: short ? 112 : 124) }
                     .id(title).transition(still ? .identity : .idea)
             }
-            .padding(.horizontal, T.s4).padding(.top, T.s4).padding(.bottom, T.s4).frame(maxWidth: .infinity, alignment: .leading).background(T.cobalt)
+            .padding(.horizontal, T.s4).padding(.top, short && !big ? T.s2 : T.s4).padding(.bottom, short ? T.s3 : T.s4).frame(maxWidth: .infinity, alignment: .leading).background(T.cobalt)
             CafeDoor(cafe: cafe, status: cafe.status(at: now), opened: opened) {
-                VStack(alignment: .leading, spacing: short ? T.s3 : T.s5) {
-                    UnePhoto(cafe: cafe, ratio: short ? 1.95 : 1.56, widest: big ? nil : 2.6, tilt: -1.6)
+                VStack(alignment: .leading, spacing: short ? T.s2 : T.s5) {
+                    UnePhoto(cafe: cafe, ratio: big ? 2.1 : short ? 1.95 : 1.56, widest: big ? nil : 2.6, tilt: -1.6)
                         .overlay(alignment: .topLeading) { Scotch(width: 78, tilt: -9).offset(x: 18, y: -5) }
                         .overlay(alignment: .bottomTrailing) { Scotch(width: 64, tilt: -9).offset(x: -16, y: 5) }
                         .padding(.horizontal, 14).background { VStack(spacing: 0) { T.cobalt.topTitle(); T.crema } }
@@ -246,12 +242,12 @@ struct UneView: View {
     private var liege: some View {
         column {
             UneTitle(spoken: "Escale à \(model.name)", lines: [.init(text: "Escale à", cap: short ? 38 : 43), .init(text: model.name, cap: 56)], underline: true, lit: lit) { Color.clear.frame(width: short ? 124 : 160, height: 1) }
-                .overlay(alignment: .topTrailing) { if !big { TirageUne(tilt: 6, border: 5) { Timbre(path: model.ville?.stamp).frame(width: short ? 138 : 172) }.offset(x: 2, y: short ? 26 : 34) } }
+                .overlay(alignment: .topTrailing) { if !big { TirageUne(tilt: 6, border: 5) { Timbre(path: model.ville?.stamp).frame(width: short ? 122 : 172) }.offset(x: short ? 6 : 2, y: short ? 26 : 34) } }
                 .padding(.horizontal, T.s4).padding(.top, T.s3).zIndex(2)
             Retrait(least: big ? 1 : 0.68) { TirageUne(tilt: -0.8) { PlanSheet().aspectRatio(PlanSheet.shown.width / PlanSheet.shown.height, contentMode: .fit).overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: T.stroke) } } }
                 .accessibilityElement(children: .ignore).accessibilityLabel("Plan illustré de \(model.name). \(tally)")
                 .overlay(alignment: .bottomLeading) { Etiquette(text: tally, fill: T.praline, ink: T.encrePraline, size: 19, tilt: -3, air: 6).offset(x: 2, y: 28).accessibilityHidden(true) }
-                .overlay(alignment: .bottomTrailing) { if !big { GrainCut(.orient, side: short ? 108 : 128).offset(x: 6, y: 26) } }
+                .overlay(alignment: .bottomTrailing) { if !big { GrainCut(.orient, side: short ? 92 : 128).offset(x: short ? 22 : 6, y: short ? 30 : 26) } }
                 .padding(.horizontal, short ? 32 : 14).padding(.top, T.s4).zIndex(1).part(.photo)
             UneMain(title: "Explorer \(model.name)") { HomeDoor.catalogue() }.padding(.horizontal, T.s4).padding(.top, T.s4 + T.s5).part(.command)
             if let (cafe, near) = model.near(store, now: now) {
@@ -276,7 +272,7 @@ struct UneView: View {
             UneTitle(spoken: "Escale à \(model.name)", lines: [.init(text: "Escale à", cap: 40)], kicker: model.ville?.countryName, kickerSmall: true) { GrainView(.explore).frame(width: 96, height: 96) }.padding(.horizontal, T.s4).padding(.top, T.s4)
             VStack(alignment: .leading, spacing: 6) {
                 UnePoster(model.name, cap: 46, lines: 1...2).accessibilityHidden(true)
-                Scribble(.underline, width: 168, delay: 0.5, when: lit)
+                Scribble(.underline, width: min(320, max(120, CGFloat(model.name.count) * 33)), delay: 0.5, when: lit)
             }
             .padding(.horizontal, T.s4).padding(.top, big ? T.s4 : T.s4 - 12)
             // Une ville sans timbre montre un de ses cafés : jamais un papier vide.
@@ -286,7 +282,7 @@ struct UneView: View {
                     TirageUne(tilt: -2, border: 8) { if let stamp { Timbre(path: stamp).frame(maxWidth: .infinity) } else if let face { PrintedPhoto(face.photo, key: face.slug, width: 1080, ratio: 800 / 571).frame(maxWidth: .infinity).accessibilityHidden(true) } }
                         .overlay(alignment: .top) { Scotch(width: 96, tilt: 1).offset(y: -12) }
                 }
-                .padding(.horizontal, short ? 84 : 14).padding(.top, T.s4 + T.s2).padding(.bottom, T.s2).part(.photo)
+                .padding(.horizontal, short ? 56 : 14).padding(.top, T.s4 + T.s2).padding(.bottom, T.s2).part(.photo)
             }
             VStack(alignment: .leading, spacing: T.s2) {
                 UnePoster((model.mine?.progress?.visited ?? 0) > 0 ? tally : "Premier arrêt", cap: 27, lines: 1...1)
@@ -297,15 +293,15 @@ struct UneView: View {
             text("Mes villes") { AppRouter.shared.show(.cities) }.padding(.top, T.s4).part(.command)
         }
     }
-    private var doorAround: some View { VStack(alignment: .leading, spacing: 0) { around.padding(.horizontal, T.s4); said } }
+    private var doorAround: some View { around.padding(.horizontal, T.s4) }
 
     // MARK: Dans ton carnet
 
     private func carnet(_ stamp: Accueil.Stamp) -> some View {
         let route = CafeRoute(city: model.city, slug: stamp.cafe.slug)
         return column {
-            VStack(alignment: .leading, spacing: big ? T.s6 : T.s4) {
-            UneTitle(spoken: "Dans ton carnet", lines: [.init(text: "Dans ton", cap: 38), .init(text: "carnet", cap: 46)], underline: true, lit: lit) { GrainView(.celebrate).frame(width: 128, height: 128) }.padding(.horizontal, T.s4)
+            VStack(alignment: .leading, spacing: big ? T.s6 : short ? T.s2 : T.s4) {
+            UneTitle(spoken: "Dans ton carnet", lines: [.init(text: "Dans ton", cap: 38), .init(text: "carnet", cap: 46)], underline: true, lit: lit) { GrainView(.celebrate).frame(width: short ? 108 : 128, height: short ? 108 : 128) }.padding(.horizontal, T.s4)
             VStack(alignment: .leading, spacing: big ? T.s5 : T.s3) {
                 VStack(spacing: T.s3) {
                     SideBySide(alignment: .firstTextBaseline) { Surtitre(text: "Visite confirmée").frame(maxWidth: .infinity, alignment: .leading); Text(stamp.time.replacingOccurrences(of: ":", with: " h ")).font(.subheadline.bold()) }
@@ -319,18 +315,18 @@ struct UneView: View {
                             UnePoster("\(p.visited) sur \(p.total)", cap: 28, lines: 1...1)
                             Text("\(p.visited == 1 ? "café visité" : "cafés visités") à \(model.name)").font(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                         }
-                        Text(stamp.first ? "Premier passage chez \(stamp.cafe.name)." : "\(stamp.count)e passage chez \(stamp.cafe.name).").font(.subheadline).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true).padding(.top, T.s3)
+                        Text(stamp.first ? "Premier passage chez \(stamp.cafe.name)." : "\(stamp.count)e passage chez \(stamp.cafe.name).").font(.subheadline).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true).padding(.top, short ? T.s1 : T.s3)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if let won = stamp.stickers.first { StickerView(art: won.art, id: won.name, side: short && !big ? 100 : 116, label: "Sticker gagné : \(won.name)") } else if let stamp = model.ville?.stamp { TirageUne(tilt: 4, border: 4) { Timbre(path: stamp) }.frame(width: 124) } // jamais un sticker qu'on n'a pas
                 }
-                .padding(.top, T.s3)
+                .padding(.top, short ? 0 : T.s3)
             }
-            .padding(T.s4).padding(.vertical, T.s1).background(T.paperHi).rotationEffect(.degrees(big ? 0 : -1)).padding(.horizontal, 14)
+            .padding(T.s4).padding(.vertical, short ? -T.s1 : T.s1).background(T.paperHi).rotationEffect(.degrees(big ? 0 : -1)).padding(.horizontal, 14)
             }
-            .padding(.top, T.s4)
+            .padding(.top, short ? T.s2 : T.s4)
             UneMain(title: "Ouvrir mon passeport") { AppRouter.shared.choose(.passport) }.padding(.horizontal, T.s4).padding(.top, big ? T.s6 : short ? T.s4 : T.s4 + T.s3).part(.command)
-            text("Revoir ma visite") { HomeDoor.cafe(route) }.padding(.top, T.s2).part(.command)
+            text("Revoir ma visite") { HomeDoor.cafe(route) }.padding(.top, short ? 0 : T.s2).part(.command)
         }
     }
 
