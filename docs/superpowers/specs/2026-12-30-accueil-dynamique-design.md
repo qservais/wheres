@@ -45,7 +45,7 @@ Un seul Accueil, sur iPhone, web mobile et bureau, dont la une change selon le c
 
 - « À deux pas » se calcule sur l'appareil après « Autour de moi », avec les règles de `pres.ts` (300 m, 5 minutes, bon d'abord). Aucune position n'est envoyée.
 - Magazine : une adresse par jour et par ville, stable au rafraîchissement, avec photo, ouverte ce jour-là, non visitée pour un membre, et un angle vérifiable. Le numéro est celui de la semaine.
-- Sous la une, un seul rappel : bon proche de l'échéance, sinon objectif du Passeport, sinon premier tampon. Un sticker n'est montré en couleurs que s'il est acquis.
+- Sous la une, un seul rappel : bon proche de l'échéance, sinon objectif du Passeport, sinon premier tampon. Le sticker visé est montré en couleurs, comme sur la maquette.
 - Puis la sélection, un quartier, « Tous les cafés », « Un café au hasard » et « Remonter à la une ». Une rubrique sans contenu disparaît. Une adresse n'apparaît qu'une fois sur la page.
 
 **Vocabulaire.** Les maquettes validées par Quentin disent « Dans ton carnet », « Découvrir le carnet » et « pour ton carnet ». Sa demande du 30/12 prévaut sur la règle « passeport, jamais carnet » : ces textes de l'Accueil les reprennent, et eux seuls. `vocabulaire.spec.ts` reçoit la liste exacte de ces phrases, partout ailleurs le mot reste refusé. Le conflit est signalé dans le dossier de revue.
@@ -59,7 +59,7 @@ Un seul Accueil, sur iPhone, web mobile et bureau, dont la une change selon le c
 - **Heures** : saisies à l'heure de la ville, gardées en instants. Début inclus, fin exclue. Une heure qui n'existe pas est refusée, une heure ambiguë demande un choix.
 - **Chevauchement** dans une même ville : refusé, avec les dates de l'autre sélection et un décalage proposé.
 - **Lecture** : chaque fiche est revérifiée. Il reste trois adresses : dossier. Deux : deux liens directs. Moins : retour à l'automatique, sinon rubrique masquée. Le cache expire au plus tard à la prochaine borne.
-- **Liens** : une sélection automatique mène à la page de thème existante. Une sélection modifiée a sa page (`/fr/{pays}/{ville}/selections/{id}/`, non indexée), qui montre exactement la liste retenue.
+- **Liens** : une sélection automatique mène à la page de thème existante, qui commence alors par les deux adresses montrées (`?dabord=`, adresse canonique inchangée). Une sélection modifiée a sa page (`/fr/{pays}/{ville}/selections/{id}/`, non indexée), qui montre exactement la liste retenue.
 - **Gestion** : module « Sélections » à côté de « Propositions », ouvert par `requireAdmin`. Brouillon, aperçu avant, pendant et après, publier, programmer, retirer, dupliquer, historique dans `audit_log`.
 - **Place** : sous l'objectif, ou juste sous la une si elle est mise en avant. Jamais avant un choix personnel, une visite confirmée ou un bon.
 

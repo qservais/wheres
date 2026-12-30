@@ -52,6 +52,14 @@ Les commandes ont un air de famille : mêmes hauteurs, mêmes rayons, mêmes fil
 - **Exceptions** : seuls les commandes et les sélecteurs s'arrondissent. Photos, panneaux, feuilles et tickets gardent leurs bords nets. Le grain flottant ne fait pas partie du kit et ne change pas. L'ancien bouton rectangulaire (`.btn` et ses variantes) n'existe plus : `tests/unit/kit-seul.test.ts` échoue s'il revient dans `src/`. La liste « Que veux-tu signaler ? » reprend la ligne d'`ActionRow` en CSS global (`contrib.css`), parce que son formulaire est injecté dans d'autres pages.
 - **Nouvel écran** : on prend ces composants. S'il manque un état, on l'ajoute au composant et à la galerie, pas à la page.
 
+## Accueil
+
+- Styles : `src/styles/accueil.css`, composants : `src/components/accueil/`. Même ordre et mêmes textes sur iPhone (`mobile/ios/App/App/Home/`).
+- **Changement d'idée** : la ville, le cadre et la barre ne bougent pas. La photo, le motif, le titre et la pose du grain changent ensemble, fondu court et petit déplacement. « Réduire les animations » : on remplace, sans mouvement.
+- Un titre de une tient sur la colonne : un nom de ville long rétrécit, il ne se coupe pas.
+- Le sticker visé est en couleurs, comme sur la maquette.
+- Une ville sans plan dessiné montre son timbre, jamais un plan générique. Le timbre d'une nouvelle ville se dessine avant son ouverture.
+
 ## App iPhone
 
 Le même kit, en SwiftUI, dans `mobile/ios/App/App/` : `Design/` (couleurs, commandes, états) et `Ame/` (papier, encre, mascotte, photo, mouvement ; `Ame/Ecrans/` pour les titres et les hauts de page). Un écran prend ces pièces, il n'en redessine pas. Galeries, en Debug : `-WCKit YES`, et `-WCAme <planche>` (Papier, Mouvement, Mascotte, Photo, Pictos, Livret, Autocollant, Encre, Dessins, Affiche, Chrome, Ecrans). Tout a été regardé au simulateur seulement, jamais sur un vrai iPhone.

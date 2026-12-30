@@ -10,13 +10,14 @@ Aider quelqu'un à trouver un bon café, ville par ville, puis lui donner envie 
 
 | Domaine | Contenu |
 |---|---|
+| Accueil | une une qui change selon le membre et le moment : arrivée dans une ville, visite du jour, habitude, sinon une adresse du jour ; puis un seul rappel (bon, sticker à portée ou premier tampon), une sélection et un quartier. Une ville choisie vaut partout |
 | Trouver | Explorer (recherche, filtres, quartiers), carte, fiches (photos, horaires, prix, avis), pages ville, quartier et thème, « Autour de moi », café au hasard, « À visiter » |
 | Passeport | visites notées, tampons confirmés sur place par la position, visites passées, journal, planche de stickers, bilan de l'année, document à imprimer ou partager |
 | Jeu | woffees, stickers, stickers mystère, quête de la semaine, série avec joker, Couronne du comptoir, classement, amis, Coffee Tour par quartier |
 | Boutique | stickers à échanger, offres de cafés partenaires, « Mes bons » avec code à usage unique, validé par le gérant, ou code comptoir que le membre déclare utilisé lui-même (depuis le bon, ou dans le ticket d'un tampon) |
 | Contribuer | les Éclaireurs : un membre propose, Quentin tranche (`docs/eclaireurs.md`) |
 | Cafés | revendication d'une fiche, espace gérant (horaires, réponses aux avis, bons) |
-| Gestion | page réservée à l'administrateur pour les propositions des Éclaireurs |
+| Gestion | page réservée à l'administrateur : propositions des Éclaireurs et sélections de l'Accueil (brouillon, programmation, mise en avant) |
 | Compte | lien ou code par e-mail, Google, Apple ; export et suppression ; profil public ou privé |
 | App iPhone | widgets, stickers dans iMessage, Coffee Tour en direct, rappels et alertes de proximité facultatifs, guide de première ouverture |
 

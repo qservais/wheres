@@ -14,6 +14,7 @@ Relevé le 25/12/2026. Ce fichier donne l'essentiel ; l'état à la minute vient
 
 | Chantier | Référence | État |
 |---|---|---|
+| Accueil dynamique, site et iPhone | issue 219, PR 257 | développé et testé, pas en ligne. Migration 0023 (additive) à passer avant le déploiement. Attend la revue artistique de ChatGPT, puis l'accord de Quentin pour la mise en ligne et TestFlight |
 | Gestion du guide en discutant | `docs/gestion.md` | lots 0 à 4 en service : fiches, photos, nouveaux cafés, offres, contrôle qualité, stickers et notifications. Reste : les limites des quartiers, à montrer sur une carte |
 | Collaboration ChatGPT, Claude, Quentin | ce document | mise en place |
 | King du comptoir | PR 85 | prêt, éteint, attend la validation des règles. En conflit avec `main` |
