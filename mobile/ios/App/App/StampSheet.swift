@@ -277,6 +277,7 @@ struct StampSheet: View {
             if !got.back { router.visitRecorded(confirmed: got.status == .confirmed) }
             router.passport.won(got.won, given: Passport.gains(body))
             router.passport.keep(Stamp.Trace(got, now: Date()), cafe.id)
+            router.accueil.stamped()
             ticket = got // la suite est à StampMoment : le cachet, les stickers, les woffees
             UIAccessibility.post(notification: .screenChanged, argument: "\(got.title) \(got.text)") // un nouvel écran : VoiceOver s'y pose
             return
@@ -312,7 +313,7 @@ struct StampSheet: View {
         if AppRouter.isV3, !otherDate, !later, day?.signedIn == false { flow.failed(); dismiss(); return router.signIn(for: cafe, stamp: true) } // au retour, la feuille se rouvre sur ce que le site sait
         let found = Stamp.afterLost(day: day, otherDate: otherDate, dayChanged: later)
         flow.checked(found)
-        if case .recorded = found, life == router.passport.life { router.store.visited([cafe.id]); router.webStale = true; router.passport.keep(Stamp.Trace(day, now: Date()), cafe.id) }
+        if case .recorded = found, life == router.passport.life { router.store.visited([cafe.id]); router.webStale = true; router.passport.keep(Stamp.Trace(day, now: Date()), cafe.id); router.accueil.stamped() }
         switch found {
         case .site: lostOtherDay = otherDate || later; say(lostOtherDay ? Stamp.Failure.otherDay : Stamp.Failure.unknown)
         case .retry: say(Stamp.Failure.nothing)

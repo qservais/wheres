@@ -12,7 +12,7 @@ import Foundation
         return try! JSONDecoder().decode(Cafe.self, from: Data(#"{"id":"\#(slug)","slug":"\#(slug)","name":"\#(slug.uppercased())","status":"open","address":"Rue Test 1","quartier":"Centre","citySlug":"liege","cityName":"Liège","countrySlug":"belgique","lat":\#(lat),"lon":\#(lon),"tags":[],"hours":\#(hours),"url":"https://wheres.coffee/fr/belgique/liege/\#(slug)/"}"#.utf8))
     }
 
-    @MainActor static func main() { cadrage(); panneau(); liste(); sansFond(); fond(); liens(); reprise(); position(); recadrage(); reseau(); toi(); epingles(); print("carte native : ok") }
+    @MainActor static func main() { cadrage(); panneau(); liste(); sansFond(); fond(); liens(); reprise(); position(); villes(); recadrage(); reseau(); toi(); epingles(); print("carte native : ok") }
 
     static func cadrage() {
         // Même échelle que le site : à zoom 13, un degré de longitude fait 512 × 2^13 / 360 points.
@@ -137,6 +137,12 @@ import Foundation
         String(decoding: try! JSONEncoder().encode(Resume(nav: Nav(), filter: ExploreFilter(), top: nil, ys: [:], savedAt: noon, map: m.context).clean.map), as: UTF8.self)
     }
     /// La position du visiteur ne s'écrit pas, même déguisée en cadrage.
+    @MainActor static func villes() {
+        // Chaque ville garde son cadrage : revenir le retrouve, une ville neuve attend sa liste.
+        let m = MapModel(), liege = MapContext.Camera(lat: 50.64, lon: 5.57, zoom: 16), namur = MapContext.Camera(lat: 50.46, lon: 4.86, zoom: 13)
+        m.context.camera = liege; m.move(from: "liege", to: "namur", start: namur); precondition(m.context.camera == nil)
+        m.context.camera = namur; m.move(from: "namur", to: "liege", start: namur); precondition(m.context.camera == liege)
+    }
     @MainActor static func position() {
         let m = MapModel(), near = cafe("proche", 50.641, 5.571), other = cafe("autre", 50.65, 5.58), me = CLLocationCoordinate2D(latitude: 50.6411, longitude: 5.5695)
         m.go(zone.centering(50.64, 5.57, zoom: 14)); m.choose(near)

@@ -189,6 +189,7 @@ extension AppRouter {
     func signIn(from screen: MeScreen) { signIn() }
     /// Un café sur la Carte : son onglet, à sa racine, le café choisi. Un filtre qui le cacherait est levé.
     func showOnMap(_ cafe: Cafe) {
+        accueil.follow(cafe.citySlug)
         if filter.apply(to: [cafe], now: Clock.now()).isEmpty { filter = ExploreFilter() }
         nav[.map] = []
         if nav.tab != .map { choose(.map) }

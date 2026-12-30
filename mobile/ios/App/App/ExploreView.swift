@@ -4,7 +4,9 @@ import SwiftUI
 
 /// D'où viennent les données : le site, ou un dossier de fixtures en debug (`-WCAPIBase file:///…`, mobile/ios/tests/README.md).
 enum API {
-    static let city = "liege" // shortcut: une seule ville dans le guide ; un choix de ville le jour où une deuxième ouvre.
+    /// La ville consultée : le dernier choix (AccueilModel). Avant la première lecture de la liste des villes, celle par laquelle le guide a commencé.
+    static let cityKey = "wc.ville"
+    static var city: String { UserDefaults.standard.string(forKey: cityKey) ?? "liege" }
     static let base: URL = {
         #if DEBUG
         if let s = UserDefaults.standard.string(forKey: "WCAPIBase"), let url = URL(string: s) { return url }
@@ -59,33 +61,43 @@ final class ExploreStore: ObservableObject {
     @Published private(set) var refreshing = false
     /// Les cafés déjà au journal du membre, lus quand on demande « Pas encore visités » (AppRouter.readVisits) et d'avance par l'Accueil (JournalAhead). En mémoire seulement.
     @Published private(set) var visits = Heard<Set<String>>()
-    func learn(_ new: Heard<Set<String>>) { visits = new; cafes = marked(cafes) }
+    /// Mes passages par café, pour « Mes plus visités ». Oubliés avec les visites.
+    @Published var passages: [String: Int] = [:]
+    func learn(_ new: Heard<Set<String>>) { visits = new; if new.value == nil { passages = [:] }; cafes = marked(cafes) }
     private func marked(_ list: [Cafe]) -> [Cafe] { list.map { var c = $0; c.unvisited = visits.value.map { !$0.contains(c.id) }; return c } }
     private var details: [CafeRoute: CafeDetail] = [:]
     /// Les cafés que le site dit ne pas connaître (404). Une panne ou une coupure n'en fait pas partie.
     private(set) var absent: Set<CafeRoute> = []
     private var located = false
 
-    private static let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("explore-\(API.city).json")
+    private static var file: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("explore-\(API.city).json") }
     /// Dernière liste reçue du site. Dans les réglages de l'app, pas lue sur le fichier (API à raison déclarée).
-    private static let okKey = "wc.explore.ok"
+    private static var okKey: String { "wc.explore.ok.\(API.city)" }
     private(set) var lastSuccess: Date? {
         get { UserDefaults.standard.object(forKey: Self.okKey) as? Date }
         set { UserDefaults.standard.set(newValue, forKey: Self.okKey) }
     }
     private var isFresh: Bool { lastSuccess.map { Date().timeIntervalSince($0) < 300 } ?? false }
 
-    init() {
+    init() { recall() }
+    /// Une autre ville : sa dernière liste, tout de suite, puis le site. Ce qui était en route pour l'ancienne sera jeté (`read`).
+    func moved() {
+        reading.drop()
+        phase = .loading; staleSince = nil; cafes = []
+        recall()
+        Task { await refresh() }
+    }
+    private func recall() {
         // La dernière liste connue, lue avant la première image : pas d'écran vide au lancement, et une liste hors ligne.
         if let data = try? Data(contentsOf: Self.file), let page = try? JSONDecoder().decode(Cafes.Page.self, from: data), !page.cafes.isEmpty {
-            cafes = Self.listed(page.cafes); twins = Cafes.twins(cafes) // didSet se tait dans init
+            cafes = marked(Self.listed(page.cafes)); twins = Cafes.twins(cafes) // didSet se tait dans init
             phase = .ready
             if !isFresh { staleSince = lastSuccess ?? .distantPast } // plus de 5 minutes : à confirmer par le site
         }
     }
 
     private static func listed(_ all: [Cafe]) -> [Cafe] {
-        ClubScreen.countries = Set(all.map(\.countrySlug)); ClubScreen.cities = Set(all.map(\.citySlug))
+        ClubScreen.countries.formUnion(all.map(\.countrySlug)); ClubScreen.cities.formUnion(all.map(\.citySlug)) // celles des autres villes viennent de villes.json
         return all.filter { $0.status != "closed" }
     }
     func cafe(_ route: CafeRoute) -> Cafe? { cafes.first { $0.slug == route.slug && $0.citySlug == route.city } }
@@ -100,10 +112,12 @@ final class ExploreStore: ObservableObject {
     func refresh() async { _ = await reading.run(turn: AppRouter.shared.dock.online ? 1 : 0) { await self.read(); return true } }
     private let reading = Lecture()
     private func read() async {
+        let city = API.city
         refreshing = AppRouter.shared.dock.online // hors ligne, rien à attendre : le bandeau reste dit
-        defer { refreshing = false }
+        defer { if city == API.city { refreshing = false } }
         do {
             let data = try await API.get(API.list)
+            guard city == API.city else { return } // arrivée après un changement de ville : elle ne dit rien de celle-ci
             let fresh = Self.listed(try JSONDecoder().decode(Cafes.Page.self, from: data).cafes)
             guard !fresh.isEmpty else { throw URLError(.zeroByteResource) } // une liste vide en 200 est une panne : on garde ce qu'on a
             cafes = marked(fresh)
@@ -113,7 +127,7 @@ final class ExploreStore: ObservableObject {
             phase = .ready
             Task { await locate() } // à part : le geste de rafraîchissement n'attend pas le GPS
         } catch {
-            if Task.isCancelled || (error as? URLError)?.code == .cancelled { return } // l'écran est parti : ce n'est pas une panne
+            if city != API.city || Task.isCancelled || (error as? URLError)?.code == .cancelled { return } // l'écran est parti : ce n'est pas une panne
             if cafes.isEmpty { phase = .failed } else { saved() }
         }
     }
@@ -233,7 +247,7 @@ struct ExploreView: View {
     private func set(_ change: () -> Void) { reduceMotion ? change() : withAnimation(Motion.change, change) }
 
     private func count(_ n: Int) -> String {
-        let total = store.cafes.count, city = store.cafes.first?.cityName ?? "Liège"
+        let total = store.cafes.count, city = AppRouter.shared.accueil.name
         if filter.isEmpty { return total == 1 ? "1 café à \(city)" : "\(total) cafés à \(city)" }
         return n == 1 ? "1 café sur \(total)" : "\(n) cafés sur \(total)"
     }

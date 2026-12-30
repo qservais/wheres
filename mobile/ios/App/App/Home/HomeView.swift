@@ -4,6 +4,7 @@ import SwiftUI
 /// dans le catalogue. `rows` et `filter` ne font que passer : ils disent ce qui attend là-bas.
 struct HomeView: View {
     @ObservedObject var store: ExploreStore
+    @ObservedObject var model: AccueilModel
     @Binding var filter: ExploreFilter
     /// Les rangées du catalogue, notées par la coquille. L'Accueil n'en a pas.
     let rows: RowTracker
@@ -22,7 +23,9 @@ struct HomeView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            ScrollView { HomePage(store: store, filter: filter, member: member) }
+            ScrollView {
+                HomePage(store: store, model: model, member: member, active: active) { move(still ? nil : Motion.morph) { proxy.scrollTo(Self.topID, anchor: .top) } }
+            }
                 .modifier(GrainScroll(active: active))
                 .refreshable { await renew() }
                 .onChange(of: toTop) { _ in if active { move(still ? nil : Motion.morph) { proxy.scrollTo(Self.topID, anchor: .top) } } }
@@ -30,29 +33,35 @@ struct HomeView: View {
                 .onChange(of: anchor) { step in pilot(step, proxy) }
                 #endif
         }
-        .screenTop(back: nil, title: AppTab.home.title, tone: member ? .cobalt : nil, plate: .never, room: false) { RootActions() }
+        .screenTop(back: nil, title: AppTab.home.title, tone: Une.pick(model, store, now: Clock.now()).tone, plate: .never, room: false)
         .background(T.crema.ignoresSafeArea())
         .background { SessionWatch(member: $member, known: passport) }
         .background { JournalAhead(active: active) }
         .task { await store.refreshIfOld() }
+        .task(id: active) { while active, !Task.isCancelled { await model.refreshIfOld(); try? await Task.sleep(nanoseconds: 60_000_000_000) } } // un écran resté ouvert passe minuit et la fin d’une sélection
+        .onReceive(AppRouter.shared.passport.$round.dropFirst()) { _ in Task { await model.readMine() } }
         .onReceive(AppRouter.shared.dock.$online.dropFirst()) { _ in again() }
         .onChange(of: phase) { now in if now == .active { again() } }
     }
 
-    private func renew() async { await store.refresh(); passport() }
-    private func again() { passport(); Task { await store.refreshIfOld() } }
+    private func renew() async { async let list: Void = store.refresh(); await model.renew(); await list; passport() }
+    private func again() { passport(); Task { await store.refreshIfOld(); await model.refreshIfOld() } }
     /// Une relecture d'avance, qui n'attribue rien.
     private func passport() { if AppRouter.shared.signedIn == true { AppRouter.shared.passport.glance() } }
     private func move(_ animation: Animation?, _ change: () -> Void) { if let animation { withAnimation(animation, change) } else { change() } }
 
     #if DEBUG
-    /// Pilote (`-WCScript`) : « scroll:envies », « scroll:quartiers »… vont à une section. « scroll:<slug> », « scroll:filtres » et « scroll:recherche » visent
+    /// Pilote (`-WCScript`) : « scroll:selection », « scroll:quartiers »… vont à une section. « scroll:<slug> », « scroll:filtres » et « scroll:recherche » visent
     /// le catalogue : il s'ouvre, et lit l'ancre à son arrivée.
     private func pilot(_ step: String?, _ proxy: ScrollViewProxy) {
         guard let step, active else { return }
         if let part = HomePage.Part(rawValue: step) {
             withAnimation(.easeInOut(duration: 1.2)) { proxy.scrollTo(part, anchor: .top) }
             AppRouter.shared.anchor = nil
+        } else if step.hasPrefix("ville:") { model.choose(String(step.dropFirst(6))); AppRouter.shared.anchor = nil
+        } else if step.hasPrefix("idee:") { move(still ? nil : Motion.change) { model.change(step == "idee:usual" ? .usual : step == "idee:different" ? .different : .surprise) }; AppRouter.shared.anchor = nil
+        } else if step == "autour" { Task { await model.around() }; AppRouter.shared.anchor = nil
+        } else if step == "villes" { AppRouter.shared.show(.cities); AppRouter.shared.anchor = nil
         } else if step == "filtres" || step == "recherche" || store.cafes.contains(where: { $0.slug == step }) {
             HomeDoor.catalogue()
             if step == "filtres" { AppRouter.shared.show(.filters); AppRouter.shared.anchor = nil }
@@ -76,7 +85,7 @@ private struct SessionWatch: View {
     private func learn(_ signedIn: Bool?) {
         guard let signedIn else { return }
         if signedIn != member { member = signedIn }
-        if signedIn { DispatchQueue.main.async { known() } } // après l'oubli du membre d'avant
+        if signedIn { DispatchQueue.main.async { known(); Task { await AppRouter.shared.accueil.readMine() } } } // après l'oubli du membre d'avant
     }
 }
 
@@ -101,11 +110,14 @@ private struct JournalAhead: View {
         guard router.signedIn == true, !asked else { return }
         let life = router.passport.life, round = router.passport.round
         var visits = Heard<Set<String>>()
-        visits.hearVisits(await router.relay("/api/me/journal/"), signedIn: true)
+        let answer = await router.relay("/api/me/journal/")
+        visits.hearVisits(answer, signedIn: true)
         // Un départ, une visite ou le filtre demandé entre-temps : cette réponse date d'avant, une autre lecture est en route.
         guard !Task.isCancelled, router.signedIn == true, !asked, life == router.passport.life, round == router.passport.round else { return }
-        guard let ids = visits.value, ids != router.store.visits.value else { return }
-        router.store.learn(visits)
+        guard let ids = visits.value else { return }
+        if ids != router.store.visits.value { router.store.learn(visits) }
+        let passages = Dictionary((answer?.body["cafes"] as? [[String: Any]] ?? []).compactMap { c in (c["id"] as? String).map { ($0, c["passages"] as? Int ?? 1) } }, uniquingKeysWith: max)
+        if passages != router.store.passages { router.store.passages = passages }
     }
 }
 

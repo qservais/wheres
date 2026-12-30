@@ -32,6 +32,7 @@ final class AppRouter: NSObject, ObservableObject, Presenter, WKScriptMessageHan
     static let shared = AppRouter()
 
     let store = ExploreStore()
+    let accueil = AccueilModel()
     /// La seule webview de l'app, avec ses plugins : créée au lancement, gardée, attachée à l'écran seulement quand elle s'affiche.
     private(set) lazy var web = AppViewController()
 
@@ -138,7 +139,7 @@ final class AppRouter: NSObject, ObservableObject, Presenter, WKScriptMessageHan
         woffees = nil; initial = nil; wish = nil
         if sheet?.own == true { sheet = nil }
         covers.forget()
-        members.values.forEach { $0.forget() }; mine.forget(); shop.forget()
+        members.values.forEach { $0.forget() }; mine.forget(); shop.forget(); accueil.forget()
         if Self.isV3 { nav.dropOthersPages(); stage.forget(); map.visited = []; passport.forget(); emptyPocket(); reminders.forget(); write.forget() }
         // Une page du site garde ses images sur le disque, photos du journal comprises. Ni cookies ni stockage local : une connexion qui vient de s'ouvrir tient.
         WKWebsiteDataStore.default().removeData(ofTypes: [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache], modifiedSince: .distantPast) { Perf.mark("cache-vide") }
@@ -161,11 +162,11 @@ final class AppRouter: NSObject, ObservableObject, Presenter, WKScriptMessageHan
     /// La feuille du tampon et le choix des cafés proches, présentés par la racine : ils s'ouvrent aussi depuis Explorer. Une seule feuille
     /// à la fois : passer du choix au tampon remplace l'une par l'autre, sans présenter pendant qu'une autre se ferme.
     enum Sheet: RouterSheet {
-        case stamp(Cafe, Stamp.Day, Int), nearby([(cafe: Cafe, meters: Double)]), choose, filters, exchange(String), login(Int), write(Writing)
+        case stamp(Cafe, Stamp.Day, Int), nearby([(cafe: Cafe, meters: Double)]), choose, cities, filters, exchange(String), login(Int), write(Writing)
         /// « Où es-tu ? », les cafés à portée et « Ma visite » : la même feuille change de contenu, sans rendre l'écran du dessous entre deux.
         var id: String { switch self { case .stamp, .nearby, .choose: "visite"; default: what } }
         /// Le tampon porte le numéro de sa demande (`stampAsk`) : rouvert pendant qu'il se ferme, il ne garde pas le ticket d'avant.
-        var what: String { switch self { case .stamp(_, _, let turn): "tampon-\(turn)"; case .nearby: "proches"; case .choose: "choix"; case .filters: "filtres"; case .exchange(let id): "echange-\(id)"; case .login(let turn): "connexion-\(turn)"; case .write(let what): "ecrire-\(what.id)" } }
+        var what: String { switch self { case .stamp(_, _, let turn): "tampon-\(turn)"; case .nearby: "proches"; case .choose: "choix"; case .cities: "villes"; case .filters: "filtres"; case .exchange(let id): "echange-\(id)"; case .login(let turn): "connexion-\(turn)"; case .write(let what): "ecrire-\(what.id)" } }
         var own: Bool { switch self { case .write, .exchange, .stamp: true; default: false } }
     }
     @Published var sheet: Sheet?
@@ -423,15 +424,15 @@ final class AppRouter: NSObject, ObservableObject, Presenter, WKScriptMessageHan
     func toggle(_ api: SiteAPI, by author: String?, cafeId: String) async -> (status: Int, body: [String: Any])? { await write(api, by: author, ["cafeId": cafeId]).map { ($0.status, $0.body) } }
 
     /// Un formulaire du site. `at` : l'adresse où il a mené, seule réponse d'une route qui redirige. nil : pas de réponse, l'écriture a pu avoir lieu.
-    func write(_ api: SiteAPI, by author: String?, _ form: [String: String]) async -> (status: Int, body: [String: Any], at: String)? {
+    func write(_ api: SiteAPI, by author: String?, _ form: [String: String], stales: Bool = true) async -> (status: Int, body: [String: Any], at: String)? {
         #if DEBUG
         if Debug.stampBase != nil { return await Debug.site(String(api.rawValue.dropFirst()), post: form) } // faux site : rien ne part vers le vrai
         #endif
-        return await posted(api.rawValue, by: author, form.map { ($0.key, $0.value) }, stales: true, within: 8).map { ($0.status, $0.body, $0.at) }
+        return await posted(api.rawValue, by: author, form.map { ($0.key, $0.value) }, stales: stales, within: 8).map { ($0.status, $0.body, $0.at) }
     }
 
     /// Les seules routes d'écriture que l'app relaie ainsi (src/pages/api/likes.ts, favorites.ts, friends.ts, contributions/retirer.ts, me/settings.ts, shop/).
-    enum SiteAPI: String { case like = "/api/likes/", favorite = "/api/favorites/", friends = "/api/friends/", withdraw = "/api/contributions/retirer/", settings = "/api/me/settings/", redeem = "/api/shop/redeem/", sticker = "/api/shop/sticker/", used = "/api/shop/used/" }
+    enum SiteAPI: String { case dhab = "/api/comme-dhab/", like = "/api/likes/", favorite = "/api/favorites/", friends = "/api/friends/", withdraw = "/api/contributions/retirer/", settings = "/api/me/settings/", redeem = "/api/shop/redeem/", sticker = "/api/shop/sticker/", used = "/api/shop/used/" }
 
     func backToExplore() { if Self.isV3 { nav.open("/fr/explore/", native: { _ in true }); return }; detour = nil; cameFromWeb = false; path = []; webOver = false }
 
@@ -589,7 +590,7 @@ struct NativeRoot: View {
             switch sheet {
             case .stamp(let cafe, let day, _): StampSheet(cafe: cafe, before: day).environmentObject(router).id(sheet.what)
             case .nearby(let near): NearbySheet(near: near).environmentObject(router)
-            case .choose, .filters, .exchange, .login, .write: EmptyView() // V3 seulement
+            case .choose, .cities, .filters, .exchange, .login, .write: EmptyView() // V3 seulement
             }
         }
         .environmentObject(router)

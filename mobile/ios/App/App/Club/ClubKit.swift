@@ -12,7 +12,7 @@ struct ClubDestination: View {
         case .text(let page, let anchor): TextPageView(page: page, anchor: anchor, active: active)
         case .city(let city): CityView(city: city, active: active)
         case .theme(let city, let path): ThemeView(city: city, path: path, active: active, store: store)
-        case .openDay(_, let day): OpenDayView(day: day, active: active, store: store)
+        case .openDay(let city, let day): OpenDayView(day: day, active: active, store: store).onAppear { AppRouter.shared.accueil.follow(city) }
         case .owner: OwnerHomeView(active: active)
         case .managed(let id): OwnerCafeView(id: id, active: active)
         case .claim(let route): ClaimView(route: route, active: active, store: store)
@@ -150,17 +150,21 @@ private struct GateScene: ViewModifier { func body(content: Content) -> some Vie
     /// Le site ne répond pas : ce qu'on montre est la copie.
     @Published private(set) var old = false
 
+    private var wanted = ""
+    func clear() { value = nil; state = .waiting; old = false }
     /// `path` : « api/pages/methode.json ».
     func load(_ path: String) async {
+        wanted = path
         let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(path.replacingOccurrences(of: "/", with: "-"))
         if value == nil, let data = try? Data(contentsOf: file), let copy = try? JSONDecoder().decode(Value.self, from: data) { value = copy; state = .ready }
         do {
             let data = try await API.get(API.base.appendingPathComponent(path)), new = try JSONDecoder().decode(Value.self, from: data)
+            guard wanted == path else { return } // une autre page a été demandée depuis
             if value != new { value = new }
             state = .ready; old = false
             try? data.write(to: file, options: .atomic)
         } catch {
-            if Task.isCancelled { return }
+            if Task.isCancelled || wanted != path { return }
             if (error as? URLError)?.code == .fileDoesNotExist { value = nil; state = .absent } else if value == nil { state = .failed } else { old = true }
         }
     }

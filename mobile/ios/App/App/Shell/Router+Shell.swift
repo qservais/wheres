@@ -42,6 +42,7 @@ extension AppRouter {
         if let login = LoginLink(path) { return openLogin(login, follow: true) }
         if let what = Writing(path) { return write(what) }
         if let route = SitePath.cafe(path) { origin[route] = url; asked = CafeAsk(path).map { Asked(route: route, what: $0) } }
+        accueil.follow(URLComponents(url: url, resolvingAgainstBaseURL: true)?.queryItems?.first { $0.name == "ville" }?.value)
         if case .explore(let wanted?) = SiteLink(url) { filter = wanted }
         if SitePath.root(path) == .home || SitePath.root(path) == .map, let note = SiteLink.unserved(url) { say(note) }
         if case .map(let wanted?) = SiteLink(url) { filter = wanted; map.refit = true } // le même contexte que sur le site : ses filtres, et ce qu'ils donnent à l'écran
