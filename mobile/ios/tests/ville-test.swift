@@ -31,7 +31,6 @@ enum Trouble { static var now: (title: String, Void) { ("Pas de réseau", ()) } 
 }
 
 @MainActor final class AppRouter {
-    var initial: String?
     static let shared = AppRouter()
     enum Sheet { case cities }
     enum Route { case dhab }
@@ -49,9 +48,10 @@ enum Trouble { static var now: (title: String, Void) { ("Pas de réseau", ()) } 
     func relay(_ path: String) async -> SiteAnswer? {
         let s = String(path.split(separator: "=")[1].prefix { $0 != "&" })
         await API.pass("moi-" + s)
-        return SiteAnswer(status: 200, body: ["city": s, "day": API.day, "front": "magazine", "firstName": s])
+        return SiteAnswer(status: 200, body: ["city": s, "day": API.day, "front": "magazine", "firstName": s, "reminder": ["kind": "bon", "id": "b1", "title": "Un café", "cafeName": "Essai", "endsAt": "2099-01-01T00:00:00.000Z"], "nearby": [["cafe": s, "bon": true]]])
     }
-    func write(_ r: Route, by: String?, _ f: [String: String], stales: Bool) async -> SiteAnswer? { nil }
+    var sent: [(by: String?, form: [String: String])] = []
+    func write(_ r: Route, by: String?, _ f: [String: String], stales: Bool) async -> SiteAnswer? { sent.append((by, f)); return nil }
     func show(_ s: Sheet) { shown.append(s) }
     func choose(_ t: AppTab) {}
     func say(_ text: String) {}
@@ -68,7 +68,7 @@ typealias ExploreStore = AppRouter.Store
     @MainActor static func main() async {
         // Rien du Mac ni d'un essai d'avant : les villes choisies et les éditions gardées repartent de zéro.
         let d = UserDefaults.standard, caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        func clean() { ["wc.ville", "wc.villes.vues"].forEach(d.removeObject); ["villes", "accueil-liege", "accueil-namur", "accueil-maastricht"].forEach { try? FileManager.default.removeItem(at: caches.appendingPathComponent($0 + ".json")) } }
+        func clean() { ["wc.ville", "wc.villes.vues", "wc.accueil.membre"].forEach(d.removeObject); ["villes", "accueil-liege", "accueil-namur", "accueil-maastricht", "accueil-moi"].forEach { try? FileManager.default.removeItem(at: caches.appendingPathComponent($0 + ".json")) } }
         clean(); defer { clean() }
         let m = AccueilModel()
         await m.refresh()
@@ -140,6 +140,46 @@ typealias ExploreStore = AppRouter.Store
         precondition(m.lost && AppRouter.shared.shown.count == 1, "une seule fois")
         m.choose("namur")
         precondition(!m.lost && m.city == "namur")
+
+        // La une du membre, gardée pour la journée : la même app relancée la montre sans attendre le site.
+        API.villes = ["liege", "namur", "maastricht"]
+        let file = caches.appendingPathComponent("accueil-moi.json"), router = AppRouter.shared
+        func there() -> Bool { FileManager.default.fileExists(atPath: file.path) }
+        m.forget(); d.set("liege", forKey: API.cityKey); d.set(true, forKey: "wc.accueil.membre")
+        router.who = nil; router.signedIn = nil
+        let cold = AccueilModel()
+        precondition(cold.waiting && cold.mine == nil && !cold.sure, "un membre était là, rien de gardé : on attend")
+        cold.late(); precondition(!cold.waiting, "au bout du délai, le magazine")
+        let quiet = AccueilModel(); quiet.heard("")
+        precondition(!quiet.waiting, "un invité n'attend pas")
+        router.signedIn = true
+        await m.refresh(); await until("Liège relue") { m.mine?.firstName == "liege" }
+        precondition(!there(), "compte pas encore dit : rien ne s'écrit")
+        router.who = "camille1"; m.heard("camille1")
+        precondition(there(), "le compte est connu : elle se garde")
+        let text = String(decoding: try! Data(contentsOf: file), as: UTF8.self)
+        precondition(!text.contains("camille1") && !text.contains("reminder") && !text.contains("nearby") && !text.contains("b1"), "ni repère du compte, ni bon, ni adresses proches")
+        router.signedIn = nil; router.who = nil
+        let again = AccueilModel()
+        precondition(again.mine?.firstName == "liege" && !again.waiting && !again.sure && again.mine?.reminder == nil && again.mine?.nearby.isEmpty == true)
+        again.tell("touche"); await settle()
+        precondition(router.sent.isEmpty, "rien ne part avant que le site ait reconnu le membre")
+        again.heard("camille1"); precondition(again.mine != nil && there(), "le même compte : elle reste")
+
+        // Un autre compte, un invité, une déconnexion : plus rien, à l'écran ni sur le disque.
+        again.heard("autre123"); precondition(again.mine == nil && !there(), "un autre compte")
+        func keep() async { router.signedIn = true; router.who = "camille1"; await m.readMine(); precondition(there()) }
+        await keep(); let guest = AccueilModel(); guest.heard(""); precondition(guest.mine == nil && !there(), "un invité")
+        await keep(); m.forget(); precondition(m.mine == nil && !there(), "déconnexion, compte supprimé")
+
+        // Le lendemain, elle s'efface ; dans une autre ville, elle ne se montre pas.
+        await keep(); d.set("namur", forKey: API.cityKey)
+        precondition(AccueilModel().mine == nil && there(), "la une de Liège ne se montre pas à Namur")
+        d.set("liege", forKey: API.cityKey)
+        try! Data(text.replacingOccurrences(of: API.day, with: "2020-01-01").utf8).write(to: file)
+        precondition(AccueilModel().mine == nil && !there(), "celle d'hier s'efface")
+        try! Data("{".utf8).write(to: file)
+        precondition(AccueilModel().mine == nil && !there(), "illisible : effacée")
         print("ok : villes et réponses tardives")
     }
 }

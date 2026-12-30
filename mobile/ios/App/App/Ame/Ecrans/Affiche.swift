@@ -34,17 +34,19 @@ struct PosterFit: View {
 /// Il mord de 12 à 26 pt sur le bas de la photo : `.overlay(alignment: .bottomLeading) { NameTag(…).offset(y: 14) }`. En très grand texte, le poser dessous.
 struct NameTag: View {
     private let name: String, size: CGFloat
+    /// Le papier laissé sous le nom, pour un trait de feutre.
+    private let foot: CGFloat
     @ScaledMetric private var scaled: CGFloat
 
-    init(_ name: String, size: CGFloat = 21) {
-        self.name = name; self.size = size
+    init(_ name: String, size: CGFloat = 21, foot: CGFloat = 0) {
+        self.name = name; self.size = size; self.foot = foot
         _scaled = ScaledMetric(wrappedValue: size, relativeTo: .title3)
     }
 
     var body: some View {
         let s = min(scaled, size * 1.85) // au-delà, l'étiquette couvrirait la photo
         PosterPrint(plan: PosterPlan(text: name, mode: .flow(size: s, most: 2), gap: 0.36, roof: false), ink: T.cobalt)
-            .padding(.top, 0.556 * s).padding(.horizontal, 0.62 * s).padding(.bottom, 0.52 * s)
+            .padding(.top, 0.556 * s).padding(.horizontal, 0.62 * s).padding(.bottom, 0.52 * s + foot)
             .background(T.paperHi).clipShape(TagEdge())
             .accessibilityElement(children: .ignore).accessibilityLabel(PosterCut.spoken(name))
     }

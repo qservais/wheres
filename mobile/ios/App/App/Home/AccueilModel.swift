@@ -1,8 +1,9 @@
 import CoreLocation
+import CryptoKit
 import SwiftUI
 
-/// L'Accueil côté app : la ville consultée, son édition (gardée sur le disque, avec sa date) et ce que le site dit au membre (en mémoire seulement : ses
-/// habitudes ne s'écrivent pas sur le téléphone). Une réponse partie pour une ville quittée entre-temps se jette. Les règles sont dans Shared/Accueil.swift.
+/// L'Accueil côté app : la ville consultée, son édition (gardée sur le disque, avec sa date) et ce que le site dit au membre (gardé pour la journée, chiffré
+/// quand l'iPhone est verrouillé, sans position ni bon : l'ouverture suivante montre sa une tout de suite). Une réponse partie pour une ville quittée entre-temps se jette. Les règles sont dans Shared/Accueil.swift.
 @MainActor final class AccueilModel: ObservableObject {
     enum Mood: Equatable { case usual, different, surprise }
     struct Close: Equatable { let route: CafeRoute, near: Accueil.Near, meters: Double, readAt: Date; var bon: Bool { near.bon } }
@@ -13,6 +14,11 @@ import SwiftUI
     /// L'édition montrée vient du téléphone et le site n'a pas répondu : quand elle est arrivée.
     @Published private(set) var since: Date?
     @Published private(set) var mine: Accueil.Mine?
+    /// Un membre était là, et sa une n'est pas gardée : l'en-tête et la place de la une attendent sa réponse, au plus `patience`.
+    @Published private(set) var waiting = false
+    static let patience: UInt64 = 2_500_000_000
+    /// Le site a confirmé la une de ce membre : ce qui vient du téléphone n'engage rien en son nom.
+    @Published private(set) var sure = false
     /// Première arrivée dans cette ville : l'escale, jusqu'à la prochaine relecture.
     @Published private(set) var escale = false
     @Published var mood = Mood.usual
@@ -52,12 +58,51 @@ import SwiftUI
     /// Le rang de la dernière lecture du membre : une réponse d'avant le tampon n'écrase pas celle d'après.
     private var asked = 0
     private var telling: Task<Void, Never>?
+    /// Change quand le membre part : un geste fait sur sa une ne s'envoie pas au nom du suivant.
+    private var era = 0
+
+    // La une du membre, gardée pour la journée. Un seul fichier : une ville, un compte, un jour.
+    private static let mineFile = file("accueil-moi.json")
+    /// Le compte du fichier gardé, en empreinte : son repère ne s'écrit jamais.
+    private var keptFor: String?
+    /// La dernière réponse, tant que son compte n'est pas connu pour la garder.
+    private var unkept: [String: Any]?
+    private static func mark(_ who: String) -> String { SHA256.hash(data: Data(who.utf8)).map { String(format: "%02x", $0) }.joined() }
 
     init() {
         cities = (try? Data(contentsOf: Self.villes)).flatMap { try? JSONDecoder().decode(Ville.Page.self, from: $0).cities } ?? []
         recall()
         hearCities()
+        recallMine()
+        waiting = mine == nil && UserDefaults.standard.bool(forKey: "wc.accueil.membre")
     }
+    /// Celle d'aujourd'hui, dans cette ville ; d'hier, ou finie, elle s'efface. Illisible (téléphone verrouillé) : elle reste, sans se montrer.
+    private func recallMine() {
+        guard let data = try? Data(contentsOf: Self.mineFile) else { return }
+        guard let kept = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let account = kept["compte"] as? String,
+              var read = (kept["une"] as? [String: Any]).flatMap(Accueil.Mine.init) else { return eraseMine() }
+        read.timezone = kept["fuseau"] as? String
+        guard !read.isOld(at: Clock.now()) else { return eraseMine() }
+        keptFor = account
+        if read.city == city { mine = read }
+    }
+    private func keepMine(_ body: [String: Any]) {
+        guard let who = AppRouter.shared.who, !who.isEmpty else { unkept = body; return }
+        unkept = nil; keptFor = Self.mark(who)
+        var kept: [String: Any] = ["compte": Self.mark(who), "une": body.filter { !["reminder", "nearby"].contains($0.key) }]
+        kept["fuseau"] = timezone
+        guard let data = try? JSONSerialization.data(withJSONObject: kept), (try? data.write(to: Self.mineFile, options: [.atomic, .completeFileProtection])) != nil else { return eraseMine() }
+    }
+    private func eraseMine() { unkept = nil; keptFor = nil; try? FileManager.default.removeItem(at: Self.mineFile) }
+    /// Le site dit qui est là (« » : un invité). Un autre que celui du fichier : rien du précédent ne reste.
+    func heard(_ who: String?) {
+        guard let who else { return }
+        if who.isEmpty { if mine != nil || keptFor != nil || waiting { forget() } }
+        else if let keptFor, keptFor != Self.mark(who) { forget() }
+        else if let unkept { keepMine(unkept) }
+    }
+    /// Personne n'a répondu à temps : le magazine.
+    func late() { if waiting { glide { waiting = false } } }
     private func recall() {
         let kept = (try? Data(contentsOf: Self.file("accueil-\(city).json"))).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) }
         edition = kept?.edition; readAt = .distantPast; since = nil
@@ -122,21 +167,24 @@ import SwiftUI
     func readMine() async {
         let router = AppRouter.shared, city = city, life = router.passport.life
         guard router.signedIn == true else { return }
+        if let mine, !mine.isToday(Clock.now()) { eraseMine() } // passé minuit, même sans réseau
         asked += 1; let turn = asked
         let answer = await router.relay("/api/me/accueil/?ville=\(city)" + (escale ? "&escale" : ""))
-        guard turn == asked, city == self.city, life == router.passport.life, router.signedIn == true, !Task.isCancelled, let answer else { return }
-        if answer.status == 404 { mine = nil; mineAt = Date(); return }
-        guard answer.status == 200, var new = Accueil.Mine(answer.body), new.city == city else { return }
+        guard turn == asked, city == self.city, life == router.passport.life, router.signedIn == true, !Task.isCancelled else { return }
+        guard let answer else { return late() }
+        if answer.status == 404 { eraseMine(); mine = nil; waiting = false; mineAt = Date(); return }
+        guard answer.status == 200, var new = Accueil.Mine(answer.body), new.city == city else { return late() }
         new.timezone = timezone
         mineAt = Date()
-        router.initial = new.initial
-        if new != mine { glide { if new.suggestion != mine?.suggestion { mood = .usual }; mine = new } }
+        keepMine(answer.body)
+        if new != mine || waiting { glide { if new.suggestion != mine?.suggestion { mood = .usual }; mine = new; waiting = false } }
+        if !sure { sure = true }
     }
     /// Un tampon vient d'être posé : le site a une autre une.
     func stamped() { escale = false; close = nil; Task { await readMine() } }
     /// Une page d'une autre ville que celle choisie : la ville la suit, sinon ses cafés seraient ceux d'ailleurs.
     func follow(_ slug: String?) { if let slug, slug != city, cities.contains(where: { $0.slug == slug }) { go(slug) } }
-    func forget() { maskedOn = nil; masked = nil; mine = nil; mineAt = .distantPast; mood = .usual; close = nil; told = "" }
+    func forget() { maskedOn = nil; masked = nil; mine = nil; mineAt = .distantPast; mood = .usual; close = nil; told = ""; waiting = false; sure = false; era += 1; eraseMine() }
 
     // MARK: Changer de ville
 
@@ -149,7 +197,7 @@ import SwiftUI
     private func go(_ slug: String, first: Bool = false) {
         let old = city, router = AppRouter.shared
         UserDefaults.standard.set(slug, forKey: API.cityKey)
-        city = slug; lost = false; masked = nil; mine = nil; mineAt = .distantPast; mood = .usual; close = nil
+        city = slug; lost = false; masked = nil; mine = nil; mineAt = .distantPast; mood = .usual; close = nil; waiting = false
         escale = first && many
         seen.insert(slug)
         recall()
@@ -174,8 +222,17 @@ import SwiftUI
         tell("vue")
     }
     func tell(_ action: String) {
-        let router = AppRouter.shared, who = router.who, before = telling // l'un après l'autre : le site range les deux au même endroit
-        telling = Task { await before?.value; _ = await router.write(.dhab, by: who, ["action": action], stales: false) }
+        let before = telling, send = send(["action": action]) // l'un après l'autre : le site range les deux au même endroit
+        telling = Task { await before?.value; _ = await send() }
+    }
+    /// Au nom du membre de cet instant. Touché avant que le site l'ait reconnu : l'envoi l'attend, et ne part jamais pour un autre.
+    private func send(_ form: [String: String]) -> () async -> SiteAnswer? {
+        let router = AppRouter.shared, who = sure ? router.who : nil, known = sure, era = era
+        return {
+            for _ in 0..<150 where !self.sure && self.era == era { try? await Task.sleep(nanoseconds: 100_000_000) }
+            guard self.sure, self.era == era else { return nil }
+            return await router.write(.dhab, by: known ? who : router.who, form, stales: false).map { SiteAnswer(status: $0.status, body: $0.body) }
+        }
     }
 
     /// « Masquer pour aujourd'hui » : la une revient au magazine tout de suite, puis le site range le reste de la page. Le réglage permanent n'y est pour rien.
@@ -194,10 +251,10 @@ import SwiftUI
     }
     private func keep(_ form: [String: String]) {
         kept += 1
-        let router = AppRouter.shared, who = router.who, before = telling, turn = kept
+        let before = telling, turn = kept, send = send(form)
         telling = Task {
             await before?.value
-            let done = await router.write(.dhab, by: who, form, stales: false)
+            let done = await send()
             guard turn == kept else { return }
             if let done, done.status < 400 { await readMine() } else if mine?.front != .dhab { say(Trouble.now.title) } // rien n’a bougé à l’écran : le dire
         }

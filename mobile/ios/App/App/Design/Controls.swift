@@ -472,10 +472,12 @@ struct OpenLine: View {
     var tight: Font?
     /// Posée sur le bandeau Cobalt.
     var onCobalt = false
+    /// Sur la une : toute la ligne du même gras, comme sur le site. `mark` : le point d'état devant.
+    var whole = false, mark = true
     @ScaledMetric(relativeTo: .subheadline) private var sign: CGFloat = 11
 
-    private func words(_ space: String) -> Text { Text(status.lead).bold() + Text(status.rest.map { status.between(space) + $0 } ?? "") }
-    private var mark: (name: String, color: Color) {
+    private func words(_ space: String) -> Text { whole ? Text(status.line).fontWeight(.bold) : Text(status.lead).bold() + Text(status.rest.map { status.between(space) + $0 } ?? "") }
+    private var state: (name: String, color: Color) {
         if status.saved { return ("clock", onCobalt ? T.crema : T.cobalt) }
         switch status.state {
         case .open: return ("circle.fill", onCobalt ? T.miel : T.cobalt)
@@ -487,8 +489,8 @@ struct OpenLine: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: T.s2) {
-            Image(systemName: mark.name).resizable().scaledToFit().fontWeight(.bold).foregroundStyle(mark.color)
-                .frame(width: sign, height: sign).alignmentGuide(.firstTextBaseline) { $0[.bottom] }
+            if mark { Image(systemName: state.name).resizable().scaledToFit().fontWeight(.bold).foregroundStyle(state.color)
+                .frame(width: sign, height: sign).alignmentGuide(.firstTextBaseline) { $0[.bottom] } }
             Group { if stacked || status.saved { ViewThatFits(in: .horizontal) {
                 words(" ").lineLimit(1)
                 if let tight { words(" ").font(tight).lineLimit(1) }

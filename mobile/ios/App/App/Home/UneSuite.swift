@@ -63,7 +63,7 @@ struct PassportPanel: View {
     }
     private func whole(_ s: Said) -> some View {
         Button { s.act() } label: {
-            words(s) { HStack(spacing: T.s3) { Text(s.link).font(.body.bold()).multilineTextAlignment(.leading); KitIcon(.arrowRight, size: 22) }.grainAside().padding(.top, T.s2) }
+            words(s) { HStack(spacing: T.s3) { Text(s.link).font(.body.weight(.bold)).multilineTextAlignment(.leading); KitIcon(.arrowRight, size: 22) }.grainAside().padding(.top, T.s2) }
                 .padding(.leading, T.s4).padding(.trailing, T.s3).padding(.vertical, T.s5).frame(maxWidth: .infinity, alignment: .leading).background(s.tone.ground)
         }
         .buttonStyle(PressStyle())
@@ -198,7 +198,7 @@ struct RandomCafe: View {
     var among: [Cafe]?
     var body: some View {
         Button { if let cafe = Accueil.random(among ?? store.cafes) { Haptic.choice(); HomeDoor.cafe(cafe.route) } } label: {
-            HStack(spacing: T.s3) { KitIcon(.dice, size: 24); Text("Un café au hasard").font(.body.bold()) }.foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle())
+            HStack(spacing: T.s3) { KitIcon(.dice, size: 24); Text("Un café au hasard").font(.body.weight(.bold)) }.foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
     }

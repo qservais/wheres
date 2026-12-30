@@ -25,9 +25,26 @@ struct Dents: Shape {
 struct TirageUne<Picture: View>: View {
     var tilt = -1.5
     var border: CGFloat = 6
+    /// La marge perforée d'une planche de timbres, comme sur le site.
+    var perforated = false
     @ViewBuilder let picture: Picture
     @Environment(\.dynamicTypeSize) private var type
-    var body: some View { picture.padding(border).background(T.paperHi).rotationEffect(.degrees(type.isAccessibilitySize ? 0 : tilt)) }
+    var body: some View { picture.padding(border).background(T.paperHi).clipShape(Perfore(pitch: perforated ? border : 0), style: FillStyle(eoFill: true)).rotationEffect(.degrees(type.isAccessibilitySize ? 0 : tilt)) }
+}
+
+/// Un papier percé tout autour, un trou par pas, à cheval sur le bord. Sans pas, un papier plein.
+struct Perfore: Shape {
+    let pitch: CGFloat
+    func path(in r: CGRect) -> Path {
+        Path { p in
+            p.addRect(r)
+            guard pitch > 0 else { return }
+            let nx = max(1, (r.width / pitch).rounded()), ny = max(1, (r.height / pitch).rounded()), radius = pitch * 0.32
+            func hole(_ x: CGFloat, _ y: CGFloat) { p.addEllipse(in: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)) }
+            for i in 0...Int(nx) { for y in [r.minY, r.maxY] { hole(r.minX + CGFloat(i) * r.width / nx, y) } }
+            for i in 1..<max(2, Int(ny)) { for x in [r.minX, r.maxX] { hole(x, r.minY + CGFloat(i) * r.height / ny) } }
+        }
+    }
 }
 
 /// La photo d'un café, dans un cadre qui ne bouge pas : une autre adresse change l'image, pas le papier.
@@ -182,7 +199,7 @@ struct UneAct: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var still
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(quiet ? .subheadline.bold() : .body.bold()).foregroundStyle(ink).multilineTextAlignment(.center)
+            .font(quiet ? .subheadline.weight(.bold) : .body.weight(.bold)).foregroundStyle(ink).multilineTextAlignment(.center)
             .padding(.horizontal, quiet ? T.s2 : T.s4).padding(.vertical, T.s2).frame(maxWidth: .infinity, minHeight: quiet ? T.tap : 50)
             .background { if main { Self.shape.fill(fill) } else { Self.shape.strokeBorder(T.cobalt, lineWidth: quiet ? 1.5 : 2) } }
             .contentShape(Self.shape).grainAside()
@@ -196,7 +213,7 @@ struct UnePill: View {
     let title: String
     var wide = false
     var body: some View {
-        Text(title).font(.subheadline.bold()).foregroundStyle(T.cobalt).padding(.horizontal, T.s4).padding(.vertical, T.s2).frame(maxWidth: wide ? .infinity : nil, minHeight: T.tap)
+        Text(title).font(.subheadline.weight(.bold)).foregroundStyle(T.cobalt).padding(.horizontal, T.s4).padding(.vertical, T.s2).frame(maxWidth: wide ? .infinity : nil, minHeight: T.tap)
             .background(T.miel, in: RoundedRectangle(cornerRadius: T.tap / 2, style: .circular)).fixedSize(horizontal: !wide, vertical: true).grainAside()
     }
 }
@@ -225,7 +242,7 @@ struct UneLink: View {
     var body: some View {
         Button(action: act) {
             HStack(spacing: T.s3) {
-                Text(title).font(.body.bold()).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Text(title).font(.body.weight(.bold)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 if spread { Spacer(minLength: 0) }
                 if !(spread && type.isAccessibilitySize) { KitIcon(.arrowRight, size: 22) } // toute la largeur aux mots : « établisse-ment » se coupait
             }
@@ -246,7 +263,7 @@ struct Pointille: View {
 struct Surtitre: View {
     let text: String
     var ink = T.cobalt
-    var body: some View { Text(text.poster).font(.footnote.bold()).tracking(1.4).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(...DynamicTypeSize.accessibility1).accessibilityLabel(text) } // jamais plus lourde que son titre
+    var body: some View { Text(text.poster).font(.footnote.weight(.heavy)).tracking(1.4).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(...DynamicTypeSize.accessibility1).accessibilityLabel(text) } // jamais plus lourde que son titre
 }
 
 /// Un titre en lignes d'affiche, chacune à sa taille, et le grain à côté.

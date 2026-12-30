@@ -81,11 +81,13 @@ struct HomePage: View {
             .padding(.bottom, T.s5)
             .background(GrainProbe())
         }
-        .onReceive(AppRouter.shared.dock.$online.removeDuplicates()) { online = $0 }
+        .onReceive(AppRouter.shared.dock.$online.removeDuplicates()) { online = $0; if !$0 { model.late() } }
         .task(id: model.due(after: Clock.now())) { await model.wait() } // un tampon de deux heures, un bon qui finit : à l'instant, pas à la minute suivante
         .task {
             while LaunchIntro.shared.isUp { do { try await Task.sleep(nanoseconds: 100_000_000) } catch { return } }
             lit = true
+            do { try await Task.sleep(nanoseconds: AccueilModel.patience) } catch { return }
+            model.late()
         }
     }
 

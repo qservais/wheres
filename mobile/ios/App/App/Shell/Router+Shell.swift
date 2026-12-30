@@ -76,10 +76,9 @@ extension AppRouter {
     // MARK: Connexion
 
     /// La connexion, posée sur l'écran d'où l'on vient ; l'action reprend dessus (signedInAgain).
-    /// Tampon demandé hors d'une fiche (Accueil, Carte) : la fiche se pose d'abord, dans l'onglet d'où l'on vient ; la reprise se fait sur elle.
+    /// Tampon demandé hors d'une fiche (Accueil, Carte) : la feuille monte seule, son café gardé dans l'intention ; celle du tampon la remplace.
     func shellSignIn(_ wanted: Wish) {
         learned(signedIn: false) // session expirée : le départ du membre se règle avant l'intention, qu'il effacerait sinon à l'arrivée de la page
-        if case .stamp(let cafe) = wanted { nav.path = Stack.onTop(.cafe(cafe.route), in: nav.path) }
         openLogin(.sheet(next: nil), follow: false)
         wish = wanted
     }
@@ -103,7 +102,8 @@ extension AppRouter {
         learned(signedIn: me["signedIn"] as? Bool)
         guard signedIn == true else { return }
         if let n = me["woffees"] as? Int, n != woffees, woffees == before { woffees = n } // un solde plus récent est arrivé entre-temps : il reste
-        if accueil.mine == nil, let s = me["initial"] as? String, String(s.prefix(1)) != initial { initial = String(s.prefix(1)) } // vide : pas de prénom, la casquette
+        // Celle du nom public, comme sur le site ; `null` : pas de nom, la casquette. Un site d'avant ce champ ne donne que `initial`.
+        if let s = me["headerInitial"] is NSNull ? "" : me["headerInitial"] as? String ?? me["initial"] as? String, String(s.prefix(1)) != initial { initial = String(s.prefix(1)) }
     }
 
     /// Le Passeport et la Boutique se lisent d'avance, une fois par membre : ouverts, ils ont déjà leur page. Une lecture seulement : ni demande de
