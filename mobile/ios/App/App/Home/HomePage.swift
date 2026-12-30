@@ -26,13 +26,16 @@ private struct Bandeau: View {
     @State private var open = false
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
-        OfflineBanner(text: text ?? last).padding(.vertical, T.s2).fixedSize(horizontal: false, vertical: true)
+        OfflineBanner(text: last).padding(.vertical, T.s2).fixedSize(horizontal: false, vertical: true)
             .background(GeometryReader { g in Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { tall = $0 } })
             .frame(height: open ? tall : 0, alignment: .bottom).clipped().accessibilityHidden(!open)
             .onAppear { last = text ?? ""; open = text != nil }
-            .onChange(of: text) { now in
-                if let now { last = now }
-                withAnimation(still ? nil : Motion.change) { open = now != nil } // toute la page suit le même mouvement
+            .task(id: text) {
+                if open, text != nil, text != last { // le réseau revient : entre deux états, un autre motif passe un instant avant la relecture
+                    do { try await Task.sleep(nanoseconds: 500_000_000) } catch { return }
+                }
+                if let text { last = text }
+                withAnimation(still ? nil : Motion.change) { open = text != nil } // toute la page suit le même mouvement
             }
     }
 }
@@ -63,7 +66,7 @@ struct HomePage: View {
                 }
                 .background { front.tone.ground.padding(.top, -900) }.id(HomeView.topID).zIndex(1)
                 .background(GeometryReader { g in Color.clear.onAppear { head = g.size.height }.onChange(of: g.size.height) { tall in withAnimation(still ? nil : Motion.change) { head = tall } } })
-                UneView(model: model, store: store, front: front, now: now, lit: lit, active: active, from: head, tail: tail(front, first: first, selection: selection != nil), up: up)
+                UneView(model: model, store: store, front: front, now: now, lit: lit, active: active, from: head, tail: tail(front, first: first, selection: selection != nil), up: up).enBloc()
                 Group {
                     if first, let selection { SelectionBlock(selection: selection.0, cafes: selection.1, now: now).id(Part.selection).padding(.top, T.s6) }
                     if told(front) {} else if fresh(front) { if coupon { panel } } else { panel } // une visite vient d'être confirmée : ni objectif ni progression par-dessus
@@ -117,4 +120,9 @@ struct HomePage: View {
         .padding(.horizontal, T.s4).padding(.top, T.s5)
         if let week, let cafe = store.cafes.first(where: { $0.id == week.cafe }) { QuartierBlock(quartier: week, cafe: cafe, now: now).padding(.top, T.s6) }
     }
+}
+
+private extension View {
+    /// La page descend sous le bandeau d'une seule pièce : sans cela, la photo arrivait avant son titre. Avant iOS 17, un léger décalage reste.
+    @ViewBuilder func enBloc() -> some View { if #available(iOS 17, *) { geometryGroup() } else { self } }
 }
