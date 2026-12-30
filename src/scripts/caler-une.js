@@ -18,10 +18,11 @@ export function calerUne(ac) {
   for (let x = ac; x; x = x.offsetParent) place += x.offsetTop;
   const bas = innerHeight - parseFloat(getComputedStyle(seuil).bottom), y = place - ac.getBoundingClientRect().top;
   const photo = une.querySelector('[data-cede]'), h = photo && photo.getBoundingClientRect();
+  // Les trois envies partagent la même place : c'est la plus longue qui compte, et rien ne saute quand on change d'idée.
   // Les lignes d'un bloc : le texte d'un lien compte, pas l'air autour de sa cible ; un bouton plein compte en entier.
   const lignes = (bloc, depuis) => [...bloc.querySelectorAll('a, button, h2, p')].flatMap((x) => {
     const r = x.getBoundingClientRect(), plein = x.matches('.act, .ligne, h2, p');
-    if (!r.width || r.top < depuis || r.height > 130 || x.closest('[inert]') || !x.textContent.trim()) return [];
+    if (!r.width || r.top < depuis || r.height > 130 || (x.closest('[inert]') && !x.closest('.id-infos')) || !x.textContent.trim()) return [];
     const m = (r.top + r.bottom) / 2 + y, d = plein ? r.height / 2 : Math.min(r.height / 2, 16);
     return [{ x, haut: m - d, bas: m + d, cle: x.matches('.act-main') }];
   });

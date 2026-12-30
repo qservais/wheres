@@ -18,7 +18,7 @@ const nom = splitCafeName(t.name).main, [sticker] = t.stickers, timbre = timbreD
   <div class="feuillet">
     <p class="f-haut"><span>Visite confirmée</span><time>{t.heure}</time></p>
     <h2 style={`--n:${Math.max(...nom.split(' ').map((m) => m.length))}`}>{nom}</h2>
-    <p class="f-lieu">{[t.quartier, ville.name].filter(Boolean).join(' · ')}</p>
+    <p class="f-lieu">{[t.quartier, ville.name].filter(Boolean).join('\u00A0· ')}</p>
     <div class="f-bas">
       <div>
         {t.progres && <p class="f-compte"><strong>{t.progres.visited} sur {t.progres.total}</strong> cafés visités à {ville.name}</p>}

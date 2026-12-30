@@ -99,7 +99,7 @@ button.vb-ville { cursor: pointer; }
 
 /* ── Comme d'hab ? et ses envies ── Une pile : tous les états sont posés au même endroit, un seul se voit. La hauteur ne bouge jamais. */
 .idees .aplat { position: relative; isolation: isolate; display: grid; width: var(--col); margin-inline: auto; padding-top: 1.35rem; }
-.idees .aplat::before { content: ''; position: absolute; z-index: -1; top: 0; left: 50%; width: 100cqw; translate: -50% 0; height: var(--aplat, 0); background: var(--ink); }
+.idees .aplat::before { content: ''; position: absolute; z-index: -1; top: 0; left: 50%; width: calc(100cqw + 4px); translate: -50% 0; height: var(--aplat, 0); background: var(--ink); }
 .pile { display: grid; }
 .pile > * { grid-area: 1 / 1; min-width: 0; }
 .pile > input { display: none; }
@@ -110,6 +110,7 @@ button.vb-ville { cursor: pointer; }
 .id-tete :is(h1, .titre) { grid-column: 1; grid-row: 2; align-self: start; color: var(--paper); font-size: min(3.3rem, 14.2cqw); line-height: 1.02; white-space: nowrap; outline: 0; }
 .id-tete :is(h1:not(.titre) > span > span, .titre > span) { display: block; }
 .id-tete .miel { color: var(--miel); }
+@media (max-width: 63.99rem) { .id-tete h1 .large { font-size: .88em; line-height: 1.16; } .id-tete h1 .large .miel { font-size: .93em; } } /* « Cap sur » ne touche pas le grain */
 .id-tete .long .miel { font-size: .82em; line-height: 1.25; }
 .id-pose { grid-column: 2; grid-row: 1 / 3; align-self: end; width: 110%; margin-left: -5%; max-width: 9.5rem; justify-self: end; }
 .id-photo { margin-inline: -6px; rotate: -2deg; --sw: 5.2rem; --sh: 1.6rem; }
@@ -162,7 +163,7 @@ button.vb-ville { cursor: pointer; }
 .esc-plan .etiq { left: -4px; bottom: -2.5%; rotate: -2deg; font-size: 1.3rem; padding: .5em .9em .44em; }
 .esc-orient { position: absolute !important; right: -2%; bottom: -8%; width: 38% !important; }
 .esc-poste { display: block; margin: 1.6rem -4px 0; }
-.poste { position: relative; display: block; width: min(100%, 100% - 1.34 * var(--retrait, 0px)); margin-inline: auto; rotate: -2.5deg; --sw: 7.2rem; --sh: 1.7rem; }
+.poste { position: relative; display: block; width: min(100%, 100% - 1.34 * var(--retrait, 0px)); max-width: calc(46svh * var(--r, 1.34)); margin-inline: auto; rotate: -2.5deg; --sw: 7.2rem; --sh: 1.7rem; }
 .poste img { --p: 12px; display: block; width: 100%; height: auto; }
 .esc-bas { display: grid; gap: .9rem; margin-top: 1.7rem; }
 .arret h2 { font-size: 1.75rem; }
@@ -195,7 +196,7 @@ button.vb-ville { cursor: pointer; }
 .f-bas img { width: min(36cqw, 11rem); height: auto; }
 .f-bas .f-timbre { width: min(34cqw, 10.5rem); --p: 6px; rotate: 5deg; }
 .f-compte { line-height: 1.35; }
-.f-compte strong { display: block; font: var(--display-weight) 1.9rem/1.15 var(--font-display); text-transform: uppercase; }
+.f-compte strong { display: block; white-space: nowrap; font: var(--display-weight) 1.9rem/1.15 var(--font-display); text-transform: uppercase; }
 .f-fait { margin-top: .8rem !important; color: var(--espresso); font-size: var(--fs-sm); line-height: 1.45; }
 .car-bas { display: grid; gap: .7rem; margin-top: 2.2rem; }
 
@@ -247,8 +248,8 @@ button.vb-ville { cursor: pointer; }
 .q-bas { display: flex; align-items: center; gap: .8rem; margin-top: .5rem; }
 .q-bas img { width: 5.1rem; height: auto; margin-left: -.4rem; }
 .q-bas .lien { gap: .5rem; }
-.q-bas .colle, .ac .q-bas .lien .icon { white-space: nowrap; vertical-align: -.25em; }
-.q-bas .colle .icon { display: inline; margin-left: .5rem; }
+.q-bas .colle { white-space: nowrap; }
+.q-bas .colle .icon { display: inline; margin-left: .5rem; vertical-align: -.25em; }
 /* Téléphone : le nom du café a la largeur de la colonne, sous le sticker. */
 @container (max-width: 30rem) { .q-bas { flex-wrap: wrap; gap: 0; } .q-bas .lien { flex: 1 0 100%; } }
 .q-photo { --sw: 3.4rem; --sh: 1.1rem; }
@@ -267,7 +268,7 @@ button.vb-ville { cursor: pointer; }
 
 .bye { --size: 160px; position: relative; width: var(--size); aspect-ratio: 1; margin: var(--s-6) auto var(--s-4); }
 .bye-mascot { --wc-size: var(--size); }
-.bye > span:last-child { position: absolute; left: 12%; top: 52%; width: 78%; height: 30%; display: grid; place-items: center; font: var(--display-weight) var(--fs-md)/1 var(--font-display); text-transform: uppercase; white-space: nowrap; pointer-events: none; }
+.bye > span:last-child { position: absolute; left: 12%; top: 52%; width: 78%; height: 30%; display: grid; place-items: center; font: var(--display-weight) min(var(--fs-md), 17px)/1 var(--font-display); text-transform: uppercase; white-space: nowrap; pointer-events: none; }
 
 /* Téléphone : la ville, la loupe, le signet et Moi tiennent lieu d'en-tête. Celui du site reste là, sans hauteur : son trait de chargement sert encore. */
 @media (max-width: 63.99rem) {

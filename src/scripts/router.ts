@@ -291,8 +291,9 @@ const say = (text: string) => {
   if (!n) return;
   // Hors ligne, bandeau à l'écran : c'est lui qui répond. Deux messages l'un sur l'autre couvriraient la ville.
   const b = document.querySelector<HTMLElement>('[data-hors]');
-  if (b) { delete b.dataset.refus; if ('on' in b.dataset) b.firstElementChild!.textContent = HORS; }
-  if (text && b && 'on' in b.dataset && b.getBoundingClientRect().bottom > 20) {
+  if (b && 'refus' in b.dataset) { delete b.dataset.refus; if ('on' in b.dataset) b.firstElementChild!.textContent = HORS; }
+  const r = b?.getBoundingClientRect(), vu = !!b && 'on' in b.dataset && b.contains(document.elementFromPoint(innerWidth / 2, r!.top + r!.height / 2)); // ni passé sous l'en-tête, ni couvert par un plein écran
+  if (text && b && vu) {
     b.dataset.refus = ''; b.firstElementChild!.textContent = text; n.textContent = '';
     dit = window.setTimeout(() => say(''), 7000);
     return;
@@ -515,7 +516,7 @@ new PerformanceObserver((list) => {
   later(800);
   if (list.getEntries().some((r) => r.name.includes('/api/') && r.startTime < since)) refresh(shown);
 }).observe({ type: 'resource' });
-document.addEventListener('wc:relire', () => { epoch++; refresh(shown); }); // l'écran sait que ce qu'il dit vient de finir (scripts/accueil.ts)
+document.addEventListener('wc:relire', () => { reading.delete(keyOf(shown.url)); refresh(shown); }); // l'écran sait que ce qu'il dit vient de finir (scripts/accueil.ts)
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }

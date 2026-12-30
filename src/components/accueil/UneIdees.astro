@@ -28,7 +28,7 @@ const mot = (c: AccueilCafe) => mesure(splitCafeName(c.name).main); // le nom pa
     <div class="id-tete">
       <p class="salut">{prenom ? `Bonjour ${prenom}` : 'Bonjour'}</p>
       {/* Un seul titre de page : les deux autres envies prennent sa place quand on les choisit. */}
-      <h1 id="une-titre" class="pile">{idees.map((x) => <span {...on(x.id)} class:list={{ long: MISE[x.id].bas.length > 7 }}><span>{MISE[x.id].haut}</span> <span class="miel">{MISE[x.id].bas}</span></span>)}</h1>
+      <h1 id="une-titre" class="pile">{idees.map((x) => <span {...on(x.id)} class:list={{ long: MISE[x.id].bas.length > 7, large: MISE[x.id].haut.length > 6 }}><span>{MISE[x.id].haut}</span> <span class="miel">{MISE[x.id].bas}</span></span>)}</h1>
       <div class="pile id-pose">{idees.map((x) => <span {...on(x.id)}><Pose geste={MISE[x.id].geste} dessin={MISE[x.id].dessin} /></span>)}</div>
     </div>
     <div class="tirage id-photo">

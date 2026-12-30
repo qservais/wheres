@@ -25,7 +25,7 @@ const compte = visites ? `${visites} café${visites > 1 ? 's' : ''} sur ${ville.
       <Pose geste="orient" class="esc-orient" />
     </a>
   ) : (
-    <a class="esc-poste" href={explorer} aria-label={`Explorer ${ville.name}, ${compte}`}><span class="poste" data-cede="0.42" data-fixe><img src={timbre.file} alt="" width={timbre.width} height={timbre.height} fetchpriority="high" /><i class="scotch milieu"></i></span></a>
+    <a class="esc-poste" href={explorer} aria-label={`Explorer ${ville.name}, ${compte}`}><span class="poste" data-cede="0.42" data-fixe style={`--r:${(timbre.width / timbre.height).toFixed(2)}`}><img src={timbre.file} alt="" width={timbre.width} height={timbre.height} fetchpriority="high" /><i class="scotch milieu"></i></span></a>
   )}
   <div class="esc-bas">
     {!plan && !couverture && <div class="arret"><h2>Premier arrêt</h2><p>Une première adresse pour ton carnet.</p></div>}
