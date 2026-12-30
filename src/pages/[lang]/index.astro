@@ -63,6 +63,7 @@ const choisie = idees.find((x) => x.id === sp.get('envie'))?.id ?? 'dhab';
 const vueLe = user && readState(Astro.cookies, user.id).last === local(now).day ? now.toDateString() : undefined;
 
 const rappel = m ? (une === 'escale' ? null : m.rappel) : { kind: 'premier' as const, woffees: FIRST_STAMP_WOFFEES };
+const devant = !!selection?.featured && rappel?.kind !== 'bon';
 const explorer = avecVille(`/${lang}/explore/`, ville.slug, plusieurs), guide = cheminVille(ville, lang);
 const themes = enviesFor(e.cafes).map((x) => ({ title: x.title, href: `${guide}${e.pages.find((p) => p.kind === 'cafes' && p.tag === x.tag)?.path ?? `#${x.slug}`}` }));
 const initiale = user ? ((user.publicName || user.name || '').trim()[0]?.toUpperCase() ?? null) : null;
@@ -87,9 +88,9 @@ const cities = liste.map((v) => ({ slug: v.slug, nameFr: v.name, countrySlug: v.
       : <UneMagazine membre={!!user} ville={ville} numero={e.numero} couverture={couverture} href={couverture ? fiche(couverture.cafe) : undefined} open={couverture ? etat(couverture.cafe) : undefined} explorer={explorer} />}
     {m && m.deuxPas.length > 0 && <UnePres lang={lang} liste={m.deuxPas} cafes={by} />}
 
-    <div class:list={['suite', { duo: (rappel || (m && une === 'escale')) && selection, avant: selection?.featured }]}>
-      {/* Mise en avant par la rédaction : elle passe devant, à la lecture aussi. */}
-      {selection?.featured && <LaSelection lang={lang} ville={ville} selection={selection} />}
+    <div class:list={['suite', { duo: (rappel || (m && une === 'escale')) && selection, avant: devant }]}>
+      {/* Mise en avant par la rédaction : elle passe devant, à la lecture aussi. Jamais devant un bon qui finit. */}
+      {devant && <LaSelection lang={lang} ville={ville} selection={selection} />}
       {rappel ? <Rappel lang={lang} ville={ville} rappel={rappel} membre={!!user} /> : m && une === 'escale' && (
         <section class="rappel seul" aria-labelledby="rappel-t">
           <div class="r-txt"><h2 id="rappel-t">Un seul passeport</h2><p>Tes autres villes restent dans ton carnet.</p></div>
@@ -97,7 +98,7 @@ const cities = liste.map((v) => ({ slug: v.slug, nameFr: v.name, countrySlug: v.
           <a class="act act-main fleche" href={`/${lang}/passport/`}><span>Feuilleter mes villes</span><Icon name="arrow-right" size={24} /></a>
         </section>
       )}
-      {selection && !selection.featured && <LaSelection lang={lang} ville={ville} selection={selection} />}
+      {selection && !devant && <LaSelection lang={lang} ville={ville} selection={selection} />}
     </div>
 
     <div class="suite-2">

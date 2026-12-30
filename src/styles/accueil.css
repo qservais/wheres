@@ -326,6 +326,7 @@ button.vb-ville { cursor: pointer; }
   .suite { width: var(--w); margin: 2.6rem auto 0; padding: 0; background: none; }
   .suite.duo { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 3rem; align-items: stretch; }
   .suite.avant > .selection { margin-bottom: 0; }
+  .suite.avant.duo { grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); } /* le rappel garde sa largeur, à droite */
   .suite.avant:not(.duo) > .selection { margin-bottom: 2rem; }
   .rappel { grid-template-columns: minmax(0, 1fr) 14rem; min-height: 19rem; padding: 2rem 2.4rem 2rem 2.6rem; }
   .rappel.seul { padding: 0; }
