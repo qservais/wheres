@@ -30,6 +30,8 @@ struct HomeView: View {
                 .modifier(GrainScroll(active: active))
                 .refreshable { await renew() }
                 .onChange(of: toTop) { _ in if active { move(still ? nil : Motion.morph) { proxy.scrollTo(Self.topID, anchor: .top) } } }
+                // Un tampon posé d'ici change la une sous la feuille : on revient dessus, pas au bas d'une page devenue plus courte.
+                .onChange(of: model.mine?.stamp?.visit) { visit in if visit != nil { proxy.scrollTo(Self.topID, anchor: .top) } }
                 #if DEBUG
                 .onChange(of: anchor) { step in pilot(step, proxy) }
                 #endif

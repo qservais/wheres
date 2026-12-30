@@ -53,6 +53,10 @@ import Foundation
         precondition(!edition.isOld(at: at("2026-12-30T11:59:00Z")) && edition.isOld(at: at("2026-12-30T12:00:00Z")), "la borne est exclue")
         precondition(edition.isOld(at: at("2026-12-30T23:30:00Z")), "après minuit à Bruxelles, un autre jour")
         precondition(edition.selection!.holds(at: at("2026-12-30T11:59:00Z")) && !edition.selection!.holds(at: at("2026-12-30T12:00:00Z")))
+        // Sans sélection écrite à la main, le site en compose une : ni identifiant, ni chapeau, ni liste. La page entière se lisait mal.
+        let auto = #"{"id":null,"theme":"specialite","title":"T","intro":null,"featured":false,"cafes":["a","b"],"count":13,"url":"/fr/x/","list":null,"pose":"16-approved","until":null}"#
+        let composed = try! JSONDecoder().decode(Accueil.Edition.self, from: Data(#"{"v":1,"city":\#(ville),"day":"2026-12-30","issue":53,"covers":[],"selection":\#(auto),"quartier":null,"until":null}"#.utf8))
+        precondition(composed.selection?.id == nil && composed.selection?.count == 13)
         let kept = try! JSONDecoder().decode(Accueil.Edition.self, from: JSONEncoder().encode(edition))
         precondition(kept == edition, "la copie du téléphone rend la même édition")
 

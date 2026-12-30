@@ -39,7 +39,8 @@ extension Ville {
 enum Accueil {
     struct Cover: Codable, Equatable { let cafe: String, angle: String }
     struct Selection: Codable, Equatable {
-        let id: String, theme: String?, title: String, intro: String?, featured: Bool, cafes: [String], count: Int, url: String?, until: Moment?
+        /// `id` nil : le site l’a composée lui-même, sans page à elle.
+        let id: String?, theme: String?, title: String, intro: String?, featured: Bool, cafes: [String], count: Int, url: String?, until: Moment?
         /// Toutes ses adresses, dans l'ordre de la page du site. nil : le site ne les donne pas, la page de son thème la remplace.
         var list: [String]?
         var pose: String?
