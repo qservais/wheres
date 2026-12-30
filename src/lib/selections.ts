@@ -63,15 +63,16 @@ export function adresses<T extends SelCafe>(e: Pick<Edition, 'theme' | 'pinned' 
   return [...head, ...varier(rest, `${theme.slug}|${semaine(day)}`, head)];
 }
 
-/** Deux adresses photographiées, de deux maisons, absentes du haut de la page. Dans l'ordre du dossier. */
-function apercu<T extends SelCafe>(list: T[], avoid: ReadonlySet<string>): [T, T] | null {
-  const ok = list.filter((c) => c.photo && !avoid.has(c.id)), [a] = ok, b = ok.find((c) => c !== a && !(c.brand && c.brand === a.brand));
-  return a && b ? [a, b] : null;
+/** Deux adresses photographiées, de deux maisons, absentes du haut de la page. Dans l'ordre du dossier.
+ *  `repete` : une adresse déjà montrée plus haut revient plutôt que de perdre le dossier. */
+function apercu<T extends SelCafe>(list: T[], avoid: ReadonlySet<string>, repete = false): [T, T] | null {
+  const photo = list.filter((c) => c.photo), free = photo.filter((c) => !avoid.has(c.id)), ok = repete ? [...free, ...photo.filter((c) => avoid.has(c.id))] : free, [a] = ok, b = ok.find((c) => c !== a && !(c.brand && c.brand === a.brand));
+  return a && b ? (list.indexOf(a) < list.indexOf(b) ? [a, b] : [b, a]) : null;
 }
 
-/** Le dossier de la rédaction s'il tient encore, sinon null. */
+/** Le dossier de la rédaction s'il tient encore, sinon null. Programmé, il s'affiche : dans une très petite ville, une de ses adresses peut aussi être plus haut. */
 export function editee<T extends SelCafe>(e: Edition, cafes: T[], day: string, avoid: ReadonlySet<string> = new Set()): Selection<T> | null {
-  const list = adresses(e, cafes, day), two = apercu(list, avoid);
+  const list = adresses(e, cafes, day), two = apercu(list, avoid, true);
   return two && { id: e.id, theme: e.theme, title: e.title, intro: e.intro, cafes: list, apercu: two, lien: list.length >= MIN_ENVIE ? 'page' : 'paire', featured: e.featured, until: e.endsAt, n: list.length };
 }
 
@@ -86,10 +87,13 @@ export function automatique<T extends SelCafe>(cafes: T[], day: string, pages: R
     const two = apercu(adresses({ theme: t.slug, pinned: [], excluded: [] }, cafes, day).filter((c) => at(c) >= 0), avoid);
     if (!two) continue;
     two.sort((a, b) => at(a) - at(b));
-    return { id: null, theme: t.slug, title: t.title, intro: null, cafes: page.flatMap((id) => by.get(id) ?? []), apercu: two, lien: 'theme', featured: false, until: null, n: page.length };
+    return { id: null, theme: t.slug, title: t.tag || page.every((id) => by.has(id) && dimanche(by.get(id)!, day)) ? t.title : 'Ouvert ce dimanche', intro: null, cafes: page.flatMap((id) => by.get(id) ?? []), apercu: two, lien: 'theme', featured: false, until: null, n: page.length };
   }
   return null;
 }
+
+/** Ces adresses-là ailleurs dans la page, le dossier garde-t-il deux adresses à lui ? La une s'en sert pour lui céder la place. */
+export const libre = <T extends SelCafe>(e: Edition, cafes: T[], day: string, avoid: ReadonlySet<string>) => !!apercu(adresses(e, cafes, day), avoid);
 
 export const selectionDuMoment = <T extends SelCafe>(e: Edition | null, cafes: T[], day: string, pages: ReadonlyMap<string, string[]>, avoid?: ReadonlySet<string>) =>
   (e && editee(e, cafes, day, avoid)) ?? automatique(cafes, day, pages, avoid);

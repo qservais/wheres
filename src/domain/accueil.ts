@@ -18,7 +18,7 @@ import { local, weekday, type Times } from '../lib/open-status';
 import type { Pres } from '../lib/pres';
 import { cafeObjectiveIds, stickerName } from '../lib/sticker-collection';
 import { badgeArtSrc } from '../lib/stickers';
-import { selectionDuMoment, type SelCafe, type Selection } from '../lib/selections';
+import { editee, libre, selectionDuMoment, type SelCafe, type Selection } from '../lib/selections';
 import { cityPages, type HourRow, type ThemePage } from '../lib/themes';
 import { angle, choisirUne, magazine, numero, semaine, type Une } from '../lib/une';
 
@@ -40,7 +40,7 @@ export type AccueilCafe = CafeSummary & SelCafe & { photo: CafeSummary['photo'];
 /** Tout ce qu'une édition lit, une fois. */
 export async function lireEdition(db: Db, ville: Ville, now: Date) {
   const [list, open, groups, affiche] = await Promise.all([listPublishedCafes(db, { citySlug: ville.slug }), openings(db, now), groupsOf(db), aLAffiche(db, ville.id, now)]);
-  const cafes: AccueilCafe[] = list.map((c) => ({ ...c, times: open.times(c), brand: groups.get(c.id)?.id ?? null }));
+  const cafes: AccueilCafe[] = list.filter((c) => c.countrySlug === ville.countrySlug).map((c) => ({ ...c, times: open.times(c), brand: groups.get(c.id)?.id ?? null }));
   // Les pages de thème et de quartier qui existent, au même seuil qu'en ligne. Seuls leur adresse et leurs cafés servent ici, pas leurs dates.
   const hours: HourRow[] = cafes.flatMap((c) => (c.times?.h ?? []).map(([weekday, opens, closes]) => ({ cafeId: c.id, weekday, opens, closes, verifiedAt: now })));
   const pages = cityPages({ slug: ville.slug, name: ville.name, verified: [now] }, cafes, hours);
@@ -67,8 +67,15 @@ export function suite(e: Edition, haut: Iterable<string>) {
 }
 
 export interface Couverture { cafe: AccueilCafe; angle: string }
+/** Les adresses du magazine. La une cède sa place à une sélection de la rédaction qui n'aurait plus deux adresses à elle. */
+function couvertures(e: Edition, veut: (c: AccueilCafe) => boolean = () => true): Couverture[] {
+  const list = magazine(e.cafes, e.day), garde = e.edition && editee(e.edition, e.cafes, e.day) ? e.edition : null;
+  const cede = (c: AccueilCafe) => !garde || libre(garde, e.cafes, e.day, new Set([c.id]));
+  const first = list.find((c) => veut(c) && cede(c)) ?? list.find(veut) ?? list[0];
+  return first ? [first, ...list.filter((c) => c !== first)].map((cafe) => ({ cafe, angle: angle(cafe) })) : [];
+}
 export function accueilPublic(e: Edition) {
-  const une: Couverture[] = magazine(e.cafes, e.day).slice(0, 5).map((cafe) => ({ cafe, angle: angle(cafe) }));
+  const une = couvertures(e).slice(0, 5);
   return { numero: numero(e.day), une, ...suite(e, une.slice(0, 1).map((x) => x.cafe.id)) };
 }
 
@@ -115,10 +122,6 @@ export async function accueilMembre(db: Db, me: SessionUser, e: Edition, r: Regl
   const dernier = ici.filter((v) => v.confirmation === 'confirmed' && v.confirmedAt && v.confirmedAt <= now).sort((a, b) => +b.confirmedAt! - +a.confirmedAt!)[0];
   const une: Une = choisirUne({ escale, tampon: dernier?.confirmedAt ?? null, dhab: !!envies, now });
 
-  const list = magazine(cafes, e.day), couv = list.find((c) => !seen.has(c.id)) ?? list[0];
-  const couverture: Couverture | null = couv ? { cafe: couv, angle: angle(couv) } : null;
-  const haut = une === 'dhab' ? [envies!.dhab.cafeId, envies!.different?.cafeId, envies!.surprise?.cafeId] : une === 'carnet' ? [dernier.cafeId] : [couverture?.cafe.id];
-
   const tampon = une === 'carnet' ? await (async () => {
     // Ce qui a réellement changé : une adresse de plus seulement si c'est le premier passage.
     const held = await listUserBadges(db, me.id), gagnes = held.filter((b) => +new Date(b.awardedAt) >= +dernier.confirmedAt! && ev.info[b.badgeId]);
@@ -140,7 +143,11 @@ export async function accueilMembre(db: Db, me: SessionUser, e: Edition, r: Regl
     }
     return journal.length ? null : { kind: 'premier', woffees: FIRST_STAMP_WOFFEES };
   })();
-  if (rappel?.kind === 'objectif' && rappel.cafe) haut.push(rappel.cafe.id);
+  // Une adresse n'apparaît qu'une fois : le magazine laisse au rappel le café qui manque ; une envie, déjà choisie pour ce membre, passe avant lui.
+  const manquant = rappel?.kind === 'objectif' ? rappel.cafe?.id : undefined, autre = (c: AccueilCafe) => c.id !== manquant;
+  const couverture = couvertures(e, (c) => autre(c) && !seen.has(c.id)).find((x) => autre(x.cafe) && !seen.has(x.cafe.id)) ?? couvertures(e, autre)[0] ?? null;
+  const haut = une === 'dhab' ? [envies!.dhab.cafeId, envies!.different?.cafeId, envies!.surprise?.cafeId] : une === 'carnet' ? [dernier.cafeId] : [couverture?.cafe.id];
+  if (rappel?.kind === 'objectif' && rappel.cafe) { if (haut.includes(rappel.cafe.id)) rappel.cafe = null; else haut.push(rappel.cafe.id); }
 
   // « À deux pas » se calcule sur l'appareil : la liste part vers lui, sa position ne revient jamais.
   const deuxPas: (Pres & { id: string })[] = !r.pres ? [] : cafes.flatMap((c) => {

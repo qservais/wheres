@@ -3,9 +3,7 @@ import { and, desc, eq, inArray, lt } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { auditLog, cafes as cafesTable, cities, selections } from '../db/schema';
 import { champDe, lireContenu, lireDates, periode, resoudre, enFormulaire, type Dates, type Faute } from '../lib/gestion-selections';
-import { plus, local } from '../lib/open-status';
 import { EPINGLES_MAX, editee, LIBRE_MAX, REFUS, refus, themeOf, THEMES, type Edition } from '../lib/selections';
-import { magazine } from '../lib/une';
 import { accueilPublic, lireEdition, type AccueilCafe, type Ville } from './accueil';
 import { MIN_ENVIE } from './cafes';
 import { conflitAvec, controler, corrigerSelection, creerSelection, etat, historique, lireSelection, listeSelections, occupes, publierSelection, SelectionError, type Saisie, type SelectionRow } from './selections';
@@ -20,19 +18,6 @@ export async function ecranVille(db: Db, ville: Ville, now: Date) {
   const by = (...s: string[]) => rows.map((x) => x.row).filter((r) => s.includes(etat(r, now)));
   const prevues = by('planned').sort((a, b) => +a.startsAt! - +b.startsAt!);
   return { selection: accueilPublic(e).selection, enCours: by('live')[0] ?? null, prevues, brouillons: by('draft'), finies: by('over', 'withdrawn') };
-}
-
-const JOURS_MAX = 31;
-/** Les jours du créneau où la une prend une des adresses et n'en laisse pas deux : ces jours-là, l'Accueil montre son choix automatique.
- *  `toujours` : elle ne s'afficherait aucun jour. */
-function joursSans(e: Edition, cafes: AccueilCafe[], from: Date, to: Date | null) {
-  const jours: string[] = [], last = to && local(new Date(+to - 1)).day;
-  let vus = 0;
-  for (let day = local(from).day; vus < JOURS_MAX && (!last || day <= last); day = plus(day, 1), vus++) {
-    const [une] = magazine(cafes, day);
-    if (une && !editee(e, cafes, day, new Set([une.id])) && editee(e, cafes, day)) jours.push(day);
-  }
-  return { jours, toujours: vus > 0 && jours.length === vus };
 }
 
 /** Tout l'écran d'édition. `q` : ce qui est tapé et pas encore enregistré ; rien n'est écrit. */
@@ -68,7 +53,7 @@ export async function ecranSelection(db: Db, ville: Ville, r: SelectionRow | nul
     epinglees: s.pinned.map(ligne), ecartees: s.excluded.map(ligne), max: s.theme ? EPINGLES_MAX : LIBRE_MAX,
     libres: admis(s.theme).filter((c) => !pris.has(c.id)).map((c) => ({ id: c.id, name: c.name, quartier: c.quartier })).sort((a, b) => a.name.localeCompare(b.name, 'fr')),
     souci, conflit: !fini && dates.span ? conflitAvec(dates.span, busy, !!depuis) : null, historique: log,
-    apercu: { avant: accueilPublic(avant).selection, pendant, apres: apres && accueilPublic(apres).selection, tient, sans: tient ? joursSans(mine, base.cafes, start, span?.endsAt ?? null) : null },
+    apercu: { avant: accueilPublic(avant).selection, pendant, apres: apres && accueilPublic(apres).selection, tient },
   };
 }
 export type EcranSelection = Awaited<ReturnType<typeof ecranSelection>>;
@@ -95,9 +80,7 @@ export async function envoyer(db: Db, actor: string, ville: Ville, r: SelectionR
     const row = (await lireSelection(db, id!))!.row;
     // Une milliseconde après l'enregistrement : le journal garde l'ordre des gestes, et l'Historique ne coupe pas une page entre les deux.
     if (row.status !== 'published' || +row.startsAt! !== +span.startsAt || +(row.endsAt ?? 0) !== +(span.endsAt ?? 0)) await publierSelection(db, actor, row, span, ville.timezone, new Date(+now + 1));
-    const sans = joursSans({ id: '', ...s, ...span }, cafes, span.startsAt > now ? span.startsAt : now, span.endsAt);
-    const mais = !sans.jours.length ? '' : ` Attention : ${sans.toujours ? 'elle ne s’affichera pas' : 'certains jours, elle ne s’affichera pas'}, la une montre déjà une de ses adresses.`;
-    return { ok: true, id: id!, text: span.startsAt > now ? `Programmée à ${ville.name}, ${periode(span, ville.timezone)}.${mais}` : `À l’affiche à ${ville.name}, ${periode(span, ville.timezone)}.${mais}` };
+    return { ok: true, id: id!, text: span.startsAt > now ? `Programmée à ${ville.name}, ${periode(span, ville.timezone)}.` : `À l’affiche à ${ville.name}, ${periode(span, ville.timezone)}.` };
   } catch (e) {
     if (!(e instanceof SelectionError)) throw e;
     return { ok: false, id, garde, conflit: e.conflit, text: garde ? `${r ? 'Le contenu est enregistré, les dates n’ont pas changé' : 'Le brouillon est enregistré, mais pas publié'}. ${e.message}` : e.message };

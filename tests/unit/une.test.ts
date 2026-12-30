@@ -18,7 +18,15 @@ it('magazine : stable dans la journée, une autre adresse le lendemain, toute la
   const list = ['a', 'b', 'c', 'd', 'e'].map((id) => cafe(id)), first = (day: string) => magazine(list, day)[0].id;
   expect(first('2026-12-28')).toBe(first('2026-12-28'));
   expect(magazine([...list].reverse(), '2026-12-28')[0].id).toBe(first('2026-12-28'));
-  expect(new Set(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-02'].map(first)).size).toBeGreaterThanOrEqual(4);
+  const jours = Array.from({ length: 12 }, (_, i) => first(new Date(Date.UTC(2026, 11, 28 + i)).toISOString().slice(0, 10)));
+  expect(new Set(jours).size).toBe(5);
+});
+it('magazine : jamais la même adresse deux jours de suite, même avec un jour de fermeture', () => {
+  for (let ferme = 0; ferme < 7; ferme++) {
+    const list = ['a', 'b', 'c', 'd', 'e'].map((id, i) => cafe(id, { times: i < 2 ? { h: toujours.h.filter(([d]) => d !== ferme), x: [] } : toujours }));
+    const jours = Array.from({ length: 40 }, (_, i) => magazine(list, new Date(Date.UTC(2026, 11, 28 + i)).toISOString().slice(0, 10))[0].id);
+    expect(jours.filter((id, i) => id === jours[i - 1])).toEqual([]);
+  }
 });
 it('magazine : ni sans photo, ni fermé pour un temps ; ce qui n’ouvre pas ce jour-là passe derrière', () => {
   const list = [cafe('a', { photo: null }), cafe('b', { status: 'temp_closed' }), cafe('c', { times: { h: [[0, '08:00', '18:00']], x: [] } }), cafe('d')];

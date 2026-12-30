@@ -23,7 +23,7 @@ const { saisie: s, vue, fini, dates: d, tz, span, apercu } = x;
 const api = '/api/gestion/selections/', page = `${SELECTIONS_PATH}${row?.id ?? 'nouvelle'}/`, year = Number(heureLocale(now, tz).slice(0, 4));
 const libre = !s.theme, theme = themeOf(s.theme), live = vue === 'live', planned = vue === 'planned';
 const get = { formmethod: 'get', formaction: page, formnovalidate: true } as const;
-const fautes = fautesVues(d), c = x.conflit, sans = apercu.sans?.jours ?? [];
+const fautes = fautesVues(d), c = x.conflit;
 const moments = [
   { id: 'avant', label: 'Avant', s: apercu.avant, band: span && d.quand !== 'maintenant' ? `Jusqu’au ${enClair(span.startsAt, tz)}` : 'En ce moment' },
   { id: 'pendant', label: 'Pendant', s: apercu.pendant, band: span ? periode(span, tz) : 'Dates à choisir' },
@@ -195,7 +195,6 @@ const source = (m: (typeof moments)[number]) => (!m.s?.id ? 'Choix automatique' 
           <>
             <p class="sel-src">{source(m)}{m.s?.id && ` · ${m.s.featured ? 'juste sous la une' : 'sous l’objectif du passeport'}`}</p>
             {m.id === 'pendant' && x.souci && <p class="msg"><Icon name="info" size={20} /><span>{x.souci}</span></p>}
-            {m.id === 'pendant' && !x.souci && sans.length > 0 && <p class="msg"><Icon name="info" size={20} /><span>{apercu.sans!.toujours ? 'Tous les jours' : maj(sans.slice(0, 3).map((j) => longDate(j)).join(', '))}{!apercu.sans!.toujours && sans.length > 3 && `, et ${sans.length - 3} autres jours`} : la une montre déjà une de tes adresses, l’Accueil garde son choix automatique. {x.libres.length ? 'Une adresse de plus suffit.' : 'La ville n’en a pas d’autre à ajouter.'}</span></p>}
             {!(m.id === 'pendant' && x.souci) && <Selection s={m.s} />}
             {m.id === 'pendant' && m.s?.id && !x.souci && <details class="sel-all"><summary>Les {m.s.n} adresses, dans l’ordre<Icon name="chevron-down" size={20} /></summary><ol>{m.s.cafes.map((y) => <li>{y.name}</li>)}</ol></details>}
           </>

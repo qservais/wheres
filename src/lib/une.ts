@@ -32,11 +32,12 @@ export function numero(day: string) {
 export interface UneCafe { id: string; name: string; quartier: string | null; status: string; tags: string[]; photo: unknown; times: Times | null; badges?: CafeBadge[] }
 
 /** Les adresses du magazine pour ce jour, la première d'abord. Publiées et photographiées ; celles qui ouvrent ce jour-là passent devant.
- *  Le tour avance d'un cran par jour : pas de redite tant que la ville n'a pas été parcourue. */
+ *  Les jours pairs parcourent une moitié de la ville, les impairs l'autre : jamais la même adresse deux jours de suite, sauf si tout le reste est fermé. */
 export function magazine<T extends UneCafe>(cafes: T[], day: string): T[] {
   const tour = cafes.filter((c) => c.status === 'published' && c.photo).sort((a, b) => melange(a.id) - melange(b.id) || a.id.localeCompare(b.id));
   if (!tour.length) return [];
-  const start = jours(day) % tour.length, list = [...tour.slice(start), ...tour.slice(0, start)];
+  const n = jours(day), tourne = (l: T[]) => { const at = l.length ? Math.floor(n / 2) % l.length : 0; return [...l.slice(at), ...l.slice(0, at)]; };
+  const list = [n % 2, 1 - (n % 2)].flatMap((side) => tourne(tour.filter((_, i) => i % 2 === side)));
   const opens = (c: T) => !!c.times && opensOn(c.times, day);
   return [...list.filter(opens), ...list.filter((c) => !opens(c))];
 }

@@ -166,10 +166,11 @@ describe('écran', () => {
     expect(x.souci).toContain('Café l5');
     expect(x.apercu.pendant).toMatchObject({ id, n: 4 });
   });
-  it('deux adresses : les jours où la une en prend une sont annoncés', async () => {
-    const x = await ecran([...Object.entries({ ...base, theme: 'libre', ...date('debut', 2, 1, 2027, '09:00'), ...date('fin', 8, 1, 2027, '09:00') }), ['epingle', 'l1'], ['epingle', 'l2']]);
-    expect(x.apercu.sans!.jours.length).toBeGreaterThan(0); // six cafés, sept jours : l1 et l2 passent chacun en une
-    expect(x.apercu.sans!.toujours).toBe(false);
+  it('deux adresses : la une leur laisse la place, tous les jours', async () => {
+    for (let d = 2; d < 9; d++) {
+      const x = await ecran([...Object.entries({ ...base, theme: 'libre', ...date('debut', d, 1, 2027, '09:00'), ...date('fin', d + 1, 1, 2027, '09:00') }), ['epingle', 'l1'], ['epingle', 'l2']]);
+      expect(x.apercu.pendant).toMatchObject({ id: 'apercu', lien: 'paire', apercu: [{ id: 'l1' }, { id: 'l2' }] });
+    }
   });
   it('changer de ville laisse ses adresses derrière', async () => {
     expect((await ecran([['ville', 'namur'], ['etait', 'liege'], ['titre', 'X'], ['theme', 'patisseries'], ['epingle', 'l1']], undefined, 'namur')).epinglees).toEqual([]);

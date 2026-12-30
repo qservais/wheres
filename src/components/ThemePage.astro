@@ -20,8 +20,8 @@ import { jsonLdBreadcrumb, jsonLdItemList } from '../lib/seo';
 import { badgeArtSrc } from '../lib/stickers';
 import { counts, jsonLdFaq, meters, type ThemePage } from '../lib/themes';
 
-interface Props { lang: Lang; data: NonNullable<Awaited<ReturnType<typeof loadCityPages>>>; page: ThemePage<CafeSummary> }
-const { lang, data, page } = Astro.props;
+interface Props { lang: Lang; data: NonNullable<Awaited<ReturnType<typeof loadCityPages>>>; page: ThemePage<CafeSummary>; /** Sélection de la rédaction : passagère, donc hors des moteurs. */ noindex?: boolean }
+const { lang, data, page, noindex } = Astro.props;
 const { city, pages, facts } = data;
 const cityPath = `/${lang}/${city.countrySlug}/${city.slug}/`;
 const path = `${cityPath}${page.path}`;
@@ -46,11 +46,12 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
   title={page.title}
   description={page.intro}
   canonical={new URL(path, Astro.site).href}
+  noindex={noindex}
   ogImage={ogImage(`${city.slug}-${page.kind}-${page.slug}`, OG_ALT.page(page.h1)) ?? (cover ? { src: photoUrl(cover), alt: cover.alt } : undefined)}
   jsonLd={[
     jsonLdBreadcrumb([{ name: 'Accueil', path: `/${lang}/` }, { name: cityTitle, path: cityPath }, { name: page.h1, path }]),
     jsonLdItemList(page.h1, path, cafes.map((c) => ({ name: c.name, path: `${cityPath}${c.slug}/` }))),
-    jsonLdFaq(page.faq),
+    ...(page.faq.length ? [jsonLdFaq(page.faq)] : []),
   ]}
 >
   <div class="checker" aria-hidden="true"></div>
@@ -104,7 +105,7 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
     </ol>
   </section>
 
-  <FaqList items={page.faq} base={cityPath} />
+  {page.faq.length > 0 && <FaqList items={page.faq} base={cityPath} />}
 
   <section class="sources wrap" aria-labelledby="sources-title" data-web-only>
     <SectionLabel id="sources-title" text="D’où viennent ces infos" />

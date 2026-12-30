@@ -54,9 +54,6 @@ for (const { key } of await db.select({ key: cafeMedia.r2Key }).from(cafeMedia))
   for (const [name, body, contentType] of files) await env.MEDIA.put(name(key), body, { httpMetadata: { contentType } });
 }
 
-// Namur et Maastricht de test, en brouillon : les tests d'une seule ville ne les voient pas.
-await villesDeTest(db, env.MEDIA, now);
-
 // Trois membres : plus de 30 passages (journal en plusieurs tranches), un seul, aucun.
 const open = await db.select({ id: cafes.id }).from(cafes).where(eq(cafes.status, 'published')).orderBy(cafes.slug);
 for (const [id, name, count] of [['e2e-un', 'PASSPORT_COOKIE', 36], ['e2e-deux', 'REVEAL_COOKIE', 1], ['e2e-trois', 'YEAR_EMPTY_COOKIE', 0], ['e2e-chef', 'ADMIN_COOKIE', 0], ['e2e-bons', 'BONS_COOKIE', 0], ['e2e-caisse', 'CAISSE_COOKIE', 0], ['e2e-dhab', 'DHAB_COOKIE', 0]] as const) {
@@ -96,4 +93,6 @@ await db.insert(visits).values(['2026-12-01', '2026-12-08', '2026-12-15'].map((v
 // Le premier membre a déjà vu ses découvertes : leur annonce ne couvre pas l'écran d'un test pris au hasard.
 await evaluateSecrets(db, 'e2e-un');
 await markSecretsSeen(db, 'e2e-un');
+// Namur et Maastricht de test, en brouillon, après tous les tirages ci-dessus : ceux-ci ne prennent que des cafés de Liège.
+await villesDeTest(db, env.MEDIA, now);
 await dispose();

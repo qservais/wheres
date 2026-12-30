@@ -1,10 +1,11 @@
 // L'Accueil par ville : édition publique, vue du membre, sélections de la rédaction, et l'étanchéité entre Liège, Namur et Maastricht.
-import { eq } from 'drizzle-orm';
+import { and, eq, notInArray } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
 import { accueilMembre, accueilPublic, lireEdition, villes, type Reglages } from '../../src/domain/accueil';
 import { aLAffiche, cacheJusqua, controler, corrigerSelection, creerSelection, dupliquerSelection, editionPublique, historique, lireSelection, publierSelection, retirerSelection, SelectionError, type Saisie } from '../../src/domain/selections';
+import { membreView } from '../../src/domain/accueil-view';
 import { GET as getAccueil } from '../../src/pages/api/accueil/[city].json';
 import { GET as getMien } from '../../src/pages/api/me/accueil';
 import { GET as getVilles } from '../../src/pages/api/villes.json';
@@ -87,6 +88,26 @@ describe('sélections', () => {
     expect(cacheJusqua(next, T0)).toBe('public, s-maxage=90');
     expect(cacheJusqua(null, T0)).toBe('public, s-maxage=300');
     expect((await aLAffiche(db, 'na', T0)).next).toBeNull();
+  });
+  it('la route publique : le cache suit la fin de la sélection, et un cookie de membre n’y change rien', async () => {
+    const now = new Date(), user = await seedUser(db, 'ida');
+    await publier('lg', { title: 'Bornée' }, new Date(+now - 1000), new Date(+now + 60_000), new Date(+now - 1000));
+    const lire = async (o: object) => { const { res, body } = await callApp(getAccueil, { params: { city: 'liege' }, ...o }); return [Number(/s-maxage=(\d+)/.exec(res.headers.get('cache-control')!)![1]), body] as const; };
+    const [age, invite] = await lire({}), [, membre] = await lire({ user });
+    expect(age).toBeLessThanOrEqual(60);
+    expect(invite.selection.title).toBe('Bornée');
+    expect(membre).toEqual(invite);
+  });
+  it('une paire à l’affiche : la une ne prend jamais une de ses adresses ; deux cafés en tout, elle s’affiche quand même', async () => {
+    await publier('lg', { theme: null, title: 'Paire', pinned: ['l1', 'l2'] }, T0, null);
+    for (let d = 0; d < 12; d++) {
+      const a = accueilPublic(await edition('liege', h(24 * d)));
+      expect(a.selection).toMatchObject({ title: 'Paire', lien: 'paire' });
+      expect(['l1', 'l2']).not.toContain(a.une[0].cafe.id);
+    }
+    await publier('na', { theme: null, title: 'Tout Namur', pinned: ['n1', 'n2'] }, T0, null);
+    await db.update(s.cafes).set({ status: 'draft' }).where(and(eq(s.cafes.cityId, 'na'), notInArray(s.cafes.id, ['n1', 'n2'])));
+    expect(accueilPublic(await edition('namur', h(1))).selection?.title).toBe('Tout Namur');
   });
   it('un brouillon ne sort jamais ; retiré, il s’en va tout de suite', async () => {
     const id = await creerSelection(db, 'chef', 'lg', saisie({ title: 'Secret' }), T0);
@@ -181,7 +202,10 @@ describe('membre', () => {
     for (const i of [1, 2, 3, 4, 5]) await visite(`t${i}`, 'tom', `l${i}`, new Date(+T0 - 40 * 864e5 - i * 864e5), false);
     const m = await accueilMembre(db, me, await edition('liege'), ON);
     expect(m.rappel).toMatchObject({ kind: 'objectif', reste: 1, id: 'quartier:liege:outremeuse', cafe: { id: 'l6' } });
-    expect(m.couverture?.cafe.id).toBe('l6'); // la seule adresse jamais visitée
+    expect(m.couverture?.cafe.id).not.toBe('l6'); // la seule adresse jamais visitée est déjà dans le rappel
+    const montrees = [m.couverture!.cafe.id, 'l6', ...m.selection?.apercu.map((c) => c.id) ?? [], m.quartier?.cafe.id].filter(Boolean);
+    expect(new Set(montrees).size).toBe(montrees.length);
+    expect(membreView(await edition('liege'), m).stamp).toBeNull(); // aucun sticker annoncé comme gagné
   });
   it('« À deux pas » : la liste de l’appareil, vide si le réglage est coupé', async () => {
     const me = await seedUser(db, 'ana');

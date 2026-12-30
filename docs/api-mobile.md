@@ -448,12 +448,14 @@ Trois lectures, une seule logique (`src/domain/accueil.ts`) : le site mobile, le
 |---|---|
 | `front` | `escale`, `carnet` (tampon confirmé depuis moins de deux heures dans cette ville), `dhab` ou `magazine`. |
 | `cover` | L'adresse du magazine pour ce membre, inédite s'il en reste. |
-| `suggestion` | `usual` (`line` : « Ton café du mercredi matin. », `reason`, `drink`, `closed`), `different`, `surprise`. Une envie `null` ne s'affiche pas. |
-| `stamp` | La visite : `cafe`, `time` (heure de la ville), `first`, `count`, `progress`, `stickers` gagnés depuis. |
+| `suggestion` | `usual` (`line` : « Ton café du mercredi matin. », `reason`, `drink`, `closed`), `different`, `surprise`. Une envie `null` ne s'affiche pas. Dès qu'elle est à l'écran, l'app envoie `action=vue` à `POST /api/comme-dhab/` ; un appui sur une envie, `action=touche` : sans eux, la mise en silence après trois jours ignorés ne joue pas. Le même `POST` sans `action` la masque jusqu'à demain. |
+| `stamp` | La visite : `cafe`, `time` (heure de la ville), `first`, `count`, `progress`, `stickers` gagnés depuis. L'heure est celle du premier tampon du jour : un second passage le même jour ne rouvre pas cette une. |
 | `reminder` | Un seul : `bon` (finit dans la semaine), `objectif` (`left`, `cafe` quand une seule adresse manque ; `sticker` non acquis, à montrer en creux) ou `premier`. |
 | `nearby` | « À deux pas » : bons à utiliser et « À visiter ». L'app choisit seule, avec les règles de `src/lib/pres.ts`. Aucune position n'est envoyée. |
 
 L'app garde ces réponses **par ville** et jette celle d'une ville quittée entre-temps. Une ville inconnue répond 404 : revenir au choix de ville, jamais à Liège.
+
+Le jour, les horaires et les fériés se calculent à l'heure de Bruxelles : toutes les villes prévues ont le même décalage. Une ville d'un autre fuseau demande d'abord de passer `cities.timezone` à `src/lib/open-status.ts`.
 
 ## Carte
 

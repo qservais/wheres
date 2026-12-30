@@ -64,7 +64,7 @@ describe('automatique', () => {
     const list = five.map((x, i) => c(x.id, { tags: [], times: { h: [[6, '09:00', '13:00']], x: i === 0 ? [['2027-01-03', '', '']] : [] } })), p = new Map([['ouvert-dimanche', ids(list)]]);
     expect(automatique(list, DAY, p)).toBeNull();
     const s = automatique(list, '2026-12-31', p)!;
-    expect(s.theme).toBe('ouvert-dimanche');
+    expect(s).toMatchObject({ theme: 'ouvert-dimanche' });
     expect(ids(s.apercu)).not.toContain('a');
   });
 });

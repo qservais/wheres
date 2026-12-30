@@ -1,0 +1,31 @@
+---
+// Une sélection de la rédaction, au bout de « Voir les N adresses » de l'Accueil : la même liste, dans le même ordre. Elle vit le temps de son affichage,
+// hors des moteurs et du sitemap. Finie ou retirée, elle ramène à la page de son thème, sinon à la ville.
+import { env } from 'cloudflare:workers';
+import ThemePage from '../../../../../components/ThemePage.astro';
+import { getDb } from '../../../../../db/client';
+import { cheminVille } from '../../../../../domain/accueil-view';
+import { lireEdition, villes } from '../../../../../domain/accueil';
+import { cacheJusqua, editionPublique, etat, lireSelection } from '../../../../../domain/selections';
+import { clock } from '../../../../../lib/comme-dhab';
+import { isPublishedLang } from '../../../../../lib/i18n';
+import { loadCityPages } from '../../../../../lib/linking';
+import { editee } from '../../../../../lib/selections';
+
+const { lang, pays, ville: slug, id } = Astro.params, db = getDb(env), now = clock(Astro.cookies);
+const ville = isPublishedLang(lang) && (await villes(db)).find((v) => v.slug === slug && v.countrySlug === pays);
+if (!isPublishedLang(lang) || !ville || !id) return new Response(null, { status: 404 });
+const [data, e, edition] = await Promise.all([loadCityPages(db, ville.countrySlug, ville.slug), lireEdition(db, ville, now), editionPublique(db, ville.id, id, now)]);
+if (!data) return new Response(null, { status: 404 });
+const sel = edition && editee(edition, e.cafes, e.day);
+if (!sel || sel.lien !== 'page') {
+  // Brouillon, programmée ou d'une autre ville : même réponse que pour un identifiant inconnu.
+  const row = (await lireSelection(db, id))?.row;
+  if (!row || row.cityId !== ville.id || ['draft', 'planned'].includes(etat(row, now))) return new Response(null, { status: 404 });
+  const theme = data.pages.find((p) => p.kind === 'cafes' && p.slug === row.theme);
+  return new Response(null, { status: 302, headers: { location: `${cheminVille(ville, lang)}${theme?.path ?? ''}`, 'cache-control': 'private, no-store' } });
+}
+Astro.response.headers.set('Cache-Control', cacheJusqua(e.next, now));
+const intro = sel.intro ?? `${sel.n} adresses de ${ville.name}, choisies par la rédaction.`;
+---
+<ThemePage lang={lang} data={data} noindex page={{ kind: 'cafes', slug: id, path: `selections/${id}/`, label: sel.title, title: `${sel.title} à ${ville.name}`, h1: sel.title, q: '', lead: intro, intro, cafes: sel.cafes.map((cafe) => ({ cafe })), faq: [] }} />
