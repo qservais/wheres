@@ -17,6 +17,26 @@ enum HomeEdition { static func cafes(_ n: Int) -> String { n == 1 ? "1 café" : 
     }
 }
 
+/// La panne se dit au-dessus de la page. Un seul rideau : la page descend et remonte collée au bas du bandeau, elle ne passe jamais sur ses mots.
+private struct Bandeau: View {
+    let text: String?
+    /// Ce qu'il disait : il part avec ses mots.
+    @State private var last = ""
+    @State private var tall: CGFloat = 0
+    @State private var open = false
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        OfflineBanner(text: text ?? last).padding(.vertical, T.s2).fixedSize(horizontal: false, vertical: true)
+            .background(GeometryReader { g in Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { tall = $0 } })
+            .frame(height: open ? tall : 0, alignment: .bottom).clipped().accessibilityHidden(!open)
+            .onAppear { last = text ?? ""; open = text != nil }
+            .onChange(of: text) { now in
+                if let now { last = now }
+                withAnimation(still ? nil : Motion.change) { open = now != nil } // toute la page suit le même mouvement
+            }
+    }
+}
+
 struct HomePage: View {
     @ObservedObject var store: ExploreStore
     @ObservedObject var model: AccueilModel
@@ -38,16 +58,15 @@ struct HomePage: View {
             let now = Clock.now(max(tick.date, Date())), front = Une.pick(model, store, now: now), selection = selection(now), first = selection?.0.featured == true && !coupon
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
-                    // Il descend du haut et y remonte, bord net.
-                    ZStack { if let note { OfflineBanner(text: note).padding(.vertical, T.s2).transition(still ? .identity : .move(edge: .top)) } }.clipped().animation(still ? nil : Motion.change, value: note)
-                    UneHeader(model: model, tone: front.tone)
+                    Bandeau(text: note)
+                    ZStack { UneHeader(model: model, tone: front.tone).background(front.tone.ground).id(front.tone).transition(still ? .identity : .releve) }
                 }
-                .background(front.tone.ground.padding(.top, -900)).id(HomeView.topID).zIndex(1)
-                .background(GeometryReader { g in Color.clear.onAppear { head = g.size.height }.onChange(of: g.size.height) { head = $0 } })
-                UneView(model: model, store: store, front: front, now: now, lit: lit, active: active, from: head, up: up)
+                .background { ZStack { front.tone.ground.id(front.tone).transition(still ? .identity : .releve) }.padding(.top, -900) }.id(HomeView.topID).zIndex(1)
+                .background(GeometryReader { g in Color.clear.onAppear { head = g.size.height }.onChange(of: g.size.height) { tall in withAnimation(still ? nil : Motion.change) { head = tall } } })
+                UneView(model: model, store: store, front: front, now: now, lit: lit, active: active, from: head, tail: tail(front, first: first, selection: selection != nil), up: up)
                 Group {
                     if first, let selection { SelectionBlock(selection: selection.0, cafes: selection.1, now: now).id(Part.selection).padding(.top, T.s6) }
-                    if told(front) {} else if fresh(front) { if coupon { panel } } else { Pointille().padding(.horizontal, T.s4).padding(.top, T.s4); panel } // une visite vient d'être confirmée : ni objectif ni progression par-dessus
+                    if told(front) {} else if fresh(front) { if coupon { panel } } else { panel } // une visite vient d'être confirmée : ni objectif ni progression par-dessus
                     if !first, let selection { SelectionBlock(selection: selection.0, cafes: selection.1, now: now).id(Part.selection).padding(.top, T.s6) }
                     quartiers(now).id(Part.quartiers)
                     GuideEnd(model: model, store: store, up: up).padding(.top, T.s5).id(Part.fin)
@@ -65,6 +84,10 @@ struct HomePage: View {
         }
     }
 
+    /// Du bas de la une au premier mot de ce qui suit : l'écart du bloc, et sa marge.
+    private func tail(_ front: Une, first: Bool, selection: Bool) -> CGFloat {
+        !first && (fresh(front) ? coupon : !told(front)) ? T.s5 + T.s5 : selection ? T.s6 : T.s5 + T.s4
+    }
     private var panel: some View { PassportPanel(model: model, store: store, member: member).padding(.top, T.s5).id(Part.passeport) }
     /// Le bon que la une porte déjà ne se rappelle pas une deuxième fois dessous.
     private func told(_ front: Une) -> Bool { if case .close(let cafe, let near) = front, near.bon, case .bon(_, _, let at, _) = model.mine(on: Clock.now())?.reminder { return at == cafe.name } else { return false } }

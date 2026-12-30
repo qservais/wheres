@@ -19,6 +19,9 @@ struct OpenStatus: Equatable {
     /// Lu dans la copie du téléphone, sans pouvoir la vérifier : l'horaire se dit, le présent ne s'affirme pas.
     var saved = false
     var isOpen: Bool { state == .open || state == .soon }
+    /// « Ouvert jusqu’à 18 h » se lit d'un trait ; « Rouvre à 8 h » est une autre phrase : un point les sépare.
+    func between(_ space: String = " ") -> String { rest?.first?.isUppercase == true ? "\u{00A0}· " : space }
+    var line: String { rest.map { lead + between() + $0 } ?? lead }
     var spoken: String { [lead, rest].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ") }
 
     static let unsure = OpenStatus(state: .unsure, lead: "Horaires à confirmer")

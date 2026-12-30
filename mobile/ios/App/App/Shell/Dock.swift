@@ -59,10 +59,23 @@ final class Dock: ObservableObject {
         guard collapsed else { if aside != 0 { aside = 0 }; return }
         settling = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 160_000_000)
-            guard !Task.isCancelled, let self, self.collapsed, let screen = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.bounds else { return }
-            let up = DockMetrics(screen: screen.width, home: Self.safeBottom > 0).aside(in: screen, commands: GrainAside.frames(on: AppRouter.shared.nav.tab), now: self.aside)
-            if up != self.aside { self.aside = up }
+            for again in [true, false] { // une fois posé, on revérifie : une photo ou un texte arrivé entre-temps a pu glisser une commande dessous
+                guard !Task.isCancelled, let self, self.collapsed, let screen = Self.screen else { return }
+                let up = DockMetrics(screen: screen.width, home: Self.safeBottom > 0).aside(in: screen, commands: GrainAside.frames(on: AppRouter.shared.nav.tab), now: self.aside)
+                if up != self.aside { self.aside = up }
+                if again { try? await Task.sleep(nanoseconds: 700_000_000) }
+            }
         }
+    }
+    /// L'écran où la barre se dessine. En debug, celui que la coque a rapetissé (`-WCWidth`, `-WCHeight`) : le grain y cherchait sa place dans l'écran du simulateur.
+    private static var screen: CGRect? {
+        guard let whole = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.bounds else { return nil }
+        #if DEBUG
+        let width = min(whole.width, ShellView.asked("WCWidth"))
+        return CGRect(x: whole.midX - width / 2, y: 0, width: width, height: min(whole.height, ShellView.asked("WCHeight")))
+        #else
+        return whole
+        #endif
     }
     #if DEBUG
     func fold() { if !apart { collapsed = true; settle() } } // pilote : replier où que l'on soit, même en plein mouvement

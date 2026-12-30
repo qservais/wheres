@@ -103,7 +103,7 @@ extension AppRouter {
         learned(signedIn: me["signedIn"] as? Bool)
         guard signedIn == true else { return }
         if let n = me["woffees"] as? Int, n != woffees, woffees == before { woffees = n } // un solde plus récent est arrivé entre-temps : il reste
-        if let s = me["initial"] as? String, let first = s.first.map(String.init), first != initial { initial = first }
+        if let s = me["initial"] as? String, String(s.prefix(1)) != initial { initial = String(s.prefix(1)) } // vide : pas de prénom, la casquette
     }
 
     /// Le Passeport et la Boutique se lisent d'avance, une fois par membre : ouverts, ils ont déjà leur page. Une lecture seulement : ni demande de

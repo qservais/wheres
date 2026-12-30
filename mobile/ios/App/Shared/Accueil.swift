@@ -214,6 +214,8 @@ enum Accueil {
 
 /// Comment un quartier s'appelle dans une phrase (src/lib/quartier-nom.ts).
 enum QuartierNom {
+    /// Pour un texte qui passe à la ligne : « Saint-Jacques » ne se coupe pas à son trait d'union.
+    static func colle(_ name: String) -> String { name.replacingOccurrences(of: "-", with: "\u{2011}") }
     static func court(_ name: String) -> String { ["Saint-Jacques / Avroy": "Avroy", "Le Carré": "Carré"][name] ?? name.components(separatedBy: " / ")[0] }
     static func avecArticle(_ name: String) -> String {
         let c = court(name)

@@ -54,7 +54,7 @@ struct StatusPaper: View {
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         ZStack {
-            tone.ground
+            tone.ground.id(tone).transition(still ? .identity : .releve)
             if tone != .crema { T.crema.modifier(Unveil(p: covered ? 1 : 0, from: .bottom)).animation(still ? nil : Motion.change, value: covered) }
         }
         .ignoresSafeArea(edges: .top).frame(height: 0)

@@ -39,6 +39,11 @@ import Foundation
                 precondition(up <= 140 && !lines.contains { $0.intersects(grain) }, "\(w) : à \(top), le grain couvre une commande")
             }
             precondition(d.aside(in: page, commands: [], now: 60) == 60 && d.aside(in: page, commands: [line(bottom - 48 - 60, 44)], now: 60) != 60, "écarté, il y reste tant que rien ne l'y gêne")
+            // Film 10 de la revue : la ligne « Cafés Ubuntu ↗ » (deux lignes de texte), puis « Explorer les quartiers → », flèche au bord droit. Là où il arrive, il ne couvre rien.
+            for rows in [[CGRect(x: w * 0.55, y: h - 67, width: w * 0.45 - 16, height: 52)], [line(h - 74, 44)], [line(h - 74, 44), line(h - 135, 44)]] {
+                let up = Double(d.aside(in: page, commands: rows)), grain = CGRect(x: w / 2 + Double(d.shut) - 24, y: bottom - 48 - up, width: 48, height: 48)
+                precondition(up > 0 && !rows.contains { $0.intersects(grain) } && d.aside(in: page, commands: rows, now: CGFloat(up)) == CGFloat(up), "\(w) : la flèche reste sous le grain, ou il n'y tient pas")
+            }
             precondition(d.aside(in: page, commands: [CGRect(x: 16, y: bottom - 40, width: 180, height: 44)]) == 0, "une commande à gauche ne le dérange pas")
             precondition(d.aside(in: page, commands: [line(bottom - 400, 500)]) == 0, "nulle part de libre : il ne s'en va pas")
         }

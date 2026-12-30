@@ -125,6 +125,7 @@ final class ExploreStore: ObservableObject {
             lastSuccess = Date()
             staleSince = nil
             phase = .ready
+            if !AppRouter.shared.dock.online { saved() } // une réponse partie avant la coupure : tant que le bandeau est là, l'horaire est celui du téléphone
             Task { await locate() } // à part : le geste de rafraîchissement n'attend pas le GPS
         } catch {
             if city != API.city || Task.isCancelled || (error as? URLError)?.code == .cancelled { return } // l'écran est parti : ce n'est pas une panne

@@ -19,13 +19,13 @@ struct PassportPanel: View {
             return Said(kicker: "Ton bon", title: "Jusqu’au \(Heure.day(last, now: Clock.now()))", text: "\(title), chez \(cafe).", link: "Voir le bon", pose: .coffeeBreak) { router.nav.push(.shop(.bon(id))) }
         case .goal(let id, let name, let left, let sticker, let cafe):
             let missing = cafe.flatMap { id in store.cafes.first { $0.id == id } }
-            return Said(kicker: "Ton passeport", title: left == 1 ? "Encore\nun café !" : "Encore\n\(left) cafés", text: id.hasPrefix("quartier:") ? "Pour finir \(QuartierNom.avecArticle(name))." : "Pour gagner le sticker « \(name) ».", link: missing == nil ? "Ouvrir mon passeport" : "Voir le café manquant", sticker: sticker) { if let missing { HomeDoor.cafe(missing.route) } else { open() } }
+            return Said(kicker: "Ton passeport", title: left == 1 ? "Encore\nun café !" : "Encore\n\(left) cafés", text: id.hasPrefix("quartier:") ? "Pour finir \(QuartierNom.colle(QuartierNom.avecArticle(name)))." : "Pour gagner le sticker « \(name) ».", link: missing == nil ? "Ouvrir mon passeport" : "Voir le café manquant", sticker: sticker) { if let missing { HomeDoor.cafe(missing.route) } else { open() } }
         case .first, nil:
             if member, reminder == nil {
                 let p = model.mine?.progress.flatMap { $0.visited > 0 ? $0 : nil }
                 return Said(kicker: "Ton passeport", title: p.map { "\($0.visited) sur \($0.total)" } ?? "Tes tampons,\ntes stickers", text: p.map { "\($0.visited == 1 ? "Café visité" : "Cafés visités") à \(model.name)." } ?? "Tout ce que tu as gagné.", link: "Ouvrir mon passeport", pose: .collection, act: open)
             }
-            return Said(kicker: member ? model.mine?.firstName.map { "Bienvenue, \($0)" } ?? "Bienvenue" : "Le passeport", title: "Ton premier\ntampon", text: ["Au comptoir, tamponne ta visite\u{00A0}: ton passeport garde la trace du café.", router.shop.shop?.firstStamp?.line].compactMap { $0 }.joined(separator: " "), link: member ? "Ouvrir mon passeport" : "Découvrir le passeport", pose: .checkIn, tone: .miel, stamp: true, act: open)
+            return Said(kicker: member ? model.mine?.firstName.map { "Bienvenue, \($0)" } ?? "Bienvenue" : "Le passeport", title: "Ton premier\ntampon", text: "Au comptoir, tamponne ta visite\u{00A0}: ton passeport garde la trace du café.", link: member ? "Ouvrir mon passeport" : "Découvrir le passeport", pose: .checkIn, tone: .miel, stamp: true, act: open)
         }
     }
     var body: some View {
@@ -38,9 +38,9 @@ struct PassportPanel: View {
             words(s) { EmptyView() }.accessibilityElement(children: .combine)
             VStack(alignment: .leading, spacing: T.s1) {
                 Button { AppRouter.shared.stampHere() } label: { HStack(spacing: T.s2) { NavPicto(.stamp, size: 24); Text("Tamponner sur place") }.frame(maxWidth: .infinity) }
-                    .buttonStyle(ActStyle(main: true, on: .miel)).grainAside()
+                    .buttonStyle(UneAct(fill: T.cobalt, ink: T.crema))
                     .accessibilityHint(dock.online ? "Choisis d’abord le café" : StampTrouble.cut).accessibilityValue(dock.online ? "" : Trouble.offline.title) // les mots du tampon de la barre
-                UneLink(title: s.link) { s.act() }
+                UneLink(title: s.link) { s.act() }.frame(maxWidth: .infinity)
             }
         }
         .padding(.horizontal, T.s4).padding(.vertical, T.s5).frame(maxWidth: .infinity, alignment: .leading).background(s.tone.ground)
@@ -158,17 +158,17 @@ struct QuartierBlock: View {
         SideBySide(alignment: .center, gap: T.s4, stacked: T.s4) {
             VStack(alignment: .leading, spacing: T.s3) {
                 UnePoster("Côté \(QuartierNom.court(quartier.name))", cap: 28, same: true)
-                Text("\(HomeEdition.cafes(quartier.cafeCount)), dont \(cafe.shortName), \(cafe.street.prefix(1).lowercased() + cafe.street.dropFirst()).").font(.body).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true)
-                SideBySide(alignment: .center) {
-                    if let art = quartier.sticker { StickerSlot(art: art, id: art, side: 84) }
-                    UneLink(title: "Voir \(cafe.shortName)") { HomeDoor.cafe(cafe.route) }
+                Text(HomeEdition.cafes(quartier.cafeCount) + (quartier.tourMeters > 0 ? ", \(Cafes.label(meters: Double(quartier.tourMeters))) à pied pour en faire le tour." : ".")).font(.body).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true)
+                SideBySide(alignment: .center, gap: T.s2) {
+                    if let art = quartier.sticker { StickerView(art: art, id: art, side: 72) }
+                    ViewThatFits(in: .horizontal) { ForEach([cafe.shortName, "le café"], id: \.self) { name in UneLink(title: "Voir \(name)") { HomeDoor.cafe(cafe.route) } } }.accessibilityLabel("Voir \(cafe.shortName)")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             CafeDoor(cafe: cafe, status: cafe.status(at: now)) {
                 UnePhoto(cafe: cafe, ratio: type.isAccessibilitySize ? 1.2 : 0.76, tilt: 1.8, width: 640).overlay(alignment: .top) { Scotch(width: 54, tilt: 5).offset(y: -7) }
             }
-            .frame(width: type.isAccessibilitySize ? nil : 138)
+            .frame(width: type.isAccessibilitySize ? nil : ShellView.short ? 116 : 126)
         }
         .padding(.horizontal, T.s4)
     }

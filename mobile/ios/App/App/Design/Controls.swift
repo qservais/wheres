@@ -474,11 +474,7 @@ struct OpenLine: View {
     var onCobalt = false
     @ScaledMetric(relativeTo: .subheadline) private var sign: CGFloat = 11
 
-    /// « Ouvert jusqu’à 18 h » se lit d'un trait. « Rouvre à 8 h », « Ferme dans 12 min » sont une autre phrase : un point les sépare.
-    private func words(_ space: String) -> Text {
-        let between = status.rest?.first?.isUppercase == true ? "\u{00A0}· " : space
-        return Text(status.lead).bold() + Text(status.rest.map { between + $0 } ?? "")
-    }
+    private func words(_ space: String) -> Text { Text(status.lead).bold() + Text(status.rest.map { status.between(space) + $0 } ?? "") }
     private var mark: (name: String, color: Color) {
         if status.saved { return ("clock", onCobalt ? T.crema : T.cobalt) }
         switch status.state {

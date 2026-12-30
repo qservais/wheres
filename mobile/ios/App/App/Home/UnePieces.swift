@@ -44,7 +44,7 @@ struct UnePhoto: View {
             PhotoSouple(ratio: ratio, widest: widest ?? ratio) {
                 ZStack {
                     PrintedPhoto(cafe.photo, key: cafe.slug, width: width, ratio: nil).source(of: cafe.route)
-                        .id(cafe.id).transition(still ? .identity : .idea)
+                        .id(cafe.id).transition(still ? .identity : .releve)
                 }
                 .clipped()
             }
@@ -79,22 +79,24 @@ struct Retrait: Layout {
 /// La une, pièce sous pièce. À l'arrivée, aucune commande n'est à moitié sous la barre : la photo cède d'abord, puis la ligne passe sous l'écran.
 struct UneColumn: Layout {
     /// `fold` : le pointillé qui se pose dans le blanc laissé sous la barre quand une ligne est passée dessous. Sans blanc, il ne se voit pas.
-    enum Part { case plain, photo, command, fold }
+    enum Part { case plain, photo, command, minor, fold }
     struct Key: LayoutValueKey { static let defaultValue = Part.plain }
     /// La hauteur de l'en-tête, au-dessus.
     let from: CGFloat
     let screen: FirstScreen
+    /// Du bas de la une au premier mot du bloc suivant.
+    var tail: CGFloat = 0
 
     private func rows(_ width: CGFloat, _ subviews: Subviews) -> [(top: CGFloat, height: CGFloat)] {
         let rows = subviews.filter { $0[Key.self] != .fold }.map { v -> HeroHeight.Row in
             let tall = v.sizeThatFits(ProposedViewSize(width: width, height: nil)).height, part = v[Key.self]
-            return .init(height: tall, least: part == .photo ? v.sizeThatFits(ProposedViewSize(width: width, height: 0)).height : nil, command: part == .command)
+            return .init(height: tall, least: part == .photo ? v.sizeThatFits(ProposedViewSize(width: width, height: 0)).height : nil, command: part == .command || part == .minor, minor: part == .minor)
         }
         return HeroHeight.column(rows, from: from, room: from > 0 ? screen.room : 0, below: screen.below)
     }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.replacingUnspecifiedDimensions().width, last = rows(width, subviews).last
-        return CGSize(width: width, height: last.map { $0.top + $0.height } ?? 0)
+        return CGSize(width: width, height: last.map { HeroHeight.foot(end: $0.top + $0.height, from: from, room: from > 0 ? screen.room : 0, below: screen.below, tail: tail) } ?? 0)
     }
     func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let all = rows(b.width, subviews), parts = subviews.filter { $0[Key.self] != .fold }
@@ -127,8 +129,8 @@ struct UnePoster: View {
 }
 
 extension AnyTransition {
-    /// Une idée en remplace une autre : un fondu court, et 8 points de chemin. Jamais un fondu seul.
-    static var idea: AnyTransition { .asymmetric(insertion: .opacity.combined(with: .offset(y: 8)), removal: .opacity) }
+    /// Une chose en remplace une autre au même endroit : un seul bord net monte, la nouvelle dessous, l'ancienne dessus. Le même geste à l'aller et au retour.
+    static var releve: AnyTransition { .asymmetric(insertion: .unveil(.bottom), removal: .unveil(.top)) }
 }
 
 /// Un mot en affiche sur un papier déchiré.
@@ -152,16 +154,27 @@ struct Etiquette: View {
 struct UneAct: ButtonStyle {
     var main = true
     var quiet = false
+    var fill = T.miel, ink = T.cobalt
     @Environment(\.accessibilityReduceMotion) private var still
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(quiet ? .subheadline.bold() : .body.bold()).foregroundStyle(T.cobalt).multilineTextAlignment(.center)
+            .font(quiet ? .subheadline.bold() : .body.bold()).foregroundStyle(ink).multilineTextAlignment(.center)
             .padding(.horizontal, quiet ? T.s2 : T.s4).padding(.vertical, T.s2).frame(maxWidth: .infinity, minHeight: quiet ? T.tap : 50)
-            .background { if main { Self.shape.fill(T.miel) } else { Self.shape.strokeBorder(T.cobalt, lineWidth: quiet ? 1.5 : 2) } }
+            .background { if main { Self.shape.fill(fill) } else { Self.shape.strokeBorder(T.cobalt, lineWidth: quiet ? 1.5 : 2) } }
             .contentShape(Self.shape).grainAside()
             .opacity(configuration.isPressed && still ? 0.8 : 1).scaleEffect(configuration.isPressed && !still ? 0.97 : 1).animation(Motion.touch, value: configuration.isPressed)
     }
     private static let shape = RoundedRectangle(cornerRadius: 25, style: .circular)
+}
+
+/// « Voir le café », à droite du nom : un dessin, pas un bouton. Toute la pièce qui le porte ouvre déjà la fiche.
+struct UnePill: View {
+    let title: String
+    var wide = false
+    var body: some View {
+        Text(title).font(.subheadline.bold()).foregroundStyle(T.cobalt).padding(.horizontal, T.s4).padding(.vertical, T.s2).frame(maxWidth: wide ? .infinity : nil, minHeight: T.tap)
+            .background(T.miel, in: RoundedRectangle(cornerRadius: T.tap / 2, style: .circular)).fixedSize(horizontal: !wide, vertical: true).grainAside()
+    }
 }
 
 /// « Voir le café → », sur toute la largeur.
@@ -208,7 +221,7 @@ struct Pointille: View {
 struct Surtitre: View {
     let text: String
     var ink = T.cobalt
-    var body: some View { Text(text.poster).font(.footnote.bold()).tracking(1.4).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true).accessibilityLabel(text) }
+    var body: some View { Text(text.poster).font(.footnote.bold()).tracking(1.4).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(...DynamicTypeSize.accessibility1).accessibilityLabel(text) } // jamais plus lourde que son titre
 }
 
 /// Un titre en lignes d'affiche, chacune à sa taille, et le grain à côté.

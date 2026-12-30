@@ -120,13 +120,20 @@ import Foundation
         precondition(une(240, 60, 520).map(\.height) == [80, 240, 60, 56] && une(240, 60, 520).map(\.top) == [0, 80, 320, 380], "tout tient : rien ne bouge")
         precondition(une(240, 104, 520).map(\.height) == [80, 220, 60, 56] && une(240, 104, 520)[3].top + 56 + 104 == 520, "le bandeau de panne : la photo rend sa hauteur, la ligne finit à la barre")
         precondition(une(240, 200, 520).map(\.height) == [80, 180, 60, 56] && une(240, 200, 520)[3].top + 200 == 612, "les liens ne tiennent pas : ils commencent sous l'écran, l'action tient")
-        precondition(une(240, 270, 520).map(\.height) == [80, 240, 60, 56] && une(240, 270, 520).map(\.top) == [0, 80, 342, 402], "rien ne tient : la photo garde son format, l'action part sous l'écran et la suite avec elle")
+        precondition(une(240, 270, 520).map(\.height) == [80, 170, 60, 56] && une(240, 270, 520).map(\.top) == [0, 80, 342, 402], "aucune commande ne tient : la photo cède pour ce qu'elle porte, l'action part sous l'écran et la suite avec elle")
         for k in 0..<3000 { // des tiers de point, comme à l'écran : une commande pour qui la photo a cédé reste au-dessus de la barre
             let third = { (n: Int) in CGFloat(n) / 3 }, from = third(180 + k % 37), room = third(1700 + k % 53)
             let rows = HeroHeight.column([.init(height: third(260 + k % 41)), .init(height: third(1240 + k % 97), least: 150), .init(height: third(180 + k % 7), command: true), .init(height: third(165 + k % 11), command: true)], from: from, room: room, below: 92)
             precondition(rows[3].top + rows[3].height + from <= room + 0.01 && rows[3].top - rows[2].top - rows[2].height < 0.01, "arrondi : \(k)")
         }
         precondition(une(240, 300, 0).map(\.top) == [0, 80, 320, 380], "très grand texte : la barre a sa bande")
+        let minor = HeroHeight.column([.init(height: 80), .init(height: 300, least: 150), .init(height: 60, command: true), .init(height: 44, command: true, minor: true)], from: 100, room: 520, below: 92)
+        precondition(minor.map(\.height) == [80, 280, 60, 44] && minor[3].top + 100 == 612, "« Masquer » ne prend rien à la photo : elle passe entière sous l'écran")
+        for from in stride(from: CGFloat(60), through: 900, by: 7) { // le premier mot du bloc d'après : entier au-dessus de la barre, ou sous l'écran
+            let word = from + HeroHeight.foot(end: 400, from: from, room: 575, below: 92, tail: 48) + 48
+            precondition(word + 64 <= 575 || word >= 667, "\(from) : la barre coupe le titre suivant")
+        }
+        precondition(HeroHeight.foot(end: 400, from: 100, room: 0, below: 0, tail: 48) == 400, "très grand texte : la barre a sa bande")
         precondition(HeroHeight.fold(block: 0, strip: 56, room: 627, below: 102) == nil && HeroHeight.fold(block: 900, strip: 0, room: 627, below: 102) == nil, "pas encore mesuré, ou pas d'intercalaires")
     }
 

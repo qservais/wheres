@@ -36,6 +36,7 @@ struct LoginSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
+        .overlay(alignment: .top) { if !(typing || coding) { T.cobalt.frame(height: T.s4 + T.tap + T.s1).ignoresSafeArea(edges: .top).accessibilityHidden(true) } } // la page défile sous la croix, jamais ses mots ; clavier levé, le titre est à côté d'elle
         .overlay(alignment: .topLeading) { CloseCut { dismiss() }.disabled(held).padding(.top, T.s4).padding(.leading, T.s4) }
         .overlay(alignment: .top) {
             if whole { StatusPaper(tone: .cobalt) }

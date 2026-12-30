@@ -85,14 +85,15 @@ struct HeroHeight: Equatable {
         guard height > 0, room > 0, top < (clear ? room + below : limit), top + height > limit + 0.01 else { return 0 } // le même bas, additionné dans un autre ordre, dépasse d’un arrondi
         return room + below - top
     }
-    /// Une pièce de la une de l'Accueil. `least` : la photo, et ce qu'elle garde au moins. `command` : ce qui se touche.
-    struct Row: Equatable { var height: CGFloat, least: CGFloat? = nil, command = false }
+    /// Une pièce de la une de l'Accueil. `least` : la photo, et ce qu'elle garde au moins. `command` : ce qui se touche ; `minor` : pour elle, la photo ne cède rien.
+    struct Row: Equatable { var height: CGFloat, least: CGFloat? = nil, command = false, minor = false }
     /// La une posée sous l'en-tête (`from`, sa hauteur) : la photo rend d'abord de la place à autant de commandes qu'elle peut ; celle qui ne tient
     /// toujours pas entière au-dessus de la barre commence sous l'écran (`push`). `room` nul : pas de barre par-dessus la page, rien ne bouge.
     static func column(_ rows: [Row], from: CGFloat, room: CGFloat, below: CGFloat) -> [(top: CGFloat, height: CGFloat)] {
         var heights = rows.map(\.height)
         if room > 0, let photo = rows.firstIndex(where: { $0.least != nil }), let least = rows[photo].least {
-            for k in rows.indices.reversed() where k > photo && rows[k].command {
+            // Aucune commande ne tient : elle cède encore pour ce qu'elle porte (le nom, l'horaire).
+            for k in rows.indices.reversed() where k == photo || k > photo && rows[k].command && !rows[k].minor {
                 let over = from + heights[0...k].reduce(0, +) - room
                 if over <= max(0, heights[photo] - least) { heights[photo] -= max(0, over); break }
             }
@@ -103,6 +104,12 @@ struct HeroHeight: Equatable {
             defer { top += heights[i] }
             return (top, heights[i])
         }
+    }
+    /// Le bas de la une, pour que la barre ne coupe jamais le premier mot du bloc suivant : sa tête (`head`) se lit entière au-dessus, ou elle commence
+    /// sous l'écran, et l'on ne voit que sa couleur. `end` : où finit la une ; `tail` : de là au premier mot.
+    static func foot(end: CGFloat, from: CGFloat, room: CGFloat, below: CGFloat, tail: CGFloat, head: CGFloat = 64) -> CGFloat {
+        let word = from + end + tail
+        return room > 0 && word + head > room && word < room + below ? room + below - from - tail : end
     }
     /// Ce dont les intercalaires peuvent mordre sur la réserve de la barre sans toucher le sommet du tampon.
     static let air: CGFloat = 6
