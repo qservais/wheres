@@ -96,10 +96,10 @@ import Foundation
         precondition(OpenDay.row(cafe("o", "[\(tout)]", exceptions: #"[{"date":"2026-07-21","closed":false,"opens":"09:00","closes":"12:00"}]"#), on: jours[7], now: ete).group == .open, "une annonce du café l'emporte")
         precondition(["2026-04-06", "2026-05-14", "2026-05-25", "2027-03-29", "2027-01-01"].allSatisfy { Feries.name(Heure.date($0)!) != nil } && Feries.name(Heure.date("2026-04-05")!) == nil)
         // Le calendrier du pays de la ville : ni 21 juillet à Maastricht, ni férié inventé à New York.
-        let ferie = { (day: String, zone: String) in Feries.name(Heure.date(day)!.addingTimeInterval(43200), in: Cafe.calendar(in: zone)) }
-        precondition(ferie("2026-07-21", "Europe/Brussels") == "Fête nationale" && ferie("2026-07-21", "Europe/Amsterdam") == nil && ferie("2026-04-27", "Europe/Brussels") == nil)
-        precondition(ferie("2026-04-27", "Europe/Amsterdam") == "Fête du Roi" && ferie("2025-04-26", "Europe/Amsterdam") == "Fête du Roi" && ferie("2025-04-27", "Europe/Amsterdam") == nil && ferie("2026-05-14", "Europe/Amsterdam") == "Ascension")
-        precondition(["2026-12-25", "2026-07-21", "2026-05-14"].allSatisfy { ferie($0, "America/New_York") == nil && ferie($0, "Asia/Tokyo") == nil })
+        let ferie = { (day: String, country: String) in Feries.name(Heure.date(day)!, country: country) }
+        precondition(ferie("2026-07-21", "belgique") == "Fête nationale" && ferie("2026-07-21", "pays-bas") == nil && ferie("2026-04-27", "belgique") == nil)
+        precondition(ferie("2026-04-27", "pays-bas") == "Fête du Roi" && ferie("2025-04-26", "pays-bas") == "Fête du Roi" && ferie("2025-04-27", "pays-bas") == nil && ferie("2026-05-14", "pays-bas") == "Ascension")
+        precondition(["2026-12-25", "2026-07-21", "2026-05-14"].allSatisfy { ferie($0, "pays-exemple") == nil })
         precondition(TourStart.length(847) == "850\u{00A0}m" && TourStart.length(1234) == "1,2\u{00A0}km")
     }
 

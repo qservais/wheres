@@ -245,17 +245,14 @@ struct UneView: View {
     }
     private var liege: some View {
         column {
-            VStack(alignment: .leading, spacing: T.s4) {
             UneTitle(spoken: "Escale à \(model.name)", lines: [.init(text: "Escale à", cap: short ? 38 : 43), .init(text: model.name, cap: 56)], underline: true, lit: lit) { Color.clear.frame(width: short ? 124 : 160, height: 1) }
                 .overlay(alignment: .topTrailing) { if !big { TirageUne(tilt: 6, border: 5) { Timbre(path: model.ville?.stamp).frame(width: short ? 138 : 172) }.offset(x: 2, y: short ? 26 : 34) } }
-                .padding(.horizontal, T.s4).zIndex(1)
-            TirageUne(tilt: -0.8) { PlanSheet().aspectRatio(PlanSheet.shown.width / PlanSheet.shown.height, contentMode: .fit).overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: T.stroke) } }
+                .padding(.horizontal, T.s4).padding(.top, T.s3).zIndex(2)
+            Retrait(least: big ? 1 : 0.68) { TirageUne(tilt: -0.8) { PlanSheet().aspectRatio(PlanSheet.shown.width / PlanSheet.shown.height, contentMode: .fit).overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: T.stroke) } } }
                 .accessibilityElement(children: .ignore).accessibilityLabel("Plan illustré de \(model.name). \(tally)")
                 .overlay(alignment: .bottomLeading) { Etiquette(text: tally, fill: T.praline, ink: T.encrePraline, size: 19, tilt: -3, air: 6).offset(x: 2, y: 28).accessibilityHidden(true) }
                 .overlay(alignment: .bottomTrailing) { if !big { GrainCut(.orient, side: short ? 108 : 128).offset(x: 6, y: 26) } }
-                .padding(.horizontal, short ? 32 : 14)
-            }
-            .padding(.top, T.s3).zIndex(1)
+                .padding(.horizontal, short ? 32 : 14).padding(.top, T.s4).zIndex(1).part(.photo)
             UneMain(title: "Explorer \(model.name)") { HomeDoor.catalogue() }.padding(.horizontal, T.s4).padding(.top, T.s4 + T.s5).part(.command)
             if let (cafe, near) = model.near(store, now: now) {
                 HStack(spacing: T.s3) { UnePoster("À deux pas", cap: 24, lines: 1...1).frame(maxWidth: 172, alignment: .leading); Rectangle().fill(T.cobalt).frame(height: T.stroke) }.padding(.horizontal, T.s4).padding(.vertical, T.s4)
@@ -276,23 +273,26 @@ struct UneView: View {
     }
     private var elsewhere: some View {
         column {
-            VStack(alignment: .leading, spacing: T.s4) {
-            UneTitle(spoken: "Escale à \(model.name)", lines: [.init(text: "Escale à", cap: 40)], kicker: model.ville?.countryName, kickerSmall: true) { GrainView(.explore).frame(width: 96, height: 96) }.padding(.horizontal, T.s4)
+            UneTitle(spoken: "Escale à \(model.name)", lines: [.init(text: "Escale à", cap: 40)], kicker: model.ville?.countryName, kickerSmall: true) { GrainView(.explore).frame(width: 96, height: 96) }.padding(.horizontal, T.s4).padding(.top, T.s4)
             VStack(alignment: .leading, spacing: 6) {
                 UnePoster(model.name, cap: 46, lines: 1...2).accessibilityHidden(true)
                 Scribble(.underline, width: 168, delay: 0.5, when: lit)
             }
-            .padding(.horizontal, T.s4).padding(.top, big ? 0 : -12)
-            TirageUne(tilt: -2, border: 8) { Timbre(path: model.ville?.stamp).frame(maxWidth: .infinity) }
-                .overlay(alignment: .top) { Scotch(width: 96, tilt: 1).offset(y: -12) }
-                .padding(.horizontal, short ? 84 : 14).padding(.vertical, T.s2)
+            .padding(.horizontal, T.s4).padding(.top, big ? T.s4 : T.s4 - 12)
+            // Une ville sans timbre montre un de ses cafés : jamais un papier vide.
+            let stamp = model.ville?.stamp, face = store.cafes.first { $0.photo != nil }
+            if stamp != nil || face != nil {
+                Retrait(least: big ? 1 : 0.68) {
+                    TirageUne(tilt: -2, border: 8) { if let stamp { Timbre(path: stamp).frame(maxWidth: .infinity) } else if let face { PrintedPhoto(face.photo, key: face.slug, width: 1080, ratio: 800 / 571).frame(maxWidth: .infinity).accessibilityHidden(true) } }
+                        .overlay(alignment: .top) { Scotch(width: 96, tilt: 1).offset(y: -12) }
+                }
+                .padding(.horizontal, short ? 84 : 14).padding(.top, T.s4 + T.s2).padding(.bottom, T.s2).part(.photo)
+            }
             VStack(alignment: .leading, spacing: T.s2) {
                 UnePoster((model.mine?.progress?.visited ?? 0) > 0 ? tally : "Premier arrêt", cap: 27, lines: 1...1)
                 Text((model.mine?.progress?.visited ?? 0) > 0 ? "Te revoilà." : "Une première adresse pour ton carnet.").font(.body).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, T.s4)
-            }
-            .padding(.top, T.s4)
+            .padding(.horizontal, T.s4).padding(.top, T.s4)
             UneMain(title: "Explorer \(model.name)") { HomeDoor.catalogue() }.padding(.horizontal, T.s4).padding(.top, T.s4).part(.command)
             text("Mes villes") { AppRouter.shared.show(.cities) }.padding(.top, T.s4).part(.command)
         }
@@ -322,7 +322,7 @@ struct UneView: View {
                         Text(stamp.first ? "Premier passage chez \(stamp.cafe.name)." : "\(stamp.count)e passage chez \(stamp.cafe.name).").font(.subheadline).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true).padding(.top, T.s3)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    if let won = stamp.stickers.first { StickerView(art: won.art, id: won.name, side: short && !big ? 100 : 116, label: "Sticker gagné : \(won.name)") } else { TirageUne(tilt: 4, border: 4) { Timbre(path: model.ville?.stamp) }.frame(width: 124) } // jamais un sticker qu'on n'a pas
+                    if let won = stamp.stickers.first { StickerView(art: won.art, id: won.name, side: short && !big ? 100 : 116, label: "Sticker gagné : \(won.name)") } else if let stamp = model.ville?.stamp { TirageUne(tilt: 4, border: 4) { Timbre(path: stamp) }.frame(width: 124) } // jamais un sticker qu'on n'a pas
                 }
                 .padding(.top, T.s3)
             }

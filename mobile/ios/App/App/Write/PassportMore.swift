@@ -440,7 +440,7 @@ struct FillScreen: View {
     }
     /// « Quand ? » : l'année, puis le mois. « Je ne sais plus » tant qu'on ne dit rien.
     private func when(_ c: Cafe) -> some View {
-        let today = Heure.key(Clock.now()), year = Int(today.prefix(4)) ?? 2026, picked = draft.picks[c.id] ?? ""
+        let today = Heure.key(Clock.now(), in: c.calendar), year = Int(today.prefix(4)) ?? 2026, picked = draft.picks[c.id] ?? ""
         return Menu {
             Button("Je ne sais plus") { model.drafts.past[city]?.picks[c.id] = "" }
             ForEach((0..<15).map { year - $0 }, id: \.self) { y in

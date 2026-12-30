@@ -62,6 +62,20 @@ private struct PhotoSouple: Layout {
     func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) { for v in subviews { v.place(at: b.origin, proposal: ProposedViewSize(b.size)) } }
 }
 
+/// Une image entière qui rapetisse, centrée, quand la place manque : un plan ou un timbre ne se recadre pas.
+struct Retrait: Layout {
+    var least: CGFloat = 0.68
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width, tall = subviews.first?.sizeThatFits(ProposedViewSize(width: width, height: nil)).height ?? 0
+        return CGSize(width: width, height: min(tall, max(tall * least, proposal.height ?? tall)))
+    }
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let v = subviews.first else { return }
+        let tall = v.sizeThatFits(ProposedViewSize(width: b.width, height: nil)).height
+        v.place(at: CGPoint(x: b.midX, y: b.minY), anchor: .top, proposal: ProposedViewSize(width: tall > 0 ? b.width * min(1, b.height / tall) : b.width, height: nil))
+    }
+}
+
 /// La une, pièce sous pièce. À l'arrivée, aucune commande n'est à moitié sous la barre : la photo cède d'abord, puis la ligne passe sous l'écran.
 struct UneColumn: Layout {
     /// `fold` : le pointillé qui se pose dans le blanc laissé sous la barre quand une ligne est passée dessous. Sans blanc, il ne se voit pas.

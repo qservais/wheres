@@ -1028,20 +1028,22 @@ enum Stamp {
     /// Ce que le site a dit d'aujourd'hui dans un café, pour la fiche. Il ne vaut que ce jour-là.
     struct Trace: Equatable {
         let id: String, day: String, confirmed: Bool, at: Date?
-        init?(_ day: Day?, now: Date) {
+        /// Le jour et l'heure de la ville du café.
+        let calendar: Calendar
+        init?(_ day: Day?, now: Date, in calendar: Calendar = Cafe.calendar) {
             guard let day, day.signedIn, let confirmed = day.confirmed, let id = day.id else { return nil }
-            self.id = id; self.day = Heure.key(now); self.confirmed = confirmed; at = confirmed ? day.confirmedAt : nil
+            self.id = id; self.calendar = calendar; self.day = Heure.key(now, in: calendar); self.confirmed = confirmed; at = confirmed ? day.confirmedAt : nil
         }
         /// nil : la visite est d'un autre jour.
-        init?(_ t: Ticket, now: Date) {
-            let today = Heure.key(now)
+        init?(_ t: Ticket, now: Date, in calendar: Calendar = Cafe.calendar) {
+            let today = Heure.key(now, in: calendar)
             guard (t.visitedOn ?? today) == today else { return nil }
-            id = t.visitId; day = today; confirmed = t.status == .confirmed; at = confirmed ? t.confirmedAt : nil
+            self.calendar = calendar; id = t.visitId; day = today; confirmed = t.status == .confirmed; at = confirmed ? t.confirmedAt : nil
         }
-        func holds(_ now: Date) -> Bool { day == Heure.key(now) }
+        func holds(_ now: Date) -> Bool { day == Heure.key(now, in: calendar) }
         var text: String {
             guard confirmed else { return "Passage noté aujourd’hui" }
-            let c = at.map { Cafe.calendar.dateComponents([.hour, .minute], from: $0) }
+            let c = at.map { calendar.dateComponents([.hour, .minute], from: $0) }
             return "Passage confirmé aujourd’hui" + (c.map { " à \(Heure.label(($0.hour ?? 0) * 60 + ($0.minute ?? 0)))" } ?? "")
         }
     }
@@ -1066,19 +1068,19 @@ enum Stamp {
         static let failed = "On n’a pas pu confirmer ton retour. Ton premier tampon reste dans ton passeport."
         static let lost = "On ne sait pas si ton retour est compté\u{00A0}: la réponse n’est pas arrivée. Ton premier tampon reste dans ton passeport. Tu peux réessayer, rien ne compte deux fois."
 
-        init(first: Date?, held: Bool, now: Date) {
+        init(first: Date?, held: Bool, now: Date, in calendar: Calendar = Cafe.calendar) {
             guard let first else { self = .held; return }
-            if Heure.key(now) != Heure.key(first) { self = .stale }
+            if Heure.key(now, in: calendar) != Heure.key(first, in: calendar) { self = .stale }
             else if held { self = .held }
             else if now.timeIntervalSince(first) >= Self.gap { self = .ready }
-            else { self = Heure.key(first + Self.gap) == Heure.key(first) ? .early : .tomorrow }
+            else { self = Heure.key(first + Self.gap, in: calendar) == Heure.key(first, in: calendar) ? .early : .tomorrow }
         }
-        func copy(first: Date?) -> (title: String, text: String) {
+        func copy(first: Date?, in calendar: Calendar = Cafe.calendar) -> (title: String, text: String) {
             switch self {
             case .ready: return ("Tiens, te revoilà\u{00A0}!", "")
             case .held, .stale: return ("Rebonjour\u{202F}!", "Tu as déjà tamponné ici aujourd’hui. Ton passeport compte une visite par café et par jour.")
             case .early:
-                let at = { (d: Date) in Heure.label(Cafe.calendar.component(.hour, from: d) * 60 + Cafe.calendar.component(.minute, from: d)) }, first = first ?? Date()
+                let at = { (d: Date) in Heure.label(calendar.component(.hour, from: d) * 60 + calendar.component(.minute, from: d)) }, first = first ?? Date()
                 return ("Déjà tamponné", "Tu as déjà tamponné ici à \(at(first)). Repasse à partir de \(at(first + Self.gap)) pour gagner «\u{00A0}Rebonjour\u{202F}!\u{00A0}».")
             case .tomorrow: return ("Déjà tamponné", "Tu as ton tampon du jour. Pour gagner «\u{00A0}Rebonjour\u{202F}!\u{00A0}», il faut deux tampons le même jour, espacés d’au moins 2 h. Tente ta chance une autre fois\u{00A0}!")
             }
@@ -1094,9 +1096,9 @@ enum Stamp {
 
     /// Le jour envoyé. Vide tant que le membre n'a pas choisi un autre jour que celui où la feuille s'est ouverte : le serveur prend alors
     /// le sien, et une feuille restée ouverte à minuit ne tamponne pas « hier » en perdant sa confirmation.
-    static func visitedOn(chosen: Date?, openedOn: String) -> String {
-        guard let chosen, Heure.key(chosen) != openedOn else { return "" }
-        return Heure.key(chosen)
+    static func visitedOn(chosen: Date?, openedOn: String, in calendar: Calendar = Cafe.calendar) -> String {
+        guard let chosen, Heure.key(chosen, in: calendar) != openedOn else { return "" }
+        return Heure.key(chosen, in: calendar)
     }
 
     enum Mode: String { case onsite, declared }

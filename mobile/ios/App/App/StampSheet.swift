@@ -11,6 +11,7 @@ struct StampSheet: View {
     let before: Stamp.Day
     /// En plein écran (ShellView) : le Cobalt monte jusque sous l'heure.
     var whole = false
+    init(cafe: Cafe, before: Stamp.Day, whole: Bool = false) { self.cafe = cafe; self.before = before; self.whole = whole; _opened = State(initialValue: Heure.key(Date(), in: cafe.calendar)) }
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var size
@@ -19,7 +20,7 @@ struct StampSheet: View {
     @State private var ticket: Stamp.Ticket?
     /// nil tant que le membre n'a pas touché au calendrier : le serveur prend son jour (Stamp.visitedOn).
     @State private var day: Date?
-    @State private var opened = Heure.key(Date())
+    @State private var opened: String
     /// Ce qu'une relecture a appris après une réponse perdue : la visite du jour est notée.
     @State private var noted = false
     /// La réponse perdue portait sur un autre jour : c'est le journal du site qui dira si la visite y est.
@@ -79,7 +80,7 @@ struct StampSheet: View {
         .onChange(of: flow.busy || ticket != nil) { router.covers.keeps(Covers.sheet, $0) } // une demande venue d'ailleurs attend la fin de l'envoi, puis que le ticket soit fermé
         .onDisappear { router.stampBusy = false }
         .onReceive(router.dock.$online.removeDuplicates()) { up in if up != online { online = up; proved = false } } // le réseau revient ou s'en va : un papier remplace l'autre
-        .sheet(isPresented: $picking) { DayPage(day: $day) }
+        .sheet(isPresented: $picking) { DayPage(day: $day, zone: cafe.calendar) }
         .tint(T.cobalt)
         #if DEBUG
         .onChange(of: router.anchor) { step in // pilote de debug : « scroll:feuille:confirmer », « scroll:feuille:noter », « scroll:feuille:fermer », « scroll:feuille:muet » (un essai qui n'a pas pu partir)
@@ -185,8 +186,10 @@ struct StampSheet: View {
         }
     }
 
+    /// Le jour civil de la ville du café, comme sur le site.
+    private func key(_ date: Date) -> String { Heure.key(date, in: cafe.calendar) }
     /// Une autre date qu'aujourd'hui : elle se note, elle ne se confirme pas (Stamp.fields).
-    private var past: Bool { day.map { Heure.key($0) != Heure.key(Date()) } ?? false }
+    private var past: Bool { day.map { key($0) != key(Date()) } ?? false }
 
     @ViewBuilder private var choose: some View {
         VStack(alignment: .leading, spacing: T.s1) {
@@ -221,7 +224,7 @@ struct StampSheet: View {
 
     /// Le jour, en un mot : aujourd'hui, ou celui d'une visite passée.
     private var when: some View {
-        let said = past ? Jour.full(day.map { Heure.key($0) }) : "Aujourd’hui"
+        let said = past ? Jour.full(day.map(key)) : "Aujourd’hui"
         return Button { Haptic.choice(); picking = true } label: {
             HStack(spacing: T.s2) { KitIcon(.calendar, size: 20); Text(said).font(.subheadline.bold()).multilineTextAlignment(.leading) }
                 .foregroundStyle(T.crema).frame(minHeight: T.tap).contentShape(Rectangle())
@@ -261,8 +264,8 @@ struct StampSheet: View {
 
     private func send(_ mode: Stamp.Mode, by who: String?, _ position: (lat: Double, lon: Double, accuracy: Double)?) async {
         say("Enregistrement de ta visite…")
-        let on = before.confirmed == true ? opened : Stamp.visitedOn(chosen: day, openedOn: opened) // un retour ne vaut que pour le jour du premier tampon
-        sentOn = Heure.key(Date())
+        let on = before.confirmed == true ? opened : Stamp.visitedOn(chosen: day, openedOn: opened, in: cafe.calendar) // un retour ne vaut que pour le jour du premier tampon
+        sentOn = key(Date())
         let life = router.passport.life
         let sent = await router.sendVisit(by: who, Stamp.fields(cafeId: cafe.id, next: cafe.url.path + "/", mode: mode, visitedOn: on, position: position))
         if case .answer(status: 200, body: let body) = sent, let got = Stamp.Ticket(body) {
@@ -276,7 +279,7 @@ struct StampSheet: View {
             router.map.visited.insert(cafe.id) // son rond passe en Tomate sur la Carte
             if !got.back { router.visitRecorded(confirmed: got.status == .confirmed) }
             router.passport.won(got.won, given: Passport.gains(body))
-            router.passport.keep(Stamp.Trace(got, now: Date()), cafe.id)
+            router.passport.keep(Stamp.Trace(got, now: Date(), in: cafe.calendar), cafe.id)
             router.accueil.stamped()
             ticket = got // la suite est à StampMoment : le cachet, les stickers, les woffees
             UIAccessibility.post(notification: .screenChanged, argument: "\(got.title) \(got.text)") // un nouvel écran : VoiceOver s'y pose
@@ -309,11 +312,11 @@ struct StampSheet: View {
     }
     private func reread(otherDate: Bool) async {
         let life = router.passport.life, day = otherDate ? nil : await router.visitDay(cafeId: cafe.id)
-        let later = Heure.key(Date()) != sentOn
+        let later = key(Date()) != sentOn
         if AppRouter.isV3, !otherDate, !later, day?.signedIn == false { flow.failed(); dismiss(); return router.signIn(for: cafe, stamp: true) } // au retour, la feuille se rouvre sur ce que le site sait
         let found = Stamp.afterLost(day: day, otherDate: otherDate, dayChanged: later)
         flow.checked(found)
-        if case .recorded = found, life == router.passport.life { router.store.visited([cafe.id]); router.webStale = true; router.passport.keep(Stamp.Trace(day, now: Date()), cafe.id); router.accueil.stamped() }
+        if case .recorded = found, life == router.passport.life { router.store.visited([cafe.id]); router.webStale = true; router.passport.keep(Stamp.Trace(day, now: Date(), in: cafe.calendar), cafe.id); router.accueil.stamped() }
         switch found {
         case .site: lostOtherDay = otherDate || later; say(lostOtherDay ? Stamp.Failure.otherDay : Stamp.Failure.unknown)
         case .retry: say(Stamp.Failure.nothing)
@@ -336,10 +339,10 @@ struct StampSheet: View {
     // MARK: Rebonjour
 
     /// Déjà confirmé aujourd'hui : quand repasser, puis « Tamponner à nouveau ». L'heure tourne pendant que la feuille est ouverte.
-    private func state(_ now: Date) -> Stamp.Back { Stamp.Back(first: before.confirmedAt, held: router.passport.stickers.contains { $0.id == "rebonjour" }, now: now) }
+    private func state(_ now: Date) -> Stamp.Back { Stamp.Back(first: before.confirmedAt, held: router.passport.stickers.contains { $0.id == "rebonjour" }, now: now, in: cafe.calendar) }
     private var back: some View {
         TimelineView(.everyMinute) { tick in
-            let copy = state(tick.date).copy(first: before.confirmedAt)
+            let copy = state(tick.date).copy(first: before.confirmedAt, in: cafe.calendar)
             VStack(alignment: .leading, spacing: T.s2) {
                 PosterText(text: copy.title, font: .section).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                 if !copy.text.isEmpty { say(it: copy.text) }
@@ -405,9 +408,10 @@ struct StampTrouble: View {
     }
 }
 
-/// La date d'une visite passée, sur son propre papier. Le jour est celui de Bruxelles, comme au serveur, où que soit le téléphone.
+/// La date d'une visite passée, sur son propre papier. Le jour est celui de la ville du café, comme au serveur, où que soit le téléphone.
 private struct DayPage: View {
     @Binding var day: Date?
+    let zone: Calendar
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var size
     private static let first = Heure.date("2000-01-01") ?? .distantPast
@@ -431,7 +435,7 @@ private struct DayPage: View {
         let picked = Binding { day ?? Date() } set: { day = $0 }
         return DatePicker("Date de ta visite", selection: picked, in: Self.first...Date(), displayedComponents: .date)
             .datePickerStyle(.graphical).labelsHidden().environment(\.colorScheme, .light)
-            .environment(\.locale, Locale(identifier: "fr_BE")).environment(\.calendar, Cafe.calendar).environment(\.timeZone, Cafe.calendar.timeZone)
+            .environment(\.locale, Locale(identifier: "fr_BE")).environment(\.calendar, zone).environment(\.timeZone, zone.timeZone)
     }
 }
 

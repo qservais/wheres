@@ -21,6 +21,8 @@ enum T {
     // Couleurs de la maison.
     static let crema = Color(hex: DesignTokens.crema), cobalt = Color(hex: DesignTokens.cobalt), miel = Color(hex: DesignTokens.miel)
     static let tomate = Color(hex: DesignTokens.tomate), praline = Color(hex: DesignTokens.praline), espresso = Color(hex: DesignTokens.espresso)
+    /// Les petits textes posés sur Praline.
+    static let encrePraline = Color(hex: DesignTokens.encrePraline)
     /// La tomate qui se lit en petit, et l'aplat d'une suppression.
     static let tomateText = Color(hex: DesignTokens.tomateText)
     /// Papier clair des commandes, papier foncé des pistes et des photos qui arrivent.

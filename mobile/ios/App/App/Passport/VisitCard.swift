@@ -109,7 +109,7 @@ struct VisitCard: View {
     private var pale: Bool { ticket.map { $0.status != .confirmed && !$0.back } ?? false }
     /// Une visite nouvelle ici : confirmée à l'instant, ou notée. Un tampon du jour déjà pris, ou un retour, ne s'encre pas une seconde fois.
     private var inks: Bool { ticket.map { $0.fresh || $0.status != .confirmed && !$0.back } ?? false }
-    private var day: String? { ticket.map { $0.visitedOn ?? Heure.key($0.confirmedAt ?? Clock.now()) } }
+    private var day: String? { ticket.map { $0.visitedOn ?? Heure.key($0.confirmedAt ?? Clock.now(), in: cafe.calendar) } }
 
     /// Sur le ticket : un sticker va venir, le cachet lui laisse sa place, côte à côte ; sinon, le cachet la prend toute.
     /// Une matrice ronde a ses blancs de côté ; les autres vont d'un bord à l'autre, et cèdent ce que les stickers demandent.

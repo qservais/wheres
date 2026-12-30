@@ -123,7 +123,7 @@ enum OpenDay {
     static func row(_ cafe: Cafe, on day: Date, now: Date) -> Row {
         let status = cafe.status(at: now)
         if status.state == .tempClosed { return Row(cafe: cafe, group: .closed, text: status.lead) }
-        let cal = cafe.calendar, key = Heure.key(day, in: cal), silent = Feries.name(day, in: cal) != nil && (cafe.exceptions ?? []).allSatisfy { $0.date != key } && (cafe.hours ?? []).contains { $0.weekday == Heure.weekday(day, in: cal) }
+        let cal = cafe.calendar, key = Heure.key(day, in: cal), silent = Feries.name(day, country: cafe.countrySlug, in: cal) != nil && (cafe.exceptions ?? []).allSatisfy { $0.date != key } && (cafe.hours ?? []).contains { $0.weekday == Heure.weekday(day, in: cal) }
         let slots = silent ? nil : cafe.slots(on: day), hours = (slots ?? []).map { "\(Heure.label($0.0))–\(Heure.label($0.1))" }.joined(separator: ", ")
         if key == Heure.key(now, in: cal) {
             let min = cafe.clock(at: now)
@@ -139,24 +139,24 @@ enum OpenDay {
         return Group.allCases.compactMap { g in let r = rows.filter { $0.group == g }; return r.isEmpty ? nil : (g, r) }
     }
     /// Aujourd'hui, les six jours suivants, puis les jours fériés des soixante jours à venir (dayChoices, src/lib/open-status.ts).
-    static func days(from now: Date, in calendar: Calendar = Cafe.calendar) -> [Date] {
-        (0...60).compactMap { n in calendar.date(byAdding: .day, value: n, to: now).flatMap { n < 7 || Feries.name($0, in: calendar) != nil ? $0 : nil } }
+    static func days(from now: Date, country: String = "belgique", in calendar: Calendar = Cafe.calendar) -> [Date] {
+        (0...60).compactMap { n in calendar.date(byAdding: .day, value: n, to: now).flatMap { n < 7 || Feries.name($0, country: country, in: calendar) != nil ? $0 : nil } }
     }
 }
 
-/// Les jours fériés légaux, comme src/lib/jours-feries.ts : la liste du site ne les annonce qu'à trente jours. Belges à l'heure de Bruxelles,
-/// néerlandais à celle d'Amsterdam ; ailleurs on n'en invente pas.
+/// Les jours fériés légaux, comme src/lib/jours-feries.ts : la liste du site ne les annonce qu'à trente jours. Un pays sans liste
+/// n'en a aucun : on n'en invente pas.
 enum Feries {
-    static func name(_ date: Date, in calendar: Calendar = Cafe.calendar) -> String? {
-        let c = calendar.dateComponents([.year, .month, .day], from: date), year = c.year!, dutch = calendar.timeZone.identifier == "Europe/Amsterdam"
-        guard dutch || calendar.timeZone.identifier == "Europe/Brussels" else { return nil }
+    static func name(_ date: Date, country: String = "belgique", in calendar: Calendar = Cafe.calendar) -> String? {
+        let c = calendar.dateComponents([.year, .month, .day], from: date), year = c.year!, dutch = country == "pays-bas"
+        guard dutch || country == "belgique" else { return nil }
         if dutch {
             switch (c.month!, c.day!) {
             case (1, 1): return "Nouvel An"
             case (4, 26) where calendar.component(.weekday, from: date) == 7, (4, 27) where calendar.component(.weekday, from: date) != 1: return "Fête du Roi" // avancée au samedi quand le 27 est un dimanche
             case (5, 5): return "Fête de la Libération"
             case (12, 25): return "Noël"
-            case (12, 26): return "Second jour de Noël"
+            case (12, 26): return "Lendemain de Noël"
             default: break
             }
         } else {

@@ -313,6 +313,10 @@ import Foundation
         // Date : vide tant qu'aucun autre jour n'est choisi, le serveur prend le sien ; une feuille ouverte avant minuit ne tamponne pas « hier ».
         let eve = at("2026-12-28T22:59:00Z"), after = at("2026-12-28T23:01:00Z") // 23 h 59 et 0 h 01 à Bruxelles
         precondition(Heure.key(eve) == "2026-12-28" && Heure.key(after) == "2026-12-29")
+        // Un soir à New York, déjà demain à Bruxelles : la visite est d'aujourd'hui là-bas.
+        let york = Cafe.calendar(in: "America/New_York"), soir = at("2026-12-30T02:00:00Z")
+        precondition(Heure.key(soir, in: york) == "2026-12-29" && Stamp.visitedOn(chosen: soir, openedOn: "2026-12-29", in: york) == "" && Stamp.visitedOn(chosen: at("2026-12-28T20:00:00Z"), openedOn: "2026-12-29", in: york) == "2026-12-28")
+        precondition(Stamp.Back(first: at("2026-12-29T23:00:00Z"), held: false, now: at("2026-12-30T01:30:00Z"), in: york) == .ready && Stamp.Back(first: at("2026-12-29T22:00:00Z"), held: false, now: at("2026-12-30T01:30:00Z")) == .stale)
         precondition(Stamp.visitedOn(chosen: nil, openedOn: Heure.key(eve)) == "", "rien de choisi : le jour du serveur, avant comme après minuit")
         precondition(Stamp.visitedOn(chosen: eve, openedOn: Heure.key(eve)) == "", "le jour d'ouverture retouché n'est pas « un autre jour »")
         precondition(Stamp.visitedOn(chosen: at("2026-12-20T11:00:00Z"), openedOn: Heure.key(eve)) == "2026-12-20")

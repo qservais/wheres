@@ -254,14 +254,14 @@ struct FicheTrouble: View {
 /// Tamponné aujourd'hui : l'empreinte est sur la fiche, et mène à son journal. Sa propre vue : la fiche n'observe pas le passeport.
 struct TodayStamp: View {
     @ObservedObject var passport: PassportModel
-    let cafe: String, journal: Journal?
+    let cafe: String, journal: Journal?, zone: Calendar
     /// L'écart au-dessus, seulement s'il y a une empreinte.
     var above: CGFloat = 0
     let open: () -> Void
     var body: some View {
         TimelineView(.everyMinute) { tick in // elle ne passe pas minuit
             let now = Clock.now(tick.date)
-            if let trace = passport.trace(cafe, now: now) ?? Stamp.Trace(journal, now: now) { face(trace).padding(.top, above).transition(.unveil(.top)) }
+            if let trace = passport.trace(cafe, now: now) ?? Stamp.Trace(journal, now: now, in: zone) { face(trace).padding(.top, above).transition(.unveil(.top)) }
         }
     }
     private func face(_ trace: Stamp.Trace) -> some View {
