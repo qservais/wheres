@@ -116,7 +116,7 @@ struct AddressLine: View {
             if let far { Text(far).font(.body.monospacedDigit()).foregroundStyle(T.muted) }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .accessibilityElement(children: .ignore).accessibilityLabel(["Adresse : \(cafe.address), \(town)", far.map { "à \($0)" }].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityElement(children: .ignore).accessibilityLabel(["Adresse : \(cafe.address), \(town)", far.map { $0.first?.isNumber == true ? "à \($0)" : $0 }].compactMap { $0 }.joined(separator: ", "))
     }
 }
 

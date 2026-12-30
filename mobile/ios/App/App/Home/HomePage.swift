@@ -20,7 +20,6 @@ enum HomeEdition { static func cafes(_ n: Int) -> String { n == 1 ? "1 café" : 
 struct HomePage: View {
     @ObservedObject var store: ExploreStore
     @ObservedObject var model: AccueilModel
-    @ObservedObject private var dock = AppRouter.shared.dock
     let member: Bool
     let active: Bool
     let up: () -> Void
@@ -28,6 +27,8 @@ struct HomePage: View {
     /// L'intro est partie : le trait de feutre peut se tracer.
     @State private var lit = !LaunchIntro.shared.isUp
     @State private var head: CGFloat = 0
+    /// Lu seul : observer toute la barre recalculerait la page à chaque repli.
+    @State private var online = true
 
     /// Les ancres des sections, pour le pilote.
     enum Part: String, CaseIterable { case passeport, selection, quartiers, fin }
@@ -56,6 +57,7 @@ struct HomePage: View {
             .padding(.bottom, T.s5)
             .background(GrainProbe())
         }
+        .onReceive(AppRouter.shared.dock.$online.removeDuplicates()) { online = $0 }
         .task(id: model.due(after: Clock.now())) { await model.wait() } // un tampon de deux heures, un bon qui finit : à l'instant, pas à la minute suivante
         .task {
             while LaunchIntro.shared.isUp { do { try await Task.sleep(nanoseconds: 100_000_000) } catch { return } }
@@ -69,7 +71,7 @@ struct HomePage: View {
     private func fresh(_ front: Une) -> Bool { if case .carnet = front { return true } else { return false } }
     /// Hors ligne, ou le site se tait : de quand date ce qu'on lit.
     private var note: String? {
-        if !dock.online { return "Hors ligne\u{00A0}: tu vois la dernière page gardée." }
+        if !online, !store.cafes.isEmpty { return "Hors ligne\u{00A0}: tu vois la dernière page gardée." }
         if let since = model.since, !store.refreshing { return "\(Trouble.now.title). Édition du \(ExploreView.stamp(since))." }
         return store.refreshing ? nil : store.staleSince.map(ExploreView.dated)
     }

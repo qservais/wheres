@@ -60,6 +60,8 @@ struct UneView: View {
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.firstScreen) private var screen
     @Environment(\.dockApart) private var apart
+    /// VoiceOver : le bouton touché s'efface avec l'idée, la lecture reprend au titre de la nouvelle une.
+    @AccessibilityFocusState private var titled: Bool
     private var big: Bool { type.isAccessibilitySize }
     private var short: Bool { ShellView.short }
     /// Très grand texte : la barre a sa bande, rien ne passe dessous.
@@ -124,7 +126,7 @@ struct UneView: View {
     private var undo: some View {
         SideBySide(alignment: .center) {
             Text("«\u{00A0}Comme d’hab\u{00A0}?\u{00A0}» revient demain.").font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            Button { move { model.unhide() } } label: { Text("La revoir").font(.subheadline.bold()).underline().frame(minWidth: T.tap, minHeight: T.tap).contentShape(Rectangle()) }.buttonStyle(PressStyle()).accessibilityHint("Remet la suggestion")
+            Button { move { model.unhide() }; titled = true } label: { Text("La revoir").font(.subheadline.bold()).underline().frame(minWidth: T.tap, minHeight: T.tap).contentShape(Rectangle()) }.buttonStyle(PressStyle()).accessibilityHint("Remet la suggestion")
         }
     }
     private func name(_ cafe: Cafe) -> some View {
@@ -166,7 +168,7 @@ struct UneView: View {
     private func dhab(_ idea: Une.Idea) -> some View {
         column {
             cobalt(idea.mood == .usual ? ["Comme", "d’hab ?"] : idea.mood == .different ? ["On", "change ?"] : ["Cap sur", "ailleurs"],
-                   kicker: big ? nil : model.mine?.firstName.map { "Bonjour \($0)" }, pose: idea.mood == .usual ? .latte : idea.mood == .different ? .explore : .lookout, cafe: idea.cafe, reason: idea.line) { model.tell("touche") }
+                   kicker: big ? nil : model.mine?.firstName.map { "Bonjour \($0)" }, pose: idea.mood == .usual ? .latte : idea.mood == .different ? .explore : .lookout, cafe: idea.cafe, reason: idea.line, room: idea.lines) { model.tell("touche") }
             SideBySide(alignment: .center, gap: T.s3, stacked: T.s2) {
                 UneMain(title: "Voir le café") { model.tell("touche"); HomeDoor.cafe(idea.cafe.route) }
                 options
@@ -174,7 +176,7 @@ struct UneView: View {
             .padding(.horizontal, T.s4).padding(.top, short ? T.s3 : T.s4).part(.command)
             SideBySide(alignment: .center, gap: T.s3, stacked: T.s3) {
                 ForEach(idea.others, id: \.self) { mood in
-                    Button(mood == .usual ? "Comme d’hab" : mood == .different ? "Un peu différent" : "Surprends-moi") { move { model.change(mood) }; up() }
+                    Button(mood == .usual ? "Comme d’hab" : mood == .different ? "Un peu différent" : "Surprends-moi") { move { model.change(mood) }; up(); titled = true }
                         .buttonStyle(UneAct(main: false, quiet: true))
                 }
             }
@@ -201,10 +203,10 @@ struct UneView: View {
         }
     }
     /// Deux pièces de la colonne : le titre, puis le café.
-    @ViewBuilder private func cobalt(_ title: [String], kicker: String?, pose: GrainPose, cafe: Cafe, reason: String, meters: Double? = nil, opened: @escaping () -> Void = {}) -> some View {
+    @ViewBuilder private func cobalt(_ title: [String], kicker: String?, pose: GrainPose, cafe: Cafe, reason: String, room: [String] = [], meters: Double? = nil, opened: @escaping () -> Void = {}) -> some View {
             ZStack {
                 UneTitle(spoken: title.joined(separator: " "), lines: [.init(text: title[0], ink: T.crema, cap: 46), .init(text: title[1], ink: T.miel, cap: 46)], kicker: kicker, tone: .cobalt, air: short ? 6 : 14, step: short ? 9 : 15) { GrainCut(pose, side: short ? 112 : 124) }
-                    .id(title).transition(still ? .identity : .idea)
+                    .accessibilityFocused($titled).id(title).transition(still ? .identity : .idea)
             }
             .padding(.horizontal, T.s4).padding(.top, short && !big ? T.s2 : T.s4).padding(.bottom, short ? T.s3 : T.s4).frame(maxWidth: .infinity, alignment: .leading).background(T.cobalt)
             CafeDoor(cafe: cafe, status: cafe.status(at: now), opened: opened) {
@@ -216,7 +218,11 @@ struct UneView: View {
                     ZStack {
                         VStack(alignment: .leading, spacing: short ? 5 : 10) {
                             UnePoster(cafe.shortName, cap: 34, lines: 1...2, roof: false).frame(maxWidth: .infinity, alignment: .leading)
-                            Text(reason).font(.body).foregroundStyle(T.espresso).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                            ZStack(alignment: .topLeading) { // la place de la phrase la plus longue : les boutons ne bougent pas quand l'idée change
+                                if !big { ForEach(room, id: \.self) { Text($0).hidden() } }
+                                Text(reason)
+                            }
+                            .font(.body).foregroundStyle(T.espresso).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                             SideBySide(alignment: .firstTextBaseline, gap: 5) {
                                 OpenLine(status: cafe.status(at: now), font: .body)
                                 if let said = meters.map(Cafes.label) ?? store.distance(to: cafe) { Text(big ? said : "· \(said)").font(.body.bold()) }
@@ -276,7 +282,7 @@ struct UneView: View {
                 }
                 .padding(.horizontal, T.s4).contentShape(Rectangle())
             }
-            .grainAside().part(.command)
+            .accessibilityValue(line).grainAside().part(.command)
         }
     }
     private var elsewhere: some View {
@@ -346,6 +352,8 @@ struct UneView: View {
         VStack(alignment: .leading, spacing: T.s4) {
             if store.phase == .failed {
                 StateMessage(title: "La liste n’a pas pu être chargée", text: Trouble.now.text, pose: Trouble.now.pose) { RetryButton { Task { await store.refresh(); await model.refresh() } } }
+            } else if store.phase == .ready {
+                StateMessage(title: "Rien à la une pour le moment", text: "Les cafés de \(model.name) sont dans Explorer.", pose: .lookout) { Button("Explorer") { HomeDoor.catalogue() }.buttonStyle(ActStyle(main: true)) }
             } else { EmptySlot(.rect).aspectRatio(1.04, contentMode: .fit).padding(.horizontal, 14).accessibilityElement(children: .ignore).accessibilityLabel("Chargement des cafés") }
         }
         .padding(.top, T.s5)
@@ -370,7 +378,7 @@ struct Timbre: View {
 
 /// Ce que la une montre. Choisi ici une fois par rendu : le site dit la situation, la liste des cafés dit ce qui peut se montrer.
 @MainActor enum Une {
-    struct Idea { let mood: AccueilModel.Mood, cafe: Cafe, line: String, others: [AccueilModel.Mood] }
+    struct Idea { let mood: AccueilModel.Mood, cafe: Cafe, line: String, lines: [String], others: [AccueilModel.Mood] }
     case magazine(Accueil.Cover), escale, carnet(Accueil.Stamp), idea(Idea), close(Cafe, AccueilModel.Close), empty
 
     var tone: Tone { switch self { case .idea, .close: .cobalt; default: .crema } }
@@ -387,9 +395,10 @@ struct Timbre: View {
             if let s = mine?.suggestion, let usual = by(s.usual.cafe) {
                 let different = by(s.different?.cafe), surprise = by(s.surprise?.cafe)
                 let has: [AccueilModel.Mood] = [.usual] + (different == nil ? [] : [.different]) + (surprise == nil ? [] : [.surprise]), mood = has.contains(model.mood) ? model.mood : .usual
-                let said = mood == .usual ? s.usual.line ?? s.usual.reason : mood == .different ? s.different!.reason : s.surprise!.reason
-                let line = said.last?.isLetter == true ? said + "." : said // les raisons du site viennent sans point
-                return .idea(Idea(mood: mood, cafe: mood == .usual ? usual : mood == .different ? different! : surprise!, line: line, others: has.filter { $0 != mood }))
+                let dot = { (said: String) in said.last?.isLetter == true ? said + "." : said } // les raisons du site viennent sans point
+                let lines = [dot(s.usual.line ?? s.usual.reason)] + (different == nil ? [] : [dot(s.different!.reason)]) + (surprise == nil ? [] : [dot(s.surprise!.reason)])
+                let line = lines[has.firstIndex(of: mood)!]
+                return .idea(Idea(mood: mood, cafe: mood == .usual ? usual : mood == .different ? different! : surprise!, line: line, lines: lines, others: has.filter { $0 != mood }))
             }
         default: break
         }
@@ -397,8 +406,11 @@ struct Timbre: View {
     }
     /// L'adresse à la une de la ville, avec ce qu'on en dit.
     static func cover(_ model: AccueilModel, _ store: ExploreStore, now: Date) -> (cafe: Cafe, angle: String)? {
-        let covers = [model.mine(on: now)?.cover].compactMap { $0 } + (model.edition?.covers ?? []) + (store.cafes.isEmpty ? [] : Accueil.fallback(store.cafes, now: now).covers)
-        for c in covers { if let cafe = store.cafes.first(where: { $0.id == c.cafe }) { return (cafe, c.angle) } }
-        return nil
+        let covers = [model.mine(on: now)?.cover].compactMap { $0 } + (model.edition?.covers ?? [])
+        let of = { (list: [Accueil.Cover]) -> (cafe: Cafe, angle: String)? in
+            for c in list { if let cafe = store.cafes.first(where: { $0.id == c.cafe }) { return (cafe, c.angle) } }
+            return nil
+        }
+        return of(covers) ?? (store.cafes.isEmpty ? nil : of(Accueil.fallback(store.cafes, now: now).covers))
     }
 }
