@@ -98,6 +98,12 @@ export const libre = <T extends SelCafe>(e: Edition, cafes: T[], day: string, av
 export const selectionDuMoment = <T extends SelCafe>(e: Edition | null, cafes: T[], day: string, pages: ReadonlyMap<string, string[]>, avoid?: ReadonlySet<string>) =>
   (e && editee(e, cafes, day, avoid)) ?? automatique(cafes, day, pages, avoid);
 
+/** Une sélection mise en avant passe devant le rappel du passeport, jamais devant un bon qui finit. */
+export const devant = (s: { featured: boolean } | null, rappel?: string) => !!s?.featured && rappel !== 'bon';
+export type Rubrique = 'une' | 'rappel' | 'selection' | 'quartiers';
+/** L'ordre des rubriques de l'Accueil, tel que la page le compose et que l'aperçu de la Gestion le montre. */
+export const ordre = (s: { featured: boolean } | null, rappel?: string): Rubrique[] => ['une', ...(devant(s, rappel) ? ['selection', 'rappel'] as const : ['rappel', 'selection'] as const), 'quartiers'];
+
 type Span = { startsAt: Date; endsAt: Date | null };
 /** Début inclus, fin exclue : deux créneaux qui se touchent ne se gênent pas. */
 export const chevauche = (a: Span, b: Span) => +a.startsAt < +(b.endsAt ?? Infinity) && +b.startsAt < +(a.endsAt ?? Infinity);

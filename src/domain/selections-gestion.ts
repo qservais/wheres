@@ -42,7 +42,7 @@ export async function ecranSelection(db: Db, ville: Ville, r: SelectionRow | nul
   const [avant, apres, busy, log] = await Promise.all([
     lire(dates.quand === 'maintenant' || !span ? now : new Date(+start - 1)), span?.endsAt ? lire(span.endsAt) : null, occupes(db, ville.id, r?.id ?? null), r ? historique(db, r.id) : [],
   ]);
-  const pendant = accueilPublic({ ...base, edition: mine }).selection, tient = !!editee(mine, base.cafes, base.day);
+  const pendant = accueilPublic({ ...base, edition: mine }), tient = !!editee(mine, base.cafes, base.day);
 
   const perdues = [...s.pinned, ...s.excluded].filter((id) => !base.cafes.some((c) => c.id === id)).slice(0, 80);
   const noms = new Map([...base.cafes, ...(perdues.length ? await db.select({ id: cafesTable.id, name: cafesTable.name }).from(cafesTable).where(inArray(cafesTable.id, perdues)) : [])].map((c) => [c.id, c.name]));
@@ -53,7 +53,7 @@ export async function ecranSelection(db: Db, ville: Ville, r: SelectionRow | nul
     epinglees: s.pinned.map(ligne), ecartees: s.excluded.map(ligne), max: s.theme ? EPINGLES_MAX : LIBRE_MAX,
     libres: admis(s.theme).filter((c) => !pris.has(c.id)).map((c) => ({ id: c.id, name: c.name, quartier: c.quartier })).sort((a, b) => a.name.localeCompare(b.name, 'fr')),
     souci, conflit: !fini && dates.span ? conflitAvec(dates.span, busy, !!depuis) : null, historique: log,
-    apercu: { avant: accueilPublic(avant).selection, pendant, apres: apres && accueilPublic(apres).selection, tient },
+    apercu: { avant: accueilPublic(avant), pendant, apres: apres && accueilPublic(apres) },
   };
 }
 export type EcranSelection = Awaited<ReturnType<typeof ecranSelection>>;

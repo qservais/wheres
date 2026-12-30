@@ -153,7 +153,7 @@ describe('écran', () => {
   it('aperçu avant, pendant, après, sans rien écrire', async () => {
     const x = await ecran([...Object.entries({ ...base, ...DU2AU4 }), ['epingle', 'l5'], ['epingle', 'l2'], ['monter', 'l2'], ['ecarte', 'l1']]);
     expect(x.epinglees.map((a) => a.id)).toEqual(['l2', 'l5']);
-    expect([x.apercu.avant?.id, x.apercu.pendant, x.apercu.apres?.id]).toEqual([null, expect.objectContaining({ id: 'apercu', title: 'La pause', n: 5 }), null]);
+    expect([x.apercu.avant.selection?.id, x.apercu.pendant.selection, x.apercu.apres?.selection?.id]).toEqual([null, expect.objectContaining({ id: 'apercu', title: 'La pause', n: 5 }), null]);
     expect(x.libres.map((a) => a.id)).toEqual(['l3', 'l4', 'l6']);
     expect(await db.select().from(s.selections)).toEqual([]);
   });
@@ -164,12 +164,12 @@ describe('écran', () => {
     const x = await ecran({}, id);
     expect(x.epinglees).toEqual([{ id: 'l5', name: 'Café l5', refus: 'Cette adresse est fermée pour le moment.' }, { id: 'l2', name: 'Café l2', refus: 'Cette adresse n’est plus dans le guide de la ville.' }]);
     expect(x.souci).toContain('Café l5');
-    expect(x.apercu.pendant).toMatchObject({ id, n: 4 });
+    expect(x.apercu.pendant.selection).toMatchObject({ id, n: 4 });
   });
   it('deux adresses : la une leur laisse la place, tous les jours', async () => {
     for (let d = 2; d < 9; d++) {
       const x = await ecran([...Object.entries({ ...base, theme: 'libre', ...date('debut', d, 1, 2027, '09:00'), ...date('fin', d + 1, 1, 2027, '09:00') }), ['epingle', 'l1'], ['epingle', 'l2']]);
-      expect(x.apercu.pendant).toMatchObject({ id: 'apercu', lien: 'paire', apercu: [{ id: 'l1' }, { id: 'l2' }] });
+      expect(x.apercu.pendant.selection).toMatchObject({ id: 'apercu', lien: 'paire', apercu: [{ id: 'l1' }, { id: 'l2' }] });
     }
   });
   it('changer de ville laisse ses adresses derrière', async () => {

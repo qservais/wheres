@@ -1,0 +1,95 @@
+---
+// L'Accueil en réduit : ses rubriques dans leur ordre réel (src/lib/selections.ts), pour trois lecteurs. Le bon lecteur se choisit en CSS
+// (gestion.css) ; l'ordre du document est juste pour chacun. Les rappels sont des exemples, jamais ceux d'un vrai membre.
+import '../../styles/accueil.css';
+import Scribble from '../Scribble.astro';
+import Pose from '../accueil/Pose.astro';
+import Tirage from '../accueil/Tirage.astro';
+import type { accueilPublic, Ville } from '../../domain/accueil';
+import { LECTEURS, place, type Lecteur } from '../../lib/gestion-selections';
+import { splitCafeName } from '../../lib/names';
+import { leQuartier, quartierCourt } from '../../lib/quartier-nom';
+import { ordre, type Rubrique } from '../../lib/selections';
+
+interface Props { a: ReturnType<typeof accueilPublic>; ville: Ville }
+const { a: { numero, une: [une], selection: s, quartier: q }, ville } = Astro.props;
+const court = (name: string) => splitCafeName(name).main;
+const RAPPEL = {
+  premier: { titre: 'Ton premier tampon', texte: 'Sur place, touche le tampon.', dessin: '08-collection' },
+  objectif: { titre: 'Encore 2 cafés', texte: q ? `Pour finir ${leQuartier(q.name)}.` : `Pour le sticker de ${ville.name}.`, dessin: '02-explore' },
+  bon: { titre: 'Un bon t’attend', texte: 'Un café offert, jusqu’à dimanche.', dessin: '05-coffee-break' },
+};
+/** Une seule liste pour les trois : chaque rappel se range du côté de la sélection où son lecteur le voit. */
+const haut = (l: Lecteur) => { const o = ordre(s, l.rappel); return o.indexOf('rappel') < o.indexOf('selection'); };
+const rappels = (l: Lecteur) => ({ rub: 'rappel' as const, l });
+const rubriques: { rub: Rubrique; l?: Lecteur }[] = [{ rub: 'une' }, ...LECTEURS.filter(haut).map(rappels), ...(s ? [{ rub: 'selection' as const }] : []), ...LECTEURS.filter((l) => !haut(l)).map(rappels), ...(q ? [{ rub: 'quartiers' as const }] : [])];
+---
+{s && LECTEURS.map((l) => <p class="place" data-lecteur={l.id}>{place(s, l)}</p>)}
+<div class="ac">
+  <ol class="fer" role="list" aria-label="Les rubriques, dans l’ordre">
+    {rubriques.map(({ rub, l }) => {
+      const r = l && RAPPEL[l.rappel];
+      return (
+        <li class={`r-${rub}`} data-rub={rub} data-lecteur={l?.id}>
+          {rub === 'une' && (
+            <>
+              <div><p class="mot">À la une · N°&nbsp;{numero}</p><img class="logo" src="/brand/logos/logo-horizontal.svg" alt="" width="720" height="120" />{une && <p><b>{court(une.cafe.name)}</b></p>}</div>
+              {une && <Tirage photo={une.cafe.photo} sizes="110px" />}
+            </>
+          )}
+          {r && (
+            <>
+              <div><p class="mot">{l.id === 'invite' ? 'Le passeport' : 'Ton passeport'} <span class="ex">Exemple</span></p><strong>{r.titre}</strong><p>{r.texte}</p></div>
+              {l.id === 'membre' && q?.sticker ? <img class="dessin" src={q.sticker} alt="" width="512" height="512" loading="lazy" decoding="async" /> : <span class="dessin"><Pose dessin={r.dessin} /></span>}
+            </>
+          )}
+          {rub === 'selection' && s && (
+            <>
+              <div><p class="mot">La sélection</p><strong>{s.title}</strong><Scribble kind="underline" /></div>
+              <div class="deux">{s.apercu.map((c) => <div><Tirage photo={c.photo} scotch={1} sizes="180px" /><p>{court(c.name)}</p></div>)}</div>
+            </>
+          )}
+          {rub === 'quartiers' && q && (
+            <>
+              <div><p class="mot">Les quartiers</p><strong>Côté {quartierCourt(q.name)}</strong></div>
+              <Tirage photo={q.cafe.photo} sizes="90px" />
+            </>
+          )}
+        </li>
+      );
+    })}
+  </ol>
+</div>
+
+<style>
+  .place { margin: 0; font-size: var(--fs-sm); font-weight: 700; line-height: 1.4; }
+  .ac { max-width: 28rem; }
+  /* La page posée sur la table : un trait d'encre, et chaque rubrique bord à bord avec son numéro. */
+  .fer { counter-reset: rub; position: relative; margin: 0; padding: 0; overflow: clip; border: 2px solid var(--ink); list-style: none; }
+  li { counter-increment: rub; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 5.6rem; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-3) var(--s-3) 2.9rem; background: var(--paper); }
+  /* Le pointillé de l'Accueil entre deux rubriques ; un aplat juste au-dessus le recouvre. */
+  li:is(.r-selection, .r-quartiers) { background: repeating-linear-gradient(90deg, var(--ink) 0 7px, transparent 7px 14px) 0 0 / 100% 1.5px no-repeat var(--paper); }
+  li::before { content: counter(rub); position: absolute; left: .8rem; top: .75rem; font: var(--display-weight) 1.5rem/1 var(--font-display); }
+  li > div { min-width: 0; }
+  li > div:first-child { align-self: start; }
+  p { font-size: var(--fs-xs); line-height: 1.35; overflow-wrap: anywhere; }
+  .mot { display: flex; flex-wrap: wrap; gap: .2rem .5rem; font-weight: 700; }
+  strong { display: block; margin-block: .3rem .15rem; font: var(--display-weight) 1.2rem/1.1 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
+  b { font-size: var(--fs-md); }
+  .logo { display: block; width: min(100%, 11rem); height: auto; margin-block: .45rem; }
+  li > :global(.tirage) { rotate: 1.6deg; }
+  li :global(.cadre) { aspect-ratio: 1.25; border-width: 4px; }
+  .dessin { width: 4.8rem; height: auto; justify-self: center; }
+  .r-rappel { --aplat: var(--praline); z-index: 1; background: var(--aplat); box-shadow: 0 2px 0 var(--aplat); color: var(--encre-praline); }
+  .r-rappel strong, .r-rappel::before { color: var(--ink); }
+  .r-rappel[data-lecteur='invite'] { --aplat: var(--miel); color: var(--ink); }
+  .ex { padding: .05rem .4rem; background: var(--paper-hi); }
+  .r-selection { grid-template-columns: minmax(0, 1fr); }
+  .r-selection strong { font-size: 1.45rem; }
+  .r-selection :global(.scribble) { width: 6rem; }
+  .deux { display: grid; grid-template-columns: 1.15fr 1fr; align-items: end; gap: var(--s-3); --sw: 2.6rem; --sh: .85rem; }
+  .deux p { margin-top: .45rem; font-weight: 700; }
+  .deux :global(.tirage) { rotate: -1.5deg; }
+  .deux > :last-child :global(.tirage) { rotate: 1.6deg; }
+  .deux :global(.cadre) { aspect-ratio: 1.35; }
+</style>

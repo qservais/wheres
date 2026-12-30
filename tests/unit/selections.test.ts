@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { adresses, automatique, chevauche, decale, editee, refus, selectionDuMoment, themeOf, THEMES, type Edition, type SelCafe } from '../../src/lib/selections';
+import { adresses, automatique, chevauche, decale, devant, editee, ordre, refus, selectionDuMoment, themeOf, THEMES, type Edition, type SelCafe } from '../../src/lib/selections';
 import { cityPages } from '../../src/lib/themes';
+import { LECTEURS, place } from '../../src/lib/gestion-selections';
 import { creneauLibre } from '../../src/domain/selections';
 
 const DAY = '2026-12-30'; // mercredi
@@ -13,6 +14,19 @@ it('chaque thème automatique a sa page de thème', () => {
   const full = five.map((x) => ({ ...x, specialties: [], slug: x.id, lat: 50, lon: 5, tags: THEMES.flatMap((t) => t.tag ?? []) })), hours = full.map((x) => ({ cafeId: x.id, weekday: 6, opens: '09:00', closes: '12:00', verifiedAt: new Date() }));
   const known = cityPages({ slug: 'x', name: 'X', verified: [new Date()] }, full, hours).map((p) => p.path);
   for (const t of THEMES) expect(known).toContain(t.path);
+});
+
+describe('ordre des rubriques', () => {
+  const sous = ['une', 'rappel', 'selection', 'quartiers'], haut = ['une', 'selection', 'rappel', 'quartiers'];
+  it('mise en avant, la sélection passe devant le rappel, jamais devant un bon qui finit', () => {
+    for (const rappel of ['premier', 'objectif', undefined]) expect(ordre({ featured: true }, rappel), rappel).toEqual(haut);
+    expect(ordre({ featured: true }, 'bon')).toEqual(sous);
+    for (const rappel of ['premier', 'objectif', 'bon', undefined]) for (const s of [{ featured: false }, null]) expect(ordre(s, rappel)).toEqual(sous);
+    expect([devant({ featured: true }), devant(null, 'premier')]).toEqual([true, false]);
+  });
+  it('la phrase de l’aperçu dit la même place que l’ordre', () => {
+    for (const l of LECTEURS) for (const featured of [true, false]) expect(place({ featured }, l).includes('juste sous la une'), l.id).toBe(ordre({ featured }, l.rappel)[1] === 'selection');
+  });
 });
 
 describe('dossier de la rédaction', () => {
