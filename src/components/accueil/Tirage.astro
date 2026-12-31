@@ -1,6 +1,6 @@
 ---
 // Une photo tirée sur papier : bord blanc, posée de travers, tenue par un ou deux bouts de scotch. Styles : styles/accueil.css (.tirage).
-// Sans photo : l'illustration de repli du kit, jamais un cadre vide. Le slot reçoit ce qui se colle dessus (étiquettes, grain).
+// Sans photo : la tasse couronnée, jamais un cadre vide ni un second grain à côté de celui de la page. Le slot reçoit ce qui se colle dessus (étiquettes, grain).
 import { focus, photoSrcset, photoUrl, type Photo } from '../../domain/cafes';
 interface Props {
   photo: Photo | null; sizes: string; class?: string;
@@ -14,7 +14,7 @@ const { photo, sizes, class: cls, scotch = 0, alt = '', priority = false, cede }
   <span class="cadre" data-cede={cede}>
     {photo
       ? <img src={photoUrl(photo, 640)} srcset={photoSrcset(photo)} sizes={sizes} style={focus(photo)} alt={alt} loading={priority ? 'eager' : 'lazy'} fetchpriority={priority ? 'high' : undefined} decoding="async" />
-      : <img class="repli" src="/brand/fallback/cafe-praline.svg" alt="" width="480" height="184" />}
+      : <img class="repli" src="/brand/fallback/tasse.svg" alt="" width="480" height="300" />}
   </span>
   {scotch > 0 && <i class={scotch === 1 ? 'scotch milieu' : 'scotch haut'}></i>}
   {scotch === 2 && <i class="scotch bas"></i>}

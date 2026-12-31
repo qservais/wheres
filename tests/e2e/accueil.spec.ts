@@ -110,8 +110,10 @@ test.describe('habitué', () => {
     const autre = page.locator('.id-gestes [data-on] button[data-envie]').last();
     const envie = await autre.getAttribute('data-envie');
     await autre.click();
-    // Un bord net qui monte : l'ancienne idée part pendant que la nouvelle arrive, jamais un fondu.
-    expect(await page.evaluate(() => { const l = [...document.querySelectorAll('.id-photo [data-part], .id-photo [data-on]')]; return l.map((e) => getComputedStyle(e).animationName).sort(); })).toEqual(['ac-monte', 'ac-part']);
+    // Un bord déchiré qui monte, sur la photo d'avant seulement : tous les textes ont déjà changé, entiers, à la même image.
+    expect(await page.evaluate(() => { const l = [...document.querySelectorAll('.id-photo [data-part], .id-photo [data-on]')]; return l.map((e) => getComputedStyle(e).animationName).sort(); })).toEqual(['ac-part', 'none']);
+    expect(await page.evaluate(() => [...document.querySelectorAll('[data-une="dhab"] [data-idee]')].filter((e) => !e.closest('.id-photo') && !e.hasAttribute('data-on') && getComputedStyle(e).visibility !== 'hidden').length)).toBe(0);
+    expect(await page.evaluate(() => [...document.querySelectorAll('[data-une="dhab"] [data-idee][data-on]')].filter((e) => !e.closest('.id-photo') && (getComputedStyle(e).clipPath !== 'none' || getComputedStyle(e).opacity !== '1')).length)).toBe(0);
     await expect(page.locator('.id-gestes [data-on] button').first()).toBeFocused(); // le bouton touché s'efface : le foyer suit
     await expect(page.locator('.id-infos [data-on]')).toHaveAttribute('data-idee', envie!);
     expect(await cafe()).not.toBe(premier);
@@ -139,4 +141,23 @@ test.describe('habitué', () => {
     }
     await ctx.close();
   });
+});
+
+// La base des tests n'a qu'une ville : le lien d'une autre est posé à la main dans « Mes villes ». Ce qui compte ici est le passage d'une page à l'autre.
+for (const calme of [false, true]) test(`changer de ville : la page d’avant se déchire par-dessus la neuve${calme ? ', sauf mouvement réduit' : ''}`, async ({ page }) => {
+  if (calme) await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    new MutationObserver(() => { const v = document.querySelector('.ac-volet.ville'); if (v) (window as any).__volet = v.querySelectorAll('[id], [data-accueil]').length; }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto('/fr/', { waitUntil: 'load' });
+  await expect(page.locator('[data-une]').first()).toBeVisible();
+  await page.evaluate(() => {
+    const villes = document.getElementById('villes') ?? document.body.appendChild(Object.assign(document.createElement('div'), { id: 'villes' }));
+    villes.innerHTML = '<a data-ville="ailleurs" href="/fr/?ville=liege&d=1">Ailleurs</a>';
+    villes.querySelector('a')!.click();
+  });
+  await expect(page).toHaveURL(/d=1/);
+  await expect(page.locator('.ac-volet')).toHaveCount(0);
+  await expect(page.locator('html')).not.toHaveAttribute('data-dechire', /.*/);
+  expect(await page.evaluate(() => (window as any).__volet)).toBe(calme ? undefined : 0); // 0 : aucun identifiant en double pendant le passage
 });

@@ -82,7 +82,7 @@ const cities = liste.map((v) => ({ slug: v.slug, nameFr: v.name, countrySlug: v.
   jsonLd={[jsonLdWebSite()]}
 >
   {!user && plusieurs && !asked && <VilleInvite villes={liste} ici={ville.slug} />}
-  <Intro lang={lang} city={ville.slug === 'liege' ? 'liege' : null} />
+  <Intro />
   <div class="ac" data-accueil data-ville={ville.slug} data-ville-param={villeParam} data-ton={une === 'dhab' ? 'cobalt' : undefined} id="une">
     <VilleBar lang={lang} ville={ville.name} plusieurs={plusieurs} moment={moment(now, ville.timezone)} explorer={explorer} initiale={initiale} />
     {une === 'escale' ? <UneEscale ville={ville} visites={m?.progres?.visited ?? null} couverture={couverture} href={couverture ? fiche(couverture.cafe) : undefined} open={couverture ? etat(couverture.cafe) : undefined} explorer={explorer} plusieurs={plusieurs} />

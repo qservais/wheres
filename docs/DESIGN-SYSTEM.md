@@ -31,6 +31,10 @@ Aucune couleur ni police hors de cette liste. Contraste : 4,5:1 pour le texte, 3
 - Une liste par ville ou quartier est bornée et prévoit des milliers d'entrées.
 - **Barre du bas** : le grain flottant et sa transformation avec la pilule sont l'identité du produit. Ne jamais les retirer ni les remplacer par une barre fixe.
 - **Mouvement** : le langage de l'intro, aplat qui monte, bord net, papier qui se pose, à l'ouverture comme à la fermeture. Jamais un simple fondu. Le mode « mouvement réduit » est respecté. Preuve dans WebKit (`AGENTS.md`).
+- **Introduction** : le grain colle la photo de la une, rapetisse en reculant derrière son bord déchiré, y disparaît en entier, puis ressort à sa place. La photo ne se déchire qu'une fois le grain caché. Sur un ordinateur, il se tient en entier à gauche de la photo et passe derrière son bord gauche (`large`). Après une visite, la feuille imprime le timbre de la ville ou le sticker gagné, entier. Une seule partition pour le site et l'iPhone : `public/motion/intro/poses.json` (temps en ms, places calculées sur les vrais cadres de l'Accueil). Site : `Intro.astro`, `src/scripts/intro.ts`, `intro-scene.ts` ; revoir : `/fr/?intro=premiere` ou `?intro=quotidienne`.
+- **Grand tampon** : le noir et Miel « W? » ne frappe que pour une visite confirmée, et laisse un vrai cachet : cadre de travers, encre inégale qui ne se répare pas, petit texte toujours lisible (`src/scripts/grand-tampon.ts`). Le même cachet se retrouve dans « Dans ton carnet » (`.f-cachet`, `public/brand/encre.svg`). La page de passeport remplit l'écran, ordinateur compris. Jamais pour décorer autre chose.
+- **Changement d'idée** : à la une, textes, titre, grain et boutons changent à la même image ; seule la photo se découpe, en moins de 0,3 s : l'ancienne se déchire vers le haut (fibre claire, ombre courte) et découvre la neuve. Aucun bouton ne bouge.
+- **Un seul grain par écran d'ouverture** : sans photo, ou si elle ne charge pas, la une montre la tasse (`public/brand/fallback/tasse.svg`), pas une deuxième mascotte. Cadrage : le point de chaque photo (`focal`), jamais une règle commune.
 
 ## Kit d'interface
 
@@ -55,7 +59,7 @@ Les commandes ont un air de famille : mêmes hauteurs, mêmes rayons, mêmes fil
 ## Accueil
 
 - Styles : `src/styles/accueil.css`, composants : `src/components/accueil/`. Même ordre et mêmes textes sur iPhone (`mobile/ios/App/App/Home/`).
-- **Changement d'idée** : la ville, le cadre et la barre ne bougent pas. La photo, le motif, le titre et la pose du grain changent ensemble, fondu court et petit déplacement. « Réduire les animations » : on remplace, sans mouvement.
+- **Changement d'idée** : la ville, le cadre et la barre ne bougent pas. La photo, le motif, le titre et la pose du grain changent ensemble, sans fondu (Mouvement, plus haut). « Réduire les animations » : on remplace, sans mouvement.
 - Un titre de une tient sur la colonne : un nom de ville long rétrécit, il ne se coupe pas.
 - Le sticker visé est en couleurs, comme sur la maquette.
 - Une ville sans plan dessiné montre son timbre, jamais un plan générique. Le timbre d'une nouvelle ville se dessine avant son ouverture.

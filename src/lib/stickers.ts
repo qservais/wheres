@@ -154,9 +154,6 @@ export const BADGE_STICKERS: Record<string, StickerId> = {
   'one-more': 'one-more',
 };
 
-/** Moment de confirmation (« Tamponné ! » après une visite confirmée), jamais un badge. */
-export const CONFIRMED_VISIT_STICKER: StickerId = 'tamponne';
-
 /** Pas encore activés : aucune règle, aucun prix. belgium-club attend 3 villes belges ; cafes-matin exigerait l'heure de visite (non stockée). */
 export const SOON_STICKERS: readonly StickerId[] = ['belgium-club', 'cafes-matin'];
 

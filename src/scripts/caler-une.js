@@ -4,10 +4,12 @@
 // `.seuil` marque le haut de la barre et de son tampon : aucune mesure n'est recopiée ici. `data-court` : écran court, titres et marges serrés (accueil.css).
 // Écrite dans la page avant sa première image (index.astro, ?raw) et rappelée par scripts/accueil.ts : rien d'importé, rien de typé.
 // `ac` : l'Accueil à mesurer. Pendant un changement d'écran, l'ancien et le nouveau sont ensemble dans le document.
-export function calerUne(ac) {
+// `tenir` : la page est déjà sous les yeux (le bandeau « Hors ligne » vient de la pousser). La photo ne grandit pas, elle ne peut que céder.
+export function calerUne(ac, tenir) {
   const seuil = ac && ac.querySelector('.seuil');
   if (!seuil) return;
   const ecran = innerHeight + 8, une = [...ac.querySelectorAll('[data-une]')].find((x) => !x.hidden), page = ac.querySelector('.suite');
+  const avant = (tenir && parseFloat(ac.style.getPropertyValue('--retrait'))) || 0;
   ac.style.removeProperty('--retrait');
   for (const x of ac.querySelectorAll('[data-pousse]')) x.style.removeProperty('margin-top');
   ac.dataset.court = innerHeight < 600 ? 'tres' : innerHeight < 700 ? 'oui' : 'non';
@@ -44,14 +46,18 @@ export function calerUne(ac) {
     return { n, cout, pousses };
   };
   // Une photo ne devient pas une frise : `data-plancher`, sa largeur sur sa hauteur au plus (un peu plus sur un écran très court). Un timbre (`data-fixe`) ne grandit pas : il sortirait de l'écran.
-  const mieux = [0], cede = h ? Math.min(h.height * photo.dataset.cede, photo.dataset.plancher ? h.height - photo.offsetWidth / (innerHeight < 600 ? 2.2 : photo.dataset.plancher) : Infinity) : 0;
+  const mieux = [0, avant], cede = h ? Math.min(h.height * photo.dataset.cede, photo.dataset.plancher ? h.height - photo.offsetWidth / (innerHeight < 600 ? 2.2 : photo.dataset.plancher) : Infinity) : 0;
   const part = parseFloat(getComputedStyle(document.documentElement).fontSize) < 24 ? 1 : 0.4; // très grand texte : la page défile de toute façon, l'illustration reste lisible
   if (h) for (let i = 2; i <= cede * part; i += 2) mieux.push(i);
   if (h && !('fixe' in photo.dataset)) for (let i = 2; i <= 90; i += 2) mieux.push(-i);
-  const choix = mieux.map(essai).reduce((a, b) => (b.cout < a.cout ? b : a)), pousser = (x, p) => { if (p) x.style.marginTop = parseFloat(getComputedStyle(x).marginTop) + p + 'px'; };
+  const choix = (tenir ? mieux.filter((n) => n >= avant) : mieux).map(essai).reduce((a, b) => (b.cout < a.cout ? b : a)), pousser = (x, p) => { if (p) x.style.marginTop = parseFloat(getComputedStyle(x).marginTop) + p + 'px'; };
   if (choix.n) ac.style.setProperty('--retrait', choix.n + 'px');
   choix.pousses.forEach((p, i) => pousser(groupes[i].x, p));
   if (!page) return; // premier passage : la suite n'est pas encore lue
-  const suite = lignes(page, 0), coupee = (p) => suite.some((k) => k.bas + p > bas && k.haut + p < ecran), marge = Array.from({ length: 36 }, (_, i) => i * 4).find((p) => !coupee(p));
+  const suite = lignes(page, 0), coupee = (p) => suite.some((k) => k.bas + p > bas && k.haut + p < ecran), essais = Array.from({ length: 36 }, (_, i) => i * 4);
+  // Le pointillé et le bloc de couleur qui suivent : vus pour de bon, ou pas du tout. Jamais un liseré ni un bout de trait autour de la barre.
+  const bloc = page.firstElementChild, trait = page.getBoundingClientRect().top + y, debut = bloc ? bloc.getBoundingClientRect().top + y : 0;
+  const lisere = (p) => (debut + p > innerHeight - 44 && debut + p < innerHeight) || (trait + p > bas && trait + p < innerHeight);
+  const marge = essais.find((p) => !coupee(p) && !lisere(p)) ?? essais.find((p) => !coupee(p));
   pousser(page, marge || 0);
 }

@@ -58,7 +58,7 @@ for (const [width, height] of [[320, 568], [375, 553], [375, 667], [390, 664], [
   await expect(page.locator('.une .act-main')).toBeInViewport({ ratio: 1 }); // « Voir le café » tient au premier écran, Safari et ses deux barres comprises
   const fin = await page.evaluate(() => document.querySelector('.ac')!.getBoundingClientRect().bottom - innerHeight);
   let replie = 0;
-  for (let y = 150; y < fin; y += 170) {
+  for (let y = 150; y < fin; y += 130) {
     await page.evaluate((to) => scrollTo(0, to), y);
     await expect.poll(async () => (await sousLeGrain(page))?.touche ?? [], { message: `arrêt à ${y}` }).toEqual([]);
     const g = await sousLeGrain(page);
@@ -139,12 +139,16 @@ test('hors ligne : un bandeau le dit, il pousse l’Accueil sans rien couvrir, e
   await page.goto('/fr/');
   const bandeau = page.locator('[data-hors]'), titre = page.locator('.une h1');
   expect((await bandeau.boundingBox())!.height).toBe(0);
+  const photo = page.locator('.une [data-cede]:visible').first(), haute = () => photo.evaluate((x: HTMLElement) => x.offsetHeight);
+  await page.evaluate(() => document.fonts.ready.then(() => new Promise(requestAnimationFrame)));
+  const pleine = await haute();
   await context.setOffline(true);
   await expect(bandeau).toHaveText(/Hors ligne/);
   await expect.poll(async () => (await bandeau.boundingBox())!.height).toBeGreaterThan(30);
   const [a, b] = [(await bandeau.boundingBox())!, (await titre.boundingBox())!];
   expect(a.y + a.height).toBeLessThan(b.y);
   await expect.poll(() => sousLaBarre(page)).toEqual([]);
+  expect(await haute()).toBeLessThanOrEqual(pleine); // le bandeau pousse la page, il ne la recompose pas
   const heure = page.locator('.une [data-open-text]').first();
   await expect(heure).toHaveText(/^Horaire enregistré : /);
   await context.setOffline(false);
