@@ -20,7 +20,7 @@ Demande de Quentin du 31/12/2026, 7 h 51 : intégrer la piste C « Le grain coll
 
 | Demande | Ce qui se passe maintenant | Voir |
 |---|---|---|
-| Raccord entre la grande mascotte et sa place | Le grand grain colle l'affiche, se tasse, prend son élan et passe entier derrière le bas de la photo. Il en ressort à sa taille finale, par le même bord, pendant que la feuille se déchire. Aucun bouton ne lui coupe plus la tête. Posé, ses pieds ne décollent jamais ; la photo ne passe jamais sur son visage | planches 01 et 02 ; `intro-quotidienne-a-la-une.mp4`, `intro-premiere-a-la-une.mp4` |
+| Raccord entre la grande mascotte et sa place | Le grand grain lève les bras, attrape la photo qui tombe, la descend à pleines mains, la plaque et la lisse. Puis il se tasse, saute et passe entier derrière son bas. Il en ressort à sa taille finale, par le même bord, pendant que la feuille se déchire. Son corps est derrière la feuille, ses gants devant tant qu'ils la tiennent. Aucun bouton ne lui coupe plus la tête ; la photo ne passe jamais sur son visage | planches 01 et 02 ; `intro-quotidienne-a-la-une.mp4`, `intro-premiere-a-la-une.mp4` |
 | Deux encres | La photo du café arrive en deux encres, puis prend ses couleurs quand le papier se retire | planche 01 |
 | Ni flash blanc, ni bouton qui bouge | La vraie page est dessous, immobile, dès la première image. Aucun élément n'est recopié | `intro.spec.ts` |
 | Durées | Première ouverture : 2 s. Une fois par jour ensuite : 1,0 s | `intro.test.ts`, `intro.spec.ts` |
@@ -77,7 +77,7 @@ IPHONE_CACHE
 
 **Le problème.** Les anciens gestes étaient des dessins découpés que l'on déplaçait. Ils sont remplacés par un personnage redessiné à chaque image : corps, chapeau, regard, bras, mains, sac et appuis bougent chacun à leur rythme.
 
-**Onze gestes** : photographe, tampon, marche, fête, horizon, carte, « Comme d'hab ? », gorgée, salut, bonjour, attente. Un douzième dessin, le grain du menu, pivote en 325 ms dans un cercle et une zone tactile qui ne bougent pas.
+**Onze gestes, plus celui de l'introduction** (il attrape la photo, la plaque et la lisse ; une version de côté pour l'ordinateur) : photographe, tampon, marche, fête, horizon, carte, « Comme d'hab ? », gorgée, salut, bonjour, attente. Un douzième dessin, le grain du menu, pivote en 325 ms dans un cercle et une zone tactile qui ne bougent pas.
 
 - Chaque geste finit exactement sur l'illustration d'origine, qui reste la référence.
 - Le photographe : la couleur n'arrive qu'au déclic. Le tampon : l'encre n'apparaît qu'au contact, après la confirmation du serveur ; jamais sur un refus, une erreur, une attente ou hors ligne.
@@ -123,7 +123,17 @@ La onzième n'a trouvé aucun défaut bloquant. Après elle :
 - « Cap sur ailleurs » et « À deux pas » partageaient la même pose : la première lit maintenant sa carte.
 - Les films 01 et 03 faisaient croire que la photo se déchirait après les textes. Mesuré dans la page : la déchirure part à la même image. Les deux films ont été refaits image par image.
 - Relevé en même temps sur l'iPhone : la carte « Ton premier tampon » montrait un cachet rouge avant toute visite, la page est maintenant vierge ; les éclats de la fête ne traversent plus les gants ; le grain bouge dès sa montée dans l'introduction.
-- Ces points n'ont pas été renotés. **L'objectif de plus de 9 n'est donc atteint par aucune relecture du site.**
+
+**La scène de l'introduction a ensuite été redessinée**, parce que le grain regardait la photo tomber au lieu de la coller. Un nouvel agent l'a notée deux fois, seule :
+
+| Relecture de cette scène | Note |
+|---|---|
+| 12, première version | 6,9 (première ouverture 7,4 ; quotidienne 7,0 ; ordinateur 6,2 ; jeu du personnage 6,3) |
+| 13, même agent, après corrections | 7,8 (première ouverture 8,1 ; quotidienne 8,0 ; ordinateur 7,0 ; jeu du personnage 7,7) |
+
+Après la treizième : les mains se ferment sur le bord avant de s'ouvrir pour lisser, elles ne traînent plus sous la photo, le sac garde le même dessin, le jaune sort avant que la barre n'apparaisse, le petit grain rebondit moins, et sur ordinateur les deux bras passent derrière la photo avec le corps. Restent ouverts : sur ordinateur, un grain petit et un grand vide à gauche ; un léger jour sous la casquette au salut ; la ligne de sol du petit grain qui apparaît d'un coup ; après une visite, la carte postale qui devient la fiche sans lien évident.
+
+Ces dernières corrections n'ont pas été renotées. **L'objectif de plus de 9 n'est donc atteint par aucune relecture du site.**
 
 ## 7. Choix assumés et limites
 

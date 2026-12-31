@@ -25,7 +25,7 @@ export type Partition = {
     haut: Bord & { graine: number; ombre: number };
     sol: Bord & { couleur: string; graine: number; pente: number; trame: { couleur: string; opacite: number; pas: number; rayon: number; rangs: number; depart: number; interligne: number; force: number } };
     bandes: Bande[];
-    feuille: Bord & { papier: string; encre: string; deborde: number; graine: number; trame: { pas: number; angle: number; couverture: number; gamma: [number, number]; negatif: number; bas: number; haut: number }; sansImage: { pas: number; rayon: number; encre: string } };
+    feuille: Bord & { papier: string; encre: string; deborde: number; marge: number; graine: number; trame: { pas: number; angle: number; couverture: number; gamma: [number, number]; negatif: number; bas: number; haut: number }; sansImage: { pas: number; rayon: number; encre: string } };
     eclats: { couleur: string; coins: [number, number][]; rentre: number; ecart: number; sort: number; eventail: number; court: number; long: number; largeur: [number, number]; loin: number };
   };
   pistes: {
@@ -167,12 +167,12 @@ export function creer(hote: HTMLElement, P: Partition, logo: Logo, m: Mesure, { 
   const Q = P.papiers.feuille, bordFeuille = dechire(-F.w / 2 - 6, F.w / 2 + 6, Q.graine, Q, 1), df = Math.min(d, 2); // une trame de 3,7 points n'a pas besoin de plus
   let feuille: HTMLCanvasElement | null = null;
   function imprimer(img: HTMLImageElement | null) {
-    const [t, k] = toile(F.w, F.h, df), w = F.w - 2 * F.bord, h = F.h - 2 * F.bord;
+    const [t, k] = toile(F.w, F.h, df), bord = Math.max(F.bord, Q.marge), w = F.w - 2 * bord, h = F.h - 2 * bord; // un tirage a toujours sa marge blanche
     k.fillStyle = C[Q.papier]; k.fillRect(0, 0, F.w, F.h);
     if (!img) {
       const s = Q.sansImage;
-      k.fillStyle = C[Q.encre]; k.fillRect(F.bord, F.bord, w, h); k.fillStyle = C[s.encre]; k.beginPath();
-      for (let j = 0, y = s.pas / 2; y < F.h - F.bord - s.rayon; y += s.pas / 2, j++) for (let x = (j % 2 ? 1 : 0.5) * s.pas; x < F.w - F.bord - s.rayon; x += s.pas) if (x > F.bord + s.rayon && y > F.bord + s.rayon) pois(k, x, y, s.rayon);
+      k.fillStyle = C[Q.encre]; k.fillRect(bord, bord, w, h); k.fillStyle = C[s.encre]; k.beginPath();
+      for (let j = 0, y = s.pas / 2; y < F.h - bord - s.rayon; y += s.pas / 2, j++) for (let x = (j % 2 ? 1 : 0.5) * s.pas; x < F.w - bord - s.rayon; x += s.pas) if (x > bord + s.rayon && y > bord + s.rayon) pois(k, x, y, s.rayon);
       k.fill();
     } else {
       const W = Math.round(w * df), Z = Math.round(h * df), [u, q] = toile(W, Z, 1), iw = img.naturalWidth || 1, ih = img.naturalHeight || 1, e = F.entiere ? 0.94 * Math.min(W / iw, Z / ih) : Math.max(W / iw, Z / ih);
@@ -180,7 +180,7 @@ export function creer(hote: HTMLElement, P: Partition, logo: Logo, m: Mesure, { 
       q.drawImage(img, (W - iw * e) * F.focal[0], (Z - ih * e) * F.focal[1], iw * e, ih * e);
       const px = q.getImageData(0, 0, W, Z);
       tramer(px, { ...Q.trame, pas: Q.trame.pas * Math.max(1, F.w / 390) }, df, rvb(C[Q.encre]), rvb(C[Q.papier]));
-      q.putImageData(px, 0, 0); k.drawImage(u, F.bord, F.bord, w, h);
+      q.putImageData(px, 0, 0); k.drawImage(u, bord, bord, w, h);
     }
     feuille = t;
   }
