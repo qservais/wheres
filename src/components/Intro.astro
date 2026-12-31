@@ -1,16 +1,13 @@
 ---
 // L'introduction de l'Accueil : « Le grain colle la une » (scripts/intro.ts, partition public/motion/intro/poses.json, la même que l'app iPhone).
 // Aucun HTML rendu : la page, son SEO et son LCP sont intacts. Tout se décide dans le navigateur, avec des marqueurs locaux (aucun cookie, rien d'envoyé).
-// Première ouverture, 2 s ; ensuite 0,9 s, une fois par jour (dans l'app Android, à chaque lancement). Jamais au retour, sur un lien, ni avec moins de mouvement.
+// Première ouverture, 2 s ; ensuite 1 s, une fois par jour (dans l'app Android, à chaque lancement). Jamais au retour, sur un lien, ni avec moins de mouvement.
 // Le papier Crema de la première image couvre la page dès sa lecture : si le grain n'est pas là à l'échéance, la page paraît sans intro. Rien n'est retardé exprès.
-import { BASE, ENTREE, FLANERIE, GESTES } from '../scripts/intro';
-export interface Props { /** La une rendue par le serveur : on ne charge que ses grains. */ une: string }
-const grain = (n: string) => `${BASE}grain/${n}.webp`;
-const quotidien = [...ENTREE, ...(GESTES[Astro.props.une]?.grains ?? [])].map(grain), premiere = FLANERIE.map(grain);
+import { BASE } from '../scripts/intro';
 // Rejouable à la main par l'adresse (`?intro=premiere|quotidienne`) : aucun marqueur posé, rien ne change pour les autres.
 const demande = Astro.url.searchParams.get('intro'), rejeu = demande === 'premiere' || demande === 'quotidienne' ? demande : null;
 ---
-<script is:inline define:vars={{ rejeu, BASE, quotidien, premiere }}>
+<script is:inline define:vars={{ rejeu, BASE }}>
   (function () {
     try {
       var app = !!document.documentElement.dataset.app, neuve = rejeu === 'premiere';
@@ -34,7 +31,6 @@ const demande = Astro.url.searchParams.get('intro'), rejeu = demande === 'premie
         neuve = !ls.getItem('wc:intro:v1:seen');
         if (!app && Date.now() - (Number(ls.getItem('wc:intro:v1:last-shown')) || 0) < 24 * 3600 * 1000) return;
       }
-      quotidien.concat(neuve ? premiere : []).forEach(function (u) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = u; document.head.appendChild(l); });
       ['poses.json', 'logo.json'].forEach(function (f) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.href = BASE + f; document.head.appendChild(l); });
       var voile = document.createElement('div');
       voile.setAttribute('data-intro-veil', '');

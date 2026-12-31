@@ -38,7 +38,7 @@ describe('les gestes du grain', () => {
     });
   }
   it('les gestes d’une page partent de leur pose et y reviennent', () => {
-    for (const nom of ['lookout', 'hat-tip', 'wave', 'celebrate', 'orient', 'waiting', 'walk', 'sip'] as const) {
+    for (const nom of ['lookout', 'hat-tip', 'wave', 'celebrate', 'orient', 'waiting', 'walk', 'sip', 'latte'] as const) {
       const a = image(nom, 0), b = image(nom, GESTE[nom].duree);
       expect(a.map(([, c]) => c), nom).toEqual(b.map(([, c]) => c));
       const ecart = a.map(([d], i) => { const p = nombres(d), q = nombres(b[i][0]); return Math.max(...p.map((v, j) => Math.abs(v - q[j]))); });

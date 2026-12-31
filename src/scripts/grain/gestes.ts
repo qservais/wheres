@@ -339,6 +339,31 @@ function wave(t: number) {
   dans(place({ x: e[0] - 169, y: e[1] - 128, a: q.b * .4, autour: [169, 128] }), () => eclats(O.eclats, [186, 82], lirePiste([[0, 1], [100, 0], [290, 0], [400, 1.16], [520, .96], [660, 1.1], [860, 1]], t)));
 }
 
+// Comme d'hab : il hume sa tasse, boit une gorgée les yeux fermés, et le cœur ressort de la tasse (18-latte).
+const latteP = poses([...CORPS5, 'mx', 'my', 'ma', 'tourne', 'leve', 'pied'], [
+  [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+  [170, 0, 0, .982, -5, -4, -2, 5, -3, -.06, 1.6, -5],
+  [330, 0, 0, 1.012, -3, -2, 10, -17, 6, -.05, 0, 3],
+  [470, 0, 0, 1.024, 5, 6, 19, -30, 19, .03, -1.6, 9],
+  [640, 0, 0, 1.02, 6, 7, 20, -31, 22, .04, -1.8, 7],
+  ['820!', 0, 0, .966, -3, -3, -2, 5, -3, -.03, .8, -9],
+  [930, 0, 0, 1.012, 1, 1, 1, -2, 1.5, 0, -.4, 4],
+  [1050, 0, 0, .997, 0, 0, 0, .4, -.4, 0, 0, -1.2],
+  [1200, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]]);
+const latteS = suite(latteP, 1200, .8);
+function latte(t: number) {
+  const O = OBJETS.latte, m = GRAINS.latte, q = latteP(t), c: Corps = { ...q, ...latteS(t), clin: bosse(t, 380, 470, 830, 720) }, pli = plier(c, m);
+  objet(O.tabouret); objet(O.appui);
+  dans(place({ a: q.pied, autour: [88, 180] }), () => objet(O.jambe));
+  grain(c, { m });
+  const v = porte(pli, 92, 135), h = place({ x: v.x + q.mx, y: v.y + q.my, a: q.ma, autour: [80, 136] }), e = pli(187, 143), p = h(131, 156);
+  ruban(e, [(e[0] + p[0]) / 2 + 3, Math.max(e[1], p[1]) + 20 + q.my * .3], p, [3.6, 7, 6.4]);
+  dans(h, () => { peindre('M44 120 L52 110 L78 106 L100 109 L113 119 L112 140 L100 160 L80 167 L60 162 L46 140 Z', PAPIER); objet(O.tasse); main(O.poingG); main(O.poingD); });
+  // le cœur s'efface à la gorgée, puis monte de la tasse et se pose
+  const k = lirePiste([[0, 1], [90, 1.08], [230, 0], [800, 0], [960, 1.14], [1080, .97], [1200, 1]], t), l = lirePiste([[0, 0], [230, -10], [231, 46], [800, 46], [980, -4], [1100, 1], [1200, 0]], t);
+  if (k > .08) dans(place({ x: l * .5, y: l, a: 9 * Math.sin(t / 95) * bosse(t, 800, 900, 1180), sx: k, autour: [50, 96] }), () => O.coeur.forEach((d) => peindre(d)));
+}
+
 const geste = (nom: string, duree: number, accent: number, f: (t: number) => void): Geste => ({ nom, duree, accent, image: (t) => dessiner(() => f(Math.min(duree, Math.max(0, t)))) });
 export const GESTES = {
   photo: geste('Le photographe', 1125, 660, photo),
@@ -351,5 +376,6 @@ export const GESTES = {
   waiting: geste('L’attente', 1260, 765, waiting),
   walk: geste('La marche', TOUR, 330, walk),
   sip: geste('La gorgée', 1320, 636, sip),
+  latte: geste('Comme d’hab', 1200, 820, latte),
 } satisfies Record<string, Geste>;
 export type NomGeste = keyof typeof GESTES;

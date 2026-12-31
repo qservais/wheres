@@ -1,10 +1,12 @@
 // Le grand tampon : une visite confirmée sur place est tamponnée sous tes yeux, sur une page de passeport (piste B de l'introduction,
-// réservée à ce geste-là, décision du 31/12/2026). Dessin animé à 12 poses par seconde, une seule image SVG, aucun moteur.
+// réservée à ce geste-là, décision du 31/12/2026). Les papiers et le tampon sont en stop motion, 12 poses par seconde ; le grain, lui, est redessiné à chaque image (scripts/grain).
+// Tout tient dans une seule image SVG.
 // La page se pose, l'ombre arrive, le tampon recule de deux poses et frappe : la page descend d'un cran, la vibration part à ce coup-là,
 // il se décolle par un bord et laisse la vraie visite. Le papier est ensuite repris par le haut, sur la fiche déjà à jour.
 // Un toucher, Échap ou Entrée passe tout de suite à la suite. Mouvement réduit : la page tamponnée, posée, sans rien qui bouge.
 // Décoratif pour un lecteur d'écran : le ticket, juste après, annonce la visite.
 import { heure, local, longDate } from '../lib/open-status';
+import { lirePiste, type Piste } from './grain/moteur';
 
 export interface Visite { cafe: string; lieu: string; /** Instant de la confirmation, dit à l'heure du café. */ quand: number; tz?: string }
 
@@ -80,9 +82,12 @@ export function lignes(nom: string) {
   return tient(une) > tient(mieux) * .8 ? une : mieux; // à peine plus petit, un nom d'une ligne remplit le cadre au lieu d'en laisser la moitié vide
 }
 
-const GRAINS = ['fete3', 'passeport'].map((n) => `/motion/intro/grain/${n}.webp`);
+type Moteur = typeof import('./grain/lecteur');
+let moteur: Moteur | null = null;
+/** Le tampon reparti, le grain surgit de derrière la carte, bras levés, et retombe dessus. En ms depuis ce moment-là : hauteur (en tailles de grain), et instant de son geste. */
+const JOIE = CONTACT + 6, MONTE: Piste = [[0, 1.02], [170, -.2], [370, 0, 1]], FETE: Piste = [[0, 150], [170, 334], [370, 520], [840, 1070]];
 /** Dès que la feuille « Ma visite » s'ouvre : au comptoir, sur un réseau lent, le grain est là quand le tampon frappe. */
-export const preparer = () => GRAINS.forEach((src) => { new Image().src = src; });
+export const preparer = () => { void import('./grain/lecteur').then((m) => { moteur = m; }, () => {}); };
 
 /** Joue le tampon par-dessus la fiche. La promesse se tient quand le papier est reparti (ou qu'on est passé). */
 export function frapper(v: Visite, { onContact, onLever }: { onContact?: () => void; /** Le papier commence à se lever : ce qui attend dessous se découvre. */ onLever?: () => void } = {}): Promise<void> {
@@ -101,7 +106,7 @@ export function frapper(v: Visite, { onContact, onLever }: { onContact?: () => v
   const nom = lignes(v.cafe.toLocaleUpperCase('fr'));
   hote.innerHTML = `<svg viewBox="${n1(-bord)} 0 ${n1(L + 2 * bord)} ${n1(H)}" width="${n1(vw)}" height="${n1(H * k)}" focusable="false">
     <defs><mask id="gt-encre" maskUnits="userSpaceOnUse" x="0" y="${n1(y0 - 20)}" width="${L}" height="284"><rect x="0" y="${n1(y0 - 20)}" width="${L}" height="284" fill="#fff"/>${manques(22, cy - 106, 346, 212)}</mask>
-      <clipPath id="gt-vu"><path data-gt="vu" d=""/></clipPath></defs>
+      <clipPath id="gt-vu"><path data-gt="vu" d=""/></clipPath><clipPath id="gt-bord"><rect x="-999" y="-999" width="3000" height="${n1(999 + y0)}"/></clipPath></defs>
     <g data-gt="page">
       <rect data-gt="dessous" x="${n1(9 - bord)}" y="14" width="${n1(L + 2 * bord)}" height="${n1(H)}" fill="${OMBRE}"/>
       <rect x="${n1(-b - bord)}" y="${-b}" width="${n1(L + 2 * (b + bord))}" height="${n1(H + 2 * b)}" fill="${CREMA}"/>
@@ -118,14 +123,13 @@ export function frapper(v: Visite, { onContact, onLever }: { onContact?: () => v
       <text x="346" y="${n1(cy - 73)}" font-size="14" font-weight="800" text-anchor="end">${sur(heure(min))}</text>
       ${[v.lieu, longDate(day)].map((l) => `<text data-gt="suite" x="${xg}" font-size="16" font-weight="700">${sur(l)}</text>`).join('')}
     </g></g>
-    <g data-gt="saut"><image href="${GRAINS[0]}" x="${-G / 2}" y="${n1(-G * .94)}" width="${G}" height="${G}"/></g>
-    <g data-gt="grain"><image href="${GRAINS[1]}" x="${-G / 2}" y="${n1(-G * .94)}" width="${G}" height="${G}"/></g>
+    <g data-gt="grain"><g></g></g>
     <path data-gt="ombre" d="M-186 -21C-150 -31 -70 -30 20 -32C92 -34 160 -31 184 -23C191 -8 189 12 185 22C140 32 40 30 -60 33C-120 34 -164 32 -184 25C-191 8 -191 -8 -186 -21Z" fill="${OMBRE}"/>
     ${tampon()}</svg>`;
   document.body.appendChild(hote);
   if ('showPopover' in hote) { hote.popover = 'manual'; hote.showPopover(); } // au-dessus de la feuille « Ma visite », qui se referme dessous
   const de = (q: string) => hote.querySelector<SVGGraphicsElement>(`[data-gt="${q}"]`)!, svg = hote.querySelector('svg')!;
-  const page = de('page'), dessous = de('dessous'), encre = de('encre'), vu = de('vu'), saut = de('saut'), grain = de('grain'), ombre = de('ombre'), bloc = de('tampon');
+  const page = de('page'), dessous = de('dessous'), encre = de('encre'), vu = de('vu'), grain = de('grain'), ombre = de('ombre'), bloc = de('tampon');
   // Le nom prend toute la largeur de la carte, sans la dépasser ; le bloc entier reste au milieu de ce que la gomme imprime.
   const noms = [...hote.querySelectorAll<SVGTextElement>('[data-gt="nom"]')], taille = Math.min(CORPS, HAUTEUR / (noms.length * INTER), CORPS * LARGE / Math.max(...noms.map((t) => t.getComputedTextLength())));
   const pas1 = taille * INTER, haut = cy - 58 + (HAUTEUR - noms.length * pas1) / 2;
@@ -152,9 +156,19 @@ export function frapper(v: Visite, { onContact, onLever }: { onContact?: () => v
     // L'empreinte n'apparaît que sous la tranche déjà soulevée : jamais avant le coup, jamais au travers du bloc.
     vis(encre, c >= 3);
     if (c >= 3) { const y = (x: number) => (p ? p.y - 22 + Math.tan(p.r * Math.PI / 180) * (x - p.x) : -50); vu.setAttribute('d', `M-9 ${n1(y(-9))}L399 ${n1(y(399))}V${n1(H)}H-9Z`); }
-    // Le tampon reparti, le grain saute de joie sur le bord de la carte, puis retombe, son passeport en main.
-    const g = c - 6; vis(saut, g >= 0 && g < 4); if (g >= 0 && g < 4) met(saut, [{ x: xgr - 12, y: yg - 16, r: -10 }, { x: xgr - 8, y: yg - 30, r: -5 }, { x: xgr - 4, y: yg - 17, r: 6 }, { x: xgr, y: yg, r: 0, sx: 1.07, sy: .9 }][g]);
-    vis(grain, g >= 4); if (g >= 4) met(grain, { x: xgr, y: yg, r: 0, sy: g === 4 ? 1.04 : 1 });
+  }
+
+  let toile: ReturnType<Moteur['feuille']> | null = null;
+  if (!moteur) preparer();
+  /** Le grain, `ms` après son entrée : il monte derrière la carte, passe son bord, retombe dessus. */
+  function feter(ms: number) {
+    vis(grain, ms >= 0 && !!moteur);
+    if (ms < 0 || !moteur) return;
+    if (!toile) { toile = moteur.feuille(grain.firstElementChild as SVGElement, true); toile.svg.style.cssText = 'overflow:visible'; for (const [k, v] of [['width', G], ['height', G]]) toile.svg.setAttribute(String(k), String(v)); }
+    const h = lirePiste(MONTE, ms), sy = lirePiste([[0, 1.05], [170, 1.05], [370, .92, 1], [470, 1.02], [560, 1]], ms);
+    if (ms < 150) grain.setAttribute('clip-path', 'url(#gt-bord)'); else grain.removeAttribute('clip-path');
+    grain.firstElementChild!.setAttribute('transform', `translate(${xgr} ${n1(yg + h * G)}) scale(${(1 / sy).toFixed(3)} ${sy.toFixed(3)}) translate(${n1(-G / 2)} ${n1(-G * .94)})`);
+    toile.dessiner(moteur.image('celebrate', lirePiste(FETE, ms)));
   }
 
   return new Promise((fini) => {
@@ -176,13 +190,14 @@ export function frapper(v: Visite, { onContact, onLever }: { onContact?: () => v
     addEventListener('resize', () => { if (innerWidth !== vw || (!telephone && innerHeight > vh)) void sortir(0); }, { signal: ecoute.signal }); // téléphone tourné : la page n'a plus sa taille
     document.addEventListener('astro:before-swap', () => void sortir(0), { signal: ecoute.signal }); // retour en arrière : il ne reste pas sur l'écran d'avant
     hote.addEventListener('click', () => void sortir(150));
-    if (calme) { dessiner(LU); contact(); minuteur = window.setTimeout(() => void sortir(0), 1400); return; }
-    dessiner(0);
+    if (calme) { dessiner(LU); feter(2000); contact(); minuteur = window.setTimeout(() => void sortir(0), 1400); return; }
+    dessiner(0); feter(-1);
     let t0 = 0;
     const pas = (t: number) => {
       t0 ||= t;
       const n = Math.floor((t - t0) / POSE);
       if (n !== dernier) { dernier = n; if (n < LU) dessiner(n); if (n >= CONTACT) contact(); }
+      feter(t - t0 - JOIE * POSE);
       if (n >= LU) return void sortir(SORTIE);
       image = requestAnimationFrame(pas);
     };

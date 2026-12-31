@@ -1,6 +1,6 @@
 {
- "lire": "Unités : ms, points d'écran, degrés (sens horaire). Une place est une somme : {\"S\":0.5,\"cte\":3} vaut 0,5 x S + 3. Entre deux poses, rien ne bouge (stop motion) ; seules les pistes « fluide » glissent, à chaque image, en ligne droite entre leurs points après la courbe. « vers » : de 0 (sa place, sa taille S) à 1 (sa cachette : x2, y2, taille S2), en ligne droite. « relais » : à la première ouverture, la partition ralentit de « de » à « a » et dure « plus » de plus. La feuille ne se déchire qu'une fois le grand grain entièrement caché. « bord » : le petit pointe derrière le haut de la photo ; s'il se pose sur la photo elle-même, il l'attend à sa place, dessous, et c'est la déchirure qui le montre. Une image sans cadre (timbre, sticker) est montrée entière, à 94 %.",
- "temps": { "duree": 967, "contact": 500, "tenue": 334, "vibration": "legere", "premiere": { "insere": 900, "a": 334, "relais": { "de": 600, "a": 883, "plus": 133 } }, "quitter": 150 },
+ "lire": "Unités : ms, points d'écran, degrés (sens horaire). Une place est une somme : {\"S\":0.5,\"cte\":3} vaut 0,5 x S + 3. Une pose garde ce qu'elle ne dit pas de la pose d'avant. Les papiers sont en stop motion : entre deux poses, rien ne bouge. Le grain (grand, petit, premiere) est « fluide » : redessiné à chaque image, ses grandeurs passent d'une pose à l'autre sur la courbe des gestes (moteur.ts, lirePiste ; « choc » : elle arrive vite et s'arrête net). « gestes » : l'instant du geste pour chaque instant de la partition, sur la même courbe ; le grand le commence, le petit le finit, et la dernière image est celle de la page. « pieds » : où touche la ligne « pied » du dessin. « e » : sa hauteur, autour des pieds (sa largeur : 1 / e). « vers » : de 0 (sa place, sa taille S) à 1 (sa cachette : x2, y2, taille S2). « premiere » : à la première ouverture, il salue d'abord, et change de geste au sommet du petit saut (« relais ») ; après 267 + insere, la partition de tous les jours reprend. « attente » : page pas prête, il respire (le geste va et vient de « geste » ms). « cache » : 1 derrière le bord de la photo, 0 à sa place ; s'il se pose sur la photo, il l'attend dessous sans sauter, et la déchirure le montre. La feuille ne se déchire qu'une fois le grand entièrement caché. « temps.relais » : à la première ouverture, la partition ralentit de « de » à « a » et dure « plus » de plus. Une image sans cadre (timbre, sticker) est montrée entière, à 94 %.",
+ "temps": { "duree": 1000, "contact": 500, "tenue": 334, "vibration": "legere", "premiere": { "insere": 900, "a": 334, "relais": { "de": 600, "a": 883, "plus": 100 } }, "quitter": 150 },
  "couleurs": { "crema": "#F5EDDA", "cobalt": "#2044B8", "miel": "#F6C32F", "clair": "#FFFDF7", "encre": "#1B1714", "fibre": "#FFFDF7", "fibreSurClair": "#EFE5CE", "ombre": "rgba(27,23,20,.2)", "scotch": "#F3CD6A" },
  "ombre": { "x": 1, "y": 1.25 },
  "variables": "L, H : écran. haut : bas de la barre d'état. px, py, pw, ph : centre et taille de la photo. gx, gy, gs : centre et taille du petit grain. Le reste se calcule dans cet ordre.",
@@ -15,7 +15,7 @@
   { "nom": "S", "min": [{ "L": 0.85 }, { "pieds": 1.163, "sousLogo": -1.163 }, { "place": 1 }, { "cte": 360 }] },
   { "nom": "x0", "max": [{ "S": 0.42 }, { "px": 1.25, "gx": -0.25 }], "plafond": { "L": 1, "S": -0.42 } },
   { "nom": "S2", "min": [{ "S": 0.58 }, { "ph": 0.86, "cte": -20 }, { "pw": 0.8 }] },
-  { "nom": "x2", "max": [{ "x0": 0.15, "gx": 0.85 }, { "px": 1, "pw": -0.5, "S2": 0.6 }], "plafond": { "px": 1, "pw": 0.5, "S2": -0.55 } },
+  { "nom": "x2", "max": [{ "x0": 0.15, "gx": 0.85 }, { "px": 1, "pw": -0.5, "S2": 0.6 }], "plafond": { "px": 1, "pw": 0.5, "S2": -0.57 } },
   { "nom": "pente", "min": [{ "cte": 1 }, { "cte": 1.35, "L": -0.0007 }] },
   { "nom": "y2", "max": [{ "bas": 1, "S2": -0.58, "cte": -12 }] },
   { "nom": "yg", "max": [{ "bas": 1 }] }
@@ -27,7 +27,7 @@
    { "nom": "x0", "max": [{ "px": 1, "pw": -0.5, "S": -0.36 }] },
    { "nom": "S2", "min": [{ "S": 0.72 }, { "ph": 0.8, "cte": -20 }, { "pw": 0.8 }] },
    { "nom": "x2", "max": [{ "px": 1, "pw": -0.5, "S2": 0.6, "cte": 12 }] },
-   { "nom": "yg", "max": [{ "pieds": 1, "S": -0.96 }] },
+   { "nom": "yg", "max": [{ "pieds": 1, "S": -0.89 }] },
    { "nom": "y2", "min": [{ "pieds": 1, "S": -0.49 }, { "bas": 1, "S2": -0.58, "cte": -12 }] }
   ] },
  "ordre": ["page", "haut", "sol", "bande1", "bande2", "eclats", "grand", "petit", "feuille"],
@@ -49,55 +49,54 @@
   "bande1": [[67, { "x": { "L": -0.03 }, "y": { "K": -22 }, "r": -5, "e": 1.04, "ombre": 14 }], [133, { "x": { "cte": 1 }, "y": { "cte": 2 }, "r": 0.5, "e": 1, "ombre": 3 }], [200, { "r": 0, "ombre": 2 }], [500, { "y": { "K": -34 }, "r": 2.4, "ombre": 10 }], [633, null]],
   "bande2": [[67, { "x": { "L": 0.03 }, "y": { "K": -30 }, "r": 4.5, "e": 1.05, "ombre": 18 }], [133, { "x": { "cte": -1 }, "y": { "cte": 3 }, "r": -0.5, "e": 1, "ombre": 4 }], [200, { "r": 0, "ombre": 3 }], [500, { "y": { "K": -52 }, "r": -3.4, "ombre": 14 }], [633, null]],
   "envol": { "de": 517, "a": 633, "courbe": [0.3, 0, 1, 1], "bandes": { "K": -470 } },
-  "grand": {
-   "entree": [
-    [133, { "d": "fete3", "x": { "x0": 1 }, "pieds": { "pieds": 1, "S": -0.06 }, "r": -6, "ombre": 12 }],
-    [200, { "d": "lookout", "x": { "x0": 1 }, "pieds": { "pieds": 1, "cte": 4 }, "r": -2, "ombre": 4 }],
-    [267, { "d": "lookout", "x": { "x0": 1 }, "pieds": { "pieds": 1 }, "r": 1, "ombre": 4 }]
-   ],
-   "coup": [
-    [367, { "d": "fete3", "x": { "x0": 1 }, "pieds": { "pieds": 1, "S": -0.17 }, "r": 4, "ombre": 14 }]
-   ],
-   "geste": [
-    [433, { "x": { "x0": 1 }, "y": { "yg": 1, "S": 0.39 }, "r": -5, "ombre": 10 }],
-    [500, { "x": { "x0": 1 }, "y": { "yg": 1, "S": 0.45 }, "r": 3, "ombre": 4 }],
-    [567, { "x": { "x0": 1, "S": -0.02 }, "y": { "yg": 1, "S": 0.47 }, "r": -4, "ombre": 4 }],
-    [600, { "plonge": true, "vers": 0.1, "r": 2, "ombre": 6 }],
-    [633, { "vers": 0.28, "r": 4 }],
-    [667, { "vers": 0.5, "ombre": 5 }],
-    [700, { "vers": 0.76, "r": 6, "ombre": 2 }],
-    [717, { "vers": 1, "ombre": 0 }],
-    [750, null]
-   ]
-  },
-  "petit": { "depuis": { "x": { "x2": 1 }, "y": { "y2": 1 } },
-   "poses": [[750, { "bord": true, "r": 7 }], [783, { "bord": false, "sommet": 1, "r": 4 }], [817, { "sommet": 0.35, "r": -2 }], [850, { "sommet": -0.06, "r": -1 }], [883, { "sommet": 0, "r": 0 }]] },
+  "grand": { "fluide": true,
+   "poses": [
+    [67, { "x": { "x0": 1, "S": -0.1 }, "pieds": { "H": 1, "S": 1.05 }, "r": -7, "e": 1.08, "ombre": 14, "vers": 0 }],
+    [200, { "x": { "x0": 1 }, "pieds": { "pieds": 1, "S": -0.07 }, "r": -3, "e": 1.05, "ombre": 12 }],
+    [267, { "pieds": { "pieds": 1 }, "r": 1, "e": 0.93, "ombre": 4, "choc": true }],
+    [325, { "r": 0, "e": 0.95 }],
+    [395, { "pieds": { "pieds": 1, "S": -0.19 }, "r": 4, "e": 1.06, "ombre": 14 }],
+    [500, { "pieds": { "yg": 1, "S": 0.89 }, "r": -2, "e": 0.93, "ombre": 4, "choc": true }],
+    [575, { "x": { "x0": 1, "S": -0.02 }, "pieds": { "yg": 1, "S": 0.91 }, "r": -4, "e": 1.03, "vers": 0 }],
+    [625, { "r": 0, "e": 1.04, "ombre": 6, "vers": 0.2 }],
+    [717, { "r": 6, "e": 1, "ombre": 0, "vers": 1 }]
+   ], "fin": 750 },
+  "petit": { "fluide": true, "depuis": { "x": { "x2": 1 }, "y": { "y2": 1 } },
+   "poses": [
+    [750, { "cache": 1, "sommet": 0, "r": 8, "e": 1.05 }],
+    [845, { "cache": 0, "sommet": 1, "r": 3, "e": 1.04 }],
+    [930, { "sommet": 0, "r": -1, "e": 0.94, "choc": true }],
+    [1000, { "r": 0, "e": 1 }]
+   ] },
   "feuille": {
    "poses": [[433, { "x": { "pw": -0.02 }, "y": { "ph": -0.06 }, "r": 8, "e": 1.09, "ombre": 20 }], [500, { "x": { "cte": 0 }, "y": { "cte": 3 }, "r": 0.8, "e": 0.985, "ombre": 1 }], [567, { "r": 0, "e": 1, "ombre": 3 }], [717, { "y": { "cte": -3 }, "r": -0.8, "e": 1.01, "ombre": 8 }], [750, { "y": { "cte": -4 }, "r": 0.9, "e": 1.012, "ombre": 9 }], [783, { "r": 0, "e": 1, "ombre": 3 }]],
    "bord": [[750, 0], [783, 0.5], [850, 1.06]] },
   "eclats": [[500, "longs"], [567, "loin"], [650, null]]
  },
 
- "premiere": [
-  [400, { "d": "lookout", "x": { "x0": 1, "S": -0.03 }, "pieds": { "pieds": 1 }, "r": -3, "ombre": 4 }],
-  [500, { "d": "orient", "x": { "x0": 1 }, "pieds": { "pieds": 1, "cte": 3 }, "r": -2, "ombre": 4 }],
-  [617, { "d": "orient", "x": { "x0": 1 }, "pieds": { "pieds": 1 }, "r": 2, "ombre": 4 }],
-  [733, { "d": "discover", "x": { "x0": 1, "S": 0.05 }, "pieds": { "pieds": 1, "cte": 3 }, "r": 1, "ombre": 4 }],
-  [850, { "d": "discover", "x": { "x0": 1, "S": -0.07 }, "pieds": { "pieds": 1 }, "r": -2, "ombre": 4 }],
-  [967, { "d": "vide", "x": { "x0": 1 }, "pieds": { "pieds": 1, "cte": 3 }, "r": -2, "ombre": 4 }],
-  [1083, { "d": "vide", "x": { "x0": 1 }, "pieds": { "pieds": 1 }, "r": 3, "ombre": 4 }],
-  [1200, { "d": "lookout", "x": { "x0": 1 }, "pieds": { "pieds": 1, "cte": 5 }, "r": -3, "ombre": 4 }]
- ],
- "attente": { "boucle": 4000, "poses": [[0, null], [900, { "d": "lookout", "r": -2 }], [1700, { "d": "orient", "r": 0 }], [2700, { "d": "orient", "r": 2 }], [3400, { "d": "lookout", "r": 1 }]] },
+ "premiere": { "geste": "hat-tip", "temps": [[133, 0], [960, 1050]], "relais": 1070,
+  "poses": [
+   [67, { "x": { "x0": 1, "S": -0.1 }, "pieds": { "H": 1, "S": 1.05 }, "r": -7, "e": 1.08, "ombre": 14, "vers": 0 }],
+   [200, { "x": { "x0": 1 }, "pieds": { "pieds": 1, "S": -0.07 }, "r": -3, "e": 1.05, "ombre": 12 }],
+   [267, { "pieds": { "pieds": 1 }, "r": 1, "e": 0.93, "ombre": 4, "choc": true }],
+   [360, { "r": 0, "e": 1.01 }],
+   [430, { "e": 1 }],
+   [930, { "pieds": { "pieds": 1 }, "r": 0, "e": 1 }],
+   [995, { "pieds": { "pieds": 1 }, "e": 0.92, "r": -1 }],
+   [1070, { "pieds": { "pieds": 1, "S": -0.12 }, "r": 3, "e": 1.06, "ombre": 12 }],
+   [1167, { "pieds": { "pieds": 1 }, "r": 1, "e": 0.93, "ombre": 4, "choc": true }]
+  ] },
+ "attente": { "tour": 1500, "geste": 45, "e": 0.014 },
 
  "quitter": { "note": "de 0 à 1 en 150 ms : le papier crème et les bandes montent, le sol descend, la feuille se découvre, le grand grain descend. S'il plonge déjà, il finit d'abord derrière la feuille.", "monte": { "H": 1, "cte": 60 }, "grain": { "S": 1.6 }, "plonge": { "part": 0.35 } },
 
  "gestes": {
-  "photo": { "grand": "photo", "petit": "photo", "sommet": 0.3 },
-  "sante": { "grand": "latte", "petit": "latte", "sommet": 0.12 },
-  "trouve": { "grand": "nearby", "petit": "pres", "sommet": 0.16 },
-  "drapeau": { "grand": "orient", "petit": "orient", "sommet": 0.14 },
-  "passeport": { "grand": "passeport", "petit": "fete", "sommet": 0.16 }
+  "photo": { "temps": [[133, 0], [500, 660], [750, 830], [1000, 1125]], "sommet": 0.3 },
+  "latte": { "temps": [[67, 200], [500, 820], [750, 960], [1000, 1200]], "sommet": 0.12 },
+  "lookout": { "temps": [[67, 0], [500, 460], [750, 760], [1000, 1050]], "sommet": 0.16 },
+  "orient": { "temps": [[67, 0], [500, 520], [750, 820], [1000, 1190]], "sommet": 0.14 },
+  "walk": { "temps": [[67, 0], [500, 560], [750, 900], [1000, 1320]], "sommet": 0.14 },
+  "celebrate": { "temps": [[133, 0], [395, 334], [500, 480], [750, 760], [1000, 1070]], "sommet": 0.16 }
  },
- "dessins": { "case": 272, "reserve": 8, "pied": 252, "petitCase": 256 }
+ "dessins": { "case": 256, "pied": 240 }
 }

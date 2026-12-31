@@ -15,7 +15,7 @@ export interface Idee { id: IdeeId; cafe: AccueilCafe; href: string; phrase: str
 interface Props { lang: string; prenom: string | null; idees: Idee[]; choisie: IdeeId; ville: string; villeSlug: string; explorer: string; villeParam: string | null; vue?: string }
 const { lang, prenom, idees, choisie, ville, villeSlug, explorer, villeParam, vue } = Astro.props;
 const MISE: Record<IdeeId, { haut: string; bas: string; bouton: string; geste?: MotionName; dessin?: string }> = {
-  dhab: { haut: 'Comme', bas: 'd’hab ?', bouton: 'Comme d’hab', dessin: '18-latte' },
+  dhab: { haut: 'Comme', bas: 'd’hab ?', bouton: 'Comme d’hab', geste: 'latte' },
   different: { haut: 'On', bas: 'change ?', bouton: 'Un peu différent', geste: 'walk' },
   surprise: { haut: 'Cap sur', bas: 'ailleurs', bouton: 'Surprends-moi', geste: 'lookout' },
 };

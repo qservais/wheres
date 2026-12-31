@@ -1,20 +1,12 @@
 // L'introduction « Le grain colle la une » : mesure le vrai Accueil, attend ce qui manque, joue la scène (intro-scene.ts) et rend la page.
 // Ne décide pas quand jouer (Intro.astro), ne touche ni stockage ni serveur.
+import { pose } from './page-motion';
 import { creer, type Geste, type Logo, type Mesure, type Partition } from './intro-scene';
 
 export const BASE = '/motion/intro/';
-/** Le geste de chaque une, et les grains à charger pour lui (les noms de la partition : tests/unit/intro.test.ts les compare). */
-export const GESTES: Record<string, { geste: Geste; grains: string[] }> = {
-  magazine: { geste: 'photo', grains: ['photo'] },
-  dhab: { geste: 'sante', grains: ['latte'] },
-  pres: { geste: 'trouve', grains: ['nearby'] },
-  escale: { geste: 'drapeau', grains: ['orient'] }, // la carte dépliée, avant et après la photo
-  carnet: { geste: 'passeport', grains: ['passeport'] },
-};
-/** Sans eux, rien ne se dessine ; les autres peuvent arriver pendant que ça joue. */
-export const ENTREE = ['fete3', 'lookout'];
-export const FLANERIE = ['orient', 'discover', 'vide'];
-/** Page pas prête : le grain regarde autour de lui, au plus ce temps. */
+/** Le geste de l'introduction est celui du grain de la page (`data-wc-mascot`) : il commence en grand et finit à sa place. */
+export const GESTES: readonly string[] = ['photo', 'latte', 'lookout', 'orient', 'walk', 'celebrate'] satisfies Geste[];
+/** Page pas prête : le grain tient sa pose et respire, au plus ce temps. */
 export const PATIENCE = 1200;
 
 /** Où en est la scène, à `mur` millisecondes. Elle ne s'arrête qu'à `tenue`, et seulement si la page n'est pas prête : une page prête n'attend jamais. */
@@ -30,18 +22,17 @@ export function horloge(tenue: number) {
   };
 }
 
-const image = (src: string, vite = false) => new Promise<HTMLImageElement>((ok, non) => { const i = new Image(); if (vite) i.fetchPriority = 'high'; i.onload = () => ok(i); i.onerror = non; i.src = src; });
 const json = <T>(f: string) => fetch(BASE + f).then((r) => { if (!r.ok) throw new Error(f); return r.json() as Promise<T>; });
-export type Reserve = Promise<{ partition: Partition; logo: Logo; entree: HTMLImageElement[] }>;
-export const charger = (): Reserve => Promise.all([json<Partition>('poses.json'), json<Logo>('logo.json'), Promise.all(ENTREE.map((n) => image(`${BASE}grain/${n}.webp`, true)))]).then(([partition, logo, entree]) => ({ partition, logo, entree }));
+type Moteur = typeof import('./grain/lecteur');
+export type Reserve = Promise<{ partition: Partition; logo: Logo; moteur: Moteur }>;
+export const charger = (): Reserve => Promise.all([json<Partition>('poses.json'), json<Logo>('logo.json'), import('./grain/lecteur')]).then(([partition, logo, moteur]) => ({ partition, logo, moteur }));
 
 const visible = <T extends HTMLElement>(els: Iterable<T>) => [...els].find((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
-const url = (css: string) => /url\(["']?(.+?)["']?\)/.exec(css)?.[1];
 /** Le cadre de la photo, le grain et leurs images, tels que la page les pose. `null` : une page sans photo (ville sans couverture), pas d'intro. */
 export function mesurer(ac: Element) {
   const une = visible(ac.querySelectorAll<HTMLElement>('[data-une]')), dans = <T extends HTMLElement = HTMLElement>(s: string) => (une ? visible(une.querySelectorAll<T>(s)) : undefined);
-  const cadre = dans('.tirage > .cadre, .feuillet, .poste img'), petit = dans('.pose');
-  if (!une || !cadre || !petit) return null;
+  const cadre = dans('.tirage > .cadre, .feuillet, .poste img'), petit = dans('.pose'), geste = petit?.dataset.wcMascot ?? '';
+  if (!une || !cadre || !petit || !GESTES.includes(geste)) return null;
   const r = cadre.getBoundingClientRect(), g = petit.getBoundingClientRect(), style = getComputedStyle(cadre);
   let angle = 0;
   for (let x: HTMLElement | null = cadre; x && x !== une; x = x.parentElement) angle += parseFloat(getComputedStyle(x).rotate) || 0;
@@ -52,18 +43,7 @@ export function mesurer(ac: Element) {
     photo: { cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2, w: cadre.offsetWidth, h: cadre.offsetHeight, angle, bord: parseFloat(style.borderLeftWidth) || (cadre === photo ? parseFloat(style.paddingLeft) : 0), focal: [focal[0] ?? 0.5, focal[1] ?? 0.5], entiere: !!photo && cadre !== photo && getComputedStyle(photo).objectFit !== 'cover' },
     grain: { x: g.left, y: g.top, taille: g.width },
   };
-  return { m, photo, petit, une: une.dataset.une! };
-}
-
-/** Le grain de la page, dessin et papier découpé, à sa taille exacte. */
-async function leSien(el: HTMLElement, cote: number) {
-  const s = getComputedStyle(el), fond = url(s.backgroundImage.split(', url').map((x, i) => (i ? `url${x}` : x)).pop() ?? ''), dessin = el instanceof HTMLImageElement ? el.src : url(s.backgroundImage);
-  const [a, b] = await Promise.all([fond ? image(fond) : null, dessin ? image(dessin) : null]);
-  const t = document.createElement('canvas'), n = Math.ceil(cote * (devicePixelRatio || 1));
-  t.width = t.height = n;
-  const c = t.getContext('2d')!;
-  for (const i of [a, b]) if (i) c.drawImage(i, 0, 0, n, n);
-  return t;
+  return { m, photo, petit, geste: geste as Geste };
 }
 
 /** Le clic du doigt qui vient de fermer la couche ne touche pas ce qui se trouvait dessous ; le toucher suivant, si. */
@@ -78,19 +58,17 @@ export type Jeu = { quitter: () => void };
 /** Pose la couche sur la page et joue. `onFin` : la page est rendue, entière. `null` : rien à jouer ici, la page n'a pas bougé. */
 export function jouer(ac: HTMLElement, reserve: Awaited<Reserve>, o: { premiere: boolean; app?: boolean; onContact?: () => void; onFin: () => void }): Jeu | null {
   ac.dataset.intro = ''; // avant de mesurer : les papiers de la page sont déjà posés, aucun n'est en route (accueil.css)
-  const vu = mesurer(ac), joue = vu && GESTES[vu.une];
-  if (!vu || !joue) { delete ac.dataset.intro; return null; }
-  const hote = document.createElement('div'), densite = Math.min((navigator.hardwareConcurrency || 8) <= 4 ? 2 : 3, devicePixelRatio || 1), { partition: P, logo, entree } = reserve;
+  const vu = mesurer(ac);
+  if (!vu) { delete ac.dataset.intro; return null; }
+  const hote = document.createElement('div'), densite = Math.min((navigator.hardwareConcurrency || 8) <= 4 ? 2 : 3, devicePixelRatio || 1), { partition: P, logo, moteur } = reserve;
   hote.className = 'wc-intro-host'; hote.setAttribute('aria-hidden', 'true'); hote.dataset.intro = o.premiere ? 'premiere' : 'quotidienne';
   hote.style.cssText = 'position:fixed;inset:0;z-index:100;overflow:clip;contain:strict;touch-action:pan-y';
   const haut = parseFloat(getComputedStyle(ac.querySelector('.ville-bar') ?? ac).paddingTop) || 0;
-  const s = creer(hote, P, logo, vu.m, { premiere: o.premiere, geste: joue.geste, densite, haut });
+  const s = creer(hote, P, logo, vu.m, moteur, { premiere: o.premiere, geste: vu.geste, densite, haut });
   hote.firstElementChild!.setAttribute('style', 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none');
-  const cote = P.dessins.case;
-  ENTREE.forEach((n, i) => s.donner(n, entree[i], cote));
   s.dessiner(0);
 
-  // Ce que la page doit avoir avant d'être découverte : sa photo, son grain, et le geste du grand grain.
+  // Ce que la page doit avoir avant d'être découverte : sa photo, et la pose fixe où le petit grain finit (absente, on n'attend pas pour elle).
   let manque = 2;
   const pret = () => { manque--; };
   const { photo, petit } = vu;
@@ -98,11 +76,12 @@ export function jouer(ac: HTMLElement, reserve: Awaited<Reserve>, o: { premiere:
   let fini = false;
   if (!photo || (photo.complete && photo.naturalWidth)) finPhoto(!!photo);
   else { photo.loading = 'eager'; photo.decode().then(() => finPhoto(true), () => finPhoto(false)); }
-  Promise.all([...joue.grains.map((n) => image(`${BASE}grain/${n}.webp`).then((i) => s.donner(n, i, cote))), leSien(petit, vu.m.grain.taille).then((t) => s.donner('petit', t, cote))]).then(pret, () => partir());
-  for (const n of FLANERIE) image(`${BASE}grain/${n}.webp`).then((i) => s.donner(n, i, cote), () => {}); // absent, « lookout » tient la pose
 
+  const fixe = new Image();
+  fixe.src = pose(vu.geste, true); fixe.decode().then(pret, pret);
   document.body.appendChild(hote);
   petit.style.visibility = 'hidden';
+  petit.dataset.wcVu = ''; // son geste vient d'être joué ici : il ne recommence pas dans la page (page-motion.ts)
 
   const arrets = new AbortController(), a = { signal: arrets.signal, capture: true, passive: true } as const, heure = horloge(s.tenue);
   let t0 = 0, raf = 0, sortie = 0, frappe = false;

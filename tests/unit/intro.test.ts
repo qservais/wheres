@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ENTREE, FLANERIE, GESTES, horloge, PATIENCE } from '../../src/scripts/intro';
+import { GESTES, horloge, PATIENCE } from '../../src/scripts/intro';
+import { GESTE, image } from '../../src/scripts/grain/lecteur';
 import logo from '../../public/motion/intro/logo.json';
 import poses from '../../public/motion/intro/poses.json';
-import { courbe, places, pose, tramer, type Mesure, type Partition } from '../../src/scripts/intro-scene';
+import { courbe, fluide, places, pose, somme, tramer, type Mesure, type Partition } from '../../src/scripts/intro-scene';
 
 const P = poses as unknown as Partition;
-const GRAINS = Object.keys(import.meta.glob('../../public/motion/intro/grain/*.webp')).map((f) => f.split('/').pop());
 const tel: Mesure = { largeur: 390, hauteur: 844, photo: { cx: 195, cy: 388, w: 364, h: 364, angle: -1.2, bord: 6, focal: [0.5, 0.5] }, grain: { x: 260, y: 467, taille: 121 } };
 
 describe('la partition, partagée avec l’app iPhone', () => {
@@ -16,14 +16,18 @@ describe('la partition, partagée avec l’app iPhone', () => {
     expect(P.temps.quitter).toBe(150);
     expect(P.temps.tenue).toBeLessThan(P.temps.contact);
   });
-  it('chaque une a son geste, et tous ses grains existent et sont chargés', () => {
-    for (const { geste, grains } of Object.values(GESTES)) {
-      const g = P.gestes[geste];
-      expect(new Set(grains)).toEqual(new Set([g.grand]));
+  it('chaque geste finit exactement sur la pose de la page, et la première ouverture finit le sien avant le relais', () => {
+    expect(new Set(GESTES)).toEqual(new Set(Object.keys(P.gestes)));
+    for (const [nom, g] of Object.entries(P.gestes)) {
+      expect(g.temps.at(-1), nom).toEqual([P.temps.duree, GESTE[nom as keyof typeof P.gestes].duree]);
+      expect(g.temps.every(([t, x], i) => !i || (t > g.temps[i - 1][0] && x > g.temps[i - 1][1])), nom).toBe(true); // le geste avance toujours
     }
-    const nommes = [...P.pistes.grand.entree, ...P.pistes.grand.coup, ...P.premiere, ...P.attente.poses].flatMap(([, p]) => p?.d ?? []);
-    for (const n of nommes) expect([...ENTREE, ...FLANERIE]).toContain(n);
-    for (const n of [...ENTREE, ...FLANERIE, ...Object.values(GESTES).flatMap((g) => g.grains)]) expect(GRAINS).toContain(`${n}.webp`);
+    const { geste, temps, relais, poses } = P.premiere;
+    expect(temps.at(-1)![1]).toBe(GESTE[geste].duree);
+    expect(temps.at(-1)![0]).toBeLessThanOrEqual(relais);
+    // Après le petit saut, la partition de tous les jours reprend à la même pose, sans à-coup.
+    const [t, p] = poses.at(-1)!, tous = P.pistes.grand.poses.find(([q]) => q === t - P.temps.premiere.insere)!;
+    expect(tous[1]).toMatchObject({ pieds: p.pieds, r: p.r, e: p.e });
     for (const b of P.papiers.bandes) expect((logo as Record<string, unknown[]>)[b.mot].length).toBeGreaterThan(0);
   });
   it('les places : le grand grain tient entre le titre et le sol, jamais plus large que l’écran', () => {
@@ -36,19 +40,24 @@ describe('la partition, partagée avec l’app iPhone', () => {
     }
   });
   it('le grand grain est entièrement caché avant de disparaître, et la photo ne se déchire qu’après', () => {
-    const geste = P.pistes.grand.geste, dernier = geste.at(-2)!, parti = geste.at(-1)!;
-    expect(dernier[1]!.vers).toBe(1);
-    expect(parti[1]).toBeNull();
-    expect(P.pistes.feuille.bord[0]).toEqual([parti[0], 0]);
-    const vers = geste.flatMap(([, p]) => p?.vers ?? []);
-    expect(vers).toEqual([...vers].sort((a, b) => a - b));
-    const r = Math.abs(dernier[1]!.r ?? pose(geste, dernier[0])!.r!), rad = (a: number) => (a * Math.PI) / 180, demi = (D: number, a: number) => D * (Math.cos(rad(a)) + Math.sin(rad(a)));
-    for (const [largeur, hauteur] of [[320, 568], [390, 844], [430, 932], [1280, 800]]) for (const h of [130, 205, 260, 364]) for (const angle of [-2, 1.5]) for (const gx of [60, 0.8 * largeur]) {
+    const { poses, fin } = P.pistes.grand, [cache] = poses.at(-1)!, D = P.dessins;
+    expect(poses.at(-1)![1].vers).toBe(1);
+    expect(fin).toBeGreaterThan(cache);
+    expect(P.pistes.feuille.bord[0]).toEqual([fin, 0]);
+    for (const [nom, g] of Object.entries(P.gestes)) for (const [largeur, hauteur] of [[320, 568], [390, 844], [430, 932], [1280, 800]]) for (const h of [130, 205, 260, 364]) for (const angle of [-2, 1.5]) for (const gx of [60, 0.8 * largeur]) {
       const w = Math.min(364, largeur - 26), V = places(P, { ...tel, largeur, hauteur, photo: { ...tel.photo, cx: largeur / 2, cy: 160 + h / 2, w, h, angle }, grain: { x: gx, y: 100, taille: 95 } });
-      const boite = demi((V.S2 / P.dessins.petitCase) * P.dessins.case * 0.5, r), biais = Math.tan(rad(Math.abs(angle) + 1)) * boite;
-      expect(V.y2 + boite + biais).toBeLessThanOrEqual(V.bas + P.papiers.feuille.deborde);
-      expect(V.y2 - boite - biais).toBeGreaterThanOrEqual(V.py - h / 2 - 2);
-      expect(Math.abs(V.x2 - V.px) + boite).toBeLessThanOrEqual(w / 2 + 8);
+      const f = fluide(poses, (t) => somme(t, V)), rad = Math.PI / 180;
+      let avant = -1;
+      for (let t = 575; t <= cache; t += 10) { const { vers } = f(t); expect(vers).toBeGreaterThanOrEqual(avant); avant = vers; }
+      const { r } = f(cache), k = V.S2 / D.case, y0 = V.y2 + (D.pied / D.case - 0.5) * V.S2;
+      const points = image(nom as keyof typeof P.gestes, g.temps[2][1]).flatMap(([d]) => { const n = d.match(/-?(?:\d*\.)?\d+/g)!.map(Number); return Array.from({ length: n.length / 2 }, (_, i) => [n[2 * i] - 128, n[2 * i + 1] - D.pied]); });
+      const c = Math.cos(r * rad), q = Math.sin(r * rad), C = Math.cos(-angle * rad), Q = Math.sin(-angle * rad);
+      const la = points.map(([x, y]) => [V.x2 + k * (x * c - y * q) - V.px, y0 + k * (x * q + y * c) - V.py]).map(([x, y]) => [x * C - y * Q, x * Q + y * C]);
+      const ici = `${nom} ${largeur} ${h} ${angle} ${gx}`, xs = la.map(([x]) => x), ys = la.map(([, y]) => y);
+      expect(Math.max(...ys), ici).toBeLessThanOrEqual(h / 2 + P.papiers.feuille.deborde);
+      expect(Math.min(...ys), ici).toBeGreaterThanOrEqual(-h / 2 - 2);
+      expect(Math.max(...xs), ici).toBeLessThanOrEqual(w / 2 + 2);
+      expect(Math.min(...xs), ici).toBeGreaterThanOrEqual(-w / 2 - 2);
       expect(V.S2).toBeGreaterThan(80);
     }
   });
@@ -56,10 +65,10 @@ describe('la partition, partagée avec l’app iPhone', () => {
 
 describe('lire une piste', () => {
   it('une pose hérite de la précédente, tient jusqu’à la suivante, et `null` retire la pièce', () => {
-    const piste: Parameters<typeof pose>[0] = [[100, { d: 'a', r: 3 }], [200, { r: 5 }], [300, null]];
+    const piste: Parameters<typeof pose>[0] = [[100, { e: 2, r: 3 }], [200, { r: 5 }], [300, null]];
     expect(pose(piste, 50)).toBeNull();
-    expect(pose(piste, 199)).toEqual({ d: 'a', r: 5 }); // à une milliseconde près : une image d'avance vaut mieux qu'une de retard
-    expect(pose(piste, 150)).toEqual({ d: 'a', r: 3 });
+    expect(pose(piste, 199)).toEqual({ e: 2, r: 5 }); // à une milliseconde près : une image d'avance vaut mieux qu'une de retard
+    expect(pose(piste, 150)).toEqual({ e: 2, r: 3 });
     expect(pose(piste, 320)).toBeNull();
   });
   it('courbe : de 0 à 1, sans jamais reculer', () => {

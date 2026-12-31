@@ -33,8 +33,14 @@ const noter = (p: Page) => p.addInitScript(() => {
 type Note = { jouees: { mode: string; duree: number }[]; voile: boolean; bouge: number; grainCache: boolean };
 const note = (p: Page) => p.evaluate(() => (window as any).__note as Note);
 const ouvrir = (p: Page, u = '/fr/', referer = '') => p.goto(u, { referer, waitUntil: 'domcontentloaded' });
-const lent = (p: Page, f: string, ms: number) => p.route(`**/motion/intro/${f}`, async (r) => { await new Promise((ok) => setTimeout(ok, ms)); await r.continue(); });
-const chaud = async (p: Page) => { await p.goto('/fr/methode/'); await p.evaluate(() => Promise.all(['poses.json', 'logo.json', 'grain/fete3.webp', 'grain/lookout.webp', 'grain/photo.webp'].map((f) => fetch(`/motion/intro/${f}`)))); };
+const lent = (p: Page, ms: number) => p.route('**/*lecteur*', async (r) => { await new Promise((ok) => setTimeout(ok, ms)); await r.continue(); });
+/** Le moteur du grain déjà en cache, comme à la deuxième page vue : un lien direct ne joue pas l'intro, mais charge le grain de la une. */
+const chaud = async (p: Page) => {
+  await p.goto('/fr/?ville=liege');
+  if (!(await p.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches))) await expect(p.locator('[data-une] [data-wc-joue]').first()).toBeAttached();
+  await p.evaluate(() => Promise.all(['poses.json', 'logo.json'].map((f) => fetch(`/motion/intro/${f}`))));
+  await p.goto('/fr/methode/');
+};
 
 test('première ouverture : environ deux secondes, la page immobile dessous, puis plus rien ; jamais au rechargement', async ({ page }) => {
   await noter(page); await chaud(page);
@@ -97,7 +103,7 @@ test('un toucher, une touche ou un défilement l’arrête aussitôt, et ce touc
 
 test('au doigt, pendant le papier Crema : la page paraît et rien ne s’ouvre dessous ; l’essai du jour est compté', async ({ browser, baseURL }) => {
   const c = await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined, baseURL } as object), p = await c.newPage();
-  await noter(p); await lent(p, 'grain/lookout.webp', 6000);
+  await noter(p); await lent(p, 6000);
   await ouvrir(p, '/fr/');
   await expect(p.locator('[data-intro-veil]')).toBeAttached();
   const b = (await p.locator('[data-voir]').first().boundingBox())!;
@@ -140,14 +146,15 @@ test('liens directs, retour de connexion, moins de mouvement, stockage bloqué :
 });
 
 test('le grain n’arrive pas : la page paraît à l’échéance, l’intro ne surgit pas ensuite', async ({ page }) => {
-  await noter(page); await lent(page, 'grain/lookout.webp', 4000);
+  await noter(page); await lent(page, 4000);
   await ouvrir(page);
   await expect(page.locator('[data-intro-veil]')).toHaveCount(0, { timeout: 2500 });
   await page.waitForTimeout(3500);
   expect((await note(page)).jouees).toHaveLength(0);
   expect(await page.evaluate(() => localStorage.getItem('wc:intro:v1:seen'))).toBeNull(); // la longue version attend un autre jour
-  // Un seul grain manquant, celui du geste : elle joue, patiente un peu, et rend la page.
-  await page.route('**/motion/intro/grain/photo.webp', (r) => r.fulfill({ status: 404, body: '' }));
+  // Sa pose fixe manque : elle joue, et rend la page sans l'attendre.
+  await page.unroute('**/*lecteur*');
+  await page.route('**/motion/grain/photo-papier.svg', (r) => r.fulfill({ status: 404, body: '' }));
   await ouvrir(page, '/fr/?intro=quotidienne');
   await expect(host(page)).toHaveCount(0, { timeout: 5000 });
   await expect(page.locator('[data-une] .pose').first()).toBeVisible();

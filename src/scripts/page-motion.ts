@@ -5,7 +5,7 @@
 // Sans JS, ou tant qu'il n'a pas bougé, le grain reste sur sa pose fixe (posée en CSS par Mascot.astro, écrite par scripts/grain-export.ts).
 import type { NomGeste } from './grain/gestes';
 
-export const MOTIONS = ['photo', 'walk', 'stamp', 'sip', 'hat-tip', 'lookout', 'celebrate', 'orient', 'waiting', 'wave'] as const satisfies readonly NomGeste[];
+export const MOTIONS = ['photo', 'walk', 'stamp', 'sip', 'hat-tip', 'lookout', 'celebrate', 'orient', 'waiting', 'wave', 'latte'] as const satisfies readonly NomGeste[];
 export type MotionName = (typeof MOTIONS)[number];
 /** La pose fixe d'un geste ; `papier` : découpée dans son papier, pour une photo ou un aplat. */
 export const pose = (m: MotionName, papier = false) => `/motion/grain/${m}${papier ? '-papier' : ''}.svg`;

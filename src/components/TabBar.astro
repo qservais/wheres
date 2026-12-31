@@ -40,6 +40,8 @@ const sub = path.match(new RegExp(`^/${lang}/(passport|profil)/[a-z-]+/$`));
 // « Mes petites manies » (passport/mois/) s'ouvre depuis Moi : en arrivée directe, c'est là que le retour ramène.
 const toMoi = sub?.[1] === 'profil' || path === `/${lang}/passport/mois/`;
 const parent = sub ? { path: `/${lang}/${toMoi ? 'profil' : 'passport'}/`, name: toMoi ? 'Moi' : 'Passeport' } : null;
+import menu from '../../design/grain/menu.json';
+const [x0, y0, ax, ay, bx, by, x1, y1] = menu.sillon;
 ---
 <!-- Barre flottante (dock) : elle se replie en grain de café quand on descend, se rouvre quand on remonte ou qu'on touche le grain. -->
 {placement === 'header' ? (
@@ -57,7 +59,8 @@ const parent = sub ? { path: `/${lang}/${toMoi ? 'profil' : 'passport'}/`, name:
   <slot name="above" />
   <Tag class="tabbar" role={actions ? 'group' : undefined} aria-label={label ?? 'Navigation principale'}>
     <button type="button" class="bean" data-tabbar-open aria-label={actions ? 'Ouvrir les actions' : 'Ouvrir la navigation'} aria-expanded="true" inert>
-      <Icon name="bean" size={26} />
+      {/* L'icône « bean » du kit, en deux tracés : le sillon fléchit quand la barre se replie (secouer). */}
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><g data-bean><path d={menu.contour} /><path data-sillon d={`M${x0} ${y0}C${ax} ${ay} ${bx} ${by} ${x1} ${y1}`} /></g></svg>
     </button>
     <div class="items">
       {actions ? <slot /> : (<>
@@ -86,6 +89,10 @@ const parent = sub ? { path: `/${lang}/${toMoi ? 'profil' : 'passport'}/`, name:
 
 <script>
   import { mount } from '../scripts/screen';
+  import { lirePiste, type Piste } from '../scripts/grain/moteur';
+  import menu from '../../design/grain/menu.json';
+  const BEAN = menu.cles[0].slice(1).map((_, i): Piste => menu.cles.map((c) => [c[0], c[i + 1]])); // une courbe par grandeur
+
   // Une barre pour tous les écrans ; la fiche café apporte la sienne, avec ses actions. `gone` : elle est partie avec sa fiche.
   mount('[data-tabbar]', (dock, gone) => {
     if (document.documentElement.matches('[data-app][data-shell="native"]')) return; // page embarquée : la barre et le grain sont ceux de l'app (app.css)
@@ -139,10 +146,27 @@ const parent = sub ? { path: `/${lang}/${toMoi ? 'profil' : 'passport'}/`, name:
     };
     const settleBean = () => { clearTimeout(rest); rest = window.setTimeout(dodge, 140); };
     gone.addEventListener('abort', () => clearTimeout(rest));
+    // La barre vient de se replier : le grain s'écrase, bascule et se remet, une fois, dans son cercle qui ne bouge pas. Rien au défilement.
+    let secousse = 0;
+    const secouer = (oui: boolean) => {
+      cancelAnimationFrame(secousse);
+      const grain = open.querySelector('[data-bean]')!, sillon = grain.querySelector('[data-sillon]')!;
+      let t0 = 0;
+      const [x0, y0, ax, ay, bx, by, x1, y1] = menu.sillon;
+      const dessiner = (ms: number) => {
+        const [a, w, h, x, y, k] = BEAN.map((p) => lirePiste(p, ms)), c = (v: number) => v.toFixed(2);
+        grain.setAttribute('transform', `translate(${c(12 + x)} ${c(12 + y)}) rotate(${c(a)}) scale(${c(w)} ${c(h)}) translate(-12 -12)`);
+        sillon.setAttribute('d', `M${x0} ${y0}C${c(ax + .88 * k)} ${c(ay + .48 * k)} ${c(bx + .88 * k)} ${c(by + .48 * k)} ${x1} ${y1}`);
+      };
+      const pas = (t: number) => { t0 ||= t; const ms = t - t0 - menu.apres; dessiner(ms); if (ms < menu.duree) secousse = requestAnimationFrame(pas); };
+      if (oui && !matchMedia('(prefers-reduced-motion: reduce)').matches) secousse = requestAnimationFrame(pas); else dessiner(menu.duree);
+    };
+    gone.addEventListener('abort', () => cancelAnimationFrame(secousse));
     const setCollapsed = (on: boolean) => {
       doc.toggleAttribute('data-compact', on); // l'en-tête suit : logo complet ou W?
       if (dock.classList.contains('is-collapsed') === on) return;
       dock.classList.toggle('is-collapsed', on);
+      secouer(on);
       open.inert = !on; items.inert = on; if (stamp) stamp.inert = on; // la moitié cachée sort du clavier et des lecteurs d'écran
       if (on) settleBean(); else { clearTimeout(rest); place(); }
       open.setAttribute('aria-expanded', String(!on));

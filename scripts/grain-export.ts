@@ -22,6 +22,7 @@ const tracés: { ops: string; couleur: number }[] = [], cles = new Map<string, n
 const points: number[] = [], places = new Map<string, number>();
 for (const [nom, g] of Object.entries(GESTES)) {
   for (const papier of [false, true]) writeFileSync(`${dossier}/${nom}${papier ? '-papier' : ''}.svg`, svg(g.image(g.duree), papier));
+  if (nom === 'stamp') writeFileSync(`${dossier}/stamp-depart.svg`, svg(g.image(0), false)); // la page encore vierge
   const n = Math.ceil(g.duree / PAS), instants: number[] = [], images: number[][] = [];
   for (let i = 0; i <= n; i++) instants.push(Math.min(g.duree, Math.round(i * PAS * 100) / 100));
   if (!instants.includes(g.accent)) { instants.push(g.accent - .01, g.accent); instants.sort((a, b) => a - b); } // l'instant du choc est exact, et rien ne le précède
