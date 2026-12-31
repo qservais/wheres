@@ -25,6 +25,8 @@ struct Ville: Codable, Equatable, Identifiable {
 }
 
 extension Ville {
+    /// « il est 14 h 05 », à l'heure de cette ville.
+    func hour(_ now: Date) -> String { let c = Cafe.calendar(in: timezone).dateComponents([.hour, .minute], from: now); return "il est \(Heure.label(c.hour! * 60 + c.minute!))" }
     /// Dans une extension : l'initialiseur par champs reste. Un fuseau illisible ne fait perdre ni la ville ni son édition.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -124,7 +126,7 @@ enum Accueil {
             guard let data = try? JSONSerialization.data(withJSONObject: body), let read = try? JSONDecoder().decode(Mine.self, from: data) else { return nil }
             self = read
         }
-        /// Ce que le téléphone garde pour la prochaine ouverture : les mots et les cafés de la une, rien d'autre (ni boisson, ni visite, ni sticker, ni
+        /// Ce que le téléphone garde pour la prochaine ouverture : les mots et les cafés de la une, rien d'autre (ni prénom, ni boisson, ni visite, ni sticker, ni
         /// progression, ni bon, ni adresses proches). nil : rien à garder, « Dans ton carnet » dirait une visite.
         static func kept(_ body: [String: Any]) -> [String: Any]? {
             guard let front = body["front"] as? String, front != Front.carnet.rawValue else { return nil }
@@ -139,7 +141,7 @@ enum Accueil {
                 if let reason = idea["reason"] as? String { idea["reason"] = reason.components(separatedBy: ". ")[0] }
                 said[key] = idea
             }
-            une["suggestion"] = said; une["firstName"] = only(body, ["firstName"])?["firstName"]
+            une["suggestion"] = said
             return une
         }
         /// Les mêmes cafés proposés : la copie du téléphone en sait moins que le site, sans être une autre suggestion.

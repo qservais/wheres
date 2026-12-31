@@ -44,6 +44,12 @@ import SwiftUI
     private var timezone: String? { ville?.timezone ?? edition?.city.timezone }
     /// Le jour et l'heure de la ville consultée.
     var calendar: Calendar { Cafe.calendar(in: timezone) }
+    /// Le pays, quand le guide en a plusieurs, et l'heure de la ville quand ce n'est pas celle du téléphone. nil : rien à préciser.
+    func whereabouts(_ now: Date) -> String? { ville.flatMap { v in
+        let far = Cafe.calendar(in: v.timezone).timeZone.secondsFromGMT(for: now) != TimeZone.current.secondsFromGMT(for: now)
+        let said = [Set(cities.map(\.countrySlug)).count > 1 ? v.countryName : nil, far ? v.hour(now) : nil].compactMap { $0 }
+        return said.isEmpty ? nil : said.joined(separator: " · ")
+    } }
     /// Une seule ville : pas de sélecteur.
     var many: Bool { cities.count > 1 }
 
@@ -89,7 +95,7 @@ import SwiftUI
             guard let day = kept["jour"] as? String, day == Parution.key(Clock.now(), in: Cafe.calendar(in: kept["fuseau"] as? String)) else { return eraseMine() }
             keptFor = account; return
         }
-        guard var read = Accueil.Mine(une) else { return eraseMine() }
+        guard une["firstName"] == nil, var read = Accueil.Mine(une) else { return eraseMine() } // une copie d'avant le 31/12/2026 disait le prénom
         read.timezone = kept["fuseau"] as? String
         guard !read.isOld(at: Clock.now()) else { return eraseMine() }
         keptFor = account; keptOver = { [read] in !read.isToday($0) }

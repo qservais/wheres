@@ -161,6 +161,11 @@ extension View {
         }
     }
 }
+/// Pas de photo, c'est le dessin de repli qu'on voit : il a son grain, la page n'en pose pas un deuxième.
+struct PhotoDrawn: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
 /// La photo d'une carte est à l'écran, ou son dessin de repli. Dit par `PrintedPhoto`, lu par `photoTag`.
 private struct PhotoArrived: PreferenceKey {
     static let defaultValue = false
@@ -224,6 +229,7 @@ struct PrintedPhoto: View {
     var body: some View {
         sheet.task(id: Wanted(urls: urls, handed: handed)) { await load() }.task(id: Wanted(urls: urls, handed: handed)) { await tire() }.accessibilityHidden(true)
             .preference(key: PhotoArrived.self, value: image != nil || missing || urls.isEmpty && handed == nil)
+            .preference(key: PhotoDrawn.self, value: missing || urls.isEmpty && handed == nil)
     }
     /// Sans réseau, ou quand le service se tait, la lecture peut attendre une minute avant d'échouer : la photo restait un grand aplat de papier.
     /// Passé ce délai, le dessin de la maison prend sa place ; la lecture continue, et l'image s'imprime par-dessus si elle finit par venir.

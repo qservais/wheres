@@ -95,8 +95,7 @@ struct Retrait: Layout {
 
 /// La une, pièce sous pièce. À l'arrivée, aucune commande n'est à moitié sous la barre : la photo cède d'abord, puis la ligne passe sous l'écran.
 struct UneColumn: Layout {
-    /// `fold` : le pointillé qui se pose juste au-dessus de la ligne passée sous la barre : à l'arrivée, il est caché avec elle. Sans blanc, il ne se voit pas.
-    enum Part { case plain, photo, command, minor, fold }
+    enum Part { case plain, photo, command, minor }
     struct Key: LayoutValueKey { static let defaultValue = Part.plain }
     /// La hauteur de l'en-tête, au-dessus.
     let from: CGFloat
@@ -105,7 +104,7 @@ struct UneColumn: Layout {
     var tail: CGFloat = 0
 
     private func rows(_ width: CGFloat, _ subviews: Subviews) -> [(top: CGFloat, height: CGFloat)] {
-        let rows = subviews.filter { $0[Key.self] != .fold }.map { v -> HeroHeight.Row in
+        let rows = subviews.map { v -> HeroHeight.Row in
             let tall = v.sizeThatFits(ProposedViewSize(width: width, height: nil)).height, part = v[Key.self]
             return .init(height: tall, least: part == .photo ? v.sizeThatFits(ProposedViewSize(width: width, height: 0)).height : nil, command: part == .command || part == .minor, minor: part == .minor)
         }
@@ -116,13 +115,7 @@ struct UneColumn: Layout {
         return CGSize(width: width, height: last.map { HeroHeight.foot(end: $0.top + $0.height, from: from, room: from > 0 ? screen.room : 0, below: screen.below, tail: tail) } ?? 0)
     }
     func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let all = rows(b.width, subviews), parts = subviews.filter { $0[Key.self] != .fold }
-        let gap = zip(all, all.dropFirst()).map { (end: $0.top + $0.height, room: $1.top - $0.top - $0.height) }.max { $0.room < $1.room }
-        for v in subviews where v[Key.self] == .fold {
-            let shown = gap.map { $0.room > 1 } ?? false
-            v.place(at: CGPoint(x: b.minX + T.s4, y: b.minY + (gap.map { $0.end + $0.room + 6 } ?? 0)), anchor: .leading, proposal: ProposedViewSize(width: shown ? b.width - 2 * T.s4 : 0, height: nil))
-        }
-        for (v, row) in zip(parts, all) { v.place(at: CGPoint(x: b.minX, y: b.minY + row.top), proposal: ProposedViewSize(width: b.width, height: row.height)) }
+        for (v, row) in zip(subviews, rows(b.width, subviews)) { v.place(at: CGPoint(x: b.minX, y: b.minY + row.top), proposal: ProposedViewSize(width: b.width, height: row.height)) }
     }
 }
 extension View { func part(_ part: UneColumn.Part) -> some View { layoutValue(key: UneColumn.Key.self, value: part) } }

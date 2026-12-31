@@ -282,7 +282,7 @@ private struct TabStack: View {
                 case .web(let page): UnknownPage(path: router.nav.address(page)).modifier(DockRoom(dock: router.dock))
                 case .me(let screen): MeDestination(screen: screen, model: router.mine, store: router.store).modifier(DockRoom(dock: router.dock))
                 case .shop(let screen): ShopDestination(screen: screen, active: router.nav.tab == tab && path.last == .shop(screen), model: router.shop).modifier(DockRoom(dock: router.dock))
-                case .club(let screen): ClubDestination(screen: screen, active: router.nav.tab == tab && path.last == .club(screen), store: router.store).id(screen.page).modifier(DockRoom(dock: router.dock)) // un lien reçu remplace une page par une autre à la même place
+                case .club(let screen): ClubDestination(screen: screen, active: router.nav.tab == tab && path.last == .club(screen), store: router.store).id(screen.page).modifier(DockRoom(dock: router.dock, band: { if case .theme = screen { true } else { false } }())) // un lien reçu remplace une page par une autre à la même place
                 }
             }
         }
@@ -311,8 +311,10 @@ private struct DockRoom: ViewModifier {
     @Environment(\.shellTab) private var tab
     @Environment(\.dockFloor) private var floor
     @Environment(\.dynamicTypeSize) private var type
-    init(dock: Dock) { self.dock = dock }
-    /// La déchirure de la bande, en très grand texte : elle mord d'autant sur le bas de la page.
+    /// Une liste à lire ligne par ligne (une sélection) : la bande à toutes les tailles, aucun mot derrière la capsule, aucune ligne touchée à travers.
+    var band = false
+    init(dock: Dock, band: Bool = false) { self.dock = dock; self.band = band }
+    /// La déchirure de la bande : elle mord d'autant sur le bas de la page.
     private static let tear: CGFloat = 8
 
     private var height: CGFloat {
@@ -322,7 +324,7 @@ private struct DockRoom: ViewModifier {
         return acting ? DockMetrics.height + extra + T.s2 + DesignTokens.dockAir : 0
     }
     func body(content: Content) -> some View {
-        let apart = type.isAccessibilitySize
+        let apart = type.isAccessibilitySize || band
         content
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 Color.clear.frame(height: height)

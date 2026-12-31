@@ -25,8 +25,10 @@ private struct Bandeau: View {
     @State private var tall: CGFloat = 0
     @State private var open = false
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.dynamicTypeSize) private var type
     var body: some View {
-        OfflineBanner(text: last).padding(.vertical, T.s2).fixedSize(horizontal: false, vertical: true)
+        // Très grand texte : le motif seul. En trois lignes, il poussait « Voir le café » sous la barre.
+        OfflineBanner(text: type.isAccessibilitySize ? last.prefix { $0 != ":" && $0 != "." }.trimmingCharacters(in: .whitespaces) : last).accessibilityLabel(last).padding(.vertical, T.s2).fixedSize(horizontal: false, vertical: true)
             .background(GeometryReader { g in Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { tall = $0 } })
             .frame(height: open ? tall : 0, alignment: .bottom).clipped().accessibilityHidden(!open)
             .onAppear { last = text ?? ""; open = text != nil }

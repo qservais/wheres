@@ -46,10 +46,13 @@ enum Trouble { static var now: (title: String, Void) { ("Pas de réseau", ()) } 
     var filter = ExploreFilter(), signedIn: Bool? = true, who: String?, place = 0, shown: [Sheet] = []
     /// Les réponses du membre, retenues par ville.
     func relay(_ path: String) async -> SiteAnswer? {
+        if cut { return nil }
         let s = String(path.split(separator: "=")[1].prefix { $0 != "&" })
         await API.pass("moi-" + s)
         return SiteAnswer(status: 200, body: ["city": s, "day": API.day, "front": front, "hidden": hidden, "firstName": s, "suggestion": ["usual": ["cafe": s, "reason": "Ton café", "line": "Ton café du mardi", "drink": "flat white", "closed": false], "different": ["cafe": "autre", "reason": "Pas encore dans ton passeport. On y sert du matcha, comme tu en prends souvent"]], "progress": ["visited": 3, "total": 9], "stamp": ["visit": "visite1", "cafe": ["slug": s, "name": s], "time": "10:36", "first": true, "count": 1, "stickers": [["name": "secret"]]], "reminder": ["kind": "bon", "id": "b1", "title": "Un café", "cafeName": "Essai", "endsAt": "2099-01-01T00:00:00.000Z"], "nearby": [["cafe": s, "bon": true]]])
     }
+    /// Sans réseau : aucune réponse.
+    var cut = false
     var front = "dhab", hidden = false, up = false
     var sent: [(by: String?, form: [String: String])] = []
     func write(_ r: Route, by: String?, _ f: [String: String], stales: Bool) async -> SiteAnswer? { sent.append((by, f)); return up ? SiteAnswer(status: 200, body: [:]) : nil }
@@ -162,13 +165,13 @@ typealias ExploreStore = AppRouter.Store
         let text = String(decoding: try! Data(contentsOf: file), as: UTF8.self)
         precondition(!text.contains("camille1") && !text.contains("reminder") && !text.contains("nearby") && !text.contains("b1") && !text.contains("matcha") && !text.contains("flat white"), "ni boisson, ni repère du compte, ni bon, ni adresses proches")
         let une = (try! JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any])["une"] as! [String: Any], ideas = une["suggestion"] as! [String: [String: Any]]
-        precondition(Set(une.keys) == ["city", "day", "front", "hidden", "firstName", "suggestion"], "la une, rien d'autre : \(une.keys)")
+        precondition(Set(une.keys) == ["city", "day", "front", "hidden", "suggestion"], "la une, rien d'autre : \(une.keys)")
         precondition(ideas.allSatisfy { Set($0.value.keys) == ["cafe", "reason"] } && ideas["usual"]!["reason"] as? String == "Ton café du mardi", "un café et sa phrase")
         precondition(Set(Accueil.Mine.kept(["city": "liege", "day": "x", "front": "magazine", "firstName": "a", "cover": ["cafe": "c", "angle": "b"], "suggestion": ["usual": ["cafe": "c", "reason": "r"]]])!.keys) == ["city", "day", "front", "cover"], "le magazine ne dit pas qui")
         precondition(Accueil.Mine.kept(["city": "liege", "day": "x", "front": "carnet"]) == nil, "une visite ne s'écrit pas")
         router.signedIn = nil; router.who = nil
         let again = AccueilModel()
-        precondition(again.mine?.firstName == "liege" && !again.waiting && !again.sure && again.mine?.reminder == nil && again.mine?.nearby.isEmpty == true)
+        precondition(again.mine?.city == "liege" && again.mine?.firstName == nil && !again.waiting && !again.sure && again.mine?.reminder == nil && again.mine?.nearby.isEmpty == true)
         again.tell("touche"); await settle()
         precondition(router.sent.isEmpty, "rien ne part avant que le site ait reconnu le membre")
         again.heard("camille1"); precondition(again.mine != nil && there(), "le même compte : elle reste")
@@ -205,6 +208,22 @@ typealias ExploreStore = AppRouter.Store
         d.set("liege", forKey: API.cityKey)
         try! Data(text.replacingOccurrences(of: API.day, with: "2020-01-01").utf8).write(to: file)
         precondition(AccueilModel().mine == nil && !there(), "celle d'hier s'efface")
+        // Sans réseau : la ville change, minuit passe, le membre part ; la copie suit les mêmes règles.
+        await keep(); router.cut = true
+        m.choose("namur"); precondition(m.mine == nil && AccueilModel().mine == nil, "hors ligne, la une de Liège ne suit pas à Namur")
+        m.choose("liege"); let loin = AccueilModel()
+        precondition(loin.mine?.city == "liege", "hors ligne, revenue à Liège, elle se remontre")
+        loin.heard("autre123"); precondition(loin.mine == nil && !there(), "hors ligne, un autre compte n'en voit rien")
+        router.cut = false; await keep(); router.cut = true
+        m.forget(); precondition(!there() && AccueilModel().mine == nil, "hors ligne, déconnecté : plus rien")
+        router.cut = false; await keep(); router.cut = true
+        try! Data(String(decoding: try! Data(contentsOf: file), as: UTF8.self).replacingOccurrences(of: API.day, with: "2020-01-01").utf8).write(to: file)
+        router.signedIn = nil; let hier = AccueilModel(); await hier.readMine()
+        precondition(hier.mine == nil && !there(), "hors ligne, celle d'hier s'efface")
+        router.signedIn = true; router.cut = false
+        // Une copie d'avant le 31/12/2026 disait le prénom : elle part.
+        try! Data(text.replacingOccurrences(of: #""front":"#, with: #""firstName":"Lou","front":"#).utf8).write(to: file)
+        precondition(AccueilModel().mine == nil && !there(), "une copie avec un prénom s'efface")
         try! Data("{".utf8).write(to: file)
         precondition(AccueilModel().mine == nil && !there(), "illisible : effacée")
         print("ok : villes et réponses tardives")
