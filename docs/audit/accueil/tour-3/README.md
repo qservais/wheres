@@ -1,0 +1,147 @@
+# Accueil dynamique, tour 3 : l'introduction et la réponse à la revue à 8,7/10 (issue 219)
+
+Demande de Quentin du 31/12/2026, 7 h 51 : intégrer la piste C « Le grain colle la une » sur l'iPhone et sur le site, corriger les remarques de la revue, puis rendre un dossier à relire. À 8 h 21, il y ajoute l'Atelier du grain : une vraie animation de personnage pour la mascotte, à partir d'un ZIP de propositions à dépasser. Rien n'est fusionné, en ligne ou sur TestFlight.
+
+> **Dossier en cours.** La partie site est complète. Les mots en capitales commençant par IPHONE attendent le compte rendu de l'app.
+
+| | |
+|---|---|
+| Branche et PR | `qs/project-thread-rbpebg`, PR 257 (brouillon) |
+| Commit du site | `eb049eb` |
+| Commit et build iPhone | IPHONE_COMMIT |
+| Dossier iPhone | IPHONE_DOSSIER |
+| Avant | `0a5f19e`, le commit relu au tour 2 |
+
+**Mêmes données partout** : serveur local, mardi 22/12/2026 à 11 h (`scripts/demo-accueil.ts`). Membres, visites et bons sont fictifs. Les cafés de Liège ont leurs vraies photos ; Namur, Maastricht et Port-Exemple portent des cafés inventés, avec une affiche de sticker à la place de la photo. L'« avant » a été refait avec ces mêmes photos.
+
+**Films de l'introduction, du tampon et du changement d'idée (01 et 03)** : la vraie page, avec son vrai contenu, filmée image par image. Chaque film passe d'abord à la vitesse réelle, puis quatre fois plus lentement.
+
+## 1. L'introduction
+
+| Demande | Ce qui se passe maintenant | Voir |
+|---|---|---|
+| Raccord entre la grande mascotte et sa place | Le grand grain colle l'affiche, se tasse, prend son élan et passe entier derrière le bas de la photo. Il en ressort à sa taille finale, par le même bord, pendant que la feuille se déchire. Aucun bouton ne lui coupe plus la tête. Posé, ses pieds ne décollent jamais ; la photo ne passe jamais sur son visage | planches 01 et 02 ; `intro-quotidienne-a-la-une.mp4`, `intro-premiere-a-la-une.mp4` |
+| Deux encres | La photo du café arrive en deux encres, puis prend ses couleurs quand le papier se retire | planche 01 |
+| Ni flash blanc, ni bouton qui bouge | La vraie page est dessous, immobile, dès la première image. Aucun élément n'est recopié | `intro.spec.ts` |
+| Durées | Première ouverture : 2 s. Une fois par jour ensuite : 1,0 s | `intro.test.ts`, `intro.spec.ts` |
+| Pas de rejeu | Ni au retour d'arrière-plan, ni en changeant de page, ni par un lien direct, ni au rechargement | `intro.spec.ts` |
+| Interruptible | Un toucher, une touche ou un défilement l'arrête aussitôt, et ce toucher n'ouvre rien | `intro.spec.ts` |
+| Mouvement réduit, lecteur d'écran | Pas d'introduction, la page est là. La scène est cachée au lecteur d'écran | `intro.spec.ts` |
+| Pas de ralentissement | La page se charge pendant la scène. Si le dessin tarde, l'introduction est abandonnée | `intro.spec.ts` |
+| Vrai contenu | « Comme d'hab ? », « À la une », « Dans ton carnet » après une visite, ville nouvelle, ordinateur | six films `intro-*.mp4` |
+
+**La piste B, pour le tampon.** Une visite confirmée sur place frappe la page du passeport : grand tampon, encre irrégulière, nom, ville et heure du café, vibration au contact. Le ticket est déjà posé et écrit en entier dessous quand la page se lève. Rejouée jamais, passée d'un toucher (planche 08, `tampon-visite-confirmee.mp4`).
+
+## 2. Corrections de la revue
+
+| | Remarque | Ce qui a changé | Voir |
+|---|---|---|---|
+| P1 | Explorer iPhone : ville active et changement | IPHONE_VILLE | IPHONE_VILLE_VOIR |
+| P1 | Très grand texte, hors ligne : bouton coupé | IPHONE_TEXTE | IPHONE_TEXTE_VOIR |
+| P1 | Sélections : contenu sous la barre | IPHONE_BANDE Site : aucune ligne coupée à l'arrêt | IPHONE_BANDE_VOIR ; planche 06 |
+| P2 | Changement d'idée | Titre, nom, raison, heure et boutons changent à la même image. Seule la photo se déchire, en 0,28 s | films 01 à 03 |
+| P2 | Sélections éditoriales | Une phrase par sélection et un mot par café, écrits par la rédaction ; sinon une phrase tirée du thème, jamais inventée sur le café | planche 06, film 08 |
+| P2 | Doubles mascottes sans photo | Une tasse prend la place du second grain dans la photo absente. Les villes de démonstration ont des affiches sans mascotte | planche 05 |
+| P2 | Cadrage photo par photo | Chaque photo a son point d'intérêt, réglable seul. Exemple : l'enseigne peinte de Coffee Club, entière | planches 03 et 04 |
+| P2 | Pointillés autour de la barre | IPHONE_POINTILLES | IPHONE_POINTILLES_VOIR |
+
+## 3. Copie du jour sur l'iPhone
+
+IPHONE_CACHE
+
+## 4. Trouvé en plus par les relectures
+
+- « À deux pas » passait par une image vide et un cadre gris : la page d'avant se déchire maintenant par-dessus la nouvelle, déjà en place (planche 09, film 06).
+- Le ticket faisait défiler la page après le tampon : il attend dessous.
+- Hors ligne, la photo grandissait sous les yeux : elle ne peut plus que céder.
+- Sur un petit écran, l'horaire de l'idée passait sous la barre : corrigé, testé à 375 x 553.
+- Sur ordinateur, on ne savait plus de quel café parlait la colonne de gauche : son nom y est, dans les caractères des titres.
+- « 1 sur 37 » et le cachet de « Dans ton carnet » : même encre et même bord que le tampon reçu.
+- Toutes les pages du site arrivaient avec un fondu bref : elles glissent maintenant sans fondu (160 ms).
+- Sur les listes au téléphone, une bande Crema protège la barre : plus de ligne coupée derrière elle.
+- Autour de la barre, ni liseré de couleur ni bout de pointillé, vérifié sur cinq tailles d'écran et trois comptes.
+- Dans une ville nouvelle, le même grain (celui qui lit sa carte) sert avant et après la photo.
+- Un nom court sur deux lignes laissait un cachet à moitié vide : il s'écrit sur une ligne.
+- Changer de ville remplaçait la page d'un coup : la page d'avant se déchire par-dessus la neuve (film 09).
+- La déchirure découvrait un instant une place vide avant les pieds du petit grain : il est déjà sous la feuille.
+- « À deux pas » : la barre de la ville change de couleur au moment où la déchirure l'atteint.
+- La barre du bas se replie en un seul objet : l'encre part du centre, couvre les onglets et devient le grain, sans fondu.
+- Le cachet de « Dans ton carnet » avait perdu ses manques d'encre : ils sont revenus.
+- L'étiquette « À la une » se colle après l'introduction, plus pendant.
+- « On change ? » et « Cap sur ailleurs » avaient deux tailles de lettres dans un même titre : une seule maintenant.
+- Page lente à charger, petit écran : la photo était mesurée pendant qu'elle se posait, et l'horaire de l'idée suivante passait sous la barre. Corrigé, vérifié quinze fois sous charge.
+- Hors ligne, un message Cobalt sur Cobalt ne se lisait pas : il est en Espresso.
+- Le « W? » du grand tampon est au centre de sa plaque.
+
+## 5. L'Atelier du grain
+
+**Le problème.** Les anciens gestes étaient des dessins découpés que l'on déplaçait. Ils sont remplacés par un personnage redessiné à chaque image : corps, chapeau, regard, bras, mains, sac et appuis bougent chacun à leur rythme.
+
+**Onze gestes** : photographe, tampon, marche, fête, horizon, carte, « Comme d'hab ? », gorgée, salut, bonjour, attente. Un douzième dessin, le grain du menu, pivote en 325 ms dans un cercle et une zone tactile qui ne bougent pas.
+
+- Chaque geste finit exactement sur l'illustration d'origine, qui reste la référence.
+- Le photographe : la couleur n'arrive qu'au déclic. Le tampon : l'encre n'apparaît qu'au contact, après la confirmation du serveur ; jamais sur un refus, une erreur, une attente ou hors ligne.
+- Un geste se joue une fois, à l'arrivée ou quand l'idée change. Rien ne tourne au repos. Avec « Réduire les animations », le dessin final est posé.
+- Les mêmes dessins servent au site et à l'app (`design/grain/`, produits par `scripts/grain-export.ts`).
+
+**Voir** : planche 10 (avant, ZIP, maintenant, à l'instant fort de chaque geste) ; `grain-onze-gestes-avant-kit-apres.mp4`, `grain-photo-avant-kit-apres.mp4`, `grain-stamp-avant-kit-apres.mp4` (vitesse réelle puis ralenti, à 144, 96 et 64 points) ; `grain-du-menu.mp4`.
+
+**Les propositions du ZIP, comparées sur le site** (Chromium, même page) :
+
+| | SVG du ZIP | Lottie du ZIP | Notre rendu |
+|---|---|---|---|
+| Trait final commun avec l'illustration d'origine | 9 à 34 % | mêmes dessins | 87 à 96 % |
+| Poids compressé | 89 Ko (photo), 69 Ko (tampon) | 100 Ko et 80 Ko, plus 47 Ko de lecteur | 40 à 45 Ko pour les onze gestes |
+| Éléments dans la page | 889 à 2 782 | 170 à 645 | 23 à 45 |
+| Calcul médian par image | environ 0,1 ms | 0 à 0,4 ms | 0,4 à 0,8 ms |
+
+Le ZIP demande un peu moins de calcul ; notre rendu est bien plus fidèle, plus léger, et n'ajoute aucune dépendance. Le ZIP a servi pour le rythme et les intentions ; aucun dessin n'en est repris, ni de LottieFiles. Il n'avait pas de version de « Comme d'hab ? ».
+
+IPHONE_GRAIN
+
+## 6. Avis indépendants
+
+Chaque relecture visuelle a été faite par un agent neuf, qui n'avait rien corrigé. Le cinquième avait lu les notes précédentes dans ce fichier ; les suivants ne les ont pas eues.
+
+| Relecture du site | Note |
+|---|---|
+| 1 | 7 |
+| 2 | 8,7 |
+| 3 | 8,9 (introduction 8,7 ; tampon 9,1) |
+| 4 | 8,9 (introduction 9,2 ; téléphone 9,1 ; tampon 8,7 ; ordinateur 8,5) |
+| 5 | 8,6 (introduction 8,8 ; tampon 8,7 ; téléphone 8,7 ; ordinateur 8,3 ; mouvements 8,4) |
+| 6 | 8,5 (introduction 8,8 ; tampon 8,7 ; téléphone 8,6 ; ordinateur 7,9 ; mouvements 8,7) |
+| 7, avec les vraies photos | 8,6 (introduction 8,8 ; tampon 9,0 ; téléphone 8,5 ; ordinateur 8,0 ; mouvements 8,5) |
+| 8, première avec les nouveaux gestes | 7,3 (introduction 7 ; mascotte 6,5 ; tampon 8,5 ; téléphone 7,5 ; ordinateur 7 ; transitions 7) |
+| 9 | 7,8 (introduction 8,2 ; mascotte 7,5 ; tampon 8,5 ; téléphone 8,2 ; ordinateur 7,2 ; transitions 7,3) |
+| 10 | 8,4 (introduction 8,7 ; mascotte 8,0 ; tampon 8,4 ; téléphone 8,7 ; ordinateur 8,0 ; transitions 8,6) |
+| 11, sur les planches et les films de ce dossier | 8,0 (introduction 8,5 ; mascotte 8 ; tampon 8,5 ; téléphone 8 ; ordinateur 7,5 ; transitions 7,5) |
+
+La note a baissé à la huitième : les gestes étaient jugés pour la première fois, et de près. Les remarques ont été traitées avant la relecture suivante, sauf celles gardées en section 7.
+
+La onzième n'a trouvé aucun défaut bloquant. Après elle :
+- « Cap sur ailleurs » et « À deux pas » partageaient la même pose : la première lit maintenant sa carte.
+- Les films 01 et 03 faisaient croire que la photo se déchirait après les textes. Mesuré dans la page : la déchirure part à la même image. Les deux films ont été refaits image par image.
+- Ces deux points n'ont pas été renotés. **L'objectif de plus de 9 n'est donc atteint par aucune relecture du site.**
+
+## 7. Choix assumés et limites
+
+- À 320 x 568, les deux autres envies passent sous l'écran : le café, sa raison et son horaire d'abord.
+- « Coffee Club » : son point d'intérêt n'est réglé que dans la démonstration, à saisir dans les données à la mise en ligne.
+- Sous la une, au téléphone, la place de la barre flottante reste libre.
+- Première ouverture : le grain salue, puis prend son appareil photo. Deux gestes pour deux secondes, c'est voulu.
+- Le cachet reste lisible environ une seconde après la frappe : plus longtemps, il retarderait le ticket et les stickers.
+- Ordinateur : l'Accueil suit la même composition que le téléphone, élargie. Une vraie double page serait une étape suivante ; « Un peu différent » et « Surprends-moi » y restent des liens, faute de place pour deux boutons.
+- Première visite, au téléphone : la question sur la mesure d'audience arrive après l'introduction et couvre « Voir le café » jusqu'à la réponse. Elle existait avant, elle n'a pas été touchée.
+- Pendant le défilement, le grain replié peut passer sur un bouton. À l'arrêt, il s'écarte.
+- L'attente est le geste le plus discret : le pied et les paupières vivent, le corps à peine.
+- Namur et Maastricht montrent des affiches de démonstration, pas des photos de cafés.
+- Les films du site viennent de Chromium. La CI rejoue les parcours dans WebKit, le moteur de Safari.
+- Pas vu : un vrai téléphone en main, la vibration, VoiceOver à l'oreille, la fluidité réelle. Le fond de carte ne se charge pas dans l'environnement de développement.
+IPHONE_LIMITES
+
+## 8. Tests
+
+- Types : 0 erreur. Build de production réussi. 1 263 tests unitaires et de service verts.
+- GitHub, sur `eb049eb` : types, build et les trois lots de tests navigateur (Chromium et WebKit) verts, [exécution 52960837222](https://github.com/qservais/wheres/actions/runs/52960837222).
+- IPHONE_TESTS
