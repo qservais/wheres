@@ -66,6 +66,7 @@ struct HomeView: View {
         } else if step == "masquer" { move(still ? nil : Motion.change) { model.hide() }; AppRouter.shared.anchor = nil
         } else if step == "annuler" { move(still ? nil : Motion.change) { model.unhide() }; AppRouter.shared.anchor = nil
         } else if step == "autour" { Task { await model.around() }; AppRouter.shared.anchor = nil
+        } else if step == "retour" { move(still ? nil : Motion.change) { model.back() }; AppRouter.shared.anchor = nil
         } else if step == "villes" { AppRouter.shared.show(.cities); AppRouter.shared.anchor = nil
         } else if step == "filtres" || step == "recherche" || store.cafes.contains(where: { $0.slug == step }) {
             HomeDoor.catalogue()

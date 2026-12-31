@@ -840,6 +840,8 @@ extension AppRouter {
             case "tags": filter.tags = Set(arg.split(separator: ",").map(String.init))
             case "opennow": filter.openNow = true
             case "explore": backToExplore()
+            case "villes": show(.cities)
+            case "ville": accueil.choose(arg) // une ligne de la feuille des villes
             case "bas": await Glisse.bottom()
             case "defiler": Glisse.by(Double(arg) ?? 0) // « defiler:-60 » : d'où il est, animé
             case "grain": dock.open()

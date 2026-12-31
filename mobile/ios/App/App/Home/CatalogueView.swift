@@ -59,7 +59,7 @@ struct CatalogueView: View {
         .onPreferenceChange(RailGone.self) { gone in if gone != railGone { set { railGone = gone } } }
         .screenTop(title: plate) { actions }
         .background(T.crema.ignoresSafeArea())
-        .task { await QuartierArts.shared.load() }
+        .task(id: accueil.city) { await QuartierArts.shared.load() } // la ville se change aussi depuis cette page
         .task { await store.refreshIfOld() }
         .onReceive(AppRouter.shared.dock.$online.dropFirst()) { _ in Task { await store.refreshIfOld(); await QuartierArts.shared.load() } }
         .onChange(of: phase) { now in
