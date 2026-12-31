@@ -107,7 +107,7 @@ const [x0, y0, ax, ay, bx, by, x1, y1] = menu.sillon;
     // Une photo n'est pas gênée par lui, un bouton plein l'est en entier, un lien par ses mots et son icône.
     const bar = dock.querySelector<HTMLElement>('.tabbar')!;
     let rest = 0, at = { x: 0, y: 0, k: 1 };
-    const place = (x = 0, y = 0, k = 1) => { at = { x, y, k }; for (const [name, v] of [['--gx', `${x}px`], ['--gy', `${y}px`], ['--gk', String(k)]]) bar.style.setProperty(name, v); };
+    const place = (x = 0, y = 0, k = 1) => { at = { x, y, k }; for (const [name, v] of [['--gx', `${x}px`], ['--gy', `${y}px`], ['--gk', String(k)]]) dock.style.setProperty(name, v); };
     const dodge = () => {
       if (!dock.isConnected || !dock.classList.contains('is-collapsed') || document.querySelector('dialog[open], :popover-open')) return;
       const d = dock.getBoundingClientRect(), size = bar.offsetHeight, cx = d.left + d.width / 2, cy = d.bottom - size / 2, side = (d.width - size) / 2, UP = 182, SMALL = 44 / size, AIR = 5;
@@ -322,17 +322,19 @@ const [x0, y0, ax, ay, bx, by, x1, y1] = menu.sillon;
     position: relative;
     width: min(100%, 26rem); height: var(--bar-h);
     padding: 5px;
-    background: radial-gradient(circle closest-side, var(--ink) 99%, transparent) 50% 50% / var(--encre) var(--encre) no-repeat, color-mix(in oklab, var(--paper) 94%, transparent); /* l'encre part du milieu et gagne la barre quand elle se referme */
+    background: color-mix(in oklab, var(--paper) 94%, transparent);
     -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
     border: 1.5px solid var(--ink);
     border-radius: 999px;
-    box-shadow: 0 6px 24px color-mix(in oklab, var(--ink) 18%, transparent);
+    box-shadow: 0 0 0 3px var(--paper), 0 6px 24px color-mix(in oklab, var(--ink) 18%, transparent); /* filet crème : elle se détache aussi sur un fond Cobalt, ouverte ou repliée */
     color: var(--ink);
     overflow: hidden;
     translate: var(--gx, 0) var(--gy, 0); scale: var(--gk, 1);
     transition: width .24s var(--bubble), --encre .22s cubic-bezier(.4, 0, .5, 1), translate .3s var(--bubble), scale .3s var(--bubble);
   }
-  .items { height: 100%; transition: opacity .1s ease, scale .24s var(--bubble); }
+  /* Un seul objet qui change de largeur : les onglets gardent leur place, le bord de la pilule les coupe net ; l'encre part du milieu et les couvre. Aucun fondu. */
+  .items { --large: calc(min(100vw - 24px, 26rem) - 13px); position: relative; left: 50%; width: var(--large); margin-left: calc(var(--large) / -2); height: 100%; transition: visibility 0s; }
+  .tabbar::after { content: ''; position: absolute; left: 50%; top: 50%; width: var(--encre); height: var(--encre); translate: -50% -50%; border-radius: 50%; background: var(--ink); pointer-events: none; }
   ul {
     list-style: none; margin: 0; padding: 0; height: 100%;
     display: flex; justify-content: space-between; gap: 4px;
@@ -366,16 +368,16 @@ const [x0, y0, ax, ay, bx, by, x1, y1] = menu.sillon;
   .tabbar :global(.tab.is-active:focus-visible) { outline-color: var(--paper); }
 
   .bean {
-    position: absolute; inset: 0; display: grid; place-items: center;
+    position: absolute; inset: 0; z-index: 1; display: grid; place-items: center;
     border: 0; padding: 0; background: none; color: var(--paper); cursor: pointer;
-    opacity: 0; scale: .6; pointer-events: none;
-    transition: opacity .16s ease, scale .24s var(--bubble);
+    scale: 0; pointer-events: none;
+    transition: scale .1s var(--bubble);
   }
 
   /* Replié : la pilule se resserre en grain Cobalt ; le toucher rouvre la barre (le grain couvre tout, aucun onglet n'est atteint). */
-  .is-collapsed .tabbar { width: var(--bar-h); --encre: 96px; box-shadow: 0 0 0 3px var(--paper); } /* filet crème : il se détache aussi sur un fond Cobalt */
-  .is-collapsed .items { opacity: 0; scale: .85; pointer-events: none; }
-  .is-collapsed .bean { opacity: 1; scale: 1; pointer-events: auto; transition-delay: .06s; }
+  .is-collapsed .tabbar { width: var(--bar-h); --encre: 96px; }
+  .is-collapsed .items { visibility: hidden; pointer-events: none; transition-delay: .2s; }
+  .is-collapsed .bean { scale: 1; pointer-events: auto; transition: scale .2s var(--bubble) .1s; }
   .dock > :global(:not(.tabbar, [popover], .stamp)) { transition: opacity .2s ease, translate .3s var(--bubble); } /* la feuille et le tampon ont leurs propres transitions */
   .is-collapsed > :global(:not(.tabbar, [popover])) { opacity: 0; translate: 0 8px; pointer-events: none; }
 
@@ -398,10 +400,10 @@ const [x0, y0, ax, ay, bx, by, x1, y1] = menu.sillon;
     position: absolute; top: 0; bottom: 0; z-index: 0; flex: none; pointer-events: none;
     width: calc((100% - (var(--n) - 1) * var(--gap)) / var(--n));
     translate: calc(var(--i) * (100% + var(--gap))) 0;
-    border-radius: 999px; background: var(--ink); opacity: 0;
-    transition: opacity .2s ease;
+    border-radius: 999px; background: var(--ink); scale: 0;
+    transition: scale .2s var(--ease-out);
   }
-  [data-variant='nav'] .has-pill > .pill { opacity: 1; }
+  [data-variant='nav'] .has-pill > .pill { scale: 1; }
   .tabbar :global(.tab) { transition-property: grid-template-columns, column-gap, background-color, color, scale; }
   [data-variant='nav'] .tabbar :global(.tab) { transition: scale .15s var(--ease-out), color .15s ease; }
   [data-variant='nav'] .tabbar :global(.tab:active) { background: none; } /* la pastille vient sous le doigt : pas de second fond */
@@ -414,15 +416,15 @@ const [x0, y0, ax, ay, bx, by, x1, y1] = menu.sillon;
 
   /* Tampon central : disque Miel posé sur la case du milieu, un peu plus haut que la barre. Il part avec elle quand elle se replie en grain. */
   .stamp {
-    position: absolute; left: 50%; bottom: 8px; translate: -50% 0; z-index: 1;
+    position: absolute; left: 50%; bottom: 8px; translate: calc(-50% + var(--gx, 0px)) var(--gy, 0px); z-index: 1;
     display: grid; place-items: center; width: 56px; height: 56px; padding: 0;
     border: 1.5px solid var(--ink); border-radius: 50%; background: var(--miel); color: var(--ink); cursor: pointer;
     box-shadow: 0 3px 0 var(--ink);
-    transition: opacity .16s ease, translate .24s var(--ease-out), scale .15s var(--ease-out), box-shadow .15s var(--ease-out);
+    transition: translate .3s cubic-bezier(.32, .72, 0, 1), scale .15s var(--ease-out), box-shadow .15s var(--ease-out);
   }
   .stamp:active { scale: .94; box-shadow: 0 1px 0 var(--ink); }
   .stamp:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-  .dock.is-collapsed > .stamp { opacity: 0; translate: -50% 8px; scale: .5; pointer-events: none; }
+  .dock.is-collapsed > .stamp { opacity: 1; translate: calc(-50% + var(--gx, 0px)) var(--gy, 0px); scale: 0; pointer-events: none; } /* il rentre dans l'encre */
   [data-sub] > .stamp, [data-sub] .gap { display: none; }
   [data-sub] ul { --n: 4; }
   /* 320 px : cinq cases de 56 px. Le disque rétrécit un peu et les libellés se serrent, comme sur une sous-page. */

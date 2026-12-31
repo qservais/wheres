@@ -17,25 +17,26 @@ const svg = (f: Forme[], papier: boolean) => {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">${fond}${f.map(([d, c]) => `<path d="${court(d)}" fill="${c}"/>`).join('')}</svg>\n`;
 };
 
+const AVEC_SOL = ['photo', 'lookout', 'hat-tip', 'celebrate', 'orient', 'walk']; // ceux dont le trait de sol disparaît quand le grain quitte le sol
 const OPS = 'MLCZ', PAS = 1000 / 30;
 const tracés: { ops: string; couleur: number }[] = [], cles = new Map<string, number>(), couleurs: string[] = [], gestes: Record<string, unknown> = {};
 const points: number[] = [], places = new Map<string, number>();
 for (const [nom, g] of Object.entries(GESTES)) {
   for (const papier of [false, true]) writeFileSync(`${dossier}/${nom}${papier ? '-papier' : ''}.svg`, svg(g.image(g.duree), papier));
   if (nom === 'stamp') writeFileSync(`${dossier}/stamp-depart.svg`, svg(g.image(0), true)); // la page encore vierge
-  const n = Math.ceil(g.duree / PAS), instants: number[] = [], images: number[][] = [];
+  const n = Math.ceil(g.duree / PAS), instants: number[] = [];
   for (let i = 0; i <= n; i++) instants.push(Math.min(g.duree, Math.round(i * PAS * 100) / 100));
   if (!instants.includes(g.accent)) { instants.push(g.accent - .01, g.accent); instants.sort((a, b) => a - b); } // l'instant du choc est exact, et rien ne le précède
-  for (const t of instants) images.push(g.image(t).flatMap(([d, c]) => {
+  const images = (enLAir: boolean) => instants.map((t) => g.image(t, enLAir).flatMap(([d, c]) => {
     const mots = d.match(/[MLCZ]|-?(?:\d*\.)?\d+/g)!, ops = mots.filter((m) => OPS.includes(m)).join(''), xy = mots.filter((m) => !OPS.includes(m)).map((v) => Math.round(+v * 64));
     if (!couleurs.includes(c)) couleurs.push(c);
     const cle = ops + c; if (!cles.has(cle)) { cles.set(cle, tracés.length); tracés.push({ ops, couleur: couleurs.indexOf(c) }); }
     const place = xy.join(); if (!places.has(place)) { places.set(place, points.length); points.push(...xy); }
     return [cles.get(cle)!, places.get(place)!];
   }));
-  gestes[nom] = { nom: g.nom, duree: g.duree, accent: g.accent, instants, images };
+  gestes[nom] = { nom: g.nom, duree: g.duree, accent: g.accent, instants, images: images(false), ...(AVEC_SOL.includes(nom) && { enLAir: images(true) }) };
 }
-const lire = 'gestes.<nom>.images[i] : suite de paires [tracé, début dans gestes.bin]. Un tracé = ses opérations (M et L : 1 point, C : 3 points, Z : aucun) et sa couleur. gestes.bin : Int16 petit-boutiste, x puis y, en 1/64 d’unité ; le dessin tient dans 256 x 256. On peint dans l’ordre, remplissage nonzero. Entre deux instants, si le n-ième tracé est le même, on interpole ses points en ligne droite ; sinon on garde l’instant d’avant.';
+const lire = 'gestes.<nom>.images[i], et enLAir[i] quand il ne touche plus le sol (sans son trait de sol) : suite de paires [tracé, début dans gestes.bin]. Un tracé = ses opérations (M et L : 1 point, C : 3 points, Z : aucun) et sa couleur. gestes.bin : Int16 petit-boutiste, x puis y, en 1/64 d’unité ; le dessin tient dans 256 x 256. On peint dans l’ordre, remplissage nonzero. Entre deux instants, si le n-ième tracé est le même, on interpole ses points en ligne droite ; sinon on garde l’instant d’avant.';
 writeFileSync('design/grain/gestes.json', JSON.stringify({ lire, papier: { couleur: PAPIER, contour: LISERE }, couleurs, traces: tracés, gestes }) + '\n');
 writeFileSync('design/grain/gestes.bin', Buffer.from(Int16Array.from(points).buffer));
 console.log(tracés.length, 'tracés', points.length * 2, 'octets');

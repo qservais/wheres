@@ -7,6 +7,7 @@ import { locate, locateMessage } from '../lib/locate';
 import { insecable, statusAt, type Times } from '../lib/open-status';
 import { PRES_FRESH_MS, presPick, proche, type Pres } from '../lib/pres';
 import { tell } from './dhab-signal';
+import { playMascot } from './page-motion';
 import { go, mount } from './screen';
 import { descendre } from './sheet-exit';
 import { vue as villeVue } from './ville';
@@ -65,6 +66,7 @@ mount('[data-accueil]', (root, gone) => {
     if (!idees) return;
     idees.dataset.change = idees.dataset.bouge = '';
     for (const el of idees.querySelectorAll<HTMLElement>('[data-idee]')) { const on = el.dataset.idee === id; el.toggleAttribute('data-part', !on && 'on' in el.dataset); el.toggleAttribute('data-on', on); el.inert = !on; }
+    playMascot(idees.querySelector('.id-pose [data-on] [data-wc-mascot]')); // le nouveau grain joue son vrai geste
     clearTimeout(fini); fini = window.setTimeout(() => { delete idees.dataset.change; }, 400); // le geste ne se rejoue pas au retour sur l'écran
   }
   idees?.addEventListener('click', (e) => {

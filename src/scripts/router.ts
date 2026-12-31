@@ -283,7 +283,7 @@ const rest = () => {
   busy = false;
 };
 let dit = 0;
-const HORS = 'Hors ligne : tu vois la dernière page gardée.';
+const HORS = 'Hors ligne : page gardée.';
 /** L'avis repart de lui-même : il laisse la page à celui qui veut réessayer. */
 const say = (text: string) => {
   const n = document.querySelector<HTMLElement>('[data-net]');

@@ -298,7 +298,8 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   .dhab:has(> .dhab-retour:not([hidden])) h2 { display: none; }
   .dhab.replie > :not(.dhab-retour) { display: none; }
   .dhab.replie { margin-top: var(--s-4); }
-  .dhab.ouvre > :not(.dhab-retour) { animation: dhab-in .32s var(--ease-out) backwards; }
+  .dhab.replie { animation: none; } /* il est là dès que l'écran arrive */
+  .dhab.ouvre > :not(.dhab-retour) { animation: dhab-in .2s var(--ease-out) backwards; }
   .dhab-card { display: grid; min-width: 0; border: var(--rule); background: var(--paper-hi); }
   .dhab-card :global(.like) { display: none; } /* le cœur est sur la fiche : ici, une adresse et deux gestes */
   /* Trois pastilles sur une seule ligne, même à 320 px : le libellé passe sur deux lignes plutôt que la rangée. */
