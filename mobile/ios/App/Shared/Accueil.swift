@@ -46,6 +46,9 @@ enum Accueil {
         /// Toutes ses adresses, dans l'ordre de la page du site. nil : le site ne les donne pas, la page de son thème la remplace.
         var list: [String]?
         var pose: String?
+        struct Note: Codable, Equatable { let cafe: String, text: String }
+        /// Un mot de la rédaction par café. Un café sans texte n'y est pas.
+        var notes: [Note]?
         func holds(at now: Date) -> Bool { until.map { $0.date > now } ?? true }
     }
     struct Quartier: Codable, Equatable { let name: String, slug: String, url: String, cafeCount: Int, tourMeters: Int, sticker: String?, cafe: String }

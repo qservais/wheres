@@ -61,7 +61,7 @@ struct UnePhoto: View {
         TirageUne(tilt: tilt) {
             PhotoSouple(ratio: ratio, widest: widest ?? ratio) {
                 ZStack {
-                    PrintedPhoto(cafe.photo, key: cafe.slug, width: width, ratio: nil).source(of: cafe.route).onPreferenceChange(PhotoArrived.self) { arrived = $0 }
+                    PrintedPhoto(cafe.photo, key: cafe.slug, width: width, ratio: nil).withCup().source(of: cafe.route).onPreferenceChange(PhotoArrived.self) { arrived = $0 }
                         .id(cafe.id).transition(still ? .identity : .releve)
                 }
                 .clipped()

@@ -348,8 +348,6 @@ struct SelectionView: View {
     let active: Bool
     @ObservedObject var store: ExploreStore
     @StateObject private var shelf = Shelf<Accueil.Edition>()
-    /// Le guide de la ville : la phrase de la rédaction sur chaque café, la même que sur le site.
-    @StateObject private var guide = Shelf<CityGuide>()
     @State private var seen: Set<String>?
 
     var body: some View {
@@ -358,7 +356,7 @@ struct SelectionView: View {
         if let known, let theme = known.theme, known.list == nil || !known.holds(at: Clock.now()) {
             ThemeView(city: city, path: "cafes/\(theme)", first: known.cafes.compactMap { id in store.cafes.first { $0.id == id }?.slug }, active: active, store: store)
         } else {
-            GuidePage(title: known?.title ?? "Sélection", active: active, tone: .crema, read: { await shelf.load("api/accueil/\(city).json"); await guide.load("api/cities/\(city).json") }) {
+            GuidePage(title: known?.title ?? "Sélection", active: active, tone: .crema, read: { await shelf.load("api/accueil/\(city).json") }) {
                 GuideName(text: known?.title ?? "Sélection")
             } content: {
                 if let known { list(known) }
@@ -372,7 +370,7 @@ struct SelectionView: View {
         }
     }
     @ViewBuilder private func list(_ selection: Accueil.Selection) -> some View {
-        let facts = Dictionary((guide.value?.pages ?? []).flatMap(\.cafes).map { ($0.id, $0.fact) }) { a, _ in a }
+        let notes = Dictionary((selection.notes ?? []).map { ($0.cafe, $0.text) }) { a, _ in a }
         let cafes = (selection.list ?? selection.cafes).compactMap { id in store.cafes.first { $0.id == id } }
         if let intro = selection.intro, !intro.isEmpty { Text(intro).font(.body).lineSpacing(3).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
         if cafes.isEmpty {
@@ -383,8 +381,8 @@ struct SelectionView: View {
                 ForEach(Array(cafes.enumerated()), id: \.element.id) { n, cafe in
                     VStack(alignment: .leading, spacing: 0) {
                         NavigationLink(value: Screen.cafe(cafe.route)) { CafeRow(cafe: cafe, status: cafe.status(at: Clock.now(tick.date)), distance: store.distance(to: cafe), street: true, rank: n + 1) }.buttonStyle(.plain).padding(.horizontal, -T.s4)
-                        if let fact = facts[cafe.id], !fact.hasPrefix(cafe.address) { // sans phrase de la rédaction, le site redonne l'adresse, déjà dite
-                            Text(fact).font(.subheadline).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true).padding(.bottom, T.s3) }
+                        if let note = notes[cafe.id] {
+                            Text(note).font(.subheadline).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true).padding(.bottom, T.s3) }
                         if seen?.contains(cafe.id) == true { Label("Dans ton passeport", kit: .check, size: 16).font(.subheadline.bold()).foregroundStyle(T.cobalt).padding(.bottom, T.s3) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { InkDashes() }

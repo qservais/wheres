@@ -20,7 +20,9 @@ import SwiftUI
     /// Le site a confirmé la une de ce membre : ce qui vient du téléphone n'engage rien en son nom.
     @Published private(set) var sure = false
     /// Première arrivée dans cette ville : l'escale, jusqu'à la prochaine relecture.
-    @Published private(set) var escale = false
+    /// Gardée jusqu'au soir : l'app rouverte juste après le choix d'une ville s'ouvre encore sur son escale.
+    @Published private(set) var escale = false { didSet { UserDefaults.standard.set(escale ? escaleMark : nil, forKey: "wc.escale") } }
+    private var escaleMark: String { city + " " + Parution.key(Clock.now(), in: calendar) }
     @Published var mood = Mood.usual
     @Published private(set) var close: Close?
     @Published private(set) var searching = false
@@ -83,6 +85,7 @@ import SwiftUI
         cities = (try? Data(contentsOf: Self.villes)).flatMap { try? JSONDecoder().decode(Ville.Page.self, from: $0).cities } ?? []
         owed = maskedOn != nil // l'app s'est peut-être fermée avant la réponse
         recall()
+        escale = many && UserDefaults.standard.string(forKey: "wc.escale") == escaleMark
         hearCities()
         recallMine()
         waiting = mine == nil && UserDefaults.standard.bool(forKey: "wc.accueil.membre")

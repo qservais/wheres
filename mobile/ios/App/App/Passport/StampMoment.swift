@@ -62,7 +62,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
                 page(VisitFit(g.size, around: around))
                 base
             }
-            .overlay(alignment: .bottom) { if word { StampedBand().padding(.bottom, g.size.height < 700 ? T.s4 : g.size.height * 0.09).transition(.flood(.leading, bleed: 40)) } }
+            .overlay(alignment: .bottom) { if word { StampedBand().padding(.bottom, g.size.height < 700 ? T.s4 : g.size.height * 0.03).transition(.flood(.leading, bleed: 40)) } }
             .accessibilityHidden(!shown.isEmpty)
         }
         .overlay {
@@ -199,7 +199,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
     private func hit() {
         guard ticket != nil, !laid else { return }
         guard staged else { return lay() }
-        withAnimation(InkTime.pace(Motion.scene(0.22 * InkTime.strike))) { dent = InkTime.hit + 0.22 }
+        withAnimation(InkTime.pace(Motion.scene(0.25))) { dent = InkTime.hit + 3 / InkTime.poses }
         withAnimation(InkTime.pace(Ease.pose.over(0.24))) { word = true }
         Task { await InkTime.pause(InkTime.ticket); lay() }
     }

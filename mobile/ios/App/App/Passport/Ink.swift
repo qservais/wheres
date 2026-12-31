@@ -53,28 +53,3 @@ struct InkMask: View {
         return try CHHapticPattern(events: events, parameters: [])
     }
 }
-
-/// Le tampon de la barre, en volume : la même silhouette que son pictogramme, le même Miel. Il n'existe que le temps de frapper.
-struct StampTool: View {
-    let side: CGFloat
-    var body: some View {
-        VStack(spacing: -side * 0.02) {
-            Circle().fill(T.miel).overlay(Circle().strokeBorder(T.cobalt, lineWidth: line)).frame(width: side * 0.4, height: side * 0.4).zIndex(1)
-            Neck().fill(T.miel).overlay(Neck().stroke(T.cobalt, lineWidth: line)).frame(width: side * 0.34, height: side * 0.26)
-            UnevenBase().fill(T.miel).overlay(UnevenBase().stroke(T.cobalt, lineWidth: line)).frame(width: side, height: side * 0.24)
-            Rectangle().fill(T.cobalt).frame(width: side * 0.94, height: side * 0.05)
-        }
-        .accessibilityHidden(true)
-    }
-    private var line: CGFloat { max(2, side * 0.022) }
-    private struct Neck: Shape { func path(in r: CGRect) -> Path { Path { p in p.move(to: CGPoint(x: r.minX + r.width * 0.26, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX - r.width * 0.26, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX, y: r.maxY)); p.closeSubpath() } } }
-    private struct UnevenBase: Shape {
-        func path(in r: CGRect) -> Path {
-            let c = r.height * 0.55
-            return Path { p in
-                p.move(to: CGPoint(x: r.minX, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX, y: r.minY + c)); p.addQuadCurve(to: CGPoint(x: r.minX + c, y: r.minY), control: CGPoint(x: r.minX, y: r.minY))
-                p.addLine(to: CGPoint(x: r.maxX - c, y: r.minY)); p.addQuadCurve(to: CGPoint(x: r.maxX, y: r.minY + c), control: CGPoint(x: r.maxX, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX, y: r.maxY)); p.closeSubpath()
-            }
-        }
-    }
-}

@@ -161,11 +161,6 @@ extension View {
         }
     }
 }
-/// Pas de photo, c'est le dessin de repli qu'on voit : il a son grain, la page n'en pose pas un deuxième.
-struct PhotoDrawn: PreferenceKey {
-    static let defaultValue = false
-    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
-}
 /// La photo d'une carte est à l'écran, ou son dessin de repli. Dit par `PrintedPhoto`, lu par `photoTag`.
 struct PhotoArrived: PreferenceKey {
     static let defaultValue = false
@@ -189,6 +184,8 @@ struct PrintedPhoto: View {
     private let handed: Handed?
     private struct Handed: Equatable { let image: UIImage? }
     fileprivate var tape: Tape?
+    /// Sans photo, la tasse couronnée : la page a déjà son grain, un deuxième ferait double.
+    var cup = false
 
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var image: UIImage?
@@ -226,10 +223,11 @@ struct PrintedPhoto: View {
     /// `when` : faux, sa place reste vide ; il se pose quand il devient vrai. Déjà vrai à l'ouverture, il est posé.
     func taped(_ tilt: Double = 5, when: Bool = true) -> PrintedPhoto { var copy = self; copy.tape = Tape(tilt: tilt, when: when); return copy }
 
+    func withCup() -> PrintedPhoto { var copy = self; copy.cup = true; return copy }
+
     var body: some View {
         sheet.task(id: Wanted(urls: urls, handed: handed)) { await load() }.task(id: Wanted(urls: urls, handed: handed)) { await tire() }.accessibilityHidden(true)
             .preference(key: PhotoArrived.self, value: image != nil || missing || urls.isEmpty && handed == nil)
-            .preference(key: PhotoDrawn.self, value: missing || urls.isEmpty && handed == nil)
     }
     /// Sans réseau, ou quand le service se tait, la lecture peut attendre une minute avant d'échouer : la photo restait un grand aplat de papier.
     /// Passé ce délai, le dessin de la maison prend sa place ; la lecture continue, et l'image s'imprime par-dessus si elle finit par venir.
@@ -247,7 +245,9 @@ struct PrintedPhoto: View {
     @ViewBuilder private var plate: some View { if let ratio = shape { Color.clear.aspectRatio(ratio, contentMode: .fit) } else { Color.clear } }
 
     @ViewBuilder private var picture: some View {
-        if missing || urls.isEmpty && handed == nil { PhotoFallback(key: key).transition(.identity) } else {
+        if missing || urls.isEmpty && handed == nil {
+            Group { if cup { Color.clear.overlay { Image(decorative: "RepliTasse").resizable().scaledToFill() }.clipped() } else { PhotoFallback(key: key) } }.transition(.identity)
+        } else {
             ZStack {
                 if !dry { T.paperLo; Hatch().stroke(T.cobalt.opacity(0.07), lineWidth: 1) }
                 // Le masque est posé avant l'image : arrivée avec lui, elle n'aurait pas de départ d'où monter.

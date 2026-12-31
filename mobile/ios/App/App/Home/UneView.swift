@@ -71,8 +71,6 @@ struct UneView: View {
     @Environment(\.dockApart) private var apart
     /// VoiceOver : le bouton touché s'efface avec l'idée, la lecture reprend au titre de la nouvelle une.
     @AccessibilityFocusState private var titled: Bool
-    /// La photo manque : son dessin de repli a déjà un grain, celui de la page lui laisse la place.
-    @State private var drawn = false
     private var big: Bool { type.isAccessibilitySize }
     private var short: Bool { ShellView.short }
     /// Très grand texte : la barre a sa bande, rien ne passe dessous.
@@ -123,7 +121,7 @@ struct UneView: View {
                         UnePhoto(cafe: cafe, ratio: big ? 1.5 : short ? 1.42 : 1.04, widest: big ? nil : 1.95, tilt: -1.2)
                             .overlay(alignment: .topLeading) { Etiquette(text: "À la une").offset(x: 18, y: -9).introGlue() }
                             .overlay(alignment: .bottomLeading) { if !big { name(cafe).padding(.trailing, short ? 108 : 124).offset(x: 4, y: 6).introGlue() } }
-                            .overlayPreferenceValue(PhotoDrawn.self, alignment: .bottomTrailing) { drawn in if !big, !drawn { GrainCut(.photo, side: short ? 124 : 152).introGrain(.photo).offset(x: 8, y: 20) } }
+                            .overlay(alignment: .bottomTrailing) { if !big { GrainCut(.photo, side: short ? 124 : 152).introGrain(.photo).offset(x: 8, y: 20) } }
                             .padding(.horizontal, 14).padding(.top, T.s2)
                         if big { NameTag(cafe.shortName, size: 26).padding(.horizontal, T.s4) }
                         facts(cafe, angle: cover.angle).fixedSize(horizontal: false, vertical: true).padding(.horizontal, T.s4).padding(.top, T.s3)
@@ -225,14 +223,14 @@ struct UneView: View {
     /// Deux pièces de la colonne : le titre, puis le café.
     @ViewBuilder private func cobalt(_ title: [String], kicker: String?, pose: GrainPose, cafe: Cafe, reason: String, room: [String] = [], meters: Double? = nil, opened: @escaping () -> Void = {}) -> some View {
             ZStack {
-                UneTitle(spoken: title.joined(separator: " "), lines: [.init(text: title[0], ink: T.crema, cap: 46), .init(text: title[1], ink: T.miel, cap: 46)], kicker: kicker, tone: .cobalt, air: short ? 6 : 14, step: short ? 9 : 15) { if !drawn { GrainCut(pose, side: short ? 112 : 124).introGrain(pose) } }
+                UneTitle(spoken: title.joined(separator: " "), lines: [.init(text: title[0], ink: T.crema, cap: 46), .init(text: title[1], ink: T.miel, cap: 46)], kicker: kicker, tone: .cobalt, air: short ? 6 : 14, step: short ? 9 : 15) { GrainCut(pose, side: short ? 112 : 124).introGrain(pose) }
                     .accessibilityFocused($titled).id(title).transition(.identity)
             }
             .animation(nil, value: title)
             .padding(.horizontal, T.s4).padding(.top, short && !big ? T.s2 : T.s4).padding(.bottom, short ? T.s3 : T.s4).frame(maxWidth: .infinity, alignment: .leading).background(T.cobalt)
             CafeDoor(cafe: cafe, status: cafe.status(at: now), opened: opened) {
                 VStack(alignment: .leading, spacing: short ? T.s2 : T.s5) {
-                    UnePhoto(cafe: cafe, ratio: big ? 2.1 : 1.25, widest: big ? nil : short ? 2.5 : 2.2, tilt: -1.6).onPreferenceChange(PhotoDrawn.self) { drawn = $0 } // haute, elle rend sa place aux commandes (UneColumn)
+                    UnePhoto(cafe: cafe, ratio: big ? 2.1 : 1.25, widest: big ? nil : short ? 2.5 : 2.2, tilt: -1.6) // haute, elle rend sa place aux commandes (UneColumn)
                         .overlay(alignment: .topLeading) { Scotch(width: 78, tilt: -9).offset(x: 18, y: -5).introGlue() }
                         .overlay(alignment: .bottomTrailing) { Scotch(width: 64, tilt: -9).offset(x: -16, y: 5).introGlue() }
                         .padding(.horizontal, 14).background { VStack(spacing: 0) { T.cobalt.topTitle(); T.crema } }

@@ -63,10 +63,10 @@ import UIKit
             let began = CACurrentMediaTime()
             stage.search()
             await stage.more()
-            var readyAt: Double?
+            var last: Double? // quand la une, ou son cadre d'attente, était encore là
             while !Task.isCancelled {
                 let now = CACurrentMediaTime()
-                if pageReady, readyAt == nil { readyAt = now }
+                if pageReady, last == nil || IntroMarks.shared.coming || IntroMarks.shared.now != nil { last = now }
                 // La photo du jour n'est pas encore là : un instant de plus, puis la feuille part sans elle.
                 let bare = now - began > stage.holds + 0.8
                 if pageReady, now - began > 0.12, let marks = IntroMarks.shared.now, marks.sheet.arrived || bare, let page = pageWindow { await stage.prepare(marks, page: page) }
@@ -75,7 +75,7 @@ import UIKit
                 if played >= stage.holds - 0.01 {
                     if let marks = IntroMarks.shared.now, stage.prepared(for: marks) { return await reveal(stage) }
                     // Prête, mais ailleurs que sur l'Accueil, ou sans rien à la une : le papier s'en va sans attendre.
-                    if let readyAt, now - readyAt > 0.4, !IntroMarks.shared.coming || played > stage.holds + 2.5 { return leave() }
+                    if let last, now - last > 0.4 { return leave() }
                     if played > Self.patience { return leave() }
                     stage.linger()
                 }

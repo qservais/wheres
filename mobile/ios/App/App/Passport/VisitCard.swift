@@ -144,7 +144,7 @@ struct VisitCard: View {
         let wide = big ? fit.width - 40 : fit.place.width // très grand texte : toute la largeur du papier
         let room = laid ? CGSize(width: small, height: small * CachetView.ratio) : CGSize(width: wide, height: fit.place.height)
         return VStack(alignment: .leading, spacing: T.s4) {
-            InkImpact(visit: ticket?.visitId ?? "", day: day, side: fit.stamp, pale: pale, struck: inks, rushed: rushed, delay: InkTime.settle, onHit: onHit) {
+            InkImpact(visit: ticket?.visitId ?? "", day: day, side: fit.stamp, pale: pale, struck: inks, rushed: rushed, onHit: onHit) {
                 page.frame(width: wide, height: big ? nil : fit.place.height).frame(minHeight: fit.place.height)
             }
             .scaleEffect(k)
