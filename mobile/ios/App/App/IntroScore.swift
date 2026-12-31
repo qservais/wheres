@@ -13,9 +13,13 @@ struct IntroScore {
     struct Bean: Equatable { var move: String, at: Double, x: Double, y: Double, side: Double, turn = 0.0, stretch = 1.0, shade = 0.0
         /// Il ne touche plus le sol : le trait de sol n'est pas dessiné.
         var flies = false
+        /// Ses gants à plat sur la feuille, au même instant : dessinés devant elle, sans papier autour. nil : ils n'y sont pas.
+        var gloves: String?
+        /// Tourné vers la photo, quand elle est à côté de lui.
+        var flipped = false
         /// Du dessin (`box` de côté, les pieds à `foot`) à l'écran.
         func place(box: Double, foot: Double) -> CGAffineTransform {
-            CGAffineTransform(translationX: x, y: y).rotated(by: turn * .pi / 180).scaledBy(x: side / box / stretch, y: side / box * stretch).translatedBy(x: -box / 2, y: -foot)
+            CGAffineTransform(translationX: x, y: y).rotated(by: turn * .pi / 180).scaledBy(x: (flipped ? -side : side) / box / stretch, y: side / box * stretch).translatedBy(x: -box / 2, y: -foot)
         }
     }
     /// Tout ce qu'on voit à un instant ; nil : la pièce n'est pas là.
@@ -26,9 +30,9 @@ struct IntroScore {
 
     let json: Fields, first: Bool, move: String, size: CGSize, place: Place
     private let act: [GrainCurve.Key], jump: Double
-    /// Le geste commencé avant que la page dise le sien : le grand le garde, et c'est derrière la photo qu'il en change.
-    var opens: String?
-    private var big: Flow = [:], small: Flow = [:], hello: Flow = [:], hail: [GrainCurve.Key] = []
+    private var big: Flow = [:], small: Flow = [:], hello: Flow = [:]
+    /// L'instant du geste : il salue, il enchaîne sur le même dessin, il colle la une.
+    private var hail: [GrainCurve.Key] = [], joins: [GrainCurve.Key] = [], glues: [GrainCurve.Key] = []
     private(set) var v: [String: Double] = [:]
     /// Points d'écran par point.
     var pixel = 3.0
@@ -54,7 +58,7 @@ struct IntroScore {
         work(json["regles"])
         let wide = fields("large"); beside = sum(wide["si"]) > 0; if beside { work(wide["regles"]) }
         let tracks = fields("pistes"), opening = fields("premiere")
-        big = flow((tracks["grand"] as? Fields)?["poses"]); hello = flow(opening["poses"]); hail = Self.keys(opening["temps"])
+        big = flow((tracks["grand"] as? Fields)?["poses"]); hello = flow(opening["poses"]); hail = Self.keys(opening["temps"]); joins = Self.keys(opening["suite"]); glues = Self.keys((tracks["grand"] as? Fields)?["temps"])
         // Où le petit grain sort de derrière la photo : le point de sa trajectoire qui passe sur le bord.
         func inside(_ k: Double) -> Bool {
             let at = path(k), a = -place.tilt * .pi / 180, x = at.x - p.midX, y = at.y - p.midY
@@ -152,7 +156,7 @@ struct IntroScore {
         let leaf = tracks["feuille"] as? Fields ?? [:]
         if let p = pose(track(leaf["poses"]), t) {
             var y = sum(p["y"]); let pull = leaf["tire"] as? Fields ?? [:]
-            if !beside, t >= number(pull, "de"), t < number(pull, "a") { // la photo tombe à sa suite, au ras de son chapeau : jamais sur son visage
+            if !beside, t >= number(pull, "de"), t < number(pull, "a") { // la photo descend avec ses mains : jamais sur son visage
                 func now(_ key: String, _ other: Double) -> Double { big[key].map { GrainCurve.read($0, t) } ?? other }
                 y = min(y, now("pieds", 0) - number(pull, "tete") * (v["S"] ?? 0) * now("e", 1) - place.photo.midY - place.photo.height / 2)
             }
@@ -179,19 +183,20 @@ struct IntroScore {
         func p(_ key: String, _ other: Double = 0) -> Double { (greets ? hello : big)[key].map { GrainCurve.read($0, greets ? ms : here) } ?? other }
         let idle = fields("attente"), breath = wait > 0 ? sin(wait / loop * 2 * .pi) : 0
         let flies = ms < number(track, "touche") || t >= number(track, "part") || out > 0
-        let own = opens ?? move, acts = own == move ? act : Self.keys((fields("gestes")[own] as? Fields)?["temps"])
-        let at = (first ? GrainCurve.read(hail, ms) : GrainCurve.read(acts, here)) + breath * number(idle, "geste") // la première fois, il salue jusqu'à sa cachette
+        let hails = first && ms < number(fields("premiere"), "relais"), joining = first && ms < joins.last?.at ?? 0
+        var at = (hails ? GrainCurve.read(hail, ms) : joining ? GrainCurve.read(joins, ms) : GrainCurve.read(glues, here)) + breath * number(idle, "geste")
         var hides = p("vers"), falls = 0.0, uncovered = out // de sa place à sa cachette, derrière la photo : il rapetisse en reculant
         if out > 0 { // il finit d'abord de passer derrière la feuille s'il plongeait déjà
             let leave = fields("quitter"), part = number(leave["plonge"] as? Fields ?? [:], "part", 1), done = hides > 0 ? out / part : out
             if hides > 0 { uncovered = max(0, (out - part) / (1 - part)) }
             if done >= 1 { return (nil, uncovered) }
-            if hides > 0 { hides = max(done, hides) } else { falls = done * sum(leave["grain"]) }
+            if hides > 0 { hides = max(done, hides); at += ((glues.last?.value ?? at) - at) * done } else { falls = done * sum(leave["grain"]) }
         }
         func slide(_ a: Double, _ b: Double) -> Double { a + (b - a) * hides }
         let S = v["S"] ?? 0, S2 = v["S2"] ?? 0
-        return (Bean(move: first ? fields("premiere")["geste"] as? String ?? move : own, at: at, x: slide(p("x"), v["x2"] ?? 0), y: slide(p("pieds"), (v["y2"] ?? 0) + (foot / box - 0.5) * S2) + falls,
-                     side: slide(S, S2), turn: p("r"), stretch: p("e", 1) * (1 + breath * number(idle, "e")), shade: p("ombre"), flies: flies), uncovered)
+        let cast = beside ? fields("large") : track, gloves = !hails && at < number(track, "lache") ? cast["gants"] as? String : nil
+        return (Bean(move: (hails ? fields("premiere") : cast)["geste"] as? String ?? move, at: at, x: slide(p("x"), v["x2"] ?? 0), y: slide(p("pieds"), (v["y2"] ?? 0) + (foot / box - 0.5) * S2) + falls,
+                     side: slide(S, S2), turn: p("r"), stretch: p("e", 1) * (1 + breath * number(idle, "e")), shade: p("ombre"), flies: flies, gloves: gloves, flipped: beside && cast["miroir"] as? Bool ?? false), uncovered)
     }
     private func little(_ t: Double, box: Double, foot: Double) -> Bean? {
         guard let g = place.little, t >= small["r"]?.first?.at ?? 0 else { return nil }

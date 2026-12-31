@@ -28,6 +28,7 @@ import Foundation
                 }
                 let act = want["dessin"] as? [Any]
                 precondition(f.bean?.move == act?[0] as? String && abs((f.bean?.at ?? 0) - ((act?[1] as? NSNumber)?.doubleValue ?? 0)) < 0.05 && (f.bean?.flies ?? false) == (act?[2] as? Bool ?? false), "échec : geste à \(want["ms"]!) ms, app \(String(describing: f.bean)) site \(String(describing: act))")
+                precondition(f.bean?.gloves == want["gants"] as? String, "échec : gants à \(want["ms"]!) ms, \(String(describing: f.bean?.gloves)) \(String(describing: want["gants"]))")
                 precondition(f.sparks == want["eclats"] as? String, "échec : éclats à \(want["ms"]!) ms")
             }
         }
@@ -37,15 +38,18 @@ import Foundation
         precondition(box == CGRect(x: 240, y: 110.7, width: 81, height: 216 - 110.7), "échec : tracé \(box)")
         // Les gestes : la dernière image de chacun est le dessin fixe du site, forme par forme.
         let book = try GrainBook(folder: URL(fileURLWithPath: args[3])), stills = URL(fileURLWithPath: args[4])
-        precondition(book.gestures.count == 11)
+        precondition(book.gestures.count == 15)
         for (name, gesture) in book.gestures {
             precondition(gesture.times.count == gesture.frames.count && gesture.air.map { $0.count == gesture.times.count } ?? true && zip(gesture.times, gesture.times.dropFirst()).allSatisfy { $0 < $1 } && gesture.times.last == gesture.length, "échec : instants de \(name)")
+            // Celui qui colle la une lève les bras bien au-dessus de sa case, et finit hors de vue : pas de dessin fixe.
+            let paste = name.hasPrefix("paste"), room = paste ? CGRect(x: -270, y: -270, width: 560, height: 546) : CGRect(x: -20, y: -20, width: 296, height: 296)
+            for t in stride(from: 0, through: gesture.length, by: 7) { precondition(room.contains(book.drawing(name, at: t).whole.boundingBoxOfPath), "échec : \(name) sort de sa case à \(t) ms") }
+            if paste { continue }
             let svg = try String(contentsOf: stills.appendingPathComponent("\(name).svg"), encoding: .utf8), drawn = book.drawing(name, at: gesture.length).shapes
             let site = svg.components(separatedBy: "<path d=\"").dropFirst().map { IntroScore.path($0.components(separatedBy: "\"")[0]).boundingBoxOfPath }
             precondition(site.count == drawn.count, "échec : \(name), \(drawn.count) formes, \(site.count) sur le site")
             for (a, b) in zip(drawn.map(\.path.boundingBoxOfPath), site) { precondition(abs(a.minX - b.minX) + abs(a.minY - b.minY) + abs(a.maxX - b.maxX) + abs(a.maxY - b.maxY) < 0.5, "échec : \(name), \(a) \(b)") }
-            for t in stride(from: 0, through: gesture.length, by: 7) { precondition(CGRect(x: -20, y: -20, width: 296, height: 296).contains(book.drawing(name, at: t).whole.boundingBoxOfPath), "échec : \(name) sort de sa case à \(t) ms") }
         }
-        precondition(seen > 1500); print("intro : \(seen) places identiques au site, 11 gestes")
+        precondition(seen > 1500); print("intro : \(seen) places identiques au site, \(book.gestures.count) gestes")
     }
 }

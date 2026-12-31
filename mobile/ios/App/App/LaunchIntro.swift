@@ -2,8 +2,8 @@ import Capacitor
 import SwiftUI
 import UIKit
 
-/// « Le grain colle la une » (piste C, validée par Quentin le 31/12/2026) : le logo se colle, le grain cherche, la photo du jour s'imprime sous son geste,
-/// puis il plonge derrière elle et ressort à sa vraie place. Dessous, c'est le vrai Accueil, immobile : rien n'y bouge, le papier s'en va.
+/// « Le grain colle la une » (piste C, validée par Quentin le 31/12/2026) : le logo se colle, le grain guette, attrape la photo du jour, la plaque et la lisse de ses mains,
+/// puis il se hisse derrière elle et ressort à sa vraie place. Dessous, c'est le vrai Accueil, immobile : rien n'y bouge, le papier s'en va.
 /// Une fois par lancement : ni au retour dans l'app, ni pour un lien, un raccourci ou une notification. Un toucher la coupe net.
 /// Avec « Réduire les animations » ou VoiceOver, l'Accueil est là tout de suite. Le site voit le plugin « Intro » et ne joue pas la sienne.
 @MainActor final class LaunchIntro {
@@ -221,13 +221,13 @@ private final class IntroViewController: UIViewController {
     private let masks = [CAShapeLayer(), CAShapeLayer(), CAShapeLayer()]
     /// Le grain, forme par forme, sur son papier ; l'ombre est ce même papier.
     private let cut = CAShapeLayer(), beanFar = CAShapeLayer()
-    private var shapes: [CAShapeLayer] = []
+    /// Ses gants, à plat sur la feuille : devant elle.
+    private let gloves = CALayer()
+    private var shapes: [CAShapeLayer] = [], gloveShapes: [CAShapeLayer] = []
     private var ready: (marks: IntroMarks.Now, proof: CGImage)?
     /// La lecture en cours : d'où elle est partie, et quand.
     private var began = 0.0, from = 0.0, waiting = false
     private var ms: Double { from + (CACurrentMediaTime() - began) * 1000 }
-
-    private static let last = "intro-geste"
 
     init(first: Bool, screen: CGSize, top: Double) {
         self.first = first; self.screen = screen; self.top = top
@@ -235,10 +235,10 @@ private final class IntroViewController: UIViewController {
             .flatMap { try? JSONSerialization.jsonObject(with: $0) as? IntroScore.Fields } ?? [:]
         // Tant que la page n'est pas là : la place qu'a d'habitude la photo d'une une.
         let wide = screen.width - 28, usual = IntroScore.Place(photo: CGRect(x: 14, y: screen.height * 0.26, width: wide, height: min(wide, screen.height * 0.42)), tilt: -1.5, little: nil)
-        score = IntroScore(json, first: first, move: UserDefaults.standard.string(forKey: Self.last) ?? "photo", screen: screen, top: top, place: usual) // le geste d'hier, en attendant celui de la page
+        score = IntroScore(json, first: first, move: "photo", screen: screen, top: top, place: usual)
         root.frame = CGRect(origin: .zero, size: screen)
         still {
-            for layer in [paper, ground, stripShades[0], strips[0], stripShades[1], strips[1], sparks, farSparks, beanShade, bean, sheetShade, sheet] { layer.anchorPoint = .zero; root.addSublayer(layer) }
+            for layer in [paper, ground, stripShades[0], strips[0], stripShades[1], strips[1], sparks, farSparks, beanShade, bean, sheetShade, sheet, gloves] { layer.anchorPoint = .zero; root.addSublayer(layer) }
             for layer in root.sublayers ?? [] where layer !== paper { layer.opacity = 0 }
             beanShade.addSublayer(beanFar); bean.addSublayer(cut); beanShade.opacity = 0.2
             for layer in [cut, beanFar] { layer.lineJoin = .round }
@@ -334,12 +334,12 @@ private final class IntroViewController: UIViewController {
     /// La feuille telle qu'elle est à l'écran, relevée puis tramée en deux encres. Sans photo encore : Cobalt à pois.
     func prepare(_ marks: IntroMarks.Now, page: UIWindow) async {
         guard !prepared(for: marks), marks.sheet.rect.width > 40, marks.sheet.rect.height > 40 else { return }
-        let box = marks.sheet.rect, rule = score.fields("papiers", "feuille"), border = marks.sheet.border, cobalt = color(rule["encre"]), white = color(rule["papier"]), crema = color("crema")
+        let box = marks.sheet.rect, rule = score.fields("papiers", "feuille"), border = max(marks.sheet.border, score.number(rule, "marge")), cobalt = color(rule["encre"]), white = color(rule["papier"]), crema = color("crema")
         var gray: CGImage?
         if marks.sheet.own {
             if let picture = IntroMarks.shared.picture {
                 let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = true
-                let k = 0.94 * min(box.width / picture.size.width, box.height / picture.size.height), w = picture.size.width * k, h = picture.size.height * k
+                let k = 0.94 * min((box.width - 2 * border) / picture.size.width, (box.height - 2 * border) / picture.size.height), w = picture.size.width * k, h = picture.size.height * k
                 gray = UIGraphicsImageRenderer(size: box.size, format: format).image { c in white.setFill(); c.fill(CGRect(origin: .zero, size: box.size)); picture.draw(in: CGRect(x: (box.width - w) / 2, y: (box.height - h) / 2, width: w, height: h)) }.cgImage
             }
         } else if marks.sheet.arrived {
@@ -357,9 +357,9 @@ private final class IntroViewController: UIViewController {
             return UIGraphicsImageRenderer(size: box.size, format: format).image { c in
                 white.setFill(); c.fill(CGRect(origin: .zero, size: box.size))
                 if let dots { UIImage(cgImage: dots).draw(in: inner); return }
-                cobalt.setFill(); c.fill(inner); c.cgContext.clip(to: inner); crema.setFill()
-                let s = rule["sansImage"] as? IntroScore.Fields ?? [:], step = score.number(s, "pas", 15), r = score.number(s, "rayon", 1.5)
-                for (j, y) in stride(from: step / 2, to: box.height, by: step / 2).enumerated() { for x in stride(from: j % 2 == 1 ? step : step / 2, to: box.width, by: step) { c.cgContext.fillEllipse(in: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)) } }
+                cobalt.setFill(); c.fill(inner); crema.setFill()
+                let s = rule["sansImage"] as? IntroScore.Fields ?? [:], step = score.number(s, "pas", 15), r = score.number(s, "rayon", 1.5), whole = inner.insetBy(dx: r, dy: r)
+                for (j, y) in stride(from: step / 2, to: box.height, by: step / 2).enumerated() { for x in stride(from: j % 2 == 1 ? step : step / 2, to: box.width, by: step) where whole.contains(CGPoint(x: x, y: y)) { c.cgContext.fillEllipse(in: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)) } }
             }.cgImage
         }.value
         guard let made else { return }
@@ -404,9 +404,9 @@ private final class IntroViewController: UIViewController {
     /// Du dernier regard à la page découverte. Rend la durée de chaque étape, en secondes.
     func reveal() -> (contact: Double, clear: Double, end: Double) {
         if let ready {
-            let sheet = ready.marks.sheet, begun = score.move
+            let sheet = ready.marks.sheet
             score = IntroScore(json, first: first, move: ready.marks.grain?.move.rawValue ?? "photo", screen: screen, top: top, place: .init(photo: sheet.rect, tilt: sheet.tilt, little: ready.marks.grain?.rect))
-            score.pixel = UIScreen.main.scale; score.opens = begun; UserDefaults.standard.set(score.move, forKey: Self.last)
+            score.pixel = UIScreen.main.scale
             still { fit(ready.proof) }
         }
         waiting = false; let start = score.hold; run(start, score.length)
@@ -454,18 +454,22 @@ private final class IntroViewController: UIViewController {
         guard let book = GrainBook.shared else { return }
         let d = score.fields("dessins"), box = score.number(d, "case", 256), foot = score.number(d, "pied", 240), none = CGMutablePath(), scale = UIScreen.main.scale
         let drawn = beans.map { b in b.map { book.drawing($0.move, at: $0.at, flies: $0.flies, place: $0.place(box: box, foot: foot)) } }
-        while shapes.count < drawn.map({ $0?.shapes.count ?? 0 }).max() ?? 0 { let s = CAShapeLayer(); shapes.append(s); bean.addSublayer(s) }
+        let held = beans.map { b in b.flatMap { b in b.gloves.map { book.drawing($0, at: b.at, place: b.place(box: box, foot: foot)) } } }
         let inks = book.inks.map { UIColor(hex: $0).cgColor }, border = beans.map { ($0?.side ?? 0) / box * book.border }
         cut.fillColor = UIColor(hex: book.paper).cgColor; cut.strokeColor = cut.fillColor
         beanFar.fillColor = Self.shade.withAlphaComponent(1).cgColor; beanFar.strokeColor = beanFar.fillColor
-        for layer in shapes + [cut, beanFar] { layer.contentsScale = scale }
+        for layer in [cut, beanFar] { layer.contentsScale = scale }
         set(bean, "opacity", drawn.map { $0 == nil ? 0 : 1 }); set(cut, "path", drawn.map { $0?.whole ?? none }); set(cut, "lineWidth", border)
         set(beanShade, "opacity", beans.map { ($0?.shade ?? 0) > 0.2 ? 0.2 : 0 }); set(beanFar, "path", drawn.map { $0?.whole ?? none }); set(beanFar, "lineWidth", border)
         set(beanFar, "transform", beans.map { let o = offset($0?.shade ?? 0); return NSValue(caTransform3D: CATransform3DMakeTranslation(o.width, o.height, 0)) })
-        for (n, layer) in shapes.enumerated() {
-            let here = drawn.map { d in d.flatMap { n < $0.shapes.count ? $0.shapes[n] : nil } }
-            set(layer, "path", here.map { $0?.path ?? none }); set(layer, "fillColor", here.map { inks[$0?.ink ?? 0] })
+        func fill(_ list: inout [CAShapeLayer], in parent: CALayer, _ images: [GrainBook.Drawing?]) {
+            while list.count < images.map({ $0?.shapes.count ?? 0 }).max() ?? 0 { let s = CAShapeLayer(); s.contentsScale = scale; list.append(s); parent.addSublayer(s) }
+            for (n, layer) in list.enumerated() {
+                let here = images.map { d in d.flatMap { n < $0.shapes.count ? $0.shapes[n] : nil } }
+                set(layer, "path", here.map { $0?.path ?? none }); set(layer, "fillColor", here.map { inks[$0?.ink ?? 0] })
+            }
         }
+        fill(&shapes, in: bean, drawn); fill(&gloveShapes, in: gloves, held); set(gloves, "opacity", held.map { $0 == nil ? 0 : 1 })
     }
 
     /// Toutes les images d'avance, données d'un bloc à Core Animation.

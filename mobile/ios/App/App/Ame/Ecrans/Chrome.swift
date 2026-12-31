@@ -58,19 +58,23 @@ struct StatusPaper: View {
     @State private var settled: Tone?
     var body: some View {
         ZStack {
-            Rideau(tone: tone, wait: 0.27) { $0.ground }
+            Rideau(tone: tone, wait: 0.27, crosses: turn) { $0.ground }
             if tone != .crema { T.crema.modifier(Unveil(p: covered ? 1 : 0, from: .bottom)).animation(still ? nil : Motion.change, value: covered).transition(.identity) }
         }
         .ignoresSafeArea(edges: .top).frame(height: 0)
         .background { if tone == .cobalt || reached == .cobalt || settled == .cobalt { ClockInk(light: !covered && reached ?? tone == .cobalt) } }
         .task(id: tone) {
-            if reached != nil, reached != tone, !still { do { try await Task.sleep(nanoseconds: 290_000_000) } catch { return } } // le bord la croise
-            reached = tone
-            if tone == .cobalt { settled = tone }
+            if reached != nil, reached != tone, !still { do { try await Task.sleep(nanoseconds: 480_000_000) } catch { return } } // d'ordinaire, le bord l'a déjà croisée (`turn`)
+            turn()
             do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { return }
             settled = tone
         }
         .allowsHitTesting(false).accessibilityHidden(true)
+    }
+    private func turn() {
+        guard reached != tone else { return }
+        reached = tone
+        if tone == .cobalt { settled = tone }
     }
 }
 
@@ -92,6 +96,9 @@ private struct ClockInk: View {
     /// Combien d'écrans dans la pile quand celui-ci est au-dessus. Dès qu'un autre le recouvre, il rend l'heure, sans attendre la fin de la poussée :
     /// en clair sur le papier Crema de l'écran qui arrive, elle ne se lisait plus.
     @State private var place: Int?
+    /// L'aplat d'un sticker qui se révèle est monté jusqu'à l'heure : d'ici là, elle est encore sur le Cobalt.
+    @State private var flooded = false
+    @Environment(\.accessibilityReduceMotion) private var still
     private var depth: Int { tab.map { router.nav[$0].count } ?? 0 }
     /// Hors des onglets (`tab` nil), c'est le plein écran lui-même qui demande.
     private var covered: Bool {
@@ -99,9 +106,13 @@ private struct ClockInk: View {
         if case .stamp? = router.sheet { return true }
         return cover.up || shop.counter != nil
     }
-    private var shown: Bool { (tab == nil || tab == router.nav.tab) && depth <= (place ?? depth) && !passport.revealing && !covered }
+    private var shown: Bool { (tab == nil || tab == router.nav.tab) && depth <= (place ?? depth) && !flooded && !covered }
     var body: some View {
         ClockAsk(light: shown ? light : nil).frame(width: 0, height: 0)
+            .task(id: passport.revealing) {
+                if passport.revealing, !still { do { try await Task.sleep(nanoseconds: 290_000_000) } catch { return } }
+                flooded = passport.revealing
+            }
             .onAppear { place = min(place ?? depth, depth) }
             .onChange(of: depth) { now in place = min(place ?? now, now) }
     }

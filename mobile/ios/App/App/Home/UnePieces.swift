@@ -198,13 +198,15 @@ struct UneGrain: View {
 struct Rideau<C: View>: View {
     let tone: Tone
     let wait: Double
+    /// Son bord passe : dit par l'image dessinée, pas par la montre. Un départ retardé retarde aussi l'annonce.
+    var crosses: () -> Void = {}
     @ViewBuilder let content: (Tone) -> C
     @State private var old: Tone?
     @State private var p = 1.0
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         content(tone)
-            .overlay { if let old { content(old).modifier(Dechire(p: 1 - p)).allowsHitTesting(false).accessibilityHidden(true).transition(.identity) } }
+            .overlay { if let old { content(old).modifier(Dechire(p: 1 - p)).modifier(Croise(p: 1 - p, tell: crosses)).allowsHitTesting(false).accessibilityHidden(true).transition(.identity) } }
             .onChange(of: tone) { [tone] _ in
                 guard !still else { return }
                 old = tone; p = 1
@@ -215,6 +217,13 @@ struct Rideau<C: View>: View {
                 old = nil
             }
     }
+}
+
+private struct Croise: ViewModifier, Animatable {
+    var p: Double
+    let tell: () -> Void
+    var animatableData: Double { get { p } set { p = newValue; if newValue > 0.25 { DispatchQueue.main.async(execute: tell) } } }
+    func body(content: Content) -> some View { content }
 }
 
 /// Un mot en affiche sur un papier déchiré.

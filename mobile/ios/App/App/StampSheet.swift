@@ -31,6 +31,9 @@ struct StampSheet: View {
     @State private var picking = false
     /// L'aplat d'un sticker qui se révèle couvre toute la page, heure comprise.
     @State private var revealed = false
+    /// Le même, monté jusqu'à l'heure : d'ici là, elle reste claire sur le Cobalt.
+    @State private var flooded = false
+    @Environment(\.accessibilityReduceMotion) private var still
     @State private var flying = false
     /// Le réseau du téléphone (Dock.online). Lu à part : le repli de la barre ne redessine pas la feuille.
     @State private var online = AppRouter.shared.dock.online
@@ -64,7 +67,11 @@ struct StampSheet: View {
     var body: some View {
         StampMoment(ticket: ticket, cafe: cafe, place: place, passport: router.passport, news: told) { head } under: { below } foot: { foot }
         .onPreferenceChange(RevealUp.self) { revealed = $0 }.onPreferenceChange(ToolUp.self) { flying = $0 }
-        .overlay(alignment: .top) { if whole, !revealed { StatusPaper(tone: .cobalt).opacity(flying ? 0 : 1) } }
+        .overlay(alignment: .top) { if whole, !flooded { StatusPaper(tone: .cobalt).opacity(flying || revealed ? 0 : 1) } }
+        .task(id: revealed) {
+            if revealed, !still { do { try await Task.sleep(nanoseconds: 290_000_000) } catch { return } }
+            flooded = revealed
+        }
         .overlay(alignment: .topTrailing) { // hors du défilement : « Fermer » reste au même endroit, même en très grand texte
             if ticket == nil { CloseCut { dismiss() }.disabled(flow.busy).padding(.top, 18).padding(.trailing, T.s4).transition(.unveil(.top)) }
         }
