@@ -41,7 +41,7 @@
 }
 
 /* L'encre qui gagne la barre quand elle se referme en grain (TabBar.astro) : déclarée pour pouvoir s'animer. */
-@property --encre { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --encre-barre { syntax: '<length>'; inherits: true; initial-value: 0px; }
 :root {
   /* Palette riso du kit de marque (référence : brand kit ui/tokens.css). */
   --crema: #F5EDDA;

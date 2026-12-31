@@ -291,9 +291,11 @@ function walk(t: number) {
     }
   } });
   // les bras balancent à l'opposé des jambes : quand elles ont changé de côté, eux aussi
-  const bras = (1 - Math.cos(f * W)) / 2, bas = Math.sin(f * W) ** 2, a = porte(pli, 66, 136), b = porte(pli, 183, 138);
-  dans(place({ x: a.x + 24 * bras, y: a.y + 17 * bras + 9 * bas, a: -46 * bras, autour: [66, 136] }), () => main(O.poingG));
-  dans(place({ x: b.x - 25 * bras, y: b.y - 11 * bras + 9 * bas, a: 40 * bras, autour: [183, 138] }), () => main(O.poingD));
+  const bras = (1 - Math.cos(f * W)) / 2, bas = Math.sin(f * W) ** 2;
+  // chaque poing glisse le long du contour, à cheval sur le bord : il n'a pas de bras, il ne quitte donc jamais le corps
+  const poing = (x: number, y: number, tour: number, o: string[]) => dans((u, v) => pli(...place({ a: tour, autour: [x, y] })(u, v)), () => main(o));
+  poing(125, 128, -27 * bras - 5 * bas, O.poingG);
+  poing(125, 128, -24 * bras + 5 * bas, O.poingD);
   eclats(O.eclats, [76, 82], lirePiste([[0, 1], [110, 0], [1180, 0], [1270, 1.12], [1320, 1]], t));
 }
 /** Le genou d'une jambe qui marche : toujours vers l'avant (la gauche). */
