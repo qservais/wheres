@@ -61,6 +61,7 @@ struct UneView: View {
     let active: Bool
     /// La hauteur de l'en-tête et de son bandeau : la photo se règle sur ce qui reste jusqu'à la barre.
     let from: CGFloat
+    let calm: CGFloat
     /// Du bas de la une au premier mot du bloc suivant.
     let tail: CGFloat
     /// Une envie choisie page descendue : la une revient en haut.
@@ -71,10 +72,14 @@ struct UneView: View {
     @Environment(\.dockApart) private var apart
     /// VoiceOver : le bouton touché s'efface avec l'idée, la lecture reprend au titre de la nouvelle une.
     @AccessibilityFocusState private var titled: Bool
+    /// L'image du ticket est prête pour l'intro.
+    @State private var printed = false
+    /// Une autre envie a été choisie ici : le grain, déjà là, saute au lieu d'arriver.
+    @State private var changed = false
     private var big: Bool { type.isAccessibilitySize }
     private var short: Bool { ShellView.short }
     /// Très grand texte : la barre a sa bande, rien ne passe dessous.
-    private func column<C: View>(@ViewBuilder _ rows: () -> C) -> some View { UneColumn(from: from, screen: apart ? FirstScreen() : screen, tail: tail) { rows() } }
+    private func column<C: View>(@ViewBuilder _ rows: () -> C) -> some View { UneColumn(from: from, calm: calm, screen: apart ? FirstScreen() : screen, tail: tail) { rows() } }
 
     var body: some View {
         ZStack(alignment: .topLeading) { // d'une une à l'autre, l'aplat monte : jamais deux textes l'un dans l'autre
@@ -187,7 +192,7 @@ struct UneView: View {
             SideBySide(alignment: .center, gap: T.s3, stacked: T.s3) {
                 ForEach(idea.others.indices, id: \.self) { n in // les pilules restent en place, seul leur mot change
                     let mood = idea.others[n], said = mood == .usual ? "Comme d’hab" : mood == .different ? "Un peu différent" : "Surprends-moi"
-                    Button { move { model.change(mood) }; up(); titled = true } label: { Text(said).animation(nil, value: said) }
+                    Button { changed = true; move { model.change(mood) }; up(); titled = true } label: { Text(said).animation(nil, value: said) }
                         .buttonStyle(UneAct(main: false, quiet: true))
                 }
             }
@@ -226,7 +231,7 @@ struct UneView: View {
     /// Deux pièces de la colonne : le titre, puis le café.
     @ViewBuilder private func cobalt(_ title: [String], kicker: String?, pose: GrainPose, cafe: Cafe, reason: String, room: [String] = [], meters: Double? = nil, opened: @escaping () -> Void = {}) -> some View {
             ZStack {
-                UneTitle(spoken: title.joined(separator: " "), lines: [.init(text: title[0], ink: T.crema, cap: 46), .init(text: title[1], ink: T.miel, cap: 46)], kicker: kicker, tone: .cobalt, air: short ? 6 : 14, step: short ? 9 : 15) { GrainCut(pose, side: short ? 112 : 124).introGrain(pose) }
+                UneTitle(spoken: title.joined(separator: " "), lines: [.init(text: title[0], ink: T.crema, cap: 46), .init(text: title[1], ink: T.miel, cap: 46)], kicker: kicker, tone: .cobalt, air: short ? 6 : 14, step: short ? 9 : 15) { GrainCut(pose, side: short ? 112 : 124).introGrain(pose).modifier(Saut(on: changed && !still)) }
                     .accessibilityFocused($titled).id(title).transition(.identity)
             }
             .animation(nil, value: title)
@@ -307,7 +312,7 @@ struct UneView: View {
             HStack(spacing: T.s3) { UnePoster(near == nil ? "Premier arrêt" : "À deux pas", cap: 24, lines: 1...1).frame(maxWidth: near == nil ? 214 : 172, alignment: .leading); Rectangle().fill(T.cobalt).frame(height: T.stroke) }.padding(.horizontal, T.s4).padding(.vertical, T.s4)
             CafeDoor(cafe: cafe, status: cafe.status(at: now)) {
                 HStack(spacing: T.s4) {
-                    if !big, cafe.photo != nil { TirageUne(tilt: -2, border: 0) { PrintedPhoto(cafe.photo, key: cafe.slug, width: 320, ratio: 1.35).frame(width: 84) }.overlay(alignment: .top) { Scotch(width: 40, tilt: -2).offset(y: -5) } }
+                    if !big, cafe.photo != nil { TirageUne(tilt: -2, border: 0) { PrintedPhoto(cafe.photo, key: cafe.slug, width: 320, ratio: 1.35).withCup().frame(width: 84) }.overlay(alignment: .top) { Scotch(width: 40, tilt: -2).offset(y: -5) } }
                     VStack(alignment: .leading, spacing: 4) {
                         Text(cafe.shortName).font(.title3.weight(.bold))
                         VStack(alignment: .leading, spacing: 2) { // le motif, puis l'horaire : jamais « Fermé · » seul en bout de ligne
@@ -356,26 +361,35 @@ struct UneView: View {
             VStack(alignment: .leading, spacing: big ? T.s6 : short ? T.s2 : T.s4) {
             UneTitle(spoken: "Dans ton carnet", lines: [.init(text: "Dans ton", cap: 38), .init(text: "carnet", cap: 46)], underline: true, lit: lit) { GrainView(.celebrate).frame(width: short ? 108 : 128, height: short ? 108 : 128).introGrain(.celebrate) }.padding(.horizontal, T.s4)
             VStack(alignment: .leading, spacing: big ? T.s5 : T.s3) {
-                VStack(spacing: T.s3) {
-                    SideBySide(alignment: .firstTextBaseline) { Surtitre(text: "Visite confirmée").frame(maxWidth: .infinity, alignment: .leading); Text(stamp.time.replacingOccurrences(of: ":", with: " h ")).font(.subheadline.weight(.bold)) }
-                    Rectangle().fill(T.cobalt).frame(height: T.stroke)
+                CachetComptoir(air: short ? 14 : 18) {
+                    VStack(alignment: .leading, spacing: short ? T.s2 : T.s3) {
+                        VStack(spacing: T.s2) {
+                            SideBySide(alignment: .firstTextBaseline) { Surtitre(text: "Visite confirmée").frame(maxWidth: .infinity, alignment: .leading); Text(Heure.minutes(stamp.time).map(Heure.label) ?? stamp.time).font(.subheadline.weight(.bold)) }
+                            Rectangle().fill(T.cobalt).frame(height: T.stroke)
+                        }
+                        cafeName(stamp.cafe.name, cap: 36).modifier(EncreUsee())
+                        Text([stamp.cafe.quartier.map(QuartierNom.colle), model.name].compactMap { $0 }.joined(separator: " · ")).font(.body).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                cafeName(stamp.cafe.name, cap: 38)
-                Text([stamp.cafe.quartier.map(QuartierNom.colle), model.name].compactMap { $0 }.joined(separator: " · ")).font(.body).fixedSize(horizontal: false, vertical: true)
                 SideBySide(alignment: .center) {
                     VStack(alignment: .leading, spacing: T.s1) {
                         if let p = stamp.progress {
                             UnePoster("\(p.visited) sur \(p.total)", cap: 28, lines: 1...1)
                             Text("\(p.visited == 1 ? "café visité" : "cafés visités") à \(model.name)").font(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                         }
-                        Text(stamp.first ? "Premier passage chez \(stamp.cafe.name)." : "\(stamp.count)e passage chez \(stamp.cafe.name).").font(.subheadline).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true).padding(.top, short ? T.s1 : T.s3)
+                        if !short || big { Text(stamp.first ? "Premier passage chez \(stamp.cafe.name)." : "\(stamp.count)e passage chez \(stamp.cafe.name).").font(.subheadline).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true).padding(.top, T.s3) } // petit écran : le bouton du passeport tient au premier regard
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if let won = stamp.stickers.first { StickerView(art: won.art, id: won.name, side: short && !big ? 100 : 116, label: "Sticker gagné : \(won.name)") } else if let stamp = model.ville?.stamp { TirageUne(tilt: 4, border: 6, perforated: true) { Timbre(path: stamp) }.frame(width: 124) } // jamais un sticker qu'on n'a pas
                 }
-                .padding(.top, short ? 0 : T.s3)
+                .padding(.horizontal, 6).padding(.top, short ? 0 : T.s3)
             }
-            .padding(T.s4).padding(.vertical, short ? -T.s1 : T.s1).background(T.paperHi).rotationEffect(.degrees(big ? 0 : -1)).introSheet(tilt: big ? 0 : -1).padding(.horizontal, 14)
+            .padding(12).padding(.vertical, short ? 0 : T.s1).background(T.paperHi).rotationEffect(.degrees(big ? 0 : -1)).introSheet(tilt: big ? 0 : -1, arrived: printed, own: true).padding(.horizontal, 14)
+            .task { // ce que l'intro imprime sur ce ticket : le sticker gagné, sinon le timbre de la ville
+                guard IntroMarks.shared.bare else { return }
+                if let won = stamp.stickers.first { IntroMarks.shared.picture = await StickerPress.cut(won.art, side: 180)?.image } else { IntroMarks.shared.picture = await Timbre.image(model.ville?.stamp) }
+                printed = true
+            }
             }
             .padding(.top, short ? T.s2 : T.s4)
             UneMain(title: "Ouvrir mon passeport") { AppRouter.shared.choose(.passport) }.padding(.horizontal, T.s4).padding(.top, big ? T.s6 : short ? T.s4 : T.s4 + T.s3).part(.command)
@@ -400,14 +414,20 @@ struct Timbre: View {
     let path: String?
     /// Avec son adresse : le timbre d'une ville ne reste pas sous le nom de la suivante.
     @State private var loaded: (path: String?, image: UIImage?)
+    private static let liege = "/brand/city-stamps/png/liege.png"
+    static func image(_ path: String?) async -> UIImage? {
+        if path == liege { return UIImage(named: "TimbreLiege") }
+        guard let url = Site.media(path) else { return nil }
+        return await RemoteImage.load(url)
+    }
     init(path: String?) { self.path = path; _loaded = State(initialValue: (path, nil)) }
     var body: some View {
         ZStack {
             T.paperHi // les dents du timbre sont découpées dans le dessin : dessous, le blanc du cadre
-            if let image = path == "/brand/city-stamps/png/liege.png" ? UIImage(named: "TimbreLiege") : loaded.path == path ? loaded.image : nil { Image(uiImage: image).resizable().transition(.identity) }
+            if let image = path == Self.liege ? UIImage(named: "TimbreLiege") : loaded.path == path ? loaded.image : nil { Image(uiImage: image).resizable().transition(.identity) }
         }
         .aspectRatio(800 / 571, contentMode: .fit).accessibilityHidden(true)
-        .task(id: path) { if let url = Site.media(path) { let image = await RemoteImage.load(url); if !Task.isCancelled { loaded = (path, image) } } }
+        .task(id: path) { let image = await Self.image(path); if !Task.isCancelled { loaded = (path, image) } }
     }
 }
 

@@ -26,6 +26,8 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
     @State private var word = false
     /// Le papier accuse le coup, du choc à son retour : tout le billet s'enfonce, pas la seule empreinte.
     @State private var dent = InkTime.hit
+    /// Le grain est venu se poser debout sur le bord du billet, le tampon reparti.
+    @State private var perched = false
     @State private var rushed = false
     @State private var laid = false
     @State private var counted = 0.0
@@ -90,7 +92,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
                         head.modifier(Tall { keep($0, $crown) }).modifier(Unveil(p: ticket == nil ? 1 : 0, from: .top)).animation(calm ? nil : Motion.sheetOut, value: ticket == nil)
                             .allowsHitTesting(ticket == nil).accessibilityHidden(ticket != nil).transition(.identity)
                     }
-                    card(fit).padding(.top, laid ? 30 : 0)
+                    card(fit).padding(.top, laid ? (perched ? Perche.side * 0.9 : 30) : 0)
                     if ticket == nil { under.padding(.top, T.s5).id("dessous") }
                     if settled, let ticket { after(ticket).padding(.top, T.s4).transition(.unveil(.top)) }
                 }
@@ -119,6 +121,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
     private func card(_ fit: VisitFit) -> some View {
         VisitCard(cafe: cafe, place: place, fit: fit, ticket: ticket, laid: laid, rushed: rushed, counted: counted, open: $open, glued: glued, onStickers: again, onHit: hit, onPaper: { keep($0, $paper) })
             .modifier(PageDent(share: dent, settled: calm)).modifier(Unveil(p: away ? 0 : 1, from: .top, bleed: 40)).offset(y: away ? -10 : 0)
+            .overlay(alignment: .topTrailing) { if perched, !away { Perche(hops: staged).padding(.trailing, T.s4).offset(y: -Perche.side * 0.93) } }
             .zIndex(1)
     }
 
@@ -188,6 +191,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
 
     private func read() async {
         guard let ticket, won == nil else { return } // la feuille reparaît : ils sont déjà là
+        if ticket.fresh { for pose in [GrainPose.celebrate, .checkIn] { await GrainCut.ready(pose, side: Perche.side) } }
         let got = await passport.bring(ticket.won)
         let _: Bool? = await firstAnswer(within: 3) { // collés dessinés, jamais une page blanche ; un dessin qui traîne ne retient pas les autres
             await withTaskGroup(of: Void.self) { all in for s in got { all.addTask { await passport.art(s) } } }
@@ -201,10 +205,16 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
         guard staged else { return lay() }
         withAnimation(InkTime.pace(Motion.scene(0.25))) { dent = InkTime.hit + 3 / InkTime.poses }
         withAnimation(InkTime.pace(Ease.pose.over(0.24))) { word = true }
-        Task { await InkTime.pause(InkTime.ticket); lay() }
+        Task {
+            await InkTime.pause(6 / 12) // le tampon a quitté la page
+            guard !laid else { return }
+            perched = true
+            await InkTime.pause(InkTime.ticket - 6 / 12); lay()
+        }
     }
     private func lay() {
         guard ticket != nil, !laid else { return }
+        if ticket?.fresh == true { perched = true }
         withAnimation(still ? Motion.touch : InkTime.pace(Motion.land)) { laid = true; word = false }
         Task {
             if calm || rushed { counted = 1 } else {
@@ -263,6 +273,30 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
         if shown.isEmpty { finish() } else { shown.forEach { passport.stuck($0.id) }; back() }
     }
     #endif
+}
+
+/// Le grain, debout sur le bord du billet : il saute de joie en quatre poses, comme sur le site, puis retombe, son passeport en main.
+private struct Perche: View {
+    static let side: CGFloat = 92
+    @State private var share: Double
+    init(hops: Bool) { _share = State(initialValue: hops ? 0 : 1) }
+    var body: some View {
+        Color.clear.frame(width: Self.side, height: Self.side).modifier(Saut(share: share))
+            .onAppear { if share < 1 { withAnimation(InkTime.pace(.linear(duration: 5 / 12))) { share = 1 } } }
+            .allowsHitTesting(false).accessibilityHidden(true)
+    }
+    private struct Saut: ViewModifier, Animatable {
+        var share: Double
+        var animatableData: Double { get { share } set { share = newValue } }
+        private static let poses: [(x: CGFloat, y: CGFloat, turn: Double, w: CGFloat, h: CGFloat)] = [(-6, -8, -10, 1, 1), (-4, -15, -5, 1, 1), (-2, -8, 6, 1, 1), (0, 0, 0, 1.07, 0.9), (0, 0, 0, 1, 1.04), (0, 0, 0, 1, 1)]
+        func body(content: Content) -> some View {
+            let n = min(5, Int(share * 5 + 0.001)), p = Self.poses[n]
+            return content.overlay {
+                ZStack { GrainCut(.celebrate, side: Perche.side).opacity(n < 4 ? 1 : 0); GrainCut(.checkIn, side: Perche.side).opacity(n < 4 ? 0 : 1) }
+                    .scaleEffect(x: p.w, y: p.h, anchor: .bottom).rotationEffect(.degrees(p.turn), anchor: .bottom).offset(x: p.x, y: p.y)
+            }
+        }
+    }
 }
 
 /// « Tamponné ! » : une bande Miel de bord à bord, de travers, qui passe au choc et s'en va avec le ticket.

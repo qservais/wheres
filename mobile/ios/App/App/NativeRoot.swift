@@ -42,6 +42,7 @@ final class AppRouter: NSObject, ObservableObject, Presenter, WKScriptMessageHan
     var path: [Screen] { get { nav.path } set { nav.path = newValue } }
     private func moved(from old: Nav) {
         if path != old.path || nav.tab != old.tab { dock.open() } // nouvel écran : la barre est ouverte, d'où qu'on vienne
+        if nav.tab != .home || !path.isEmpty { LaunchIntro.shared.yield() } // l'intro est celle de l'Accueil
         if Self.isV3 { return shellMoved(from: old) }
         if path.isEmpty, !old.path.isEmpty, cameFromWeb { cameFromWeb = false; webOver = true } // fiche ouverte depuis le site : le retour y ramène
     }

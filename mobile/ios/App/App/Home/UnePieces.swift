@@ -56,18 +56,19 @@ struct UnePhoto: View {
     var tilt = -1.5
     var width = 1080
     @State private var arrived = false
+    @State private var turns = 0
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         TirageUne(tilt: tilt) {
             PhotoSouple(ratio: ratio, widest: widest ?? ratio) {
                 ZStack {
                     PrintedPhoto(cafe.photo, key: cafe.slug, width: width, ratio: nil).withCup().source(of: cafe.route).onPreferenceChange(PhotoArrived.self) { arrived = $0 }
-                        .id(cafe.id).transition(still ? .identity : .releve)
+                        .id(cafe.id).transition(still ? .identity : .dechire).zIndex(-Double(turns)) // celle d'avant reste au-dessus
                 }
-                .clipped()
+                .clipped().onChange(of: cafe.id) { _ in turns += 1 }
             }
         }
-        .introSheet(tilt: tilt, border: 6, arrived: arrived)
+        .introSheet(tilt: tilt, border: 6, arrived: arrived, key: cafe.id)
     }
 }
 
@@ -101,6 +102,8 @@ struct UneColumn: Layout {
     struct Key: LayoutValueKey { static let defaultValue = Part.plain }
     /// La hauteur de l'en-tête, au-dessus.
     let from: CGFloat
+    /// La même, sans le bandeau « Hors ligne ».
+    let calm: CGFloat
     let screen: FirstScreen
     /// Du bas de la une au premier mot du bloc suivant.
     var tail: CGFloat = 0
@@ -110,7 +113,7 @@ struct UneColumn: Layout {
             let tall = v.sizeThatFits(ProposedViewSize(width: width, height: nil)).height, part = v[Key.self]
             return .init(height: tall, least: part == .photo ? v.sizeThatFits(ProposedViewSize(width: width, height: 0)).height : nil, command: part == .command || part == .minor, minor: part == .minor)
         }
-        return HeroHeight.column(rows, from: from, room: from > 0 ? screen.room : 0, below: screen.below)
+        return HeroHeight.column(rows, from: from, calm: calm, room: from > 0 ? screen.room : 0, below: screen.below)
     }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.replacingUnspecifiedDimensions().width, last = rows(width, subviews).last
@@ -143,6 +146,44 @@ struct UnePoster: View {
 extension AnyTransition {
     /// Une chose en remplace une autre au même endroit : un seul bord net monte, la nouvelle dessous, l'ancienne dessus. Le même geste à l'aller et au retour.
     static var releve: AnyTransition { .asymmetric(insertion: .unveil(.bottom, bleed: T.s2), removal: .unveil(.top, bleed: T.s2)) } // les accents débordent du cadre
+    /// La photo d'avant se déchire vers le haut, par-dessus la neuve, déjà entière dessous : la fibre claire du papier, puis une ombre courte.
+    static var dechire: AnyTransition {
+        .asymmetric(insertion: .identity, removal: .modifier(active: Dechire(p: 1), identity: Dechire(p: 0)).animation(.timingCurve(0.25, 0.2, 0.5, 1, duration: 0.28)))
+    }
+}
+private struct Dechire: ViewModifier, Animatable {
+    var p: Double
+    var animatableData: Double { get { p } set { p = newValue } }
+    func body(content: Content) -> some View {
+        content.clipShape(Bord(p: p, fibre: false)).background {
+            if p > 0 { ZStack { Bord(p: p, fibre: true).fill(T.espresso.opacity(0.2)).offset(y: 4); Bord(p: p, fibre: true).fill(T.paperHi) } }
+        }
+    }
+
+    private struct Bord: Shape {
+        let p: Double, fibre: Bool
+        func path(in r: CGRect) -> Path {
+            guard p > 0 else { return Path(r) }
+            let edge = IntroScore.torn(-8, r.width + 8, seed: 57, teeth: 3.4, fibre: 6, down: true), y = r.minY + r.height * (1.02 - 1.1 * p)
+            return Path { q in
+                q.addLines((fibre ? edge.fibre : edge.ink).map { CGPoint(x: r.minX + $0.x, y: y + $0.y) })
+                q.addLine(to: CGPoint(x: r.maxX + 20, y: r.minY - 40)); q.addLine(to: CGPoint(x: r.minX - 20, y: r.minY - 40)); q.closeSubpath()
+            }
+        }
+    }
+}
+
+/// Le petit saut du grain quand l'idée change : trois poses en un quart de seconde, puis il est posé.
+struct Saut: ViewModifier {
+    @State private var share: Double
+    init(on: Bool) { _share = State(initialValue: on ? 0 : 1) }
+    func body(content: Content) -> some View { content.modifier(Pose(share: share)).onAppear { if share < 1 { withAnimation(.linear(duration: 0.25)) { share = 1 } } } }
+
+    private struct Pose: ViewModifier, Animatable {
+        var share: Double
+        var animatableData: Double { get { share } set { share = newValue } }
+        func body(content: Content) -> some View { let n = Int(share * 3); return content.rotationEffect(.degrees(n == 1 ? -4 : n == 2 ? 3 : 0)).offset(y: n == 1 ? -7 : n == 2 ? -3 : 0) }
+    }
 }
 
 /// L'ancien aplat s'enlève vers le haut, le nouveau est déjà dessous. Les commandes gardent leur identité : VoiceOver ne perd pas sa place.
@@ -303,4 +344,26 @@ struct UneTitle<Side: View>: View {
             if !type.isAccessibilitySize { side }
         }
     }
+}
+
+/// Le cachet du comptoir, tel que le grand tampon l'a laissé : un cadre double, un peu de travers, l'encre qui a manqué par endroits. Le petit texte se lit.
+struct CachetComptoir<C: View>: View {
+    var air: CGFloat = T.s4
+    @ViewBuilder let content: C
+    @Environment(\.dynamicTypeSize) private var type
+    var body: some View {
+        content.padding(air).frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14).strokeBorder(T.cobalt, lineWidth: 4)
+                    RoundedRectangle(cornerRadius: 9).strokeBorder(T.cobalt, lineWidth: 1.3).padding(7)
+                }
+                .modifier(EncreUsee()).accessibilityHidden(true)
+            }
+            .rotationEffect(.degrees(type.isAccessibilitySize ? 0 : -1.6))
+    }
+}
+/// L'encre manque où le papier ne l'a pas prise, toujours aux mêmes endroits.
+struct EncreUsee: ViewModifier {
+    func body(content: Content) -> some View { content.overlay { Image(decorative: "Usure-roundrect").renderingMode(.template).resizable().blendMode(.destinationOut) }.compositingGroup() }
 }

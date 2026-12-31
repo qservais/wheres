@@ -134,7 +134,7 @@ private struct InkUnderSole: ViewModifier, Animatable {
     func body(content: Content) -> some View {
         let n = InkTime.pose(share)
         content
-            .mask { if settled { Rectangle().padding(-side) } else { ZStack { Lifted(pose: n).padding(-side * 0.2); InkGaps(state: (n - 10) / 2).blendMode(.destinationOut) }.compositingGroup() } }
+            .mask { if settled { Rectangle().padding(-side) } else { Lifted(pose: n).padding(-side * 0.2) } }
             .onChange(of: n >= 7) { if $0, !settled { onHit() } }
     }
     /// Ce que la tranche déjà soulevée découvre : rien avant le coup, rien au travers du bloc. Le tracé dépasse l'empreinte d'un cinquième de sa largeur.
@@ -144,34 +144,11 @@ private struct InkUnderSole: ViewModifier, Animatable {
             guard pose >= 10 else { return Path() }
             guard let p = InkTool.pose(pose) else { return Path(r) }
             let side = r.width / 1.4, u = InkTool.unit(side), foot = r.minY + side * (0.2 + CachetView.ratio), lean = tan(p.turn * .pi / 180)
-            let edge = { (x: CGFloat) in foot + (p.y - 22) * u + lean * (x - r.midX - p.x * u) }
+            let edge = { (x: CGFloat) in foot + (p.y + InkTool.low - 22) * u + lean * (x - r.midX - p.x * u) }
             return Path { q in
                 q.move(to: CGPoint(x: r.minX, y: edge(r.minX))); q.addLine(to: CGPoint(x: r.maxX, y: edge(r.maxX)))
                 q.addLine(to: CGPoint(x: r.maxX, y: max(r.maxY, edge(r.maxX)))); q.addLine(to: CGPoint(x: r.minX, y: max(r.maxY, edge(r.minX)))); q.closeSubpath()
             }
-        }
-    }
-}
-
-/// Les manques de l'encre fraîche, toujours aux mêmes endroits : ils se resserrent en trois états, puis l'encre a pris.
-private struct InkGaps: View {
-    let state: Int
-    /// En parts de l'empreinte, comme sur le site : même hasard rejouable, mêmes trois comptes.
-    private static let grains: [[[CGPoint]]] = {
-        var seed = 1212
-        func roll() -> Double { seed = seed * 16807 % 2147483647; return Double(seed) / 2147483647 }
-        return [150, 80, 34].map { count in
-            (0..<count).map { _ in
-                let x = roll() * 330, y = roll() * 190, r = 0.5 + pow(roll(), 3) * 3.2
-                return (0..<5).map { k in let t = Double(k) / 5 * 2 * .pi, q = r * (0.6 + roll() * 0.7); return CGPoint(x: (x + q * 1.5 * cos(t)) / 330, y: (y + q * sin(t)) / 190) }
-            }
-        }
-    }()
-    var body: some View {
-        Canvas { ctx, size in
-            var path = Path()
-            for (n, set) in Self.grains.enumerated() where n >= max(0, state) { for g in set { path.addLines(g.map { CGPoint(x: $0.x * size.width, y: $0.y * size.height) }); path.closeSubpath() } }
-            ctx.fill(path, with: .color(.black))
         }
     }
 }
@@ -191,6 +168,8 @@ struct InkTool: View, Animatable {
                                          Pose(0, 1, 0, 1.05, 0.92), Pose(0, 0, 0), Pose(0, 0, -0.7, 1, 1.01), Pose(2, -11, 3.1, 0.985, 1.045), Pose(5, -84, 4.4, 1, 1.03), Pose(10, -262, 5.8, 1, 1.03), Pose(15, -520, 7.2, 1, 1.03)]
     /// L'ombre : sa place, sa taille. Remontée d'un rien : le billet est moins haut que la page du site, elle doit y tomber.
     private static let shades: [(x: CGFloat, y: CGFloat, size: CGFloat)?] = [nil, (-45, -6, 0.42), (5, -8, 0.86), (17, -10, 1), (11, -12, 0.94), (9, -14, 0.86), (4, -18, 0.97), (2, -25, 1.04), (1, -26, 1.01), (1, -26, 1.01), (3, -27, 0.98)]
+    /// La gomme touche un peu plus bas que le pied de l'empreinte : elle la couvre toute.
+    static let low: CGFloat = 16
     /// La gomme, large de 364, couvre l'empreinte et déborde à peine.
     static func unit(_ side: CGFloat) -> CGFloat { side * 1.04 / 364 }
 
@@ -200,7 +179,7 @@ struct InkTool: View, Animatable {
             .overlay(alignment: .bottom) {
                 if pose != nil || shade != nil {
                     Canvas { ctx, size in
-                        ctx.translateBy(x: size.width / 2 - dent.width, y: size.height - 60 * u - dent.height); ctx.scaleBy(x: u, y: u)
+                        ctx.translateBy(x: size.width / 2 - dent.width, y: size.height + (Self.low - 60) * u - dent.height); ctx.scaleBy(x: u, y: u)
                         if let shade { var c = ctx; c.translateBy(x: shade.x, y: shade.y); c.scaleBy(x: shade.size, y: shade.size); c.fill(Art.shadow, with: .color(T.espresso.opacity(0.17))) }
                         if let pose {
                             ctx.translateBy(x: pose.x, y: pose.y); ctx.rotate(by: .degrees(pose.turn)); ctx.scaleBy(x: pose.sx, y: pose.sy)

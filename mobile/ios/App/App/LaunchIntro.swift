@@ -46,7 +46,8 @@ import UIKit
         window.windowLevel = .normal + 1
         window.accessibilityElementsHidden = true
         window.rootViewController = IntroViewController(IntroStage(first: first, screen: window.bounds.size, top: max(window.safeAreaInsets.top, scene.statusBarManager?.statusBarFrame.height ?? 0)))
-        window.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(skip)))
+        let touch = UILongPressGestureRecognizer(target: self, action: #selector(skip)); touch.minimumPressDuration = 0 // un tap, un glissement ou un doigt posé : dès le contact
+        window.addGestureRecognizer(touch)
         window.isHidden = false
         self.window = window
         loading = Task { [stage] in await stage?.load() } // ses papiers et ses dessins, pendant que l'app démarre
@@ -100,7 +101,9 @@ import UIKit
         if !Task.isCancelled { close() }
     }
 
-    @objc private func skip() { leave() }
+    @objc private func skip(_ touch: UIGestureRecognizer) { if touch.state == .began { leave() } }
+    /// Un autre écran s'ouvre pendant qu'elle joue (lien, notification) : elle ne colle pas cette page-là.
+    func yield() { leave() }
 
     /// Le papier s'en va d'un bord net, et le doigt atteint déjà la page.
     private func leave() {
@@ -128,14 +131,17 @@ import UIKit
 /// Ce que l'Accueil montre à cet instant : la feuille où la photo s'imprime (photo, plan, timbre, ticket), et la place de son grain.
 @MainActor final class IntroMarks: ObservableObject {
     static let shared = IntroMarks()
-    struct Sheet: Equatable { let rect: CGRect, tilt: Double, border: CGFloat, arrived: Bool }
+    /// `key` : ce qu'elle montre. Un autre café au même endroit est une autre feuille.
+    struct Sheet: Equatable { let rect: CGRect, tilt: Double, border: CGFloat, arrived: Bool, own: Bool, key: String }
+    /// Une feuille d'écriture (`own`) imprime son image à elle, entière : le timbre ou le sticker du ticket.
+    var picture: UIImage?
     struct Grain: Equatable { let rect: CGRect, pose: GrainPose }
     struct Now: Equatable { let sheet: Sheet, grain: Grain? }
     /// Le grain de la page attend que celui de l'intro arrive.
     @Published fileprivate(set) var away = false
     /// Ses étiquettes et son scotch se collent une fois la photo imprimée.
     @Published fileprivate(set) var bare = false
-    fileprivate func settle() { if away { away = false }; if bare { bare = false } }
+    fileprivate func settle() { if away { away = false }; if bare { bare = false }; picture = nil }
     /// La une est en route : son cadre d'attente est à l'écran.
     fileprivate var slots: Set<UUID> = []
     fileprivate var coming: Bool { !slots.isEmpty }
@@ -152,20 +158,21 @@ import UIKit
 }
 extension View {
     /// La feuille que l'intro imprime. À poser autour de sa rotation : la place se lit droite, `tilt` dit de combien elle penche.
-    func introSheet(tilt: Double, border: CGFloat = 0, arrived: Bool = true) -> some View { modifier(IntroPlace(arrived: arrived) { rect, there, id in IntroMarks.shared.put(id, sheet: rect.map { .init(rect: $0, tilt: tilt, border: border, arrived: there) }) }) }
+    func introSheet(tilt: Double, border: CGFloat = 0, arrived: Bool = true, own: Bool = false, key: String = "") -> some View { modifier(IntroPlace(state: .init(arrived: arrived, key: key)) { rect, now, id in IntroMarks.shared.put(id, sheet: rect.map { .init(rect: $0, tilt: tilt, border: border, arrived: now.arrived, own: own, key: now.key) }) }) }
     /// Une étiquette ou un scotch posé sur la feuille.
     func introGlue() -> some View { modifier(IntroGlue()) }
     /// Le cadre où la une va venir.
-    func introSlot() -> some View { modifier(IntroPlace(arrived: true) { rect, _, id in if rect == nil { IntroMarks.shared.slots.remove(id) } else { IntroMarks.shared.slots.insert(id) } }) }
+    func introSlot() -> some View { modifier(IntroPlace { rect, _, id in if rect == nil { IntroMarks.shared.slots.remove(id) } else { IntroMarks.shared.slots.insert(id) } }) }
     /// Le grain de la page, où celui de l'intro finit.
-    func introGrain(_ pose: GrainPose) -> some View { modifier(IntroPlace(arrived: true) { rect, _, id in IntroMarks.shared.put(id, grain: rect.map { .init(rect: $0, pose: pose) }) }).modifier(IntroAway()) }
+    func introGrain(_ pose: GrainPose) -> some View { modifier(IntroPlace { rect, _, id in IntroMarks.shared.put(id, grain: rect.map { .init(rect: $0, pose: pose) }) }).modifier(IntroAway()) }
 }
 private struct IntroPlace: ViewModifier {
-    let arrived: Bool
-    let tell: (CGRect?, Bool, UUID) -> Void
+    struct Now: Equatable { var arrived = true, key = "" }
+    var state = Now()
+    let tell: (CGRect?, Now, UUID) -> Void
     @State private var id = UUID()
     func body(content: Content) -> some View {
-        content.background { GeometryReader { g in let r = g.frame(in: .global); Color.clear.onAppear { tell(r, arrived, id) }.onChange(of: r) { tell($0, arrived, id) }.onChange(of: arrived) { tell(r, $0, id) }.onDisappear { tell(nil, arrived, id) } } }
+        content.background { GeometryReader { g in let r = g.frame(in: .global); Color.clear.onAppear { tell(r, state, id) }.onChange(of: r) { tell($0, state, id) }.onChange(of: state) { tell(r, $0, id) }.onDisappear { tell(nil, state, id) } } }
     }
 }
 private struct IntroAway: ViewModifier {
@@ -321,7 +328,13 @@ private final class IntroViewController: UIViewController {
         guard !prepared(for: marks), marks.sheet.rect.width > 40, marks.sheet.rect.height > 40 else { return }
         let box = marks.sheet.rect, rule = score.fields("papiers", "feuille"), border = marks.sheet.border, cobalt = color(rule["encre"]), white = color(rule["papier"]), crema = color("crema")
         var gray: CGImage?
-        if marks.sheet.arrived {
+        if marks.sheet.own {
+            if let picture = IntroMarks.shared.picture {
+                let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = true
+                let k = 0.94 * min(box.width / picture.size.width, box.height / picture.size.height), w = picture.size.width * k, h = picture.size.height * k
+                gray = UIGraphicsImageRenderer(size: box.size, format: format).image { c in white.setFill(); c.fill(CGRect(origin: .zero, size: box.size)); picture.draw(in: CGRect(x: (box.width - w) / 2, y: (box.height - h) / 2, width: w, height: h)) }.cgImage
+            }
+        } else if marks.sheet.arrived {
             let frame = box.insetBy(dx: -24, dy: -24), format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = true
             let shot = UIGraphicsImageRenderer(size: frame.size, format: format).image { _ in page.drawHierarchy(in: page.bounds.offsetBy(dx: -frame.minX, dy: -frame.minY), afterScreenUpdates: false) }
             gray = UIGraphicsImageRenderer(size: box.size, format: format).image { c in // la feuille remise droite
@@ -399,7 +412,7 @@ private final class IntroViewController: UIViewController {
     }
     /// Coupée : tout s'écarte de là où il est, et la page est déjà rendue au doigt.
     func drop() -> Double {
-        let at = waiting ? score.hold : min(ms, score.length), wait = waiting ? max(1, (CACurrentMediaTime() - began) * 1000) : 0, long = score.quit
+        let at = waiting ? score.hold : began == 0 ? 0 : min(ms, score.length), wait = waiting ? max(1, (CACurrentMediaTime() - began) * 1000) : 0, long = score.quit
         began = CACurrentMediaTime()
         bake(length: long) { [score] in score.frame(at, wait: wait, out: max(0.001, min(1, $0 / long))) }
         return long / 1000
@@ -461,7 +474,7 @@ private final class IntroViewController: UIViewController {
             // Le grand grain change de point d'appui : ses pieds, puis son centre.
             let beans = frames.map { f in f.bean.map { b -> IntroScore.Paper in
                 let up = b.onFeet ? foot - (side - 2 * inset) / 2 : 0, a = b.turn * .pi / 180 // des pieds au centre, dans le sens où il penche
-                return IntroScore.Paper(x: b.x + up * sin(a), y: b.y - up * cos(a), turn: b.turn, shade: b.shade)
+                return IntroScore.Paper(x: b.x + up * sin(a), y: b.y - up * cos(a), turn: b.turn, size: b.size, shade: b.shade)
             } }
             for (layer, shade) in [(bean, false), (beanShade, true)] {
                 layer.bounds.size = CGSize(width: side, height: side)

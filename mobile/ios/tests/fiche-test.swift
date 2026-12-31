@@ -121,6 +121,8 @@ import Foundation
         precondition(une(240, 104, 520).map(\.height) == [80, 220, 60, 56] && une(240, 104, 520)[3].top + 56 + 104 == 520, "le bandeau de panne : la photo rend sa hauteur, la ligne finit à la barre")
         precondition(une(240, 200, 520).map(\.height) == [80, 180, 60, 56] && une(240, 200, 520)[3].top + 200 == 612, "les liens ne tiennent pas : ils commencent sous l'écran, l'action tient")
         precondition(une(240, 270, 520).map(\.height) == [80, 170, 60, 56] && une(240, 270, 520).map(\.top) == [0, 80, 342, 402], "aucune commande ne tient : la photo cède pour ce qu'elle porte, l'action part sous l'écran et la suite avec elle")
+        let hors = { (from: CGFloat) in HeroHeight.column([.init(height: 80), .init(height: 240, least: 150), .init(height: 60, command: true), .init(height: 56, command: true)], from: from, calm: 150, room: 520, below: 92)[1].height }
+        precondition(hors(150) == 174 && hors(200) == 174 && une(240, 200, 520)[1].height == 180, "le bandeau « Hors ligne » arrive : la photo ne grandit pas")
         for k in 0..<3000 { // des tiers de point, comme à l'écran : une commande pour qui la photo a cédé reste au-dessus de la barre
             let third = { (n: Int) in CGFloat(n) / 3 }, from = third(180 + k % 37), room = third(1700 + k % 53)
             let rows = HeroHeight.column([.init(height: third(260 + k % 41)), .init(height: third(1240 + k % 97), least: 150), .init(height: third(180 + k % 7), command: true), .init(height: third(165 + k % 11), command: true)], from: from, room: room, below: 92)

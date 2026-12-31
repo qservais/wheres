@@ -460,7 +460,7 @@ struct SearchField: View {
     }
 }
 
-/// « Ouvert jusqu’à 18 h », « Fermé · Rouvre demain à 8 h 30 », « Horaires à confirmer », « Horaire enregistré : ouvert jusqu’à 18 h » : le texte dit
+/// « Ouvert jusqu’à 18 h », « Fermé · Rouvre demain à 8 h 30 », « Horaires à confirmer », « Horaire enregistré : jusqu’à 18 h » : le texte dit
 /// l'état, le signe l'accompagne par sa forme d'abord : disque plein, ouvert ; à moitié plein, ferme bientôt ; barré, fermé ; anneau, à confirmer ;
 /// horloge, enregistré hors ligne. Cobalt et Tomate sur le papier, Miel et Crema sur le Cobalt.
 struct OpenLine: View {

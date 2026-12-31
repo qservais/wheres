@@ -18,7 +18,7 @@ import Foundation
                 let got: [String: [Double]?] = [
                     "haut": [f.top], "sol": f.ground.map { [$0.x, $0.y, $0.turn] },
                     "bande1": f.strips[0].map { [$0.x, $0.y, $0.turn, $0.size, $0.shade] }, "bande2": f.strips[1].map { [$0.x, $0.y, $0.turn, $0.size, $0.shade] },
-                    "grand": f.bean.map { [$0.x, $0.y, $0.turn, $0.shade] }, "petit": f.little.map { [$0.x, $0.y, $0.turn] },
+                    "grand": f.bean.map { [$0.x, $0.y, $0.turn, $0.shade, $0.size] }, "petit": f.little.map { [$0.x, $0.y, $0.turn] },
                     "feuille": f.sheet.map { [$0.x, $0.y, $0.turn, $0.size, $0.shade] }, "bord": [f.edge]]
                 for (piece, mine) in got {
                     let site = want[piece] as? [NSNumber], at = "échec : \(d["geste"]!) à \(want["ms"]!) ms, \(piece), app \(String(describing: mine)) site \(String(describing: site))"

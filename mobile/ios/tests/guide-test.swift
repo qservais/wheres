@@ -85,7 +85,7 @@ import Foundation
         eq(c.status(at: at("2026-12-21T18:00:00Z")), "Fermé", "Rouvre demain à 8\u{202F}h\u{202F}30", "le soir")
         // Copie du téléphone, site injoignable : l'horaire se dit, le présent ne s'affirme pas, et rien ne décompte.
         var copie = c; copie.stale = true
-        eq(copie.status(at: at("2026-12-21T16:45:00Z")), "Horaire enregistré\u{00A0}:", "ouvert jusqu’à 18\u{202F}h", "bientôt fermé, hors ligne")
+        eq(copie.status(at: at("2026-12-21T16:45:00Z")), "Horaire enregistré\u{00A0}:", "jusqu’à 18\u{202F}h", "bientôt fermé, hors ligne")
         eq(copie.status(at: at("2026-12-21T18:00:00Z")), "Horaire enregistré\u{00A0}:", "fermé, rouvre demain à 8\u{202F}h\u{202F}30", "le soir, hors ligne")
         precondition(copie.status(at: at("2026-12-21T09:00:00Z")).saved && !c.status(at: at("2026-12-21T09:00:00Z")).saved)
         eq(c.status(at: at("2026-12-22T18:00:00Z")), "Fermé", "Rouvre lundi", "mardi soir, fermé jusqu'à lundi")

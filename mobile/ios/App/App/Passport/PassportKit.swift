@@ -59,7 +59,7 @@ struct CachetView: View {
     }
 }
 
-/// L'empreinte, dans le repère de la matrice : le cadre, les mots, puis les points que le papier a gardés, effacés partout.
+/// L'empreinte, dans le repère de la matrice : le cadre, les mots, puis les points que le papier a gardés, effacés sur le cadre et la date. Le petit texte vient après : il se lit toujours.
 private struct CachetPrint: View, Animatable {
     enum Part { case whole, plate, words }
     let frame: Cachet.Frame, ink: Color, day: String?, core: CachetView.Core, part: Part
@@ -84,15 +84,20 @@ private struct CachetPrint: View, Animatable {
             if part != .plate, core == .date { size.width < 90 ? short(ctx) : full(ctx) } // le grain se pose au-dessus : dans le Canvas, il sortait presque blanc
             ctx.blendMode = .destinationOut
             ctx.draw(ctx.resolve(Image("Usure-\(frame)").renderingMode(.template)), in: whole)
+            ctx.blendMode = .normal
+            if part != .plate, core == .date, size.width >= 90 { small(ctx) }
         }
     }
 
-    /// Les quatre lignes du site, à leurs places.
+    /// Les quatre lignes du site, à leurs places : la date, puis les deux petites.
     private func full(_ ctx: GraphicsContext) {
         let date = self.date, round = frame == .circular
-        write(frame.word, ctx, y: 53, size: round ? 11 : 13, weight: .bold, tracking: round ? 0.6 : 1.8, room: round ? 98 : 218)
         write(date.top, ctx, y: 101, size: round ? 34 : 43, weight: .heavy, tracking: 0.5, room: frame.room)
         write(date.year, ctx, y: 139, size: round ? 27 : 33, weight: .heavy, tracking: 1, room: frame.room)
+    }
+    private func small(_ ctx: GraphicsContext) {
+        let round = frame == .circular
+        write(frame.word, ctx, y: 53, size: round ? 11 : 13, weight: .bold, tracking: round ? 0.6 : 1.8, room: round ? 98 : 218)
         write("WHERE’S COFFEE?", ctx, y: 163, size: 12, weight: .bold, tracking: 1.6, room: round ? 128 : 218)
     }
     /// Tout petit, seuls le jour et le mois se lisent encore : ils prennent la place, la date entière est écrite à côté.

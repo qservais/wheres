@@ -89,14 +89,20 @@ struct HeroHeight: Equatable {
     struct Row: Equatable { var height: CGFloat, least: CGFloat? = nil, command = false, minor = false }
     /// La une posée sous l'en-tête (`from`, sa hauteur) : la photo rend d'abord de la place à autant de commandes qu'elle peut ; celle qui ne tient
     /// toujours pas entière au-dessus de la barre commence sous l'écran (`push`). `room` nul : pas de barre par-dessus la page, rien ne bouge.
-    static func column(_ rows: [Row], from: CGFloat, room: CGFloat, below: CGFloat) -> [(top: CGFloat, height: CGFloat)] {
+    /// `calm` : l'en-tête sans le bandeau « Hors ligne ». Quand il arrive, la photo peut céder, jamais grandir : la page ne se recompose pas sous les yeux.
+    static func column(_ rows: [Row], from: CGFloat, calm: CGFloat? = nil, room: CGFloat, below: CGFloat) -> [(top: CGFloat, height: CGFloat)] {
         var heights = rows.map(\.height)
         if room > 0, let photo = rows.firstIndex(where: { $0.least != nil }), let least = rows[photo].least {
-            // Aucune commande ne tient : elle cède encore pour ce qu'elle porte (le nom, l'horaire).
-            for k in rows.indices.reversed() where k == photo || k > photo && rows[k].command && !rows[k].minor {
-                let over = from + heights[0...k].reduce(0, +) - room
-                if over <= max(0, heights[photo] - least) { heights[photo] -= max(0, over); break }
+            let whole = heights
+            func gives(_ from: CGFloat) -> CGFloat {
+                // Aucune commande ne tient : elle cède encore pour ce qu'elle porte (le nom, l'horaire).
+                for k in rows.indices.reversed() where k == photo || k > photo && rows[k].command && !rows[k].minor {
+                    let over = from + whole[0...k].reduce(0, +) - room
+                    if over <= max(0, whole[photo] - least) { return max(0, over) }
+                }
+                return 0
             }
+            heights[photo] -= max(gives(from), calm.map(gives) ?? 0)
         }
         var top: CGFloat = 0
         return rows.indices.map { i in

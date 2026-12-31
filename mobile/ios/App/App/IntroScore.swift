@@ -9,7 +9,7 @@ struct IntroScore {
     struct Place: Equatable { var photo: CGRect, tilt: Double, little: CGRect? }
 
     struct Paper: Equatable { var x = 0.0, y = 0.0, turn = 0.0, size = 1.0, shade = 0.0 }
-    struct Bean: Equatable { var art: String, x: Double, y: Double, onFeet: Bool, turn: Double, shade: Double }
+    struct Bean: Equatable { var art: String, x: Double, y: Double, onFeet: Bool, turn: Double, shade: Double, size = 1.0 }
     /// Tout ce qu'on voit à un instant ; nil : la pièce n'est pas là.
     struct Frame: Equatable {
         var top = 0.0, ground: Paper?, strips: [Paper?] = [nil, nil], sparks: String?
@@ -18,7 +18,7 @@ struct IntroScore {
 
     let json: Fields, first: Bool, move: Fields, size: CGSize, place: Place
     private(set) var v: [String: Double] = [:]
-    private var recoil = 0.0
+    private var recoil = 0.0 // il se pose sur la photo : il l'attend dessous, à sa place, et la déchirure le montre
 
     init(_ json: Fields, first: Bool, move: String, screen: CGSize, top: Double, place: Place) {
         self.json = json; self.first = first; size = screen; self.place = place
@@ -70,7 +70,18 @@ struct IntroScore {
     // MARK: Les temps, en millisecondes
 
     private var insert: Double { first ? number(fields("temps", "premiere"), "insere") : 0 }
-    var length: Double { number(fields("temps"), "duree") + insert }
+    var length: Double { number(fields("temps"), "duree") + insert + slower }
+    /// La première fois, le relais du grain prend son temps.
+    private var relay: Fields { fields("temps", "premiere", "relais") }
+    private var slower: Double { first ? number(relay, "plus") : 0 }
+    /// L'instant de la partition, au temps de la montre.
+    private func beat(_ ms: Double) -> Double {
+        let begins = number(fields("temps", "premiere"), "a")
+        if !first || ms < begins { return ms }
+        if ms < begins + insert { return number(fields("temps"), "tenue") - 1 }
+        let t = ms - insert, a = number(relay, "de"), b = number(relay, "a")
+        return t <= a ? t : t >= b + slower ? t - slower : a + (t - a) * (b - a) / (b - a + slower)
+    }
     var contact: Double { number(fields("temps"), "contact") + insert }
     /// Jusqu'où l'on joue sans la page.
     var hold: Double { number(fields("temps"), "tenue") + insert - 1 }
@@ -80,14 +91,14 @@ struct IntroScore {
     var clear: Double { stride(from: contact, to: length, by: 8).first { frame($0).top < (v["haut"] ?? 0) } ?? length }
     /// Les dessins à préparer : ceux du début, et ceux du geste.
     var opening: [String] { ["fete3", "lookout"] + (first ? track(json["premiere"]).compactMap { $0.pose?["d"] as? String } : []) }
-    var gesture: [String] { [move["grand"], move["plonge"]].compactMap { $0 as? String } }
+    var gesture: [String] { [move["grand"]].compactMap { $0 as? String } }
 
     // MARK: Une image
 
     /// `wait` : depuis combien de temps on attend la page. `out` : de 0 à 1 quand un toucher coupe la scène ; `edge` monte alors avec.
     func frame(_ ms: Double, wait: Double = 0, out: Double = 0) -> Frame {
         let begins = number(fields("temps", "premiere"), "a"), still = number(fields("temps"), "tenue") - 1
-        let t = !first || ms < begins ? ms : ms < begins + insert ? still : ms - insert
+        let t = beat(ms)
         let tracks = fields("pistes"), leave = fields("quitter"), gone = out * sum(leave["monte"])
         var f = Frame()
 
@@ -118,15 +129,17 @@ struct IntroScore {
         } else if first, ms > begins, ms < begins + insert { p = (pose(enter, still) ?? [:]).merging(pose(track(json["premiere"]), ms) ?? [:]) { $1 } } else { p = pose(all, t) }
         if let p {
             let dives = p["plonge"] as? Bool == true, feet = p["pieds"] as? Fields
-            var bean = Bean(art: (dives ? move["plonge"] as? String : nil) ?? p["d"] as? String ?? "lookout", x: sum(p["x"]), y: sum(feet ?? p["y"]), onFeet: feet != nil, turn: number(p, "r"), shade: number(p, "ombre"))
+            var bean = Bean(art: p["d"] as? String ?? "lookout", x: sum(p["x"]), y: sum(feet ?? p["y"]), onFeet: feet != nil, turn: number(p, "r"), shade: number(p, "ombre"))
+            var hides = number(p, "vers"), stays = true // de sa place à sa cachette, derrière la photo : il rapetisse en reculant
             if out > 0 { // il finit d'abord de passer derrière la feuille s'il plongeait déjà
-                let last = leave["plonge"] as? Fields ?? [:], part = number(last, "part", 1), done = dives ? out / part : out
-                if dives { uncovered = max(0, (out - part) / (1 - part)) }
-                bean.y += done * sum(dives ? last["grain"] : leave["grain"])
-                f.bean = done < 1 ? bean : nil
-            } else { f.bean = bean }
+                let part = number(leave["plonge"] as? Fields ?? [:], "part", 1), done = dives ? out / part : out
+                if dives { uncovered = max(0, (out - part) / (1 - part)); hides = max(hides, done) } else { bean.y += done * sum(leave["grain"]) }
+                stays = done < 1
+            }
+            if hides > 0, let S = v["S"], let x = v["x2"], let y = v["y2"], let small = v["S2"] { bean.x += (x - bean.x) * hides; bean.y += (y - bean.y) * hides; bean.size += (small / S - 1) * hides }
+            f.bean = stays ? bean : nil
         }
-        if out == 0, place.little != nil, let p = pose(track((tracks["petit"] as? Fields)?["poses"]), t) { // si l'on coupe, la page a déjà rendu le sien
+        if out == 0, place.little != nil, let p = pose(track((tracks["petit"] as? Fields)?["poses"]), t), p["bord"] as? Bool != true || recoil > 0 { // si l'on coupe, la page a déjà rendu le sien
             let at = path(p["bord"] as? Bool == true ? recoil : 0)
             f.little = Paper(x: at.x, y: at.y - number(p, "sommet") * number(move, "sommet") * (v["gs"] ?? 0), turn: number(p, "r"))
         }

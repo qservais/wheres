@@ -100,7 +100,7 @@ extension Cafe {
             var kept = live
             let rest = live.rest.map { $0.prefix(1).lowercased() + $0.dropFirst() }
             kept.saved = true; kept.lead = "Horaire enregistré\u{00A0}:"
-            kept.rest = live.isOpen ? "ouvert " + (rest ?? "") : rest.map { "fermé, " + $0 } ?? "fermé"
+            kept.rest = live.isOpen ? rest.map { $0.hasPrefix("jusqu") ? $0 : "ouvert " + $0 } ?? "ouvert" : rest.map { "fermé, " + $0 } ?? "fermé"
             return kept
         }
     }

@@ -52,6 +52,8 @@ struct HomePage: View {
     /// L'intro est partie : le trait de feutre peut se tracer.
     @State private var lit = !LaunchIntro.shared.isUp
     @State private var head: CGFloat = 0
+    /// L'en-tête sans le bandeau « Hors ligne ».
+    @State private var calm: CGFloat = 0
     /// Lu seul : observer toute la barre recalculerait la page à chaque repli.
     @State private var online = true
 
@@ -65,10 +67,11 @@ struct HomePage: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Bandeau(text: note)
                     Rideau(tone: front.tone, wait: 0.1) { UneHeader(model: model, tone: $0).background($0.ground) }
+                        .background(GeometryReader { g in Color.clear.onAppear { calm = g.size.height }.onChange(of: g.size.height) { calm = $0 } })
                 }
                 .background { front.tone.ground.padding(.top, -900) }.id(HomeView.topID).zIndex(1)
                 .background(GeometryReader { g in Color.clear.onAppear { head = g.size.height }.onChange(of: g.size.height) { tall in withAnimation(still ? nil : Motion.change) { head = tall } } })
-                UneView(model: model, store: store, front: front, now: now, lit: lit, active: active, from: head, tail: tail(front, first: first, selection: selection != nil), up: up)
+                UneView(model: model, store: store, front: front, now: now, lit: lit, active: active, from: head, calm: calm, tail: tail(front, first: first, selection: selection != nil), up: up)
                     .background(alignment: .top) { front.tone.ground.frame(height: T.s6).offset(y: -T.s5) } // sous l'en-tête : pas de jour entre les deux quand le bandeau les pousse
                     .enBloc()
                 Group {
