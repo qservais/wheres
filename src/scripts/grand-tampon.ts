@@ -85,7 +85,7 @@ const GRAINS = ['fete3', 'passeport'].map((n) => `/motion/intro/grain/${n}.webp`
 export const preparer = () => GRAINS.forEach((src) => { new Image().src = src; });
 
 /** Joue le tampon par-dessus la fiche. La promesse se tient quand le papier est reparti (ou qu'on est passé). */
-export function frapper(v: Visite, { onContact }: { onContact?: () => void } = {}): Promise<void> {
+export function frapper(v: Visite, { onContact, onLever }: { onContact?: () => void; /** Le papier commence à se lever : ce qui attend dessous se découvre. */ onLever?: () => void } = {}): Promise<void> {
   const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const { day, min } = local(new Date(v.quand), v.tz);
   const hote = document.createElement('div');
@@ -167,6 +167,7 @@ export function frapper(v: Visite, { onContact }: { onContact?: () => void } = {
       parti = true; cancelAnimationFrame(image); clearTimeout(minuteur);
       contact(); // passer avant le coup : la visite est bien tamponnée, la vibration le dit
       hote.style.pointerEvents = 'none'; // la fiche est déjà dessous, utilisable
+      hote.dataset.leve = ''; onLever?.(); // le ticket, posé dessous, écrit ses lignes (CafeActions.astro)
       if (!calme && ms) await svg.animate({ translate: ['0 0', '0 -104%'] }, { duration: ms, easing: 'cubic-bezier(.5, 0, .9, .4)', fill: 'forwards' }).finished.catch(() => {});
       fin();
     };

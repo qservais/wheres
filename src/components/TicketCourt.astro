@@ -98,6 +98,7 @@ const state = chosen ? 'chosen' : other ? 'pills' : last ? 'recall' : 'none';
   .tkc-head h2 { margin: 0; font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; }
   .tkc p { margin: 0; font-size: var(--fs-sm); line-height: 1.35; }
   .tkc-row, .tkc-drink { animation: unveil-up .32s .45s var(--ease-out) both; }
+  .tkc[data-dessous] :is(.tkc-row, .tkc-drink) { animation-delay: .15s; }
   .tkc[data-still], .tkc[data-still] :is(.tkc-head, .tkc-row) { animation: none; }
   .tkc[data-still] .tkc-drink { animation-delay: 0s; }
   .tkc-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: var(--tap); font-weight: 800; }

@@ -91,15 +91,34 @@ mount('[data-accueil]', (root, gone) => {
     pres.querySelector<HTMLElement>('[data-p-bon]')!.hidden = !p.bon;
     doublon(!!p.bon && rappel?.dataset.bon === p.name);
     place(p.id);
-    if (pres.hidden) { une.hidden = true; pres.hidden = false; root.dataset.ton = 'cobalt'; calerUne(root); }
+    if (pres.hidden) tourner(une, pres, 'cobalt');
     if (focus) pres.querySelector<HTMLElement>('#pres-titre')!.focus({ preventScroll: true });
     return true;
   }
   const ton = root.dataset.ton;
+  /** Une page entière en remplace une autre : l'ancienne, en une feuille, se déchire vers le haut par-dessus la neuve, déjà en place (accueil.css, ac-part). */
+  let tour1 = 0;
+  function tourner(avant: HTMLElement, apres: HTMLElement, teinte?: string) {
+    clearTimeout(tour1); root.querySelector('.ac-volet')?.remove();
+    const teinter = () => { if (teinte) root.dataset.ton = teinte; else delete root.dataset.ton; };
+    root.dataset.tourne = ''; // chaque pièce est déjà posée dessous : aucune ne rejoue son arrivée
+    if (!reduit() && avant.getClientRects().length) {
+      const f = document.createElement('div'), copie = avant.cloneNode(true) as HTMLElement;
+      f.className = 'ac-volet'; f.inert = true; f.setAttribute('aria-hidden', 'true');
+      f.style.setProperty('--retrait', root.style.getPropertyValue('--retrait') || '0px'); // la page neuve se cale sans que l'ancienne bouge
+      for (const x of [copie, ...copie.querySelectorAll('*')]) for (const a of ['id', 'data-une', 'data-pousse', 'data-idees', 'data-pres']) x.removeAttribute(a);
+      f.appendChild(copie); avant.parentNode!.insertBefore(f, avant);
+      const parent = f.offsetParent?.getBoundingClientRect() ?? root.getBoundingClientRect(), r = avant.getBoundingClientRect();
+      // Au téléphone, la feuille est tout l'écran : marges et bas de page compris, rien de la page neuve ne dépasse avant la déchirure.
+      const tel = innerWidth < 1024, bord = tel ? Math.max(0, r.left) : 0, bas = tel ? Math.max(0, innerHeight - r.bottom) : 0, st = getComputedStyle(avant);
+      f.style.cssText += `;top:${r.top - parent.top}px;left:${r.left - bord - parent.left}px;width:${r.width + 2 * bord}px;height:${r.height + bas}px`;
+      copie.style.cssText += `;padding:${st.paddingTop} ${parseFloat(st.paddingRight) + bord}px ${parseFloat(st.paddingBottom) + bas}px ${parseFloat(st.paddingLeft) + bord}px`;
+      tour1 = window.setTimeout(() => { f.remove(); teinter(); }, 340); // la barre de la ville change de couleur quand la déchirure l'atteint
+    } else teinter();
+    avant.hidden = true; apres.hidden = false; calerUne(root);
+  }
   function revenir(focus = false) {
-    pres!.hidden = true; une.hidden = false; doublon(false); place(null);
-    if (ton) root.dataset.ton = ton; else delete root.dataset.ton;
-    calerUne(root);
+    doublon(false); place(null); tourner(pres!, une, ton);
     if (focus) { const h = une.querySelector<HTMLElement>('h1')!; h.tabIndex = -1; h.focus({ preventScroll: true }); }
   }
   pres?.querySelector('[data-revenir]')!.addEventListener('click', () => revenir(true));
@@ -113,13 +132,16 @@ mount('[data-accueil]', (root, gone) => {
     a.setAttribute('aria-busy', 'true'); put(label, 'Localisation…'); put(indice, '');
     for (const p of liste().slice(0, 4)) new Image().src = p.img ?? REPLI; // prête avant la position : pas d'autre image en attendant
     const fini = () => { a.removeAttribute('aria-busy'); put(label, 'Autour de moi'); };
-    locate().then((pos) => {
+    locate().then(async (pos) => {
+      const vise = presPick(liste(), pos, new Date())?.p as ReturnType<typeof liste>[number] | undefined;
+      if (vise) { const i = new Image(); i.src = vise.img ?? REPLI; await Promise.race([i.decode().catch(() => {}), new Promise((ok) => setTimeout(ok, 600))]); } // sa photo est prête : pas de cadre vide sous la déchirure
       ici = { ...pos, at: Date.now() };
       // Stockage refusé (Safari « Bloquer tous les cookies ») : on part quand même, Explorer s'ouvre sans tri par distance.
       try { sessionStorage.setItem('wc:near', JSON.stringify(pos)); } catch { /* sans tri */ }
-      fini(); heures();
+      fini();
       if (!root.isConnected) return;
-      if (deuxPas(true)) { if (une.dataset.une !== 'escale') scrollTo({ top: 0, behavior: reduit() ? 'auto' : 'smooth' }); return; }
+      const la = deuxPas(true); heures(); // les distances s'écrivent sous la feuille : la page qu'on quitte ne bouge pas
+      if (la) { if (une.dataset.une !== 'escale') scrollTo({ top: 0, behavior: reduit() ? 'auto' : 'smooth' }); return; }
       go(a.href); // rien à soi tout près : la liste de la ville, au plus proche d'abord
     }, (err) => { fini(); put(indice, locateMessage(err?.code)); indice?.scrollIntoView({ block: 'center', behavior: reduit() ? 'auto' : 'smooth' }); });
   }, true);
@@ -130,7 +152,7 @@ mount('[data-accueil]', (root, gone) => {
   function heures() {
     if (!root.isConnected) return;
     const now = new Date(), at = frais();
-    for (const s of root.querySelectorAll<HTMLElement>('[data-statut]')) {
+    for (const s of root.querySelectorAll<HTMLElement>('[data-statut]:not(.ac-volet *)')) {
       if (s.dataset.hours) { const st = statusAt(JSON.parse(s.dataset.hours) as Times, now); s.dataset.openStatus = st.state; put(s.querySelector('[data-open-text]'), garde(st.text)); }
       const d = s.querySelector<HTMLElement>('[data-distance]')!;
       d.hidden = !at;

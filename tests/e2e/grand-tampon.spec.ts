@@ -42,6 +42,18 @@ test('il imprime la vraie visite, vibre une fois, puis le ticket arrive', async 
   await expect(ticket(page)).toHaveCount(1, { timeout: 60_000 });
 });
 
+test('le ticket attend sous la page du passeport : quand elle se lève, rien ne défile', async ({ page }) => {
+  // La page relue après la visite répond tout de suite : le ticket est donc là avant la fin de la scène.
+  const url = `${FICHE}?visite=confirmed&ticket=1-2`, body = await (await page.request.get(url, { headers: { cookie: `__Secure-better-auth.session_token=${cookie}` } })).text();
+  await page.route((u) => u.searchParams.has('ticket'), (r) => r.fulfill({ body, contentType: 'text/html' }));
+  await tamponne(page);
+  await expect(ticket(page)).toHaveAttribute('data-dessous', '');
+  const y = await page.evaluate(() => new Promise<number>((ok) => { const v = () => { const g = document.querySelector<HTMLElement>('.grand-tampon'); if (!g || 'leve' in g.dataset) ok(scrollY); else requestAnimationFrame(v); }; v(); }));
+  await expect(scene(page)).toHaveCount(0);
+  await expect(ticket(page)).toBeInViewport();
+  expect(await page.evaluate(() => scrollY)).toBe(y);
+});
+
 test('un toucher ou Échap passe tout de suite, sans perdre la vibration ni le ticket', async ({ page }) => {
   await tamponne(page);
   await expect(scene(page)).toBeVisible();

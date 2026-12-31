@@ -30,6 +30,7 @@ const nom = couverture && splitCafeName(couverture.cafe.name).main, lignes = nom
       </a>
       <div class="mag-bas">
         {/* À l'ordinateur, la photo est de l'autre côté : l'horaire redit de qui il parle. */}
+        <p class="mag-nom">{keepHyphens(nom)}</p>
         <p class="mag-ligne"><Statut cafe={couverture.cafe} open={open}><span class="angle">{couverture.angle}</span></Statut></p>
         <a class="act act-main fleche" href={href} data-voir data-pousse><span>Voir le café</span><Icon name="arrow-right" size={24} /></a>
         <LiensVille ville={ville.name} explorer={explorer} />

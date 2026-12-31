@@ -313,9 +313,9 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
   }
 
   /** Visite confirmée par le serveur : le grand tampon frappe la page du passeport (grand-tampon.ts) ; la vibration part au coup. */
-  const showMoment = (quand: number) => {
+  const showMoment = (quand: number, suite: { onContact?: () => void; onLever?: () => void } = {}) => {
     const { cafe = '', lieu = '' } = actions?.dataset ?? {};
-    return frapper({ cafe, lieu, quand, tz }, { onContact: () => document.dispatchEvent(new CustomEvent('wc:haptic', { detail: 'checkin' })) }); // l'app y répond (native.ts)
+    return frapper({ cafe, lieu, quand, tz }, { onLever: suite.onLever, onContact: () => { document.dispatchEvent(new CustomEvent('wc:haptic', { detail: 'checkin' })); suite.onContact?.(); } }); // l'app y répond (native.ts)
   };
   const frappes = { lire: () => { try { return sessionStorage.getItem('wc:tampon'); } catch { return null; } }, noter: (t: string) => { try { sessionStorage.setItem('wc:tampon', t); } catch { /* il se rejouera */ } } };
   const arrive = main.querySelector<HTMLElement>('[data-moment]'); // confirmée avec la page (formulaire classique) : une fois, pas à chaque rechargement
@@ -379,12 +379,20 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
     r.newBadges.forEach((item) => track('sticker_earned', { item }));
     // D'abord le grand tampon, puis les stickers obtenus, puis le ticket (avec l'objectif suivant et le nombre de passages à jour).
     frappes.noter(`${r.ticket.from}-${r.ticket.to}-${r.visit.id}`); // le repli recharge la page : pas un second coup
-    const tampon = r.confirmed ? showMoment(r.visit.confirmedAt ?? Date.now()) : Promise.resolve();
+    // Sans sticker à montrer, le ticket se pose sous la page du passeport dès le coup : quand elle se lève, tout est à sa place et rien ne défile.
+    let pose = false, frappe = () => {};
+    const coup = new Promise<void>((ok) => { frappe = ok; });
+    const tampon = r.confirmed ? showMoment(r.visit.confirmedAt ?? Date.now(), { onContact: frappe, onLever: () => { if (pose) countTotal(); } }) : Promise.resolve();
+    if (r.confirmed && !r.newBadges.length) void Promise.all([page, coup]).then(([html]) => { if (html && actions.isConnected && document.querySelector('.grand-tampon:not([data-leve])')) poser(html); });
     void tampon.then(async () => {
       if (r.newBadges.length) await revealBadges(r.newBadges);
       const html = await page;
-      if (!actions.isConnected) return; // déjà sur un autre écran : celui-ci sera relu en revenant
+      if (pose || !actions.isConnected) return; // déjà sur un autre écran : celui-ci sera relu en revenant
       if (!html) return location.replace(`${url}#ticket`); // repli : la page entière, rendue par le serveur
+      poser(html); countTotal();
+    });
+    function poser(html: string) {
+      if (!actions) return;
       const doc = new DOMParser().parseFromString(html, 'text/html');
       for (const sel of ['[data-ticket-slot]', '[data-next]']) {
         const fresh = doc.querySelector(sel), old = actions.querySelector(sel);
@@ -399,9 +407,11 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
         const fresh = doc.querySelector(sel);
         if (fresh) main.querySelector(sel)?.replaceChildren(...document.adoptNode(fresh).childNodes);
       }
-      countTotal();
-      actions.querySelector('[data-ticket]')?.scrollIntoView({ block: 'nearest' });
-    });
+      const ticket = actions.querySelector<HTMLElement>('[data-ticket]'), total = ticket?.querySelector<HTMLElement>('[data-ticket-total]');
+      if (document.querySelector('.grand-tampon')) { ticket?.setAttribute('data-dessous', ''); if (total) total.dataset.wait = '150'; } // ses lignes suivent la page qui se lève, sans attendre
+      ticket?.scrollIntoView({ block: 'nearest' });
+      pose = true;
+    }
     // Sticker secret : sa carte attend la fin de la révélation classique.
     if (r.secrets) void tampon.then(() => setTimeout(() => document.dispatchEvent(new Event('wc:secrets')), 100));
     const done = main.querySelector<HTMLElement>('[data-city-complete]');
@@ -587,6 +597,8 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
   .cafe-actions { display: grid; gap: var(--s-3); }
   /* Le grand tampon, posé par-dessus tout l'écran (créé par grand-tampon.ts dans <body>, d'où :global). */
   :global(.grand-tampon) { position: fixed; z-index: 95; inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; display: grid; place-items: center; overflow: clip; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
+  /* Le ticket attend dessous, titre écrit ; ses lignes arrivent quand la page se lève. */
+  :global(:root:has(.grand-tampon:not([data-leve])) [data-ticket] > :not(.tk-head, .tkc-head)), :global(:root:has(.grand-tampon:not([data-leve])) [data-ticket] .tk-next > *) { animation-play-state: paused; }
   :global(.grand-tampon svg) { display: block; max-width: none; overflow: visible; }
   /* Rangée « Y aller » | visite : l'allure et la place des deux pilules viennent du kit (.act-duo, .act, tokens.css). */
   .trio :global(.go-there) { display: contents; }

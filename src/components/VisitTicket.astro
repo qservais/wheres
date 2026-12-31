@@ -118,6 +118,7 @@ const folds = t.lines.length > 1, Gains = folds ? 'details' : 'div', Row = folds
   .tk-head a { display: inline-block; padding-block: 12px; margin-block: -12px; color: var(--ink); font-weight: 700; }
   .tk-head p, .tk-next p { margin: 0; font-size: var(--fs-sm); line-height: 1.35; }
   .tk-gains, .tk-notes, .tk-drink, .tk-bon, .tk-next > * { animation: unveil-up .32s calc(450ms + var(--i) * 90ms) var(--ease-out) both; }
+  .ticket[data-dessous] :is(.tk-gains, .tk-notes, .tk-drink, .tk-bon), .ticket[data-dessous] .tk-next > * { animation-delay: calc(150ms + var(--i) * 90ms); }
   .tk-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: var(--tap); list-style: none; }
   summary.tk-row { cursor: pointer; }
   summary.tk-row::-webkit-details-marker { display: none; }

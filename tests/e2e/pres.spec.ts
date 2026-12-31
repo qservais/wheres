@@ -140,6 +140,7 @@ test('Accueil : « À deux pas » tient sa promesse tant qu’elle est affichée
   await page.context().setGeolocation({ latitude: bon.lat + 60 / 111_195, longitude: bon.lon });
   await page.locator('[data-nearby]:visible').click();
   await expect(page.getByRole('heading', { level: 1, name: /À deux\s*pas/ })).toBeFocused();
+  await expect(page.locator('.ac-volet')).toHaveCount(0); // la page d'avant s'est déchirée, sa copie n'est plus là
   await expect(pres.locator('[data-p-motif]')).toHaveText(/Tu as un bon à y utiliser/);
   await expect(pres.getByRole('link', { name: 'Voir le café', exact: true }).first()).toBeVisible();
   const relire = async (at: number) => { await page.clock.setFixedTime(new Date(+MARDI + at)); await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); };
