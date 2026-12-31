@@ -1,148 +1,73 @@
 ---
-// Intro animée de l'accueil (kit motion) : clin d'œil de marque, jamais un obstacle.
-// Aucun HTML rendu côté serveur : la page, son SEO et son LCP sont intacts. Tout se décide dans le navigateur,
-// avec des marqueurs locaux versionnés (aucun cookie, aucune donnée envoyée). Au moindre doute : pas d'intro.
-// Une seule animation, courte, pour tous : le grain tamponne le carnet (« return »). La longue (« first ») ne se rejoue que par l'adresse.
-// Première visite : l'accueil attend sous un voile Crema que l'intro soit prête (2 s au plus), pour qu'elle joue même si ses images
-// arrivent lentement, sans jamais surgir par-dessus une page déjà affichée. Quelqu'un qui l'a déjà vue n'attend jamais : pas de voile, 120 ms de budget.
-// App : c'est l'écran d'ouverture (Android, et iPhone d'avant LaunchIntro.swift). Elle joue à chaque lancement (sessionStorage y dure autant que l'app), sous le même voile que la première visite.
-import type { Lang } from '../lib/i18n';
-import type { IntroAssets, IntroLabels } from '../scripts/intro';
-
-export interface Props { lang: Lang; /** Ville réelle de l'accueil, si son sticker existe ; sinon aucun sticker de ville. */ city?: string | null }
-const { lang, city } = Astro.props;
-
-// Textes par langue : seul le français est publié. Une langue sans textes n'a pas d'intro.
-const LABELS: Partial<Record<Lang, IntroLabels>> = {
-  fr: {
-    intro: 'Animation d’accueil Where’s Coffee?',
-    discovery: 'Une ville. Des cafés. Une aventure.',
-    tagline: 'Le prochain café t’attend.',
-    back: 'On repart en exploration ?',
-    skip: 'Passer',
-  },
-};
-const CITY_STICKERS: Record<string, string> = { liege: '/brand/stickers/31-tour-liege.svg' };
-const labels = LABELS[lang];
-// Assets officiels du dépôt (aucun doublon) ; le monogramme Crema et les planches de marche et de tampon viennent du kit motion.
-const assets: IntroAssets = {
-  walk: '/brand/motion/walk-sprite.svg',
-  stamp: '/brand/motion/stamp-sprite.svg',
-  logo: '/brand/logos/logo-primary-inverse.svg',
-  mark: '/brand/logos/mark-w-question-crema.svg',
-  blueMark: '/brand/logos/mark-w-question.svg',
-  firstsip: '/brand/stickers/01-first-sip.svg',
-  traveller: '/brand/stickers/10-coffee-traveller.svg',
-  coffee: '/brand/stickers/14-cafe-dabord.svg',
-  pepites: '/brand/stickers/22-pepites.svg',
-  tampon: '/brand/stickers/12-tamponne.svg',
-  ...(city && CITY_STICKERS[city] ? { city: CITY_STICKERS[city] } : {}),
-};
-// Rejouable à la main par l'adresse (`?intro=first|return`) ; l'édition spéciale reste réservée au développement.
-// Ce rejeu ne pose aucun marqueur et ne change rien pour les autres visiteurs.
-const asked = Astro.url.searchParams.get('intro');
-const preview = asked === 'first' || asked === 'return' || (import.meta.env.DEV && asked === 'special') ? asked : null;
-const required = {
-  first: [assets.walk, assets.blueMark, assets.firstsip, assets.traveller, assets.coffee, assets.pepites, assets.logo, ...(assets.city ? [assets.city] : [])],
-  return: [assets.mark, assets.stamp, assets.tampon],
-};
+// L'introduction de l'Accueil : « Le grain colle la une » (scripts/intro.ts, partition public/motion/intro/poses.json, la même que l'app iPhone).
+// Aucun HTML rendu : la page, son SEO et son LCP sont intacts. Tout se décide dans le navigateur, avec des marqueurs locaux (aucun cookie, rien d'envoyé).
+// Première ouverture, 2 s ; ensuite 0,9 s, une fois par jour (dans l'app Android, à chaque lancement). Jamais au retour, sur un lien, ni avec moins de mouvement.
+// Le papier Crema de la première image couvre la page dès sa lecture : si le grain n'est pas là à l'échéance, la page paraît sans intro. Rien n'est retardé exprès.
+import { BASE, ENTREE, FLANERIE, GESTES } from '../scripts/intro';
+export interface Props { /** La une rendue par le serveur : on ne charge que ses grains. */ une: string }
+const grain = (n: string) => `${BASE}grain/${n}.webp`;
+const quotidien = [...ENTREE, ...(GESTES[Astro.props.une]?.grains ?? [])].map(grain), premiere = FLANERIE.map(grain);
+// Rejouable à la main par l'adresse (`?intro=premiere|quotidienne`) : aucun marqueur posé, rien ne change pour les autres.
+const demande = Astro.url.searchParams.get('intro'), rejeu = demande === 'premiere' || demande === 'quotidienne' ? demande : null;
 ---
-{labels && (
-  <>
-    {/* Garde synchrone, tôt dans le corps : décide la variante et précharge seulement ses images. */}
-    <script is:inline define:vars={{ labels, assets, required, preview }}>
-      (function () {
-        try {
-          var forced = preview === 'first' || preview === 'return' || preview === 'special' ? preview : null;
-          var mode = null, fresh = false, app = !!document.documentElement.dataset.app; // fresh : première visite de ce navigateur
-          if (forced) mode = forced;
-          else {
-            if (((window.Capacitor || {}).Plugins || {}).Intro) return; // iPhone : l'app l'a déjà jouée, dès sa première image (mobile/ios/App/App/LaunchIntro.swift)
-            if (window.__wcInside) return; // accueil rouvert depuis un autre écran (router.ts) : le site est déjà ouvert
-            if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-            if (document.prerendering || (document.hidden && !app)) return; // page préchargée = navigation interne
-            var nav = performance.getEntriesByType('navigation')[0];
-            if (!nav || nav.type !== 'navigate' || nav.activationStart > 0) return; // refresh, précédent/suivant
-            if (location.hash) return;
-            if (document.referrer) { try { if (new URL(document.referrer).origin === location.origin) return; } catch (e) { return; } }
-            var c = navigator.connection;
-            if (c && (c.saveData || /2g/.test(c.effectiveType || ''))) return;
-            var ls = window.localStorage, ss = window.sessionStorage;
-            ss.setItem('wc:intro:v1:probe', '1'); ss.removeItem('wc:intro:v1:probe'); // stockage bloqué : on saute
-            if (ss.getItem('wc:intro:v1:session')) return; // jamais deux fois dans la même session
-            var auth = Number(ls.getItem('wc:intro:v1:auth')) || 0;
-            if (!app && Date.now() - auth < 15 * 60 * 1000) return; // retour d'un lien de connexion
-            var last = Number(ls.getItem('wc:intro:v1:last-shown')) || 0;
-            fresh = !ls.getItem('wc:intro:v1:seen');
-            if (!app && !fresh && Date.now() - last < 24 * 3600 * 1000) return;
-            mode = 'return';
-            if (fresh) labels.back = labels.tagline; // « On repart » ne se dit qu'à quelqu'un qui revient
-          }
-          var g = { mode: mode, labels: labels, assets: assets, preview: !!forced, app: app, touched: false };
-          var touch = function () { g.touched = true; };
-          var evs = app ? ['pointerdown'] : ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll']; // la webview peut défiler toute seule en se calant au lancement
-          evs.forEach(function (e) { addEventListener(e, touch, { capture: true, passive: true }); });
-          g.off = function () { evs.forEach(function (e) { removeEventListener(e, touch, { capture: true }); }); };
-          var list = mode === 'return' ? required.return : required.first;
-          list.forEach(function (u) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = u; l.setAttribute('fetchpriority', fresh || app ? 'high' : 'low'); document.head.appendChild(l); });
-          if ((fresh || app) && !forced) {
-            // Voile : un simple aplat Crema sous l'intro (z-index 100). Il tombe de lui-même à l'échéance, même si le script de l'intro n'arrive jamais.
-            var veil = document.createElement('div');
-            veil.setAttribute('data-intro-veil', '');
-            veil.style.cssText = 'position:fixed;inset:0;z-index:99;background:var(--paper)';
-            g.deadline = performance.now() + 2000;
-            g.uncover = function () { veil.remove(); };
-            setTimeout(function () { g.late = true; veil.remove(); }, 2000);
-            document.body.appendChild(veil);
-          }
-          window.__wcIntro = g;
-        } catch (e) { /* stockage refusé ou API absente : pas d'intro */ }
-      })();
-    </script>
-    <script>
-      import { assetsFor, mount, type IntroAssets, type IntroLabels, type IntroMode } from '../scripts/intro';
-      import css from '../styles/intro.css?inline';
-
-      type Guard = { mode: IntroMode; labels: IntroLabels; assets: IntroAssets; preview: boolean; app: boolean; touched: boolean; off?: () => void; deadline?: number; late?: boolean; uncover?: () => void };
-      const g = (window as unknown as { __wcIntro?: Guard }).__wcIntro;
-      const BUDGET_MS = 120; // sans voile (retour, rejeu) : ressources décodées dans ce délai, sinon pas d'intro (pas d'apparition tardive)
-
-      async function start(g: Guard) {
-        if (g.late || (!g.preview && performance.now() > 4000)) return; // voile déjà tombé, ou rendu déjà en retard
-        const decoded = Promise.all(assetsFor(g.mode, g.assets).map((u) => { const i = new Image(); i.src = u; return i.decode(); }));
-        const ok = await Promise.race([
-          decoded.then(() => true, () => false), // un SVG manquant ou illisible : on abandonne
-          new Promise<boolean>((r) => setTimeout(() => r(false), g.preview ? 5000 : g.deadline ? g.deadline - performance.now() : BUDGET_MS)),
-        ]);
-        g.off?.();
-        if (!ok || g.late) return;
-        if (!g.preview && (g.touched || (document.hidden && !g.app) || document.querySelector('dialog[open]'))) return;
-        if (!g.preview) {
-          // Marqué seulement quand l'intro s'affiche vraiment (même si elle est passée).
-          try {
-            localStorage.setItem('wc:intro:v1:seen', '1');
-            localStorage.setItem('wc:intro:v1:last-shown', String(Date.now()));
-            sessionStorage.setItem('wc:intro:v1:session', '1');
-          } catch { return; }
-        }
-        const style = document.createElement('style');
-        style.textContent = css;
-        const host = document.createElement('div');
-        host.className = 'wc-intro-host';
-        const cleanup = () => { host.remove(); style.remove(); over(); };
-        try {
-          document.head.appendChild(style);
-          document.body.appendChild(host);
-          const ctrl = mount(host, { mode: g.mode, assets: g.assets, labels: g.labels, onFinish: cleanup });
-          if (!ctrl) cleanup();
-          g.uncover?.(); // l'intro couvre l'écran : le voile n'a plus de raison d'être
-        } catch { cleanup(); }
+<script is:inline define:vars={{ rejeu, BASE, quotidien, premiere }}>
+  (function () {
+    try {
+      var app = !!document.documentElement.dataset.app, neuve = rejeu === 'premiere';
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (!rejeu) {
+        if (((window.Capacitor || {}).Plugins || {}).Intro) return; // iPhone : l'app l'a déjà jouée (mobile/ios/App/App/LaunchIntro.swift)
+        if (window.__wcInside) return; // accueil rouvert depuis un autre écran (router.ts) : le site est déjà ouvert
+        if (document.prerendering || (document.hidden && !app)) return;
+        var nav = performance.getEntriesByType('navigation')[0];
+        if (!nav || nav.type !== 'navigate' || nav.activationStart > 0) return; // rechargement, précédent, suivant
+        if (location.hash || /[?&](ville|escale|envie)\b/.test(location.search)) return; // un lien direct mène droit à ce qu'il montre
+        if (document.referrer) { try { if (new URL(document.referrer).origin === location.origin) return; } catch (e) { return; } }
+        var c = navigator.connection;
+        if (c && (c.saveData || /2g/.test(c.effectiveType || ''))) return;
+        var ls = window.localStorage, ss = window.sessionStorage;
+        ss.setItem('wc:intro:v1:probe', '1'); ss.removeItem('wc:intro:v1:probe'); // stockage bloqué : on saute
+        if (ss.getItem('wc:intro:v1:session')) return; // jamais deux fois dans la même session
+        if (!app && Date.now() - (Number(ls.getItem('wc:intro:v1:auth')) || 0) < 15 * 60 * 1000) return; // retour d'un lien de connexion
+        neuve = !ls.getItem('wc:intro:v1:seen');
+        if (!app && !neuve && Date.now() - (Number(ls.getItem('wc:intro:v1:last-shown')) || 0) < 24 * 3600 * 1000) return;
       }
+      quotidien.concat(neuve ? premiere : []).forEach(function (u) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = u; document.head.appendChild(l); });
+      ['poses.json', 'logo.json'].forEach(function (f) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.href = BASE + f; document.head.appendChild(l); });
+      var voile = document.createElement('div');
+      voile.setAttribute('data-intro-veil', '');
+      voile.style.cssText = 'position:fixed;inset:0;z-index:99;background:#F5EDDA'; // sa première image, exactement
+      var g = { premiere: neuve, rejeu: !!rejeu, app: app, fin: performance.now() + (rejeu ? 5000 : neuve || app ? 1200 : 600) };
+      var evs = ['pointerdown', 'keydown', 'wheel', 'touchmove'];
+      g.decouvrir = function () { voile.remove(); clearTimeout(minuteur); evs.forEach(function (e) { removeEventListener(e, touche, true); }); };
+      // À l'échéance, ou au premier geste : la page, tout de suite, même si le script de l'intro n'arrive jamais.
+      var touche = function () { g.non = true; g.decouvrir(); delete document.documentElement.dataset.intro; }, minuteur = setTimeout(touche, g.fin - performance.now());
+      evs.forEach(function (e) { addEventListener(e, touche, { capture: true, passive: true }); });
+      document.body.appendChild(voile);
+      document.documentElement.dataset.intro = ''; // les petites mascottes de la page attendent leur tour (page-motion.ts)
+      window.__wcIntro = g;
+    } catch (e) { /* stockage refusé ou API absente : pas d'intro */ }
+  })();
+</script>
+<script>
+  import { charger, jouer, sansClic } from '../scripts/intro';
+  import { haptic } from '../scripts/native';
 
-      // Le guide de première ouverture (guide.ts) attend ce signal.
-      const over = () => { Object.assign(g!, { over: true }); document.dispatchEvent(new Event('wc:intro-end')); };
-      // Toute sortie sans intro (images absentes, échéance, geste du visiteur, erreur) lève le voile : l'accueil apparaît d'un coup.
-      if (g) start(g).catch(() => document.querySelectorAll('.wc-intro-host').forEach((h) => h.remove())).finally(() => { if (!document.querySelector('.wc-intro-host')) { g.uncover?.(); over(); } });
-    </script>
-  </>
-)}
+  type Garde = { premiere: boolean; rejeu: boolean; app: boolean; fin: number; non?: boolean; over?: boolean; decouvrir: () => void };
+  const g = (window as unknown as { __wcIntro?: Garde }).__wcIntro;
+  // Le guide de première ouverture (guide.ts) et les petites mascottes (page-motion.ts) attendent ce signal.
+  const fini = () => { g!.decouvrir(); g!.over = true; delete document.documentElement.dataset.intro; document.dispatchEvent(new Event('wc:intro-end')); };
+  async function ouvrir(g: Garde) {
+    const [reserve] = await Promise.all([charger(), document.fonts.ready]);
+    const ac = document.querySelector<HTMLElement>('[data-accueil]');
+    if (g.non || !ac || document.querySelector('dialog[open]') || (!g.rejeu && document.hidden && !g.app)) return fini();
+    if (!jouer(ac, reserve, { premiere: g.premiere, app: g.app, onContact: () => { if (g.app) haptic('tab'); }, onFin: fini })) return fini();
+    g.decouvrir(); // la première image de la scène est le même papier Crema
+    if (g.rejeu) return;
+    // Marquée seulement quand elle s'affiche vraiment, même si on la passe.
+    try { localStorage.setItem('wc:intro:v1:seen', '1'); localStorage.setItem('wc:intro:v1:last-shown', String(Date.now())); sessionStorage.setItem('wc:intro:v1:session', '1'); } catch { /* elle rejouera */ }
+  }
+  // Toucher pendant l'attente : la page paraît, sans que ce doigt-là active ce qui était caché.
+  if (g) addEventListener('pointerdown', () => { if (!g.over && document.querySelector('[data-intro-veil]')) sansClic(); }, { capture: true, passive: true, once: true });
+  if (g) ouvrir(g).catch(() => { document.querySelectorAll('.wc-intro-host').forEach((h) => h.remove()); fini(); });
+</script>

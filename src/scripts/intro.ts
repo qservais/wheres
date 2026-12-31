@@ -1,237 +1,139 @@
-// Intro animée Where's Coffee? : moteur du kit motion V2 (Web Animations API), porté en module.
-// Ne décide pas quand jouer (voir Intro.astro), ne touche ni stockage, ni données, ni serveur.
-export type IntroMode = 'first' | 'return' | 'special';
-export type IntroLabels = { intro: string; discovery: string; tagline: string; back: string; skip: string };
-export type IntroAssets = {
-  /** Planche de marche : 8 poses + arrêt (9 cases de 256 × 256). */
-  walk: string;
-  /** Planche du geste de tampon : 4 cases de 256 × 256. */
-  stamp: string;
-  logo: string; mark: string; blueMark: string;
-  firstsip: string; traveller: string; coffee: string; pepites: string; tampon: string;
-  /** Sticker de la ville, seulement si la ville réelle est connue ; sinon absent. */
-  city?: string;
+// L'introduction « Le grain colle la une » : mesure le vrai Accueil, attend ce qui manque, joue la scène (intro-scene.ts) et rend la page.
+// Ne décide pas quand jouer (Intro.astro), ne touche ni stockage ni serveur.
+import { creer, type Geste, type Logo, type Mesure, type Partition } from './intro-scene';
+
+export const BASE = '/motion/intro/';
+/** Le geste de chaque une, et les grains à charger pour lui (les noms de la partition : tests/unit/intro.test.ts les compare). */
+export const GESTES: Record<string, { geste: Geste; grains: string[] }> = {
+  magazine: { geste: 'photo', grains: ['photo'] },
+  dhab: { geste: 'sante', grains: ['latte'] },
+  pres: { geste: 'trouve', grains: ['nearby'] },
+  escale: { geste: 'drapeau', grains: ['milestone', 'explore'] },
+  carnet: { geste: 'passeport', grains: ['passeport', 'fete0'] },
 };
-export const DURATIONS: Record<IntroMode, number> = { first: 2700, return: 1100, special: 1900 };
-/** Début de l'unique sortie (le wrapper racine monte, avec tout ce qu'il contient). */
-export const EXIT_START: Record<IntroMode, number> = { first: 2350, return: 780, special: 1530 };
+/** Sans eux, rien ne se dessine ; les autres peuvent arriver pendant que ça joue. */
+export const ENTREE = ['fete3', 'lookout'];
+export const FLANERIE = ['orient', 'discover', 'vide'];
+/** Page pas prête : le grain regarde autour de lui, au plus ce temps. */
+export const PATIENCE = 1200;
 
-/** Fichiers requis par variante : on ne charge que ceux-là. */
-export function assetsFor(mode: IntroMode, a: IntroAssets): string[] {
-  if (mode === 'return') return [a.mark, a.stamp, a.tampon];
-  return [a.walk, a.blueMark, a.firstsip, a.traveller, a.coffee, a.pepites, a.logo, ...(a.city ? [a.city] : [])];
-}
-
-/**
- * Marche image par image : pose et position sont lues ensemble sur l'horloge de l'intro.
- * À chaque pose le corps avance de 12 unités sur 256 (le pied d'appui reste au sol), puis pose d'arrêt.
- */
-export function sampleWalk(ms: number, mode: IntroMode = 'first') {
-  const steps = (mode === 'special' ? 1 : 2) * 8;
-  const frameMs = mode === 'special' ? 70 : 62.5;
-  const t = Math.max(0, Number(ms) || 0);
-  if (t >= steps * frameMs + frameMs) return { index: steps + 1, frame: 8, xPercent: 0 };
-  const index = Math.min(steps, Math.floor(t / frameMs));
-  return { index, frame: index % 8, xPercent: ((index - steps) * 12 / 256) * 100 };
-}
-/** Geste du tampon : monte, descend, petit rebond, contact. */
-export const sampleStamp = (t: number) => (t < 160 ? 0 : t < 225 ? 1 : t < 315 ? 2 : t < 380 ? 3 : 2);
-
-const STAR = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 0 24 15 40 20 24 24 20 40 15 24 0 20 15 15Z"/></svg>';
-const img = (src: string, cls: string) => {
-  const i = document.createElement('img');
-  i.src = src; i.className = cls; i.alt = ''; i.setAttribute('aria-hidden', 'true'); i.draggable = false; i.decoding = 'sync';
-  return i;
-};
-const el = (tag: string, cls: string) => { const e = document.createElement(tag); e.className = cls; return e; };
-const sprite = (src: string, cls: string) => { const d = el('div', cls); d.setAttribute('aria-hidden', 'true'); d.style.backgroundImage = `url(${JSON.stringify(src)})`; return d; };
-
-// Un seul wrapper (root) contient tout : fond, stickers, mascotte, panneau final, textes et « Passer ».
-function stage(host: Element, mode: IntroMode, a: IntroAssets, labels: IntroLabels) {
-  const root = el('div', 'wc-intro');
-  root.dataset.mode = mode;
-  root.setAttribute('aria-label', labels.intro);
-  let scene: HTMLElement | null = null;
-  let back: HTMLElement | null = null;
-  if (mode !== 'return') {
-    scene = el('div', 'wc-intro__stage');
-    scene.setAttribute('aria-hidden', 'true');
-    scene.innerHTML = '<div class="wc-intro__paper"></div><svg class="wc-intro__route" viewBox="0 0 1000 600" preserveAspectRatio="none"><path class="trail" d="M-40 424 C174 529 223 142 462 303 S742 495 1060 117"/><path class="travel-line" pathLength="1" d="M-40 424 C174 529 223 142 462 303 S742 495 1060 117"/></svg><div class="wc-intro__checker"></div><div class="wc-intro__disc"></div>';
-    const marker = el('div', 'wc-intro__marker');
-    marker.appendChild(img(a.blueMark, ''));
-    scene.appendChild(marker);
-    scene.appendChild(sprite(a.walk, 'wc-intro__explorer wc-intro__walk'));
-    const ticket = el('div', 'wc-intro__ticket');
-    ticket.textContent = labels.discovery;
-    scene.appendChild(ticket);
-    [a.firstsip, a.traveller, a.coffee, a.pepites].forEach((src, i) => scene!.appendChild(img(src, `wc-intro__sticker wc-intro__sticker--${['one', 'two', 'three', 'four'][i]}`)));
-    for (const p of ['a', 'b']) { const s = el('div', `wc-intro__spark wc-intro__spark--${p}`); s.innerHTML = STAR; scene.appendChild(s); }
-    const final = el('div', 'wc-intro__final');
-    final.innerHTML = '<div class="wc-intro__stamp-ring"></div>';
-    const lock = el('div', 'wc-intro__lockup');
-    lock.appendChild(img(a.logo, 'wc-intro__logo'));
-    const tag = el('p', 'wc-intro__tagline');
-    tag.textContent = labels.tagline;
-    lock.appendChild(tag);
-    final.appendChild(lock);
-    if (a.city) final.appendChild(img(a.city, 'wc-intro__finalsticker'));
-    const fs = el('div', 'wc-intro__finalstar'); fs.innerHTML = STAR; final.appendChild(fs);
-    scene.appendChild(final);
-    root.appendChild(scene);
-  } else {
-    back = el('div', 'wc-intro__return');
-    back.setAttribute('aria-hidden', 'true');
-    const wrap = el('div', 'wc-intro__return-layout');
-    const book = el('div', 'wc-intro__book');
-    book.appendChild(img(a.mark, 'wc-intro__book-mark'));
-    wrap.appendChild(book);
-    wrap.appendChild(sprite(a.stamp, 'wc-intro__check-in wc-intro__stamp-motion'));
-    wrap.appendChild(img(a.tampon, 'wc-intro__seal'));
-    back.appendChild(wrap);
-    const ret = el('p', 'wc-intro__return-text');
-    ret.textContent = labels.back;
-    back.appendChild(ret);
-    root.appendChild(back);
-  }
-  const skip = el('button', 'wc-intro__skip') as HTMLButtonElement;
-  skip.type = 'button';
-  skip.textContent = labels.skip;
-  root.appendChild(skip);
-  host.appendChild(root);
-  return { root, scene, back, skip };
-}
-
-export type IntroController = { finish: (reason?: string) => void; destroy: () => void; seek: (t: number) => void; readonly duration: number };
-
-/** Monte et joue l'intro. null = contournement (réduction des animations, API absente). `autoplay: false` = figée, pour les tests. */
-export function mount(host: Element, opts: { mode: IntroMode; assets: IntroAssets; labels: IntroLabels; onFinish?: (reason: string) => void; autoplay?: boolean }): IntroController | null {
-  const { mode } = opts;
-  const duration = DURATIONS[mode];
-  const exitStart = EXIT_START[mode];
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { opts.onFinish?.('reduced-motion'); return null; }
-  if (typeof Element.prototype.animate !== 'function') { opts.onFinish?.('no-animation-api'); return null; }
-  const { root, scene, back, skip } = stage(host, mode, opts.assets, opts.labels);
-  const walk = scene?.querySelector<HTMLElement>('.wc-intro__walk') ?? null;
-  const stamp = back?.querySelector<HTMLElement>('.wc-intro__stamp-motion') ?? null;
-  const anims: Animation[] = [];
-  let disposed = false;
-  let raf = 0;
-  let timer = 0;
-  let current = 0;
-  let last: number | null = null;
-  let lastWalk = -1;
-  let lastStamp = -1;
-  const get = (s: string) => root.querySelector<HTMLElement>(s);
-  // Un seul temps maître : chaque effet est en pause et positionné à la main (fill both).
-  const fx = (target: string | HTMLElement | null, frames: Keyframe[], start: number, end: number, easing = 'cubic-bezier(.2,.8,.2,1)') => {
-    const t = typeof target === 'string' ? get(target) : target;
-    if (!t) return;
-    const an = t.animate(frames, { duration: Math.max(1, end - start), delay: start, fill: 'both', easing });
-    an.pause();
-    an.currentTime = 0;
-    anims.push(an);
+/** Où en est la scène, à `mur` millisecondes. Elle ne s'arrête qu'à `tenue`, et seulement si la page n'est pas prête : une page prête n'attend jamais. */
+export function horloge(tenue: number) {
+  let arret = 0, gele = 0;
+  return (mur: number, prete: boolean) => {
+    const ms = mur - gele;
+    if (!prete && ms >= tenue && !arret) arret = mur;
+    if (!arret) return { ms, attente: 0 };
+    if (!prete) return { ms: tenue, attente: Math.max(1, mur - arret) };
+    gele += mur - arret; arret = 0;
+    return { ms: mur - gele, attente: 0 };
   };
+}
 
-  if (mode === 'return') {
-    fx('.wc-intro__book', [{ transform: 'translateX(-20%) rotate(-12deg) scale(.8)', opacity: 0 }, { transform: 'translateX(0) rotate(-5deg) scale(1)', opacity: 1 }], 0, 310);
-    fx('.wc-intro__check-in', [{ opacity: 0 }, { opacity: 1 }], 0, 100);
-    // « Tamponné ! » apparaît au contact du tampon (pose 3, à 315 ms), pas avant.
-    fx('.wc-intro__seal', [{ transform: 'scale(1.9) rotate(-18deg)', opacity: 0 }, { transform: 'scale(.94) rotate(-13deg)', opacity: 1, offset: 0.72 }, { transform: 'scale(1) rotate(-13deg)', opacity: 1 }], 315, 490);
-    fx('.wc-intro__return-text', [{ transform: 'translateY(12px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], 250, 480);
-  } else {
-    const special = mode === 'special';
-    const time = (x: number) => Math.round(x * (special ? 0.68 : 1));
-    fx('.wc-intro__checker', [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], 0, time(300));
-    fx('.wc-intro__marker', [{ transform: 'scale(.65) rotate(-25deg)', opacity: 0 }, { transform: 'scale(1) rotate(-9deg)', opacity: 1 }], 0, time(340));
-    fx('.wc-intro__disc', [{ transform: 'scale(.35)', opacity: 0 }, { transform: 'scale(1.07)', opacity: 1, offset: 0.78 }, { transform: 'scale(1)', opacity: 1 }], time(70), time(600));
-    fx('.travel-line', [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], 0, time(900), 'linear');
-    // Le grain n'a aucune animation propre : seules ses poses et ses pas (sampleWalk) le déplacent.
-    fx('.wc-intro__ticket', [{ transform: 'translateY(10px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], time(420), time(700));
-    root.querySelectorAll<HTMLElement>('.wc-intro__sticker').forEach((e, i) => {
-      const off = [[-35, -40], [40, -30], [-30, 45], [40, 40]][i];
-      const r = [-13, 13, 10, -11][i];
-      const st = time(650 + i * 130);
-      fx(e, [
-        { transform: `translate(${off[0]}%,${off[1]}%) scale(.25) rotate(${r + 24}deg)`, opacity: 0 },
-        { transform: `translate(0,0) scale(1.13) rotate(${r - 4}deg)`, opacity: 1, offset: 0.72 },
-        { transform: `translate(0,0) scale(1) rotate(${r}deg)`, opacity: 1 },
-      ], st, st + time(285));
-    });
-    root.querySelectorAll<HTMLElement>('.wc-intro__spark').forEach((e, i) => fx(e, [
-      { transform: 'scale(0) rotate(0)', opacity: 0 },
-      { transform: 'scale(1.15) rotate(22deg)', opacity: 1, offset: 0.35 },
-      { transform: 'scale(.85) rotate(35deg)', opacity: 1 },
-    ], time(770 + i * 230), time(1230 + i * 190)));
-    // Changement de scène interne (pas la sortie) : l'aplat logo monte sur la scène.
-    fx('.wc-intro__final', [{ transform: 'translateY(105%)' }, { transform: 'translateY(0)' }], time(1420), time(1730), 'cubic-bezier(.76,0,.24,1)');
-    fx('.wc-intro__stamp-ring', [{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], time(1580), time(1900));
-    fx('.wc-intro__lockup', [{ transform: 'scale(1.18) rotate(-6deg)', opacity: 0 }, { transform: 'scale(.98) rotate(-2deg)', opacity: 1, offset: 0.75 }, { transform: 'scale(1) rotate(-2deg)', opacity: 1 }], time(1660), time(1990));
-    fx('.wc-intro__finalsticker', [{ transform: 'scale(.3) rotate(25deg)', opacity: 0 }, { transform: 'scale(1.06) rotate(10deg)', opacity: 1, offset: 0.7 }, { transform: 'scale(1) rotate(12deg)', opacity: 1 }], time(1920), time(2200));
-    fx('.wc-intro__finalstar', [{ transform: 'scale(.1) rotate(0deg)', opacity: 0 }, { transform: 'scale(1) rotate(25deg)', opacity: 1 }], time(1880), time(2140));
-  }
-  // La seule sortie : le wrapper racine, avec tous ses enfants (« Passer » compris).
-  fx(root, [{ transform: 'translateY(0)' }, { transform: 'translateY(-105%)' }], exitStart, duration, 'cubic-bezier(.76,0,.24,1)');
+const image = (src: string, vite = false) => new Promise<HTMLImageElement>((ok, non) => { const i = new Image(); if (vite) i.fetchPriority = 'high'; i.onload = () => ok(i); i.onerror = non; i.src = src; });
+const json = <T>(f: string) => fetch(BASE + f).then((r) => { if (!r.ok) throw new Error(f); return r.json() as Promise<T>; });
+export type Reserve = Promise<{ partition: Partition; logo: Logo; entree: HTMLImageElement[] }>;
+export const charger = (): Reserve => Promise.all([json<Partition>('poses.json'), json<Logo>('logo.json'), Promise.all(ENTREE.map((n) => image(`${BASE}grain/${n}.webp`, true)))]).then(([partition, logo, entree]) => ({ partition, logo, entree }));
 
-  const apply = (t: number) => {
-    current = Math.min(duration, Math.max(0, t));
-    for (const an of anims) an.currentTime = current;
-    if (walk) {
-      const p = sampleWalk(current, mode);
-      if (p.index !== lastWalk) { walk.style.backgroundPosition = `${p.frame * 12.5}% 0`; walk.style.transform = `translateX(${p.xPercent}%)`; lastWalk = p.index; }
-    }
-    if (stamp) {
-      const f = sampleStamp(current);
-      if (f !== lastStamp) { stamp.style.backgroundPosition = `${(f * 100) / 3}% 0`; lastStamp = f; }
-    }
-    // Pendant la sortie, plus rien n'intercepte clics ni focus.
-    const exiting = current >= exitStart;
-    root.style.pointerEvents = exiting ? 'none' : '';
-    skip.tabIndex = exiting ? -1 : 0;
+const visible = <T extends HTMLElement>(els: Iterable<T>) => [...els].find((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
+const url = (css: string) => /url\(["']?(.+?)["']?\)/.exec(css)?.[1];
+/** Le cadre de la photo, le grain et leurs images, tels que la page les pose. `null` : une page sans photo (ville sans couverture), pas d'intro. */
+export function mesurer(ac: Element) {
+  const une = visible(ac.querySelectorAll<HTMLElement>('[data-une]')), dans = <T extends HTMLElement = HTMLElement>(s: string) => (une ? visible(une.querySelectorAll<T>(s)) : undefined);
+  const cadre = dans('.tirage > .cadre, .feuillet, .poste img'), petit = dans('.pose');
+  if (!une || !cadre || !petit) return null;
+  const r = cadre.getBoundingClientRect(), g = petit.getBoundingClientRect(), style = getComputedStyle(cadre);
+  let angle = 0;
+  for (let x: HTMLElement | null = cadre; x && x !== une; x = x.parentElement) angle += parseFloat(getComputedStyle(x).rotate) || 0;
+  const img = cadre instanceof HTMLImageElement ? cadre : visible(cadre.querySelectorAll('img')), photo = une.dataset.une === 'carnet' ? undefined : img;
+  const focal = (photo ? getComputedStyle(photo).objectPosition : '').split(' ').map((x) => (x.endsWith('%') ? parseFloat(x) / 100 : 0.5));
+  const m: Mesure = {
+    largeur: innerWidth, hauteur: innerHeight,
+    photo: { cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2, w: cadre.offsetWidth, h: cadre.offsetHeight, angle, bord: parseFloat(style.borderLeftWidth) || (cadre === photo ? parseFloat(style.paddingLeft) : 0), focal: [focal[0] ?? 0.5, focal[1] ?? 0.5] },
+    grain: { x: g.left, y: g.top, taille: g.width },
   };
-  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key === 'Tab') finish('dismissed'); };
-  const onHidden = () => { if (document.hidden) finish('hidden'); };
-  const onLeave = () => finish('pagehide');
-  const onScroll = () => finish('scroll');
-  const stop = () => { cancelAnimationFrame(raf); clearTimeout(timer); raf = 0; timer = 0; last = null; };
-  // Fin, « Passer », Échap, défilement, onglet masqué, sortie de page : tout part au même instant.
-  function destroy() {
-    if (disposed) return;
-    disposed = true;
-    stop();
-    for (const an of anims) an.cancel();
-    root.remove();
-    document.removeEventListener('keydown', onKey);
-    document.removeEventListener('visibilitychange', onHidden);
-    removeEventListener('pagehide', onLeave);
-    removeEventListener('scroll', onScroll);
+  return { m, photo, petit, une: une.dataset.une! };
+}
+
+/** Le grain de la page, dessin et papier découpé, à sa taille exacte. */
+async function leSien(el: HTMLElement, cote: number) {
+  const s = getComputedStyle(el), fond = url(s.backgroundImage.split(', url').map((x, i) => (i ? `url${x}` : x)).pop() ?? ''), dessin = el instanceof HTMLImageElement ? el.src : url(s.backgroundImage);
+  const [a, b] = await Promise.all([fond ? image(fond) : null, dessin ? image(dessin) : null]);
+  const t = document.createElement('canvas'), n = Math.ceil(cote * (devicePixelRatio || 1));
+  t.width = t.height = n;
+  const c = t.getContext('2d')!;
+  for (const i of [a, b]) if (i) c.drawImage(i, 0, 0, n, n);
+  return t;
+}
+
+/** Le clic du doigt qui vient de fermer la couche ne touche pas ce qui se trouvait dessous ; le toucher suivant, si. */
+export function sansClic() {
+  const fin = new AbortController(), a = { signal: fin.signal, capture: true };
+  addEventListener('click', (e) => { e.preventDefault(); e.stopImmediatePropagation(); fin.abort(); }, a);
+  setTimeout(() => { addEventListener('pointerdown', () => fin.abort(), a); }, 0);
+  setTimeout(() => fin.abort(), 700);
+}
+
+export type Jeu = { quitter: () => void };
+/** Pose la couche sur la page et joue. `onFin` : la page est rendue, entière. `null` : rien à jouer ici, la page n'a pas bougé. */
+export function jouer(ac: HTMLElement, reserve: Awaited<Reserve>, o: { premiere: boolean; app?: boolean; onContact?: () => void; onFin: () => void }): Jeu | null {
+  ac.dataset.intro = ''; // avant de mesurer : les papiers de la page sont déjà posés, aucun n'est en route (accueil.css)
+  const vu = mesurer(ac), joue = vu && GESTES[vu.une];
+  if (!vu || !joue) { delete ac.dataset.intro; return null; }
+  const hote = document.createElement('div'), densite = Math.min((navigator.hardwareConcurrency || 8) <= 4 ? 2 : 3, devicePixelRatio || 1), { partition: P, logo, entree } = reserve;
+  hote.className = 'wc-intro-host'; hote.setAttribute('aria-hidden', 'true'); hote.dataset.intro = o.premiere ? 'premiere' : 'quotidienne';
+  hote.style.cssText = 'position:fixed;inset:0;z-index:100;overflow:clip;contain:strict;touch-action:pan-y';
+  const haut = parseFloat(getComputedStyle(ac.querySelector('.ville-bar') ?? ac).paddingTop) || 0;
+  const s = creer(hote, P, logo, vu.m, { premiere: o.premiere, geste: joue.geste, densite, haut });
+  hote.firstElementChild!.setAttribute('style', 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none');
+  const cote = P.dessins.case;
+  ENTREE.forEach((n, i) => s.donner(n, entree[i], cote));
+  s.dessiner(0);
+
+  // Ce que la page doit avoir avant d'être découverte : sa photo, son grain, et le geste du grand grain.
+  let manque = 2;
+  const pret = () => { manque--; };
+  const { photo, petit } = vu;
+  const finPhoto = (ok: boolean) => { if (!fini) { s.imprimer(ok ? photo! : null); pret(); } };
+  let fini = false;
+  if (!photo || (photo.complete && photo.naturalWidth)) finPhoto(!!photo);
+  else { photo.loading = 'eager'; photo.decode().then(() => finPhoto(true), () => finPhoto(false)); }
+  Promise.all([...joue.grains.map((n) => image(`${BASE}grain/${n}.webp`).then((i) => s.donner(n, i, cote))), leSien(petit, vu.m.grain.taille).then((t) => s.donner('petit', t, cote))]).then(pret, () => partir());
+  for (const n of FLANERIE) image(`${BASE}grain/${n}.webp`).then((i) => s.donner(n, i, cote), () => {}); // absent, « lookout » tient la pose
+
+  document.body.append(hote);
+  petit.style.visibility = 'hidden';
+
+  const arrets = new AbortController(), a = { signal: arrets.signal, capture: true, passive: true } as const, heure = horloge(s.tenue);
+  let t0 = 0, raf = 0, sortie = 0, frappe = false;
+  function rendre() { // la page reprend tout : son grain, ses touchers
+    petit.style.visibility = '';
+    hote.style.pointerEvents = 'none';
   }
-  function finish(reason = 'finished') {
-    if (disposed) return;
-    destroy();
-    opts.onFinish?.(reason);
+  function finir() {
+    if (fini) return;
+    fini = true;
+    cancelAnimationFrame(raf); clearTimeout(garde); arrets.abort(); rendre(); s.retirer(); hote.remove();
+    o.onFin();
   }
+  function partir() { if (!sortie && !fini) { sortie = performance.now(); rendre(); } }
   const tick = (now: number) => {
-    if (disposed) return;
-    if (last !== null) apply(current + now - last);
-    last = now;
-    if (current >= duration) { finish(); return; }
+    if (fini) return;
     raf = requestAnimationFrame(tick);
+    if (sortie) { const ms = now - sortie; if (ms >= s.sortie) finir(); else s.quitter(Math.max(1, ms)); return; }
+    t0 ||= now;
+    const { ms, attente } = heure(now - t0, manque <= 0);
+    if (attente > PATIENCE) return partir();
+    if (ms >= s.contact && !frappe) { frappe = true; o.onContact?.(); }
+    if (ms >= s.duree) finir(); else s.dessiner(ms, attente);
   };
-
-  skip.addEventListener('click', () => finish('skipped'));
-  root.addEventListener('click', (e) => { if (e.target !== skip) finish('dismissed'); });
-  root.addEventListener('wheel', onScroll, { passive: true });
-  root.addEventListener('touchmove', onScroll, { passive: true });
-  document.addEventListener('keydown', onKey);
-  document.addEventListener('visibilitychange', onHidden);
-  addEventListener('pagehide', onLeave);
-  // App : la webview peut défiler seule en se calant au lancement ; le doigt, lui, passe par touchmove.
-  if (!document.documentElement.dataset.app) addEventListener('scroll', onScroll, { passive: true });
-  apply(0);
-  if (opts.autoplay !== false) {
-    raf = requestAnimationFrame(tick);
-    // Garde-fou : jamais au-delà de la durée prévue, même si les images ou rAF calent.
-    timer = window.setTimeout(() => finish('safety-timeout'), duration + 250);
-  }
-  return { finish, destroy, seek: (t: number) => { if (!disposed) { stop(); apply(t); } }, duration };
+  // Un doigt, une touche ou un défilement : la une est là en 150 ms. Le premier toucher ferme, il n'active rien dessous.
+  for (const e of ['keydown', 'wheel', 'touchmove'] as const) addEventListener(e, partir, a);
+  addEventListener('pointerdown', () => { partir(); sansClic(); }, a);
+  if (!o.app) addEventListener('scroll', partir, a); // la webview peut défiler toute seule en se calant au lancement
+  addEventListener('resize', finir, a); addEventListener('pagehide', finir, a);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) finir(); }, a);
+  const garde = setTimeout(finir, s.duree + PATIENCE + 1000); // jamais au-delà, même si l'onglet cale
+  raf = requestAnimationFrame(tick);
+  return { quitter: partir };
 }

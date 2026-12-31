@@ -513,13 +513,15 @@ button.vb-ville { cursor: pointer; }
   .id-gestes button.act { font-size: var(--fs-sm); }
 }
 
-/* ── Mouvement ── La couverture se compose comme on colle une page : le papier se pose, le scotch claque, le grain arrive. Aux envies, la photo,
-   le titre, le motif et la pose changent ensemble : un court fondu avec un petit glissement, jamais un fondu seul. */
+/* ── Mouvement ── La couverture se compose comme on colle une page : le papier se pose, le scotch claque, le grain arrive. Aux envies,
+   tout change à la même image ; seule la photo se découvre peu à peu. */
 @media (prefers-reduced-motion: no-preference) {
   .ac :is(.mag-photo, .esc-plan, .esc-poste) > :first-child, .id-photo, .feuillet { animation: ac-pose .5s var(--bond) both; }
   .ac .une .scotch { animation: ac-scotch .22s .42s var(--ease-out) backwards; }
   .ac .une .etiq { animation: ac-etiq .3s .34s var(--ease-out) backwards; }
   .ac :is(.mag-pose, .esc-orient, .esc-pose, .car-pose) { animation: ac-grain .42s .3s var(--bond) backwards; }
+  /* L'introduction vient de coller la une : tout est déjà à sa place sous ses papiers. */
+  .ac[data-intro] .une:not(.pres) :is(.tirage, .poste, .feuillet, .id-photo, .scotch, .etiq, .esc-timbre, .pose, .id-pose *) { animation: none; }
   /* Le grain arrive en marchant : trois pas, puis il s'arrête. */
   .ac .esc-pose { animation: ac-marche .9s .2s linear backwards; }
   .id-pose [data-on] > [src*='02-explore'] { animation: ac-marche .9s .1s linear backwards; }
@@ -528,15 +530,18 @@ button.vb-ville { cursor: pointer; }
   .pres:not([hidden]) .aplat::before { animation: ac-aplat .24s .06s var(--ease-out) backwards; }
   .pres:not([hidden]) .id-tete > * { animation: ac-grain .3s .16s var(--ease-out) backwards; } /* le titre Crema attend son aplat */
   .esc-timbre { animation: ac-pose .45s .15s var(--bond) both; }
-  /* Changer d'envie : un bord net monte. Sous lui la nouvelle idée, au-dessus l'ancienne : le même trait coupe les deux, jamais deux textes l'un sur l'autre. */
-  [data-change] [data-idee][data-part] { animation: ac-part .32s cubic-bezier(.5, 0, .2, 1); }
-  [data-change] [data-idee][data-on] { animation: ac-monte .32s cubic-bezier(.5, 0, .2, 1); }
-  [data-change] .id-pose [data-idee][data-on] { animation: ac-monte .32s cubic-bezier(.5, 0, .2, 1), ac-saut .34s .16s steps(4) backwards; }
+  /* Changer d'envie : une photo neuve se colle sur l'ancienne, son bord net monte. Le titre, le nom, le motif, l'heure et les boutons changent tous
+     à la première image, d'un coup : seul le papier qui se cale (deux crans) les accompagne, jamais un texte coupé ni deux textes à la fois. */
+  [data-change] .id-photo [data-idee][data-part] { animation: ac-part .32s cubic-bezier(.5, 0, .2, 1); }
+  [data-change] .id-photo [data-idee][data-on] { animation: ac-monte .32s cubic-bezier(.5, 0, .2, 1); }
+  [data-change] :is(h1, .id-infos) > [data-idee][data-on] { animation: ac-cale .13s steps(2, jump-none); }
+  [data-change] .id-pose [data-idee][data-on] { animation: ac-saut .34s steps(4); }
 }
 @keyframes ac-pose { from { translate: 0 14px; rotate: 2.4deg; clip-path: inset(0 0 100% 0); } 60% { clip-path: inset(-20% -20% -20% -20%); } to { clip-path: inset(-20% -20% -20% -20%); } }
 @keyframes ac-marche { from { translate: 56px 0; rotate: 0deg; } 17% { translate: 46px -7px; rotate: -4deg; } 33% { translate: 37px 0; rotate: 0deg; } 50% { translate: 28px -7px; rotate: 4deg; } 67% { translate: 18px 0; rotate: 0deg; } 83% { translate: 9px -6px; rotate: -3deg; } to { translate: 0 0; rotate: 0deg; } }
 @keyframes ac-monte { from { clip-path: inset(100% -20% 0 -20%); } to { clip-path: inset(0 -20% 0 -20%); } }
 @keyframes ac-part { from { clip-path: inset(0 -20% 0 -20%); opacity: 1; visibility: visible; } to { clip-path: inset(0 -20% 100% -20%); opacity: 1; visibility: visible; } }
+@keyframes ac-cale { from { translate: 0 4px; rotate: .5deg; } to { translate: 0 0; rotate: 0deg; } }
 @keyframes ac-saut { 25% { translate: 0 -7px; rotate: -4deg; } 60% { translate: 0 -3px; rotate: 3deg; } }
 @keyframes ac-aplat { from { clip-path: inset(0 0 100% 0); } }
 @keyframes ac-scotch { from { scale: 0 1; } }

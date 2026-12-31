@@ -117,6 +117,11 @@ describe('sélections', () => {
     expect(invite.selection.title).toBe('Bornée');
     expect(invite.selection.list?.length ?? null).toBe(invite.selection.url?.includes('/selections/') ? invite.selection.count : null); // l'app dessine la page du dossier
     expect(invite.selection.pose).toMatch(/^\d\d-[a-z-]+$/);
+    // Un mot par café, dans l'ordre de la page ; un café sans texte n'a pas de ligne.
+    await db.update(s.cafes).set({ editorialFr: 'Un comptoir minuscule. Et une suite.' }).where(eq(s.cafes.id, 'l3'));
+    expect(invite.selection.notes).toEqual([]);
+    expect((await lire({}))[1].selection.notes).toEqual([{ cafe: 'l3', text: 'Un comptoir minuscule.' }]);
+    expect((await callApp(getMien, { user, query: '?ville=liege' })).body.selection.notes).toEqual([{ cafe: 'l3', text: 'Un comptoir minuscule.' }]);
     expect(membre).toEqual(invite);
   });
   it('une paire à l’affiche : la une ne prend jamais une de ses adresses ; deux cafés en tout, elle s’affiche quand même', async () => {

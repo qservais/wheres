@@ -58,7 +58,7 @@ export function mountPageMotion(root: Document | HTMLElement = document, idleMs 
   let active: { el: HTMLElement; start: number } | null = null;
   let raf = 0, timer = 0, stopped = false;
 
-  const quiet = () => stopped || reduce.matches || document.hidden;
+  const quiet = () => stopped || reduce.matches || document.hidden || 'intro' in document.documentElement.dataset; // l'intro montre le même grain : il ne bouge pas dessous
   const visible = (el: HTMLElement) => shown.has(el) && el.isConnected && el.getClientRects().length > 0;
   const loads = new Map<string, Promise<boolean>>(); // sprite chargé une fois par page, seulement s'il doit jouer
   const load = (src: string) => loads.get(src) ?? loads.set(src, new Promise<boolean>((ok) => {
@@ -182,11 +182,13 @@ export function mountPageMotion(root: Document | HTMLElement = document, idleMs 
     accentTimers.forEach((t, el) => { clearTimeout(t); el.removeAttribute('data-wc-playing'); });
     observer.disconnect();
     document.removeEventListener('visibilitychange', onVisibility);
+    document.removeEventListener('wc:intro-end', onVisibility);
     reduce.removeEventListener('change', onVisibility);
     root.removeEventListener(PLAY_EVENT, onPlay);
   }
 
   document.addEventListener('visibilitychange', onVisibility);
+  document.addEventListener('wc:intro-end', onVisibility);
   reduce.addEventListener('change', onVisibility);
   root.addEventListener(PLAY_EVENT, onPlay);
   refresh();

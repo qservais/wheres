@@ -37,7 +37,7 @@ const mot = (c: AccueilCafe) => mesure(splitCafeName(c.name).main); // le nom pa
           <a href={x.href} {...on(x.id)} aria-label={x.cafe.name} data-touche>
             {x.cafe.photo
               ? <img src={photoUrl(x.cafe.photo, 640)} srcset={photoSrcset(x.cafe.photo)} sizes="(min-width: 64rem) 560px, (min-width: 36rem) 540px, 94vw" style={focus(x.cafe.photo)} alt="" loading={x.id === choisie ? 'eager' : 'lazy'} fetchpriority={x.id === choisie ? 'high' : 'low'} decoding="async" />
-              : <img class="repli" src="/brand/fallback/cafe-praline.svg" alt="" width="480" height="184" />}
+              : <img class="repli" src="/brand/fallback/tasse.svg" alt="" width="480" height="300" />}
           </a>
         ))}
       </div>

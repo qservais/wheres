@@ -110,8 +110,10 @@ test.describe('habitué', () => {
     const autre = page.locator('.id-gestes [data-on] button[data-envie]').last();
     const envie = await autre.getAttribute('data-envie');
     await autre.click();
-    // Un bord net qui monte : l'ancienne idée part pendant que la nouvelle arrive, jamais un fondu.
+    // Un bord net qui monte, sur la photo seulement : tous les textes ont déjà changé, entiers, à la même image.
     expect(await page.evaluate(() => { const l = [...document.querySelectorAll('.id-photo [data-part], .id-photo [data-on]')]; return l.map((e) => getComputedStyle(e).animationName).sort(); })).toEqual(['ac-monte', 'ac-part']);
+    expect(await page.evaluate(() => [...document.querySelectorAll('[data-une="dhab"] [data-idee]')].filter((e) => !e.closest('.id-photo') && !e.hasAttribute('data-on') && getComputedStyle(e).visibility !== 'hidden').length)).toBe(0);
+    expect(await page.evaluate(() => [...document.querySelectorAll('[data-une="dhab"] [data-idee][data-on]')].filter((e) => !e.closest('.id-photo') && (getComputedStyle(e).clipPath !== 'none' || getComputedStyle(e).opacity !== '1')).length)).toBe(0);
     await expect(page.locator('.id-gestes [data-on] button').first()).toBeFocused(); // le bouton touché s'efface : le foyer suit
     await expect(page.locator('.id-infos [data-on]')).toHaveAttribute('data-idee', envie!);
     expect(await cafe()).not.toBe(premier);

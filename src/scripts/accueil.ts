@@ -52,7 +52,7 @@ mount('[data-accueil]', (root, gone) => {
   // ── « À deux pas » ── Un seul motif exact : le bon d'abord, sinon une adresse gardée. Ouverte pour sûr, à moins de 300 m.
   const liste = (): (Pres & { id: string; nom: string; img: string | null; cadrage: string })[] => JSON.parse(pres?.dataset.pres ?? '[]');
   // Sans photo, ou avant une autre adresse : jamais l'image de la précédente.
-  const REPLI = '/brand/fallback/cafe-praline.svg';
+  const REPLI = '/brand/fallback/tasse.svg';
   const photo = (img: HTMLImageElement, p: { img: string | null; cadrage: string }) => {
     const src = p.img ?? REPLI;
     img.classList.toggle('repli', !p.img);
