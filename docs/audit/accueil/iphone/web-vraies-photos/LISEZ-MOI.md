@@ -1,18 +1,11 @@
 # Site de l'Accueil avec les vraies photos (#219)
 
-Site au commit `4d067934`, données de `scripts/demo-accueil.ts --photos`, mardi 22/12/2026 à 11 h. Cafés de Liège vrais, avec leurs photos ; membres, visites, sélection, Namur et Port-Exemple inventés.
+Site au commit `0a5f19e`, données de `scripts/demo-accueil.ts --photos`, mardi 22/12/2026 à 11 h. Cafés de Liège vrais, avec leurs photos ; membres, visites, sélection, Namur, Maastricht et Port-Exemple inventés. Aucune offre inventée chez un vrai café.
 
-- `chrome/` : 320, 375, 390, 768 et 1280 px, six états. `-long` : la page entière, sans la barre.
-- `safari/` : 390 et 1280 px dans WebKit, neuf états.
-- `films/` : WebKit, en WebM, avec les secondes de chargement au début.
+- `chrome/` (Chromium) et `safari/` (WebKit) : 390 et 1280 px, dix-sept états, dont les quatre escales. `-long` : la page entière à 390 px, sans la barre.
+- `explorer-depuis-accueil` et `tres-grand-texte` : à 390 px seulement. À 1280 px, l'outil de capture ne reproduit pas le vrai réglage du navigateur.
+- `films/` : WebKit, en WebM, pris à un état antérieur du site (`4d067934`), pas refaits.
 
-## Recadrages regardés
+## Dentelure des timbres dans WebKit
 
-| Photo | Constat |
-|---|---|
-| Façade du Coffee Club (sujet haut) | **Le haut de « COFFEE » est coupé à toutes les largeurs.** Net à 320, 375 et 390 ; à 1280, le ruban couvre aussi le « C ». |
-| Baliô, gobelet à gauche | Entier dès 768 px, le bas du gobelet coupé sur téléphone. La bouteille est coupée en haut, le sujet reste lisible. |
-| Corta, part de gâteau | Entière partout, le verre touche le bord haut sur téléphone. |
-| Les cafés Meers, en une | L'assiette est entière partout. Le verre est coupé en haut à 320 seulement. |
-
-À 320 et 375 px, de petites dents noires restent visibles au bord gauche de l'étiquette « Les cafés Meers ». Aucun défaut propre à Safari n'a été vu dans ces états.
+Namur, Maastricht, Port-Exemple, la petite escale de Liège et « Dans ton carnet », à 390 et 1280 px : les trous partent du bord sur les quatre côtés. Avant `0a5f19e`, ceux du bord droit de Namur étaient entiers et suivis d'une bande blanche.

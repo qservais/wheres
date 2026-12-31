@@ -2,15 +2,15 @@
 
 Réponse à la [revue du 30/12/2026](https://github.com/qservais/wheres/issues/219#issuecomment-8224263896) (8,2/10).
 
-- **App** : commit `7242e755`, compilée en Debug, version 1.0.0, build 1. Rien n'a été envoyé sur TestFlight.
-- **Site comparé** : même code que `fb9b6f79`, rendu dans WebKit.
+- **App** : commit `174845ff`, compilée en Debug, version 1.0.0, build 1. Rien n'a été envoyé sur TestFlight.
+- **Site comparé** : commit `0a5f19e`, rendu dans WebKit.
 - **Mêmes données des deux côtés** : `scripts/demo-accueil.ts --photos`, mardi 22/12/2026 à 11 h, heure de Bruxelles.
 - Les membres, les visites, la sélection et les cafés de Namur, de Maastricht et de Port-Exemple sont inventés. Les cafés de Liège sont vrais, avec leurs vraies photos ; aucun ne porte une offre inventée.
 - Le premier dossier est à côté, dans `../planches` et `../films`.
 
 ## Planches
 
-Toutes refaites avec l'app du 30/12/2026 au soir : `c3ca4700` à `ece81086` pour les écrans de l'app, `fb9b6f79` pour le site. Dans la planche 01, « Avant » vient du premier dossier.
+Toutes refaites le 31/12/2026 aux deux commits ci-dessus. Dans la planche 01, « Avant » vient du premier dossier.
 
 | Planche | Contenu |
 |---|---|
@@ -23,26 +23,27 @@ Toutes refaites avec l'app du 30/12/2026 au soir : `c3ca4700` à `ece81086` pour
 | `07-petit-iphone` | Huit états sur iPhone SE, 375 x 667 points |
 | `08-grand-iphone` | Sept états sur iPhone 18 Pro Max |
 | `09-tres-grand-texte` | Huit états avec la plus grande taille de texte d'iOS, dont le bas de la page |
+| `10-explorer-depuis-accueil` | « Explorer Liège » touché depuis l'Accueil. Le site rappelle l'idée du jour (« Retrouver mon idée ») ; Explorer dans l'app ne la montre pas. |
 
 ## Films
 
-Vrai rendu du simulateur, dans `films/`, au moins 440 pixels de large. Les gestes sont déclenchés par des arguments de lancement. Les films non refaits (01, 04, 07 à 12) montrent encore les graisses et le logo d'avant.
+Vrai rendu du simulateur, dans `films/`, au moins 440 pixels de large. Les gestes sont déclenchés par des arguments de lancement. Les treize films sont refaits au même commit, `174845ff`.
 
-| Film | Contenu | App |
-|---|---|---|
-| `01-premier-tampon` | « Tamponner sur place », visite confirmée, stickers, puis « Dans ton carnet » en haut de page. À l'heure réelle, d'où « Fermé ». | `e72cd527` |
-| `02-invite-tamponner` | Un invité touche « Tamponner sur place » : « Connecte-toi pour tamponner », le café gardé ; un seul écran, sans la fiche dessous | `bf416655` |
-| `03-envies` | Comme d'hab, un peu différent, surprends-moi, et retour : le même geste dans les deux sens | `bf416655` |
-| `04-masquer-retrouver` | Masquer pour aujourd'hui, puis « La revoir » : un seul bord monte jusqu'à l'heure | `3600afdd` |
-| `05-a-deux-pas` | « Autour de moi » à Namur, café et bon inventés | `ece81086` |
-| `06-changer-de-ville` | De Liège à Port-Exemple par « Mes villes », ville fictive à l'heure de New York : 5 h du matin, donc fermé | `bf416655` |
-| `07-selection-et-retour` | La sélection s'ouvre, le retour rend la même place | `73eb0da7` |
-| `08-coupure-et-retour` | Le réseau part, le bandeau pousse la page ; le réseau revient, il repart avec ses mots | `e72cd527` |
-| `09-barre-et-grain` | La barre se replie, le grain s'écarte, puis se rouvre | `9cd47457` |
-| `10-petit-iphone-defilement` | Toute la page sur iPhone SE | `9974c463` |
-| `11-tres-grand-texte` | Toute la page avec la plus grande taille de texte | `9cd47457` |
-| `12-mouvement-reduit` | Envies, masquer, retrouver, coupure et retour, « Réduire les animations » actif : tout change d'un coup | `73eb0da7` |
-| `13-ouverture-habitue` | Lancement à froid d'un habitué : « Comme d'hab ? » dès que l'introduction se lève, sans passer par le magazine | `bf416655` |
+| Film | Contenu |
+|---|---|
+| `01-premier-tampon` | « Tamponner sur place », visite confirmée, stickers, puis « Dans ton carnet » en haut de page. À l'heure réelle, 1 h 36 du matin, d'où « Fermé ». |
+| `02-invite-tamponner` | Un invité touche « Tamponner sur place » : « Connecte-toi pour tamponner », le café gardé ; un seul écran, sans la fiche dessous |
+| `03-envies` | Comme d'hab, un peu différent, surprends-moi, et retour : le même geste dans les deux sens |
+| `04-masquer-retrouver` | Masquer pour aujourd'hui, puis « La revoir » : un seul bord monte jusqu'à l'heure |
+| `05-a-deux-pas` | « Autour de moi » à Namur, café et bon inventés |
+| `06-changer-de-ville` | De Liège à Port-Exemple par « Mes villes », ville fictive à l'heure de New York : 5 h du matin, donc fermé |
+| `07-selection-et-retour` | La sélection s'ouvre, le retour rend la même place |
+| `08-coupure-et-retour` | Le réseau part, le bandeau pousse la page ; le réseau revient, il repart avec ses mots |
+| `09-barre-et-grain` | La barre se replie, le grain s'écarte, puis se rouvre |
+| `10-petit-iphone-defilement` | Toute la page sur iPhone SE |
+| `11-tres-grand-texte` | Toute la page avec la plus grande taille de texte |
+| `12-mouvement-reduit` | Envies, masquer, retrouver, coupure et retour, « Réduire les animations » actif : tout change d'un coup |
+| `13-ouverture-habitue` | Lancement à froid d'un habitué : « Comme d'hab ? » dès que l'introduction se lève, sans passer par le magazine, et sans écran noir avant l'introduction (app signée). L'app avait déjà reconnu ce membre. |
 
 ## Défauts trouvés en filmant, corrigés
 
@@ -85,13 +86,33 @@ Vrai rendu du simulateur, dans `films/`, au moins 440 pixels de large. Les geste
 - **Code, troisième** (`9cd47457` et `90dd562d`) : aucun blocage, un point gênant et sept petits. Sept corrigés dans `c3ca4700`, dont un geste qui aurait pu partir avant que le compte soit reconnu. Assumé : après un tampon, la une gardée s'efface au bout de deux heures, avec « Dans ton carnet ». Les commits suivants (initiale, logo, rang) n'ont pas été relus.
 - **Code, deuxième** : neuf points, corrigés dans `5e2af247`. Les plus gênants : une sélection en cours annoncée disparue quand une vieille copie sortait d'abord, une liste vide sans explication au changement de ville, « à tout près » lu par VoiceOver sur la fiche. Une sélection finie mène à son thème si l'app le connaît, sinon vers le guide de la ville. Corrigés dans le code et compilés, pas rejoués un par un à l'écran.
 
+## Dix corrections après la relecture à 8,7/10
+
+1. **Copie du jour sur l'iPhone.** Elle garde seulement `compte` (empreinte SHA-256), `fuseau` et `une` : `city`, `day`, `front`, `hidden`, `until`, `cover` (`cafe`, `angle`) ; pour « Comme d'hab ? » seulement, `firstName` et `suggestion` (`usual`, `different`, `surprise`, chacun avec `cafe` et `reason`). La phrase qui nommait une boisson est coupée. Après un tampon : `compte`, `fuseau` et `jour`, effacés le lendemain. Jamais : boisson, visite, heure, stickers, progression, bon, adresses proches.
+2. **Café gardé** pendant 30 minutes, même si iOS ferme l'app pendant qu'on lit son code.
+3. **Après la connexion**, un café fermé ou un compte pas encore reconnu ouvre la fiche et le dit.
+4. **« Masquer » sans réseau** : l'app le dit et renvoie la demande au retour du réseau, jamais au nom d'un autre compte.
+5. **Logo de la une** aligné sur les filets, sans déformation.
+6. **Interlignes** : l'accent d'« INVENTÉ » et le trait rouge ne touchent plus la ligne voisine.
+7. **« Premier tampon »** sans mot seul en fin de texte ; le pointillé suit la ligne « Masquer ».
+8. **Heure** claire dès que le cobalt arrive dessous. Sur « À deux pas », elle change environ une image trop tôt.
+9. **Hors ligne** : « Horaire enregistré : ouvert jusqu'à 18 h », « Horaire enregistré : fermé, rouvre demain à 8 h 30 ».
+10. **Sélection** : « Les 12 adresses ».
+
+Repris du site : étiquette de la une en deux lignes égales, « Escale à » plus petit que la ville, motif et horaire sur deux lignes, café « À deux pas » remplacé dans la sélection.
+
+**Relecture du code par un agent neuf** (`582dd11e` à `b391ce62`) : aucun blocage, trois points (boisson dans la copie, trace du compte après un tampon, masquage perdu quand une autre une passe devant), corrigés dans `174845ff`. Ces trois corrections sont testées, pas relues.
+
 ## Tests
 
-26 suites Swift sur 26 à `7242e755`, dont l'effacement de la une gardée : déconnexion, autre compte, invité, lendemain, autre ville, fichier illisible.
+26 suites Swift sur 26 à `174845ff`, dont les champs exacts de la copie du jour et son effacement : déconnexion, autre compte, invité, lendemain, autre ville, fichier illisible.
 
 ## Écarts qui restent entre le site et l'app
 
 - « Voir mes bons » est un lien dans la phrase sur le site, un bouton dans l'app : la phrase y est déjà dans le bouton du café, et un bouton dans un bouton n'est pas lisible par VoiceOver.
+- **Reste visible** : sur « Comme d'hab ? » à 390 px et sur grand iPhone, deux petits bouts du pointillé dépassent de chaque côté de la barre du bas (planches 01, 03, 08).
+- « À deux pas » dans l'app : la bande crème sous le dessin est le sol de l'illustration, plus visible car le cadre est plus haut que sur le site. Ce n'est pas une transition (planche 04).
+- « Retrouver mon idée » dans Explorer existe sur le site, pas dans l'app (planche 10).
 - La barre du bas : Accueil, Carte, Passeport, Boutique dans l'app ; Explorer, Carte, Passeport, Moi sur le site.
 - La photo des envies peut s'aplatir jusqu'à 2,5 pour 1 dans l'app sur petit écran (2,2 sinon), pour garder les deux autres envies au-dessus de la barre. Sur petit iPhone hors ligne, elles passent quand même dessous, en entier.
 - Page de la sélection : les cœurs et la phrase par café restent sur le site, l'app n'en reçoit pas les données.
@@ -102,4 +123,6 @@ Vrai rendu du simulateur, dans `films/`, au moins 440 pixels de large. Les geste
 - **Un vrai iPhone** : fluidité, VoiceOver à l'oreille, mode avion.
 - **De vrais touchers** : dans le simulateur, les gestes sont déclenchés par des arguments de lancement. La zone sous le doigt n'est pas prouvée.
 - iOS 16 et le paysage.
+- Les messages après la connexion (point 3) et le café gardé après une fermeture (point 2) : écrits et compilés, pas rejoués à l'écran.
+- Au tout premier lancement après une installation, le simulateur a mis plus de dix secondes à reconnaître le membre : le magazine passe d'abord. Pas mesuré sur un vrai iPhone.
 - Le réglage permanent des suggestions et la sélection mise en avant par la rédaction n'ont pas été rejoués à l'écran.
