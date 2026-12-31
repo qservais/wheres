@@ -45,11 +45,11 @@ export function mesurer(ac: Element) {
   const r = cadre.getBoundingClientRect(), g = petit.getBoundingClientRect(), style = getComputedStyle(cadre);
   let angle = 0;
   for (let x: HTMLElement | null = cadre; x && x !== une; x = x.parentElement) angle += parseFloat(getComputedStyle(x).rotate) || 0;
-  const img = cadre instanceof HTMLImageElement ? cadre : visible(cadre.querySelectorAll('img')), photo = une.dataset.une === 'carnet' ? undefined : img;
+  const photo = cadre instanceof HTMLImageElement ? cadre : visible(cadre.querySelectorAll('img')); // la photo du café, le timbre de la ville ; rien d'autre : un papier à pois
   const focal = (photo ? getComputedStyle(photo).objectPosition : '').split(' ').map((x) => (x.endsWith('%') ? parseFloat(x) / 100 : 0.5));
   const m: Mesure = {
     largeur: innerWidth, hauteur: innerHeight,
-    photo: { cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2, w: cadre.offsetWidth, h: cadre.offsetHeight, angle, bord: parseFloat(style.borderLeftWidth) || (cadre === photo ? parseFloat(style.paddingLeft) : 0), focal: [focal[0] ?? 0.5, focal[1] ?? 0.5] },
+    photo: { cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2, w: cadre.offsetWidth, h: cadre.offsetHeight, angle, bord: parseFloat(style.borderLeftWidth) || (cadre === photo ? parseFloat(style.paddingLeft) : 0), focal: [focal[0] ?? 0.5, focal[1] ?? 0.5], entiere: !!photo && cadre !== photo && getComputedStyle(photo).objectFit !== 'cover' },
     grain: { x: g.left, y: g.top, taille: g.width },
   };
   return { m, photo, petit, une: une.dataset.une! };

@@ -3,7 +3,7 @@
 // Ici, seulement la façon de lire et de dessiner. Quand jouer et quoi mesurer : intro.ts.
 
 type Somme = Record<string, number>;
-type Pose = { d?: string; x?: Somme; y?: Somme; pieds?: Somme; r?: number; e?: number; ombre?: number; plonge?: boolean; bord?: boolean; sommet?: number };
+type Pose = { d?: string; x?: Somme; y?: Somme; pieds?: Somme; r?: number; e?: number; ombre?: number; plonge?: boolean; vers?: number; bord?: boolean; sommet?: number };
 type Piste<T = Pose> = [number, T | null][];
 type Courbe = [number, number, number, number];
 type Bord = { dents: number; fibre: number };
@@ -30,15 +30,15 @@ export type Partition = {
     eclats: Piste<string>;
   };
   premiere: Piste; attente: { boucle: number; poses: Piste };
-  quitter: { monte: Somme; grain: Somme; plonge: { part: number; grain: Somme } };
+  quitter: { monte: Somme; grain: Somme; plonge: { part: number } };
   gestes: Record<Geste, { grand: string; plonge?: string; sommet: number }>;
   dessins: { case: number; reserve: number; pied: number; petitCase: number };
 };
 export type Logo = Record<string, { d: string; coupe?: string }[]>;
-/** Ce que la page a sous la couche, en points d'écran. `focal` : le point de cadrage de la photo, de 0 à 1. `bord` : son cadre blanc. */
+/** Ce que la page a sous la couche, en points d'écran. `focal` : le point de cadrage de la photo, de 0 à 1. `bord` : son cadre blanc. `entiere` : un timbre ou un sticker, montré sans rien couper. */
 export type Mesure = {
   largeur: number; hauteur: number;
-  photo: { cx: number; cy: number; w: number; h: number; angle: number; bord: number; focal: [number, number] };
+  photo: { cx: number; cy: number; w: number; h: number; angle: number; bord: number; focal: [number, number]; entiere?: boolean };
   grain: { x: number; y: number; taille: number };
 };
 type Dessin = HTMLImageElement | HTMLCanvasElement;
@@ -111,7 +111,7 @@ export function creer(hote: HTMLElement, P: Partition, logo: Logo, m: Mesure, o:
   // Où le petit grain sort de derrière la photo : le point de sa trajectoire qui passe sur le bord.
   const A = [v(J.petit.depuis.x), v(J.petit.depuis.y)], B = [V.gx, V.gy], sur = (k: number) => [B[0] + (A[0] - B[0]) * k, B[1] + (A[1] - B[1]) * k];
   const dedans = (k: number) => { const [x, y] = sur(k), [a, b] = tourne(x - F.cx, y - F.cy, -F.angle); return Math.abs(a) < F.w / 2 && Math.abs(b) < F.h / 2; };
-  let recul = 0;
+  let recul = 1; // il se pose sur la photo : rien ne pointe avant qu'elle se déchire
   if (!dedans(0)) { let lo = 0, hi = 1; for (let i = 0; i < 24; i++) { const k = (lo + hi) / 2; if (dedans(k)) hi = k; else lo = k; } recul = hi; }
 
   // ── Les papiers, dessinés une fois ──
@@ -157,7 +157,8 @@ export function creer(hote: HTMLElement, P: Partition, logo: Logo, m: Mesure, o:
       for (let j = 0, y = s.pas / 2; y < F.h - F.bord - s.rayon; y += s.pas / 2, j++) for (let x = (j % 2 ? 1 : 0.5) * s.pas; x < F.w - F.bord - s.rayon; x += s.pas) if (x > F.bord + s.rayon && y > F.bord + s.rayon) pois(k, x, y, s.rayon);
       k.fill();
     } else {
-      const W = Math.round(w * df), Z = Math.round(h * df), [u, q] = toile(W, Z, 1), iw = img.naturalWidth || 1, ih = img.naturalHeight || 1, e = Math.max(W / iw, Z / ih);
+      const W = Math.round(w * df), Z = Math.round(h * df), [u, q] = toile(W, Z, 1), iw = img.naturalWidth || 1, ih = img.naturalHeight || 1, e = F.entiere ? 0.94 * Math.min(W / iw, Z / ih) : Math.max(W / iw, Z / ih);
+      q.fillStyle = C[Q.papier]; q.fillRect(0, 0, W, Z);
       q.drawImage(img, (W - iw * e) * F.focal[0], (Z - ih * e) * F.focal[1], iw * e, ih * e);
       const px = q.getImageData(0, 0, W, Z);
       tramer(px, Q.trame, df, rvb(C[Q.encre]), rvb(C[Q.papier]));
@@ -175,7 +176,8 @@ export function creer(hote: HTMLElement, P: Partition, logo: Logo, m: Mesure, o:
   function grand(p: Pose) { // posé par ses pieds, ou par son centre
     const g = grains[p.d!] ?? grains.lookout;
     if (!g) return;
-    const S = V.S, k = S / D.petitCase, w = D.case * k, r = D.reserve * k, x = v(p.x), y = v(p.pieds ?? p.y), dy = p.pieds ? D.pied * k : S / 2;
+    const q = p.vers ?? 0, vers = (a: number, b: number) => a + (b - a) * q; // de sa place à sa cachette, derrière la photo : il rapetisse en reculant
+    const S = vers(V.S, V.S2), k = S / D.petitCase, w = D.case * k, r = D.reserve * k, x = vers(v(p.x), V.x2), y = vers(v(p.pieds ?? p.y), V.y2), dy = p.pieds ? D.pied * k : S / 2;
     const f = (i: Dessin) => { c.save(); c.translate(x, y); c.rotate((p.r ?? 0) * RAD); c.drawImage(i, -S / 2 - r, -dy - r, w, w); c.restore(); };
     avecOmbre(g.o, p.ombre, f); f(g.t);
   }
@@ -248,7 +250,7 @@ export function creer(hote: HTMLElement, P: Partition, logo: Logo, m: Mesure, o:
       if (p && sortie) { // s'il plonge déjà, il finit d'abord derrière la feuille
         const z = P.quitter.plonge, e = p.plonge ? sortie / z.part : sortie;
         if (p.plonge) decouvre = Math.max(0, (sortie - z.part) / (1 - z.part));
-        if (e < 1) { c.save(); c.translate(0, e * v((p.plonge ? z : P.quitter).grain)); grand(p); c.restore(); }
+        if (e < 1) { c.save(); if (p.plonge) p.vers = Math.max(e, p.vers ?? 0); else c.translate(0, e * v(P.quitter.grain)); grand(p); c.restore(); }
       } else if (p) grand(p);
     }
     if (!sortie) { const p = pose(J.petit.poses, t); if (p) petit(p); } // si l'on quitte, la page a déjà rendu le sien

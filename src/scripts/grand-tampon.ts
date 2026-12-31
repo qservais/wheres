@@ -20,7 +20,7 @@ const POSE = 1000 / 12, L = 390;
 const CONTACT = 7, LU = 25, SORTIE = 240; // en poses : le coup, puis la fin de la lecture ; en ms : le papier repris
 const COBALT = '#2044B8', ESPRESSO = '#1B1714', MIEL = '#F5C232', PRALINE = '#F3A5BC', CREMA = '#F5EDDA', CLAIR = '#FFFDF7', OMBRE = 'rgba(27,23,20,.17)';
 const HAUT_BLOC = 1.3, E = 3.8, AXE = 285.6, BAS = 251.6, GOMME = 27;
-const CORPS = 56, INTER = 1.03, LARGE = 326, HAUTEUR = 122; // le nom : corps le plus grand, interligne, place
+const CORPS = 56, INTER = 1.03, LARGE = 300, HAUTEUR = 97; // le nom : corps le plus grand, interligne, place
 export const DUREE = Math.round(LU * POSE + SORTIE);
 
 type Etat = { x: number; y: number; r: number; sx?: number; sy?: number };
@@ -30,24 +30,31 @@ const n1 = (v: number) => v.toFixed(1);
 const hasard = (graine: number) => () => { graine = (graine * 16807) % 2147483647; return graine / 2147483647; };
 
 /** Fond de sécurité d'une page de passeport : deux familles de vagues et une rosace, au filet, comme une impression. */
-function guilloche(H: number, trou: [number, number]) {
+function guilloche(H: number, trou: [number, number], bord: number) {
   const chemin = (f: (t: number) => [number, number], b: number, pas: number, a = 0) => { let d = ''; for (let t = a; t <= b + 1e-9; t += pas) { const [x, y] = f(t); d += `${d ? 'L' : 'M'}${n1(x)} ${n1(y)}`; } return d; };
   let vagues = '', rose = '';
-  for (let y = 8, k = 0; y < H; y += 7, k++) if (y < trou[0] || y > trou[1]) for (const s of [1, -1]) vagues += chemin((x) => [x, y + s * 6.5 * Math.sin((x - 195) / 27 + k * .22 * s)], 366, 4, 24);
+  for (let y = 8, k = 0; y < H; y += 7, k++) if (y < trou[0] || y > trou[1]) for (const s of [1, -1]) vagues += chemin((x) => [x, y + s * 6.5 * Math.sin((x - 195) / 27 + k * .22 * s)], 366 + bord, 4, 24 - bord);
   const cy = (trou[1] + H - 34) / 2, R = Math.min(104, (H - 40 - trou[1]) / 2 - 6);
   if (R > 40) {
     for (let k = 0; k < 9; k++) rose += `${chemin((t) => { const q = R * (.7 + .29 * Math.cos(12 * t + k * Math.PI * 2 / 9)); return [195 + q * Math.cos(t), cy + q * Math.sin(t)]; }, Math.PI * 2, Math.PI / 120)}Z`;
     for (let k = 0; k < 5; k++) rose += `${chemin((t) => { const q = R * .38 * (.62 + .34 * Math.cos(8 * t + k * Math.PI * 2 / 5)); return [195 + q * Math.cos(t), cy + q * Math.sin(t)]; }, Math.PI * 2, Math.PI / 90)}Z`;
   }
-  return `<clipPath id="gt-fond"><path d="M24 22H366V${trou[0]}H24ZM24 ${trou[1]}H366V${H - 34}H24Z"/></clipPath>
+  return `<clipPath id="gt-fond"><path d="M${n1(24 - bord)} 22H${n1(366 + bord)}V${trou[0]}H${n1(24 - bord)}ZM${n1(24 - bord)} ${trou[1]}H${n1(366 + bord)}V${H - 34}H${n1(24 - bord)}Z"/></clipPath>
     <g clip-path="url(#gt-fond)" fill="none" stroke="${COBALT}" stroke-width=".6" stroke-opacity=".27"><path d="${vagues}"/>${rose && `<circle cx="195" cy="${n1(cy)}" r="${R + 5}" fill="${CREMA}" stroke="none"/><path d="${rose}"/>`}</g>`;
 }
 
-/** Les manques de l'encre : trois états, du coup sec à l'encre prise. */
+/** L'encre d'un vrai tampon : elle prend mal par endroits, surtout vers les bords, et le reste. Le cadre et le nom seulement : le petit texte se lit. Un masque : noir, rien n'a pris. */
 function manques(x: number, y: number, w: number, h: number) {
   const de = hasard(1212);
-  const grains = [150, 80, 34].map((nombre) => { let d = ''; for (let i = 0; i < nombre; i++) { const a = x + de() * w, b = y + de() * h, r = .5 + de() ** 3 * 3.2, p = 5; for (let k = 0; k < p; k++) { const t = k / p * Math.PI * 2, q = r * (.6 + de() * .7); d += `${k ? 'L' : 'M'}${n1(a + q * 1.5 * Math.cos(t))} ${n1(b + q * Math.sin(t))}`; } d += 'Z'; } return d; });
-  return grains.map((d, i) => `<path data-manque="${i}" d="${d}" fill="#000"/>`).join('');
+  let d = '';
+  for (let i = 0; i < 900; i++) {
+    const u = de(), v = de(), bord = Math.max(Math.abs(u * 2 - 1) ** 5, Math.abs(v * 2 - 1) ** 3), sec = Math.max(0, 1 - Math.hypot(u - .9, (v - .82) * .7) / .3); // la gomme appuie moins au bord, moins encore dans un coin
+    const r = .35 + de() ** 4 * 2.6;
+    if (de() > .24 + .4 * bord + .75 * sec) continue;
+    for (let k = 0; k < 5; k++) { const t = k / 5 * Math.PI * 2, q = r * (.6 + de() * .7); d += `${k ? 'L' : 'M'}${n1(x + u * w + q * 1.4 * Math.cos(t))} ${n1(y + v * h + q * Math.sin(t))}`; }
+    d += 'Z';
+  }
+  return `<path d="${d}" fill="#000"/>`;
 }
 
 function tampon() {
@@ -84,44 +91,45 @@ export function frapper(v: Visite, { onContact }: { onContact?: () => void } = {
   hote.className = 'grand-tampon';
   hote.dataset.moment = '';
   hote.setAttribute('aria-hidden', 'true');
-  // La page tient dans l'écran d'un téléphone et le remplit ; plus large, c'est une feuille posée au milieu.
+  // La page remplit l'écran ; tout se dessine dans une colonne de 390, au milieu, et le fond va jusqu'aux bords.
   const vw = innerWidth, vh = innerHeight, telephone = vw < 560;
-  const k = telephone ? vw / L : Math.min(1.15, vh / 800), H = telephone ? vh / k : Math.min(740, vh / k - 24);
-  const cy = Math.max(320, H * .47), y0 = cy - 122, y1 = cy + 122, xg = 30, YC = cy + 98; // la carte vierge ; la ligne où la gomme touche
-  const b = telephone ? 8 : 0; // plein écran, la page déborde un peu : le cran du choc ne découvre rien
+  const k = telephone ? vw / L : Math.min(1.5, vh / 620), H = vh / k, bord = Math.max(0, (vw / k - L) / 2); // ce que la page a de plus, de chaque côté
+  const cy = Math.max(320, H * .47), y0 = cy - 122, y1 = cy + 122, xg = 44, YC = cy + 98; // la carte vierge ; la ligne où la gomme touche
+  const b = 8; // elle déborde un peu : le cran du choc ne découvre rien
+  const G = Math.round(Math.min(186, y0 - 14)); // le grain, debout sur le bord de la carte
   const nom = lignes(v.cafe.toLocaleUpperCase('fr'));
-  hote.innerHTML = `<svg viewBox="0 0 ${L} ${n1(H)}" width="${n1(L * k)}" height="${n1(H * k)}" focusable="false">
-    <defs><mask id="gt-encre" maskUnits="userSpaceOnUse" x="0" y="${n1(y0 - 20)}" width="${L}" height="284"><rect x="0" y="${n1(y0 - 20)}" width="${L}" height="284" fill="#fff"/>${manques(xg, y0 + 14, 330, 190)}</mask>
+  hote.innerHTML = `<svg viewBox="${n1(-bord)} 0 ${n1(L + 2 * bord)} ${n1(H)}" width="${n1(vw)}" height="${n1(H * k)}" focusable="false">
+    <defs><mask id="gt-encre" maskUnits="userSpaceOnUse" x="0" y="${n1(y0 - 20)}" width="${L}" height="284"><rect x="0" y="${n1(y0 - 20)}" width="${L}" height="284" fill="#fff"/>${manques(22, cy - 106, 346, 212)}</mask>
       <clipPath id="gt-vu"><path data-gt="vu" d=""/></clipPath></defs>
     <g data-gt="page">
-      <rect data-gt="dessous" x="9" y="14" width="${L}" height="${n1(H)}" fill="${OMBRE}"/>
-      <rect x="${-b}" y="${-b}" width="${L + 2 * b}" height="${n1(H + 2 * b)}" fill="${CREMA}"/>
-      ${guilloche(H, [y0 - 34, y1 + 34])}
+      <rect data-gt="dessous" x="${n1(9 - bord)}" y="14" width="${n1(L + 2 * bord)}" height="${n1(H)}" fill="${OMBRE}"/>
+      <rect x="${n1(-b - bord)}" y="${-b}" width="${n1(L + 2 * (b + bord))}" height="${n1(H + 2 * b)}" fill="${CREMA}"/>
+      ${guilloche(H, [y0 - 34, y1 + 34], bord)}
       <g fill="none" stroke="${COBALT}" stroke-width="2.5"><path d="M14 ${n1(y0 - 9)}v-11h22M376 ${n1(y0 - 9)}v-11h-22M14 ${n1(y1 + 9)}v11h22M376 ${n1(y1 + 9)}v11h-22"/></g>
       <text x="195" y="${n1(H - 12)}" text-anchor="middle" font-family="var(--font-display)" font-size="11" letter-spacing="1.5" fill="${COBALT}">PASSEPORT</text>
       <path d="M12 ${n1(y0 + 2)}L377 ${n1(y0 - 2)}L379 ${n1(y1)}L14 ${n1(y1 + 3)}Z" fill="${CLAIR}"/>
     </g>
-    <g data-gt="encre" clip-path="url(#gt-vu)"><g mask="url(#gt-encre)" transform="rotate(-1.2 195 ${n1(cy)})" fill="${COBALT}" font-family="var(--font-ui)">
-      <text x="${xg}" y="${n1(cy - 84)}" font-size="12.5" font-weight="800" letter-spacing="1.6">VISITE CONFIRMÉE</text>
-      <text x="360" y="${n1(cy - 84)}" font-size="14" font-weight="700" text-anchor="end">${sur(heure(min))}</text>
-      <path d="M${xg} ${n1(cy - 72)}L360 ${n1(cy - 74)}v2.6L${xg} ${n1(cy - 69)}Z"/>
-      ${nom.map((l) => `<text data-gt="nom" x="${xg}" font-family="var(--font-display)" font-size="${CORPS}">${sur(l)}</text>`).join('')}
+    <g data-gt="encre" clip-path="url(#gt-vu)"><g transform="rotate(-3.2 195 ${n1(cy)})" fill="${COBALT}" font-family="var(--font-ui)">
+      <g mask="url(#gt-encre)"><g fill="none" stroke="${COBALT}" transform="translate(195 ${n1(cy)})"><path stroke-width="4.6" d="M-155 -101C-60 -103 70 -102 156 -100Q169 -99 169 -86C171 -30 170 40 169 87Q168 100 155 101C60 103 -70 102 -157 100Q-169 99 -169 86C-171 30 -170 -40 -169 -88Q-168 -101 -155 -101Z"/><path stroke-width="1.3" d="M-153 -94C-60 -96 70 -95 154 -93Q162 -92 162 -84C163 -30 163 40 162 85Q161 94 153 94C60 96 -70 95 -154 93Q-162 92 -162 84C-163 30 -163 -40 -162 -86Q-161 -94 -153 -94Z"/></g>
+      <path d="M${xg} ${n1(cy - 63)}L346 ${n1(cy - 64)}v2.4L${xg} ${n1(cy - 60.4)}Z"/>
+      ${nom.map((l) => `<text data-gt="nom" x="${xg}" font-family="var(--font-display)" font-size="${CORPS}">${sur(l)}</text>`).join('')}</g>
+      <text x="${xg}" y="${n1(cy - 73)}" font-size="12.5" font-weight="800" letter-spacing="1.6">VISITE CONFIRMÉE</text>
+      <text x="346" y="${n1(cy - 73)}" font-size="14" font-weight="800" text-anchor="end">${sur(heure(min))}</text>
       ${[v.lieu, longDate(day)].map((l) => `<text data-gt="suite" x="${xg}" font-size="16" font-weight="700">${sur(l)}</text>`).join('')}
     </g></g>
-    <g data-gt="saut"><image href="${GRAINS[0]}" x="-62" y="-116" width="124" height="124"/></g>
-    <g data-gt="grain"><image href="${GRAINS[1]}" x="-62" y="-116" width="124" height="124"/></g>
-    <path data-gt="ombre" d="M-188 -30C-120 -37 110 -35 186 -31C196 -14 194 20 187 31C100 37 -110 36 -186 32C-196 14 -195 -16 -188 -30Z" fill="${OMBRE}"/>
+    <g data-gt="saut"><image href="${GRAINS[0]}" x="${-G / 2}" y="${n1(-G * .94)}" width="${G}" height="${G}"/></g>
+    <g data-gt="grain"><image href="${GRAINS[1]}" x="${-G / 2}" y="${n1(-G * .94)}" width="${G}" height="${G}"/></g>
+    <path data-gt="ombre" d="M-187 6C-192 -18 -150 -30 -62 -33C58 -37 158 -33 186 -13C198 6 178 27 92 32C-22 37 -150 35 -179 22C-185 18 -186 12 -187 6Z" fill="${OMBRE}"/>
     ${tampon()}</svg>`;
   document.body.appendChild(hote);
   if ('showPopover' in hote) { hote.popover = 'manual'; hote.showPopover(); } // au-dessus de la feuille « Ma visite », qui se referme dessous
   const de = (q: string) => hote.querySelector<SVGGraphicsElement>(`[data-gt="${q}"]`)!, svg = hote.querySelector('svg')!;
   const page = de('page'), dessous = de('dessous'), encre = de('encre'), vu = de('vu'), saut = de('saut'), grain = de('grain'), ombre = de('ombre'), bloc = de('tampon');
-  const trous = [...hote.querySelectorAll<SVGPathElement>('[data-manque]')];
   // Le nom prend toute la largeur de la carte, sans la dépasser ; le bloc entier reste au milieu de ce que la gomme imprime.
   const noms = [...hote.querySelectorAll<SVGTextElement>('[data-gt="nom"]')], taille = Math.min(CORPS, HAUTEUR / (noms.length * INTER), CORPS * LARGE / Math.max(...noms.map((t) => t.getComputedTextLength())));
-  const pas1 = taille * INTER, haut = cy - 64 + (HAUTEUR - noms.length * pas1) / 2;
+  const pas1 = taille * INTER, haut = cy - 58 + (HAUTEUR - noms.length * pas1) / 2;
   noms.forEach((t, i) => { t.setAttribute('font-size', n1(taille)); t.setAttribute('y', n1(haut + taille * .86 + i * pas1)); });
-  hote.querySelectorAll('[data-gt="suite"]').forEach((t, i) => t.setAttribute('y', n1(haut + noms.length * pas1 + 18 + i * 21)));
+  hote.querySelectorAll('[data-gt="suite"]').forEach((t, i) => t.setAttribute('y', n1(haut + noms.length * pas1 + 21 + i * 20)));
 
   const vis = (e: Element, oui: boolean) => { (e as SVGElement).style.display = oui ? '' : 'none'; };
   const met = (e: Element, { x, y, r, sx = 1, sy = 1 }: Etat) => e.setAttribute('transform', `translate(${n1(x)} ${n1(y)}) rotate(${n1(r)}) scale(${sx} ${sy})`);
@@ -130,12 +138,12 @@ export function frapper(v: Visite, { onContact }: { onContact?: () => void } = {
     { x: 195, y: YC + 1, r: 0, sx: 1.05, sy: .92 }, { x: 195, y: YC, r: 0 }, { x: 195, y: YC, r: -.7, sx: 1, sy: 1.01 }, { x: 197, y: YC - 11, r: 3.1, sx: .985, sy: 1.045 },
   ];
   const OMBRES: ([number, number, number] | null)[] = [null, [150, YC + 26, .42], [200, YC + 24, .86], [212, YC + 22, 1], [206, YC + 20, .94], [204, YC + 18, .86], [199, YC + 2, .97], [197, YC - 25, 1.04], [196, YC - 26, 1.01], [196, YC - 26, 1.01], [198, YC - 27, .98]];
-  const yg = y0 - 40, xgr = 306;
+  const yg = y0 + 13, xgr = 288;
 
   function dessiner(n: number) {
     const c = n - CONTACT;
     met(page, n === 0 ? { x: -14, y: H * .34, r: 3 } : n === 1 ? { x: 9, y: -15, r: 1.6 } : { x: [2, -2, 1][c] ?? 0, y: [7, -3, 1][c] ?? 0, r: 0 });
-    vis(dessous, n < 2 || !telephone);
+    vis(dessous, n < 2);
     // Le tampon : ses poses, puis il s'en va par le haut en trois.
     const part = c - 4, p = POSES[n] ?? (part >= 0 && part < 3 ? { x: 200 + part * 5, y: YC - [84, 262, 520][part], r: 4.4 + part * 1.4, sy: 1.03 } : null);
     vis(bloc, !!p); if (p) met(bloc, p);
@@ -143,10 +151,9 @@ export function frapper(v: Visite, { onContact }: { onContact?: () => void } = {
     // L'empreinte n'apparaît que sous la tranche déjà soulevée : jamais avant le coup, jamais au travers du bloc.
     vis(encre, c >= 3);
     if (c >= 3) { const y = (x: number) => (p ? p.y - 22 + Math.tan(p.r * Math.PI / 180) * (x - p.x) : -50); vu.setAttribute('d', `M-9 ${n1(y(-9))}L399 ${n1(y(399))}V${n1(H)}H-9Z`); }
-    trous.forEach((t, i) => vis(t, c < 6 + i * 2 || i === 2));
-    // Le grain saute de joie au coup, puis retombe, son passeport en main.
-    vis(saut, c >= 4 && c < 8); if (c >= 4 && c < 8) met(saut, [{ x: xgr - 12, y: yg - 40, r: -14 }, { x: xgr - 8, y: yg - 52, r: -6 }, { x: xgr - 4, y: yg - 30, r: 7 }, { x: xgr, y: yg, r: 0, sx: 1.07, sy: .9 }][c - 4]);
-    vis(grain, c >= 8); if (c >= 8) met(grain, { x: xgr, y: yg, r: 0, sy: c === 8 ? 1.04 : 1 });
+    // Le tampon reparti, le grain saute de joie sur le bord de la carte, puis retombe, son passeport en main.
+    const g = c - 6; vis(saut, g >= 0 && g < 4); if (g >= 0 && g < 4) met(saut, [{ x: xgr - 12, y: yg - 16, r: -10 }, { x: xgr - 8, y: yg - 30, r: -5 }, { x: xgr - 4, y: yg - 17, r: 6 }, { x: xgr, y: yg, r: 0, sx: 1.07, sy: .9 }][g]);
+    vis(grain, g >= 4); if (g >= 4) met(grain, { x: xgr, y: yg, r: 0, sy: g === 4 ? 1.04 : 1 });
   }
 
   return new Promise((fini) => {

@@ -35,6 +35,23 @@ describe('la partition, partagée avec l’app iPhone', () => {
       expect(V.x0 - V.S / 2).toBeGreaterThan(-V.S * 0.1);
     }
   });
+  it('le grand grain est entièrement caché avant de disparaître, et la photo ne se déchire qu’après', () => {
+    const geste = P.pistes.grand.geste, dernier = geste.at(-2)!, parti = geste.at(-1)!;
+    expect(dernier[1]!.vers).toBe(1);
+    expect(parti[1]).toBeNull();
+    expect(P.pistes.feuille.bord[0]).toEqual([parti[0], 0]);
+    const vers = geste.flatMap(([, p]) => p?.vers ?? []);
+    expect(vers).toEqual([...vers].sort((a, b) => a - b));
+    const r = Math.abs(dernier[1]!.r ?? pose(geste, dernier[0])!.r!), rad = (a: number) => (a * Math.PI) / 180, demi = (D: number, a: number) => D * (Math.cos(rad(a)) + Math.sin(rad(a)));
+    for (const [largeur, hauteur] of [[320, 568], [390, 844], [430, 932], [1280, 800]]) for (const h of [130, 205, 260, 364]) for (const angle of [-2, 1.5]) for (const gx of [60, 0.8 * largeur]) {
+      const w = Math.min(364, largeur - 26), V = places(P, { ...tel, largeur, hauteur, photo: { ...tel.photo, cx: largeur / 2, cy: 160 + h / 2, w, h, angle }, grain: { x: gx, y: 100, taille: 95 } });
+      const boite = demi((V.S2 / P.dessins.petitCase) * P.dessins.case * 0.5, r), biais = Math.tan(rad(Math.abs(angle) + 1)) * boite;
+      expect(V.y2 + boite + biais).toBeLessThanOrEqual(V.bas + P.papiers.feuille.deborde);
+      expect(V.y2 - boite - biais).toBeGreaterThanOrEqual(V.py - h / 2 - 2);
+      expect(Math.abs(V.x2 - V.px) + boite).toBeLessThanOrEqual(w / 2 + 8);
+      expect(V.S2).toBeGreaterThan(80);
+    }
+  });
 });
 
 describe('lire une piste', () => {

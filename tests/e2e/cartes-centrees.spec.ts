@@ -124,7 +124,7 @@ test.describe('membre', () => {
     await expect(pop).toBeHidden();
   });
 
-  // Le grand tampon : une page de passeport qui couvre le téléphone, l'empreinte entière et au large des bords. Mesurée posée (mouvement réduit) ; le mouvement : grand-tampon.spec.ts.
+  // Le grand tampon : une page de passeport qui couvre l'écran, l'empreinte entière et au large des bords. Mesurée posée (mouvement réduit) ; le mouvement : grand-tampon.spec.ts.
   for (const [width, height] of [[390, 844], [320, 568], [1280, 800]] as const) test(`grand tampon à ${width} px : la page entière, l’empreinte dedans, puis retirée`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width, height });
@@ -133,8 +133,7 @@ test.describe('membre', () => {
     await scene.locator('[data-gt="nom"]').first().waitFor();
     const [f, textes, debord] = await Promise.all([feuille.boundingBox(), scene.locator('[data-gt="encre"] text').evaluateAll((l) => l.map((t) => { const r = t.getBoundingClientRect(); return [r.left, r.right, r.top, r.bottom]; })), overflow(page)]);
     expect(Math.abs(f!.x + f!.width / 2 - width / 2)).toBeLessThanOrEqual(2);
-    if (width < 560) expect([Math.round(f!.width), Math.round(f!.height)]).toEqual([width, height]);
-    else expect(f!.height).toBeLessThan(height);
+    expect([Math.round(f!.width), Math.round(f!.height)]).toEqual([width, height]); // la page remplit l'écran, ordinateur compris
     expect(textes.length).toBeGreaterThanOrEqual(5);
     for (const [g, d, h, b] of textes) { expect(g).toBeGreaterThan(f!.x + 8); expect(d).toBeLessThan(f!.x + f!.width - 8); expect(h).toBeGreaterThan(0); expect(b).toBeLessThan(height); }
     expect(debord).toBeLessThanOrEqual(0);

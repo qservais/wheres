@@ -136,6 +136,7 @@ button.vb-ville { cursor: pointer; }
 .id-infos :is(.phrase, .note) { color: var(--espresso); }
 .id-infos .note { font-size: var(--fs-sm); }
 .id-infos .phrase + p { margin-top: .3rem; }
+.pres .id-infos .phrase { margin-top: .45rem; }
 .id-gestes { margin-top: 1.35rem; }
 .id-gestes > div { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .id-gestes .voir { display: none; }
@@ -335,7 +336,9 @@ button.vb-ville { cursor: pointer; }
   .etiq { font-size: min(1.4rem, 8cqw) !important; }
   .mag-photo .etiq.papier { font-size: min(1.5rem, 56cqw / (var(--n) * .82)) !important; }
   .idees .aplat { --tete: calc(2.1 * min(3.3rem, 14.2cqw) + 2.7rem) !important; }
+  .ac[data-court='tres'] .idees .aplat { --tete: calc(2.1 * min(2.7rem, 12.6cqw) + 1.2rem) !important; } /* le bonjour n'y est pas : pas de vide à sa place */
   .id-tete { align-content: end; }
+  .id-infos > [data-idee]:not([data-on]) { display: none; } /* la page défile de toute façon : pas de place gardée pour la plus longue des trois envies */
   .id-tete .salut { grid-column: 1 / -1; grid-row: 1; }
   .id-tete .id-pose { grid-row: 2; }
   .id-nom { margin-bottom: .5rem; }
@@ -522,26 +525,27 @@ button.vb-ville { cursor: pointer; }
   .ac :is(.mag-pose, .esc-orient, .esc-pose, .car-pose) { animation: ac-grain .42s .3s var(--bond) backwards; }
   /* L'introduction vient de coller la une : tout est déjà à sa place sous ses papiers. */
   .ac[data-intro] .une:not(.pres) :is(.tirage, .poste, .feuillet, .id-photo, .scotch, .etiq, .esc-timbre, .pose) { animation: none; }
-  .ac[data-intro] [data-idees]:not([data-change]) .id-pose * { animation: none; } /* une autre envie, elle, le fait bien sauter ou marcher */
-  /* Le grain arrive en marchant : trois pas, puis il s'arrête. */
+  .ac[data-intro] [data-idees]:not([data-change]) .id-pose * { animation: none; } /* une autre envie, elle, le fait bien sauter */
+  /* Le grain arrive en marchant : trois pas, puis il s'arrête. Seulement en arrivant : une autre envie le trouve déjà là, il saute. */
   .ac .esc-pose { animation: ac-marche .9s .2s linear backwards; }
-  .id-pose [data-on] > [src*='02-explore'] { animation: ac-marche .9s .1s linear backwards; }
+  [data-idees]:not([data-bouge]) .id-pose [data-on] > [src*='02-explore'] { animation: ac-marche .9s .1s linear backwards; }
   /* « À deux pas » : l'aplat descend de la barre de la ville, bord net, puis la photo se pose. */
   .ac:has(.pres:not([hidden])) .ville-bar { animation: ac-aplat .1s linear; }
   .pres:not([hidden]) .aplat::before { animation: ac-aplat .24s .06s var(--ease-out) backwards; }
   .pres:not([hidden]) .id-tete > * { animation: ac-grain .3s .16s var(--ease-out) backwards; } /* le titre Crema attend son aplat */
   .esc-timbre { animation: ac-pose .45s .15s var(--bond) both; }
-  /* Changer d'envie : une photo neuve se colle sur l'ancienne, son bord net monte. Le titre, le nom, le motif, l'heure et les boutons changent tous
+  /* Changer d'envie : une photo neuve se colle sur l'ancienne, son bord déchiré monte. Le titre, le nom, le motif, l'heure et les boutons changent tous
      à la première image, d'un coup : seul le papier qui se cale (deux crans) les accompagne, jamais un texte coupé ni deux textes à la fois. */
-  [data-change] .id-photo [data-idee][data-part] { animation: ac-part .32s cubic-bezier(.5, 0, .2, 1); }
-  [data-change] .id-photo [data-idee][data-on] { animation: ac-monte .32s cubic-bezier(.5, 0, .2, 1); }
+  [data-change] .id-photo [data-idee][data-part] { animation: ac-part .28s cubic-bezier(.4, 0, .4, 1); }
+  [data-change] .id-photo [data-idee][data-on] { animation: ac-monte .28s cubic-bezier(.4, 0, .4, 1); }
   [data-change] :is(h1, .id-infos) > [data-idee][data-on] { animation: ac-cale .13s steps(2, jump-none); }
-  [data-change] .id-pose [data-idee][data-on] { animation: ac-saut .34s steps(4); }
+  [data-change] .id-pose [data-idee][data-on] { animation: ac-saut .25s steps(3); }
 }
 @keyframes ac-pose { from { translate: 0 14px; rotate: 2.4deg; clip-path: inset(0 0 100% 0); } 60% { clip-path: inset(-20% -20% -20% -20%); } to { clip-path: inset(-20% -20% -20% -20%); } }
 @keyframes ac-marche { from { translate: 56px 0; rotate: 0deg; } 17% { translate: 46px -7px; rotate: -4deg; } 33% { translate: 37px 0; rotate: 0deg; } 50% { translate: 28px -7px; rotate: 4deg; } 67% { translate: 18px 0; rotate: 0deg; } 83% { translate: 9px -6px; rotate: -3deg; } to { translate: 0 0; rotate: 0deg; } }
-@keyframes ac-monte { from { clip-path: inset(100% -20% 0 -20%); } to { clip-path: inset(0 -20% 0 -20%); } }
-@keyframes ac-part { from { clip-path: inset(0 -20% 0 -20%); opacity: 1; visibility: visible; } to { clip-path: inset(0 -20% 100% -20%); opacity: 1; visibility: visible; } }
+/* Le même bord déchiré pour les deux photos, l'ancienne quelques points plus haut : entre elles, la fibre du papier. */
+@keyframes ac-monte { from { clip-path: polygon(-10% calc(112% + -3.5px), -4.5% calc(112% + 3.8px), 0.9% calc(112% + -3.0px), 6.4% calc(112% + 2.3px), 11.8% calc(112% + -4.1px), 17.3% calc(112% + -1.4px), 22.7% calc(112% + 0.3px), 28.2% calc(112% + 0.6px), 33.6% calc(112% + -1.1px), 39.1% calc(112% + 1.5px), 44.5% calc(112% + -1.9px), 50% calc(112% + 1.4px), 55.5% calc(112% + -3.8px), 60.9% calc(112% + 2.7px), 66.4% calc(112% + -3.8px), 71.8% calc(112% + -1.3px), 77.3% calc(112% + -6.3px), 82.7% calc(112% + -2.3px), 88.2% calc(112% + -4.2px), 93.6% calc(112% + 3.0px), 99.1% calc(112% + -1.7px), 104.5% calc(112% + -1.1px), 110% calc(112% + -4.6px), 120% 130%, -20% 130%); } to { clip-path: polygon(-10% calc(-14% + -3.5px), -4.5% calc(-14% + 3.8px), 0.9% calc(-14% + -3.0px), 6.4% calc(-14% + 2.3px), 11.8% calc(-14% + -4.1px), 17.3% calc(-14% + -1.4px), 22.7% calc(-14% + 0.3px), 28.2% calc(-14% + 0.6px), 33.6% calc(-14% + -1.1px), 39.1% calc(-14% + 1.5px), 44.5% calc(-14% + -1.9px), 50% calc(-14% + 1.4px), 55.5% calc(-14% + -3.8px), 60.9% calc(-14% + 2.7px), 66.4% calc(-14% + -3.8px), 71.8% calc(-14% + -1.3px), 77.3% calc(-14% + -6.3px), 82.7% calc(-14% + -2.3px), 88.2% calc(-14% + -4.2px), 93.6% calc(-14% + 3.0px), 99.1% calc(-14% + -1.7px), 104.5% calc(-14% + -1.1px), 110% calc(-14% + -4.6px), 120% 130%, -20% 130%); } }
+@keyframes ac-part { from { clip-path: polygon(-20% -30%, 120% -30%, 110% calc(112% + -12.2px), 104.5% calc(112% + -7.2px), 99.1% calc(112% + -7.6px), 93.6% calc(112% + -4.6px), 88.2% calc(112% + -11.4px), 82.7% calc(112% + -9.0px), 77.3% calc(112% + -14.1px), 71.8% calc(112% + -6.9px), 66.4% calc(112% + -10.3px), 60.9% calc(112% + -5.1px), 55.5% calc(112% + -9.0px), 50% calc(112% + -4.0px), 44.5% calc(112% + -8.6px), 39.1% calc(112% + -6.2px), 33.6% calc(112% + -8.0px), 28.2% calc(112% + -5.9px), 22.7% calc(112% + -6.8px), 17.3% calc(112% + -7.4px), 11.8% calc(112% + -11.1px), 6.4% calc(112% + -3.8px), 0.9% calc(112% + -9.9px), -4.5% calc(112% + -1.4px), -10% calc(112% + -11.5px)); opacity: 1; visibility: visible; } to { clip-path: polygon(-20% -30%, 120% -30%, 110% calc(-14% + -12.2px), 104.5% calc(-14% + -7.2px), 99.1% calc(-14% + -7.6px), 93.6% calc(-14% + -4.6px), 88.2% calc(-14% + -11.4px), 82.7% calc(-14% + -9.0px), 77.3% calc(-14% + -14.1px), 71.8% calc(-14% + -6.9px), 66.4% calc(-14% + -10.3px), 60.9% calc(-14% + -5.1px), 55.5% calc(-14% + -9.0px), 50% calc(-14% + -4.0px), 44.5% calc(-14% + -8.6px), 39.1% calc(-14% + -6.2px), 33.6% calc(-14% + -8.0px), 28.2% calc(-14% + -5.9px), 22.7% calc(-14% + -6.8px), 17.3% calc(-14% + -7.4px), 11.8% calc(-14% + -11.1px), 6.4% calc(-14% + -3.8px), 0.9% calc(-14% + -9.9px), -4.5% calc(-14% + -1.4px), -10% calc(-14% + -11.5px)); opacity: 1; visibility: visible; } }
 @keyframes ac-cale { from { translate: 0 4px; rotate: .5deg; } to { translate: 0 0; rotate: 0deg; } }
 @keyframes ac-saut { 25% { translate: 0 -7px; rotate: -4deg; } 60% { translate: 0 -3px; rotate: 3deg; } }
 @keyframes ac-aplat { from { clip-path: inset(0 0 100% 0); } }

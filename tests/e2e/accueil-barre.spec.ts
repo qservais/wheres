@@ -58,7 +58,7 @@ for (const [width, height] of [[320, 568], [375, 553], [375, 667], [390, 664], [
   await expect(page.locator('.une .act-main')).toBeInViewport({ ratio: 1 }); // « Voir le café » tient au premier écran, Safari et ses deux barres comprises
   const fin = await page.evaluate(() => document.querySelector('.ac')!.getBoundingClientRect().bottom - innerHeight);
   let replie = 0;
-  for (let y = 150; y < fin; y += 170) {
+  for (let y = 150; y < fin; y += 130) {
     await page.evaluate((to) => scrollTo(0, to), y);
     await expect.poll(async () => (await sousLeGrain(page))?.touche ?? [], { message: `arrêt à ${y}` }).toEqual([]);
     const g = await sousLeGrain(page);
