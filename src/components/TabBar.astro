@@ -198,7 +198,7 @@ const [x0, y0, ax, ay, bx, by, x1, y1] = menu.sillon;
       setCollapsed(false);
       dock.querySelector<HTMLElement>('.items [aria-current="page"], .items :is(a, button)')?.focus();
     });
-    dock.addEventListener('focusin', (e) => { if (e.target !== open) setCollapsed(false); });
+    dock.addEventListener('focusin', (e) => { if (e.target !== open && !(e.target as Element).closest('[popover], dialog')) setCollapsed(false); }); // une feuille qui s'ouvre par-dessus ne déplie rien
     dock.addEventListener('pointerdown', () => { pressed = true; });
     for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { pressed = false; }, { signal: gone });
     // Pastille sous le doigt, comme une barre d'onglets native : au toucher elle file sous le doigt, grossit, s'étire avec sa vitesse et suit
@@ -316,7 +316,7 @@ const [x0, y0, ax, ay, bx, by, x1, y1] = menu.sillon;
     :global(body:has([data-liste])) .dock.is-collapsed::before { translate: 0 110%; }
   }
   .tabbar {
-    --encre: 0px;
+    --encre-barre: 0px;
     --bar-h: var(--tabbar-h);
     --bubble: cubic-bezier(.32, .72, 0, 1);
     position: relative;
@@ -330,11 +330,11 @@ const [x0, y0, ax, ay, bx, by, x1, y1] = menu.sillon;
     color: var(--ink);
     overflow: hidden;
     translate: var(--gx, 0) var(--gy, 0); scale: var(--gk, 1);
-    transition: width .24s var(--bubble), --encre .22s cubic-bezier(.4, 0, .5, 1), translate .3s var(--bubble), scale .3s var(--bubble);
+    transition: width .24s var(--bubble), --encre-barre .22s cubic-bezier(.4, 0, .5, 1), translate .3s var(--bubble), scale .3s var(--bubble);
   }
   /* Un seul objet qui change de largeur : les onglets gardent leur place, le bord de la pilule les coupe net ; l'encre part du milieu et les couvre. Aucun fondu. */
   .items { --large: calc(min(100vw - 24px, 26rem) - 13px); position: relative; left: 50%; width: var(--large); margin-left: calc(var(--large) / -2); height: 100%; transition: visibility 0s; }
-  .tabbar::after { content: ''; position: absolute; left: 50%; top: 50%; width: var(--encre); height: var(--encre); translate: -50% -50%; border-radius: 50%; background: var(--ink); pointer-events: none; }
+  .tabbar::after { content: ''; position: absolute; left: 50%; top: 50%; width: var(--encre-barre); height: var(--encre-barre); translate: -50% -50%; border-radius: 50%; background: var(--ink); pointer-events: none; }
   ul {
     list-style: none; margin: 0; padding: 0; height: 100%;
     display: flex; justify-content: space-between; gap: 4px;
@@ -375,7 +375,7 @@ const [x0, y0, ax, ay, bx, by, x1, y1] = menu.sillon;
   }
 
   /* Replié : la pilule se resserre en grain Cobalt ; le toucher rouvre la barre (le grain couvre tout, aucun onglet n'est atteint). */
-  .is-collapsed .tabbar { width: var(--bar-h); --encre: 96px; }
+  .is-collapsed .tabbar { width: var(--bar-h); --encre-barre: 96px; }
   .is-collapsed .items { visibility: hidden; pointer-events: none; transition-delay: .2s; }
   .is-collapsed .bean { scale: 1; pointer-events: auto; transition: scale .2s var(--bubble) .1s; }
   .dock > :global(:not(.tabbar, [popover], .stamp)) { transition: opacity .2s ease, translate .3s var(--bubble); } /* la feuille et le tampon ont leurs propres transitions */
@@ -424,7 +424,7 @@ const [x0, y0, ax, ay, bx, by, x1, y1] = menu.sillon;
   }
   .stamp:active { scale: .94; box-shadow: 0 1px 0 var(--ink); }
   .stamp:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-  .dock.is-collapsed > .stamp { opacity: 1; translate: calc(-50% + var(--gx, 0px)) var(--gy, 0px); scale: 0; pointer-events: none; } /* il rentre dans l'encre */
+  .dock.is-collapsed > .stamp { transition: translate .3s cubic-bezier(.32, .72, 0, 1), scale .22s cubic-bezier(.4, 0, .5, 1), opacity 0s .3s; translate: calc(-50% + var(--gx, 0px)) var(--gy, 0px); scale: 0; pointer-events: none; } /* il rentre dans l'encre */
   [data-sub] > .stamp, [data-sub] .gap { display: none; }
   [data-sub] ul { --n: 4; }
   /* 320 px : cinq cases de 56 px. Le disque rétrécit un peu et les libellés se serrent, comme sur une sous-page. */
