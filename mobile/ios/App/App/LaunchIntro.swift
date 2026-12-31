@@ -57,6 +57,9 @@ import UIKit
     private func play() {
         guard let stage, work == nil else { return }
         Perf.mark("intro-shown")
+        #if DEBUG // « -WCPasse 0.4 » : la même sortie que sous le doigt, 0,4 s après l'arrivée à l'écran
+        if let after = UserDefaults.standard.object(forKey: "WCPasse") as? NSString { DispatchQueue.main.asyncAfter(deadline: .now() + after.doubleValue) { self.leave() } }
+        #endif
         work = Task { [weak self] in
             await self?.loading?.value // le papier nu est celui de l'écran de lancement
             guard let self, !Task.isCancelled else { return }
