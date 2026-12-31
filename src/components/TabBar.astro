@@ -316,12 +316,13 @@ const [x0, y0, ax, ay, bx, by, x1, y1] = menu.sillon;
     :global(body:has([data-liste])) .dock.is-collapsed::before { translate: 0 110%; }
   }
   .tabbar {
+    --encre: 0px;
     --bar-h: var(--tabbar-h);
     --bubble: cubic-bezier(.32, .72, 0, 1);
     position: relative;
     width: min(100%, 26rem); height: var(--bar-h);
     padding: 5px;
-    background: color-mix(in oklab, var(--paper) 94%, transparent);
+    background: radial-gradient(circle closest-side, var(--ink) 99%, transparent) 50% 50% / var(--encre) var(--encre) no-repeat, color-mix(in oklab, var(--paper) 94%, transparent); /* l'encre part du milieu et gagne la barre quand elle se referme */
     -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
     border: 1.5px solid var(--ink);
     border-radius: 999px;
@@ -329,9 +330,9 @@ const [x0, y0, ax, ay, bx, by, x1, y1] = menu.sillon;
     color: var(--ink);
     overflow: hidden;
     translate: var(--gx, 0) var(--gy, 0); scale: var(--gk, 1);
-    transition: width .24s var(--bubble), background-color .2s ease, translate .3s var(--bubble), scale .3s var(--bubble);
+    transition: width .24s var(--bubble), --encre .22s cubic-bezier(.4, 0, .5, 1), translate .3s var(--bubble), scale .3s var(--bubble);
   }
-  .items { height: 100%; transition: opacity .16s ease, scale .24s var(--bubble); }
+  .items { height: 100%; transition: opacity .1s ease, scale .24s var(--bubble); }
   ul {
     list-style: none; margin: 0; padding: 0; height: 100%;
     display: flex; justify-content: space-between; gap: 4px;
@@ -372,7 +373,7 @@ const [x0, y0, ax, ay, bx, by, x1, y1] = menu.sillon;
   }
 
   /* Replié : la pilule se resserre en grain Cobalt ; le toucher rouvre la barre (le grain couvre tout, aucun onglet n'est atteint). */
-  .is-collapsed .tabbar { width: var(--bar-h); background: var(--ink); box-shadow: 0 0 0 3px var(--paper); } /* filet crème : il se détache aussi sur un fond Cobalt */
+  .is-collapsed .tabbar { width: var(--bar-h); --encre: 96px; box-shadow: 0 0 0 3px var(--paper); } /* filet crème : il se détache aussi sur un fond Cobalt */
   .is-collapsed .items { opacity: 0; scale: .85; pointer-events: none; }
   .is-collapsed .bean { opacity: 1; scale: 1; pointer-events: auto; transition-delay: .06s; }
   .dock > :global(:not(.tabbar, [popover], .stamp)) { transition: opacity .2s ease, translate .3s var(--bubble); } /* la feuille et le tampon ont leurs propres transitions */

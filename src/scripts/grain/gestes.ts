@@ -1,6 +1,6 @@
 // Ce que le grain sait faire. Chaque geste a une intention, un élan, un temps fort et un retour au calme ; il finit sur le dessin d'origine.
 // Les instants sont en millisecondes. `accent` : le déclic, le contact.
-import { type Forme, MIEL, PAPIER, type P, type Piste, type Place, ROUGE, bosse, coude, dans, dessiner, lirePiste, membre, ovale, peindre, piece, place, ressort, ruban } from './moteur';
+import { type Forme, MIEL, PAPIER, type P, type Piste, type Place, ROUGE, borne, bosse, coude, dans, dessiner, lirePiste, membre, ovale, peindre, piece, place, ressort, ruban } from './moteur';
 import { type Corps, PENCHE, eclats, grain, plier } from './dessin';
 import { GRAINS, OBJETS, type Objet } from './traits';
 
@@ -97,12 +97,12 @@ const CONTACT = 440;
 const tamponP = poses(['x', 'y', 'h', 'penche', 'courbe', 'sx', 'sy', 'sr', 'tourne', 'leve'], [
   [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
   [120, 1, 1, .965, 6, 1, -2, 2, -3, -.05, 1],
-  [290, 2, -1, 1.045, 9, 5, 20, -62, 9, .16, -2],
-  [360, 2, -1, 1.05, 8, 6, 33, -68, 13, .22, -1],
+  [290, 2, -1, 1.045, 9, 5, 0, -55, -14, .16, -2],
+  [360, 2, -1, 1.05, 8, 6, 8, -60, -9, .22, -1],
   [`${CONTACT}!`, -3, 3, .9, -13, -9, 55, 27, 0, .1, 4],
   [505, -3, 3, .885, -13, -10, 55, 28.6, 0, .08, 4.5],
   [560, -3, 2, .91, -11, -8, 55, 27.5, 0, .08, 4],
-  [690, 1, -1, 1.03, 4, 3, 26, -34, -10, .08, 2],
+  [690, 1, -1, 1.03, 4, 3, 12, -30, -8, .08, 2],
   [830, 1, 0, .99, 1.5, 0, 1, -7, -4, .06, 2.5],
   [930, 0, 0, 1, 0, 0, 0, 0, 0, .05, 2],
   [1040, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]]);
@@ -135,11 +135,12 @@ const main = (m: string[]) => piece(m[0], ...m.slice(1));
 const porte = (pli: Place, x: number, y: number) => { const p = pli(x, y); return { x: p[0] - x, y: p[1] - y }; };
 const CORPS5 = ['x', 'y', 'h', 'penche', 'courbe'] as const;
 
-// La main au front : il baisse la main, cherche, puis vise (17-lookout).
+// La main au front : il ouvre le bras, se penche pour mieux voir, et rabat la main sur sa visière (17-lookout).
 const guetP = poses([...CORPS5, 'mx', 'my', 'ma', 'tourne'], [
   [0, 0, 0, 1, 0, 0, 0, 0, 0, 0],
-  [170, 2, 0, .955, 9, 3, -13, 66, 78, .12],
-  [330, -1, 0, 1.03, -7, -4, 0, -3, -7, -.1],
+  [170, 2, 0, .955, 9, 3, -30, 13, -62, .12],
+  [235, 1, 0, .985, 3, 1, -27, 5, -56, .02],
+  [330, -1, 0, 1.03, -7, -4, -2, -4, -9, -.1],
   ['395!', -1, 0, 1.012, -9, -5, 0, 0, 0, -.18],
   [500, -1, 0, .985, -8, -5, 0, 1, 1, -.24],
   [700, 1, 0, 1, 5, 2, 0, 0, 0, .24],
@@ -147,7 +148,7 @@ const guetP = poses([...CORPS5, 'mx', 'my', 'ma', 'tourne'], [
   [1050, 0, 0, 1, 0, 0, 0, 0, 0, 0]]);
 const guetS = suite(guetP, 1050);
 function auFront(t: number, q: ReturnType<typeof guetP>, extra: Partial<Corps>, trait: number) {
-  const O = OBJETS.lookout, m = GRAINS.lookout, c: Corps = { ...q, ...extra }, pli = plier(c, m), suit = Math.max(0, 1 - Math.abs(q.my) / 50), v = porte(pli, 100, 62), casque = c.casquette ?? {};
+  const O = OBJETS.lookout, m = GRAINS.lookout, c: Corps = { ...q, ...extra }, pli = plier(c, m), ouvre = borne(-q.mx / 30), suit = Math.max(0, 1 - Math.abs(q.my) / 50) * (1 - .5 * ouvre), v = porte(pli, 100, 62), casque = c.casquette ?? {};
   grain(c, { m, entre: () => {
     const a = pli(95, 194), z = 1.6 * (a[1] - 194);
     ruban(a, [68 + a[0] - 95 - z, 213], [97, 234], [8, 7.4, 8.6]); jambes(pli, [[[165, 193], [188, 232]]]);
@@ -156,7 +157,8 @@ function auFront(t: number, q: ReturnType<typeof guetP>, extra: Partial<Corps>, 
   const e = pli(69.5, 122), h = place({ x: q.mx + v.x * suit + (casque.x ?? 0) * suit, y: q.my + (v.y + (q.my < -1.5 ? 0 : casque.y ?? 0)) * suit, a: q.ma, autour: [68, 72] }), p = h(63, 72);
   const loin = Math.min(1, Math.abs(q.my) / 60); // le coude s'ouvre quand la main monte
   const k = coude(e, p, 46, 1);
-  ruban(e, [15 + v.x * .6 + (k[0] - 15) * loin, 92 + v.y * .6 + (k[1] - 92) * loin], p, [7, 6.2, 6.4]);
+  const bras: P = [15 + v.x * .6 + (k[0] - 15) * loin, 92 + v.y * .6 + (k[1] - 92) * loin];
+  ruban(e, [bras[0] + (30 - bras[0]) * ouvre, bras[1] + (134 - bras[1]) * ouvre], p, [7, 6.2, 6.4]);
   dans(h, () => main(O.paume));
   const f = porte(pli, 190, 155);
   ruban(pli(196.5, 128), pli(202, 140), [199 + f.x, 148 + f.y], [6, 6, 6]);
@@ -283,9 +285,10 @@ function walk(t: number) {
       const h = pli(k.hx, 194); ruban(h, genou(h, p, 41), p, [8.4, 7.8, 8.2]); o();
     }
   } });
-  const bras = Math.sin(f * W) * fin, a = porte(pli, 66, 136), b = porte(pli, 183, 138);
-  dans(place({ x: a.x + 9 * bras, y: a.y - 5 * Math.abs(bras), a: 14 * bras, autour: [80, 110] }), () => main(O.poingG));
-  dans(place({ x: b.x, y: b.y, a: -3 * bras, autour: [190, 105] }), () => main(O.poingD));
+  // les bras balancent à l'opposé des jambes : quand elles ont changé de côté, eux aussi
+  const bras = (1 - Math.cos(f * W)) / 2, bas = Math.sin(f * W) ** 2, a = porte(pli, 66, 136), b = porte(pli, 183, 138);
+  dans(place({ x: a.x + 15 * bras, y: a.y + 13 * bras + 5 * bas, a: -34 * bras, autour: [66, 136] }), () => main(O.poingG));
+  dans(place({ x: b.x - 17 * bras, y: b.y - 9 * bras + 5 * bas, a: 30 * bras, autour: [183, 138] }), () => main(O.poingD));
   eclats(O.eclats, [76, 82], lirePiste([[0, 1], [110, 0], [1180, 0], [1270, 1.12], [1320, 1]], t));
 }
 /** Le genou d'une jambe qui marche : toujours vers l'avant (la gauche). */
@@ -304,7 +307,9 @@ const pauseP = poses([...CORPS5, 'mx', 'my', 'ma', 'tourne', 'leve'], [
 const pauseS = suite(pauseP, 1320, .8);
 function sip(t: number) {
   const O = OBJETS.sip, m = GRAINS.sip, q = pauseP(t), c: Corps = { ...q, casquette: pauseS(t).casquette, clin: bosse(t, 470, 580, 1010, 900) }, pli = plier(c, m);
-  objet(O.chaise); objet(O.table);
+  objet(O.chaise);
+  const colle = porte(pli, 184, 165).x; // le bord de la table reste contre lui quand il se recule
+  dans((x, y) => [x + Math.min(0, colle) * borne((206 - x) / 16), y], () => objet(O.table));
   grain(c, { m });
   dans((x, y) => place({ a: 5 * bosse(t, 850, 1000, 1240) * Math.min(1, Math.max(0, (x - 128) / 24)), autour: [132, 168] })(x, y), () => {
     peindre('M100 180 L128 164 L137 172 L148 196 L140 200 L130 186 L104 188 Z', PAPIER); peindre([...O.jambe.dehors, ...O.jambe.dedans].join(' '));
@@ -344,8 +349,8 @@ const latteP = poses([...CORPS5, 'mx', 'my', 'ma', 'tourne', 'leve', 'pied'], [
   [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0],
   [170, 0, 0, .982, -5, -4, -2, 5, -3, -.06, 1.6, -5],
   [330, 0, 0, 1.012, -3, -2, 10, -17, 6, -.05, 0, 3],
-  [470, 0, 0, 1.024, 5, 6, 19, -30, 19, .03, -1.6, 9],
-  [640, 0, 0, 1.02, 6, 7, 20, -31, 22, .04, -1.8, 7],
+  [470, 0, 0, 1.024, 7, 8, 17, -22, 17, .03, -3.4, 9],
+  [640, 0, 0, 1.02, 8, 9, 18, -23, 20, .04, -3.8, 7],
   ['820!', 0, 0, .966, -3, -3, -2, 5, -3, -.03, .8, -9],
   [930, 0, 0, 1.012, 1, 1, 1, -2, 1.5, 0, -.4, 4],
   [1050, 0, 0, .997, 0, 0, 0, .4, -.4, 0, 0, -1.2],

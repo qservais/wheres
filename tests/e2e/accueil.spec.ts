@@ -147,17 +147,19 @@ test.describe('habitué', () => {
 for (const calme of [false, true]) test(`changer de ville : la page d’avant se déchire par-dessus la neuve${calme ? ', sauf mouvement réduit' : ''}`, async ({ page }) => {
   if (calme) await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(() => {
-    new MutationObserver(() => { const v = document.querySelector('.ac-volet.ville'); if (v) (window as any).__volet = v.querySelectorAll('[id], [data-accueil]').length; }).observe(document, { childList: true, subtree: true });
+    new MutationObserver(() => { const v = document.querySelector('.ac-volet.ville'); if (v) { (window as any).__volet = v.querySelectorAll('[id], [data-accueil]').length; (window as any).__adhesif = getComputedStyle(v.querySelector('.essai')!).position; } }).observe(document, { childList: true, subtree: true });
   });
   await page.goto('/fr/', { waitUntil: 'load' });
   await expect(page.locator('[data-une]').first()).toBeVisible();
   await page.evaluate(() => {
     const villes = document.getElementById('villes') ?? document.body.appendChild(Object.assign(document.createElement('div'), { id: 'villes' }));
     villes.innerHTML = '<a data-ville="ailleurs" href="/fr/?ville=liege&d=1">Ailleurs</a>';
+    document.querySelector('[data-une]:not([hidden])')!.insertAdjacentHTML('beforeend', '<i class="essai"></i>');
     villes.querySelector('a')!.click();
   });
   await expect(page).toHaveURL(/d=1/);
   await expect(page.locator('.ac-volet')).toHaveCount(0);
   await expect(page.locator('html')).not.toHaveAttribute('data-dechire', /.*/);
   expect(await page.evaluate(() => (window as any).__volet)).toBe(calme ? undefined : 0); // 0 : aucun identifiant en double pendant le passage
+  expect(await page.evaluate(() => (window as any).__adhesif)).toBe(calme ? undefined : 'static'); // le voile ne s'étale pas sur l'adhésif de la feuille qui part
 });

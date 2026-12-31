@@ -8,6 +8,7 @@ import { insecable, statusAt, type Times } from '../lib/open-status';
 import { PRES_FRESH_MS, presPick, proche, type Pres } from '../lib/pres';
 import { tell } from './dhab-signal';
 import { go, mount } from './screen';
+import { descendre } from './sheet-exit';
 import { vue as villeVue } from './ville';
 
 type Ici = LatLon & { at: number };
@@ -26,7 +27,10 @@ document.addEventListener('astro:before-swap', () => {
   const page = ac.cloneNode(false) as HTMLElement;
   page.appendChild(barre.cloneNode(true)); page.appendChild(une.cloneNode(true));
   for (const x of [page, ...page.querySelectorAll('*')]) for (const a of ['id', 'data-accueil', 'data-ville', 'data-ville-param', 'data-une', 'data-pousse', 'data-idees', 'data-pres', 'data-intro', 'data-nearby', 'popovertarget']) x.removeAttribute(a);
-  quittee = { page, voile: Math.max(0, 0.42 * (1 - depuis / 300)), cadre: ac.getBoundingClientRect() }; // le voile de « Mes villes » finit de partir avec elle
+  // Page déjà prête : « Mes villes » n'a pas fini de sortir. Une copie finit le geste, avec son voile.
+  const feuille = document.getElementById('villes'), sort = depuis < 200 && !!feuille?.offsetHeight;
+  if (sort) descendre(feuille!, Math.max(1, depuis));
+  quittee = { page, voile: sort ? 0 : Math.max(0, 0.42 * (1 - depuis / 300)), cadre: ac.getBoundingClientRect() }; // le voile de « Mes villes » finit de partir avec elle
   document.documentElement.dataset.dechire = ''; // l'écran neuf ne glisse pas : il est déjà à sa place dessous (router.ts, enter)
 });
 document.addEventListener('astro:after-swap', () => {
@@ -143,7 +147,7 @@ mount('[data-accueil]', (root, gone) => {
       const tel = innerWidth < 1024, bord = tel ? Math.max(0, r.left) : 0, bas = tel ? Math.max(0, innerHeight - r.bottom) : 0, st = getComputedStyle(avant);
       f.style.cssText += `;top:${r.top - parent.top}px;left:${r.left - bord - parent.left}px;width:${r.width + 2 * bord}px;height:${r.height + bas}px`;
       copie.style.cssText += `;padding:${st.paddingTop} ${parseFloat(st.paddingRight) + bord}px ${parseFloat(st.paddingBottom) + bas}px ${parseFloat(st.paddingLeft) + bord}px`;
-      window.setTimeout(() => { if (f.isConnected) teinter(); }, 250); // la barre de la ville change de couleur quand la déchirure l'atteint
+      window.setTimeout(() => { if (f.isConnected) teinter(); }, 320); // la barre de la ville change de couleur quand la déchirure l'atteint
       tour1 = window.setTimeout(() => f.remove(), 340);
     } else teinter();
     avant.hidden = true; apres.hidden = false; calerUne(root);

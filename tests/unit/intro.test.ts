@@ -16,15 +16,13 @@ describe('la partition, partagée avec l’app iPhone', () => {
     expect(P.temps.quitter).toBe(150);
     expect(P.temps.tenue).toBeLessThan(P.temps.contact);
   });
-  it('chaque geste finit exactement sur la pose de la page, et la première ouverture finit le sien avant le relais', () => {
+  it('chaque geste finit exactement sur la pose de la page, et la première ouverture reprend celle de tous les jours', () => {
     expect(new Set(GESTES)).toEqual(new Set(Object.keys(P.gestes)));
     for (const [nom, g] of Object.entries(P.gestes)) {
       expect(g.temps.at(-1), nom).toEqual([P.temps.duree, GESTE[nom as keyof typeof P.gestes].duree]);
       expect(g.temps.every(([t, x], i) => !i || (t > g.temps[i - 1][0] && x > g.temps[i - 1][1])), nom).toBe(true); // le geste avance toujours
     }
-    const { geste, temps, relais, poses } = P.premiere;
-    expect(temps.at(-1)![1]).toBe(GESTE[geste].duree);
-    expect(temps.at(-1)![0]).toBeLessThanOrEqual(relais);
+    const { poses } = P.premiere;
     // Après le petit saut, la partition de tous les jours reprend à la même pose, sans à-coup.
     const [t, p] = poses.at(-1)!, tous = P.pistes.grand.poses.find(([q]) => q === t - P.temps.premiere.insere)!;
     expect(tous[1]).toMatchObject({ pieds: p.pieds, r: p.r, e: p.e });
@@ -37,6 +35,16 @@ describe('la partition, partagée avec l’app iPhone', () => {
       expect(V.S).toBeGreaterThan(60);
       expect(V.S).toBeLessThanOrEqual(largeur * 0.85 + 1);
       expect(V.x0 - V.S / 2).toBeGreaterThan(-V.S * 0.1);
+    }
+  });
+  it('la photo tombe à sa suite sans jamais passer sur son visage', () => {
+    const q = P.pistes.feuille.tire, chapeau = 0.92; // le haut du chapeau, en part de sa taille
+    for (const [largeur, hauteur] of [[320, 568], [375, 667], [390, 844], [430, 932]]) for (const h of [130, 260, 364]) {
+      const V = places(P, { ...tel, largeur, hauteur, photo: { ...tel.photo, cx: largeur / 2, cy: 160 + h / 2, w: largeur - 26, h, angle: 0 } }), g = fluide(P.pistes.grand.poses, (t) => somme(t, V));
+      expect(V.large).toBe(0);
+      const { pieds, e } = g(q.a), bas = V.py + V.ph / 2;
+      expect(q.tete).toBeGreaterThan(chapeau); // tant qu'elle tombe, elle s'arrête au-dessus de lui
+      expect(pieds - chapeau * V.S * e, `${largeur} ${h}`).toBeGreaterThanOrEqual(bas - 3); // quand elle se colle, il est déjà dessous
     }
   });
   it('le grand grain est entièrement caché avant de disparaître, et la photo ne se déchire qu’après', () => {
