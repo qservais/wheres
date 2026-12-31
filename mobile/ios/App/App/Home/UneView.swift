@@ -123,7 +123,7 @@ struct UneView: View {
             if let cafe = store.cafes.first(where: { $0.id == cover.cafe }) {
                 CafeDoor(cafe: cafe, status: cafe.status(at: now)) {
                     VStack(alignment: .leading, spacing: T.s2) {
-                        UnePhoto(cafe: cafe, ratio: big ? 1.5 : short ? 1.42 : 1.04, widest: big ? nil : 1.95, tilt: -1.2)
+                        UnePhoto(cafe: cafe, ratio: big ? 1.5 : short ? 1.42 : 1.04, widest: big ? nil : 1.95, tilt: -1.2, front: true)
                             .overlay(alignment: .topLeading) { Etiquette(text: "À la une").offset(x: 18, y: -9).introGlue() }
                             .overlay(alignment: .bottomLeading) { if !big { name(cafe).padding(.trailing, short ? 108 : 124).offset(x: 4, y: 6).introGlue() } }
                             .overlay(alignment: .bottomTrailing) { if !big { GrainCut(.photo, side: short ? 124 : 152).introGrain(.photo).offset(x: 8, y: 20) } }
@@ -238,7 +238,7 @@ struct UneView: View {
             .padding(.horizontal, T.s4).padding(.top, short && !big ? T.s2 : T.s4).padding(.bottom, short ? T.s3 : T.s4).frame(maxWidth: .infinity, alignment: .leading).background(T.cobalt)
             CafeDoor(cafe: cafe, status: cafe.status(at: now), opened: opened) {
                 VStack(alignment: .leading, spacing: short ? T.s2 : T.s5) {
-                    UnePhoto(cafe: cafe, ratio: big ? 2.1 : 1.25, widest: big ? nil : short ? 2.5 : 2.2, tilt: -1.6) // haute, elle rend sa place aux commandes (UneColumn)
+                    UnePhoto(cafe: cafe, ratio: big ? 2.1 : 1.25, widest: big ? nil : short ? 2.5 : 2.2, tilt: -1.6, front: true) // haute, elle rend sa place aux commandes (UneColumn)
                         .overlay(alignment: .topLeading) { Scotch(width: 78, tilt: -9).offset(x: 18, y: -5).introGlue() }
                         .overlay(alignment: .bottomTrailing) { Scotch(width: 64, tilt: -9).offset(x: -16, y: 5).introGlue() }
                         .padding(.horizontal, 14).background { VStack(spacing: 0) { T.cobalt.topTitle(); T.crema } }

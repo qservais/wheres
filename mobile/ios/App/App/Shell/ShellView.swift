@@ -278,7 +278,7 @@ private struct TabStack: View {
                 switch screen {
                 case .cafe(let route): CafeView(route: route, member: router.member(route), store: router.store).id(route).modifier(DockRoom(dock: router.dock)).modifier(PhotoZoom(id: route)) // un autre café : un autre écran
                 case .list(let list): ListScreen(list: list, store: router.store).modifier(DockRoom(dock: router.dock))
-                case .catalogue: catalogue.modifier(DockRoom(dock: router.dock))
+                case .catalogue: catalogue.modifier(DockRoom(dock: router.dock, band: true))
                 case .passport(let screen): PassportDestination(screen: screen, active: router.nav.tab == tab && path.last == .passport(screen), model: router.passport).modifier(DockRoom(dock: router.dock))
                 case .web(let page): UnknownPage(path: router.nav.address(page)).modifier(DockRoom(dock: router.dock))
                 case .me(let screen): MeDestination(screen: screen, model: router.mine, store: router.store).modifier(DockRoom(dock: router.dock))
@@ -312,7 +312,7 @@ private struct DockRoom: ViewModifier {
     @Environment(\.shellTab) private var tab
     @Environment(\.dockFloor) private var floor
     @Environment(\.dynamicTypeSize) private var type
-    /// Une liste à lire ligne par ligne (une sélection) : la bande à toutes les tailles, aucun mot derrière la capsule, aucune ligne touchée à travers.
+    /// Une liste à lire ligne par ligne (une sélection, les résultats d’Explorer) : la bande à toutes les tailles, aucun mot derrière la capsule, aucune ligne touchée à travers.
     var band = false
     init(dock: Dock, band: Bool = false) { self.dock = dock; self.band = band }
     /// La déchirure de la bande : elle mord d'autant sur le bas de la page.

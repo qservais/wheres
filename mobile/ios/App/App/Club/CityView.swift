@@ -380,10 +380,9 @@ struct SelectionView: View {
             VStack(spacing: 0) {
                 ForEach(Array(cafes.enumerated()), id: \.element.id) { n, cafe in
                     VStack(alignment: .leading, spacing: 0) {
-                        NavigationLink(value: Screen.cafe(cafe.route)) { CafeRow(cafe: cafe, status: cafe.status(at: Clock.now(tick.date)), distance: store.distance(to: cafe), street: true, rank: n + 1) }.buttonStyle(.plain).padding(.horizontal, -T.s4)
+                        NavigationLink(value: Screen.cafe(cafe.route)) { CafeRow(cafe: cafe, status: cafe.status(at: Clock.now(tick.date)), distance: store.distance(to: cafe), street: true, rank: n + 1, stamped: seen?.contains(cafe.id) == true) }.buttonStyle(.plain).padding(.horizontal, -T.s4)
                         if let note = notes[cafe.id] {
                             Text(note).font(.subheadline).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true).padding(.bottom, T.s3) }
-                        if seen?.contains(cafe.id) == true { Label("Dans ton passeport", kit: .check, size: 16).font(.subheadline.bold()).foregroundStyle(T.cobalt).padding(.bottom, T.s3) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { InkDashes() }
                 }

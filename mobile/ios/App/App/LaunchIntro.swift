@@ -317,7 +317,7 @@ private final class IntroViewController: UIViewController {
     }
     func load() async { await papers(); await fetch(["lookout", "fete3"]) }
     /// Les poses de la première recherche arrivent pendant qu'il regarde : rien n'attend.
-    func more() async { if first { await fetch(score.opening); if !waiting, ms < score.hold { run(ms, score.hold) } } else { await fetch(["orient"]) } }
+    func more() async { if first { await fetch(score.opening); if !Task.isCancelled, !waiting, ms < score.hold { run(ms, score.hold) } } else { await fetch(["orient"]) } }
 
     // MARK: Imprimer la page du jour
 

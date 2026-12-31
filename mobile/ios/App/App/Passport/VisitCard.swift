@@ -64,14 +64,15 @@ struct VisitCard: View {
 
     // MARK: La photo, puis l'en-tête
 
-    /// La photo est derrière : elle se retire vers le haut pendant que l'en-tête descend, et le papier suit sans saut.
+    /// La photo est derrière : l'en-tête descend sur elle, et le papier suit sans saut.
     private var top: some View {
-        Group {
+        ZStack(alignment: .top) { // pas un Group : il donnerait à chaque état son propre fond, et la photo partirait avec le premier
             if laid, let ticket { head(ticket).transition(.unveil(.top)) } else { Color.clear.frame(height: picture).transition(.identity) }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(alignment: .top) {
-            photo.frame(height: picture).modifier(Unveil(p: laid ? 0 : 1, from: .top)).accessibilityHidden(true)
+            // Coupée au bas de l'en-tête, elle reste entière dessous tant qu'il descend : elle ne s'en va qu'une fois couverte.
+            Color.clear.overlay(alignment: .top) { photo.frame(height: picture) }.clipped().modifier(Covered(p: laid ? 1 : 0)).accessibilityHidden(true)
         }
     }
     private var picture: CGFloat { cafe.photo == nil || big ? min(120, fit.photo) : fit.photo } // très grand texte : la place du tampon se voit en entier
@@ -218,6 +219,13 @@ struct VisitCard: View {
         .padding(.horizontal, 20).padding(.vertical, T.s2).frame(maxWidth: .infinity, alignment: .leading)
         .modifier(TicketHalf(cut: .top)).id("ticket")
     }
+}
+
+/// Ce que l'en-tête finit de couvrir : là jusqu'au bout du mouvement, puis plus rien, pour ne pas paraître dans les creux de sa déchirure.
+private struct Covered: ViewModifier, Animatable {
+    var p: Double
+    var animatableData: Double { get { p } set { p = newValue } }
+    func body(content: Content) -> some View { content.opacity(p < 0.985 ? 1 : 0) }
 }
 
 /// La hauteur d'une vue, dite à chaque changement.

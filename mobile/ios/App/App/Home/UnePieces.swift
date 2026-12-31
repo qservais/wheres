@@ -55,10 +55,15 @@ struct UnePhoto: View {
     var widest: CGFloat?
     var tilt = -1.5
     var width = 1080
+    /// La photo de la une : c'est elle que l'intro imprime. Celles d'une sélection ou d'un quartier arrivent après, et ne la remplacent pas.
+    var front = false
     @State private var arrived = false
     @State private var turns = 0
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
+        if front { print.introSheet(tilt: tilt, border: 6, arrived: arrived, key: cafe.id) } else { print }
+    }
+    private var print: some View {
         TirageUne(tilt: tilt) {
             PhotoSouple(ratio: ratio, widest: widest ?? ratio) {
                 ZStack {
@@ -68,7 +73,6 @@ struct UnePhoto: View {
                 .clipped().onChange(of: cafe.id) { _ in turns += 1 }
             }
         }
-        .introSheet(tilt: tilt, border: 6, arrived: arrived, key: cafe.id)
     }
 }
 

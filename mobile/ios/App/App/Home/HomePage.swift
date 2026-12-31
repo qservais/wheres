@@ -91,6 +91,8 @@ struct HomePage: View {
         .task {
             while LaunchIntro.shared.isUp { do { try await Task.sleep(nanoseconds: 100_000_000) } catch { return } }
             lit = true
+        }
+        .task { // compté dès l'arrivée, sous l'intro aussi : son attente et celle-ci ne s'ajoutent pas
             do { try await Task.sleep(nanoseconds: AccueilModel.patience) } catch { return }
             model.late()
         }

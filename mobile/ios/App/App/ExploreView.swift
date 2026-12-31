@@ -427,6 +427,8 @@ struct CafeRow: View {
     var large = false
     /// Une sélection : son rang, en Tomate devant le nom, et les attributs du café en pictos, comme sur le site.
     var rank: Int?
+    /// Déjà au passeport : une coche sur la photo. Connue après coup, elle ne déplace aucune ligne.
+    var stamped = false
     @Environment(\.dynamicTypeSize) private var size
 
     /// Deux cafés du même nom : la rue, ou l'adresse dite dans le nom, s'écrit juste sous le nom, avant l'état. Jamais pour un café seul de son nom.
@@ -458,7 +460,7 @@ struct CafeRow: View {
         .frame(maxWidth: .infinity, minHeight: large ? 124 : T.rowH, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([rank.map { "\($0)" } ?? "", cafe.shortName, twin ?? "", place.replacingOccurrences(of: "\u{00A0}· ", with: ", "), status.spoken, rank == nil ? "" : (cafe.tags ?? []).compactMap(Envies.label).joined(separator: ", ")].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityLabel([rank.map { "\($0)" } ?? "", cafe.shortName, stamped ? "dans ton passeport" : "", twin ?? "", place.replacingOccurrences(of: "\u{00A0}· ", with: ", "), status.spoken, rank == nil ? "" : (cafe.tags ?? []).compactMap(Envies.label).joined(separator: ", ")].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
     }
     /// Un résultat en très grand texte : le nom et l'état d'abord, puis la photo entière. Au-dessus, elle les chassait de l'écran, ou n'était plus qu'une bande.
@@ -473,6 +475,12 @@ struct CafeRow: View {
         let full = size.isAccessibilitySize // une bande sur toute la largeur : une vignette flotterait au-dessus d'un nom géant
         return PrintedPhoto(cafe.photo, key: cafe.slug, width: full ? 1080 : large ? 640 : 320, ratio: after ? cafe.shape : full ? nil : wide / tall, framing: full && !large ? .edge : framing)
             .source(of: zoom ? cafe.route : nil).frame(width: full ? nil : wide, height: after ? nil : full ? 132 : tall).frame(maxWidth: full ? .infinity : nil)
+            .overlay(alignment: .bottomTrailing) {
+                if stamped {
+                    KitIcon(.check, size: 16).foregroundStyle(T.crema).frame(width: 26, height: 26).background(T.cobalt, in: Circle()).overlay { Circle().stroke(T.crema, lineWidth: 2) }
+                        .offset(x: full ? -T.s2 : 5, y: full ? -T.s2 : 5)
+                }
+            }
             .frame(width: large && !full ? Self.slot : nil, alignment: .leading)
     }
 }

@@ -122,15 +122,15 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
     private func card(_ fit: VisitFit) -> some View {
         VisitCard(cafe: cafe, place: place, fit: fit, ticket: ticket, laid: laid, rushed: rushed, counted: counted, open: $open, glued: glued, onStickers: again, onHit: hit, onPaper: { keep($0, $paper) })
             .modifier(PageDent(share: dent, settled: calm)).modifier(Unveil(p: away ? 0 : 1, from: .top, bleed: 40)).offset(y: away ? -10 : 0)
-            .overlay(alignment: .topTrailing) { if perched, !away { Perche(hops: staged).padding(.trailing, T.s4).offset(y: -Perche.side * 0.93) } }
+            .overlay(alignment: .topTrailing) { if perched, !away { Perche(hops: staged).padding(.trailing, T.s4).offset(y: -Perche.side * 0.93).transition(.asymmetric(insertion: .identity, removal: .unveil(.bottom, bleed: 20))) } }
             .zIndex(1)
     }
 
     /// Le bas de la page : une seule action principale à la fois.
     private var base: some View {
         VStack(spacing: 0) {
-            if ticket == nil { foot.modifier(Tall { keep($0, $feet) }).transition(.unveil(.top)) } else if laid {
-                Button("Ranger le ticket") { putAway() }.buttonStyle(ActStyle(main: true, on: .cobalt)).disabled(away).transition(.unveil(.bottom))
+            if ticket == nil { foot.modifier(Tall { keep($0, $feet) }).transition(.unveil(.top)) } else if laid, !away {
+                Button("Ranger le ticket") { putAway() }.buttonStyle(ActStyle(main: true, on: .cobalt)).transition(.unveil(.bottom))
             }
         }
         .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s3).frame(maxWidth: .infinity)
@@ -265,6 +265,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
         withAnimation(still ? Motion.touch : InkTime.pace(Motion.flat)) { shown = glued }
     }
     private func putAway() {
+        guard !away else { return }
         Haptic.action()
         withAnimation(still ? nil : InkTime.pace(.easeIn(duration: InkTime.leaving))) { away = true; settled = false }
         Task { if !still { await InkTime.pause(InkTime.leaving) }; dismiss() }
