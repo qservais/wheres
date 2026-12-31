@@ -7,7 +7,7 @@ Demande de Quentin du 31/12/2026, 7 h 51 : intégrer la piste C « Le grain coll
 | | |
 |---|---|
 | Branche et PR | `qs/project-thread-rbpebg`, PR 257 (brouillon) |
-| Commit du site | `eb049eb` |
+| Commit du site | `4e35d22` |
 | Commit et build iPhone | IPHONE_COMMIT |
 | Dossier iPhone | IPHONE_DOSSIER |
 | Avant | `0a5f19e`, le commit relu au tour 2 |
@@ -122,7 +122,8 @@ La note a baissé à la huitième : les gestes étaient jugés pour la première
 La onzième n'a trouvé aucun défaut bloquant. Après elle :
 - « Cap sur ailleurs » et « À deux pas » partageaient la même pose : la première lit maintenant sa carte.
 - Les films 01 et 03 faisaient croire que la photo se déchirait après les textes. Mesuré dans la page : la déchirure part à la même image. Les deux films ont été refaits image par image.
-- Ces deux points n'ont pas été renotés. **L'objectif de plus de 9 n'est donc atteint par aucune relecture du site.**
+- Relevé en même temps sur l'iPhone : la carte « Ton premier tampon » montrait un cachet rouge avant toute visite, la page est maintenant vierge ; les éclats de la fête ne traversent plus les gants ; le grain bouge dès sa montée dans l'introduction.
+- Ces points n'ont pas été renotés. **L'objectif de plus de 9 n'est donc atteint par aucune relecture du site.**
 
 ## 7. Choix assumés et limites
 
@@ -143,5 +144,5 @@ IPHONE_LIMITES
 ## 8. Tests
 
 - Types : 0 erreur. Build de production réussi. 1 263 tests unitaires et de service verts.
-- GitHub, sur `eb049eb` : types, build et les trois lots de tests navigateur (Chromium et WebKit) verts, [exécution 52960837222](https://github.com/qservais/wheres/actions/runs/52960837222).
+- GitHub, sur `4e35d22` : types, build et les trois lots de tests navigateur (Chromium et WebKit) verts, [exécution 52964742630](https://github.com/qservais/wheres/actions/runs/52964742630).
 - IPHONE_TESTS
