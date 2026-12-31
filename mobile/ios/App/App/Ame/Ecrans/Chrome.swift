@@ -134,7 +134,7 @@ private struct ClockAsk: UIViewRepresentable {
         window = top
         edge.watch(scene)
     }
-    /// L'intro a sa barre d'état, sombre sur Crema, et sa fenêtre passe devant : dès que son bas découvre l'heure, celle-ci prend le dessus.
+    /// L'intro a sa barre d'état, sombre sur Crema, et sa fenêtre passe devant : dès que son papier découvre l'heure, celle-ci prend le dessus.
     /// Lu image par image, le temps de l'intro seulement.
     @MainActor private final class IntroEdge: NSObject {
         private weak var scene: UIWindowScene?
@@ -152,9 +152,8 @@ private struct ClockAsk: UIViewRepresentable {
             link = CADisplayLink(target: self, selector: #selector(look)); link?.add(to: .main, forMode: .common)
         }
         @objc private func look() {
-            guard let intro = scene?.windows.first(where: { $0.windowLevel == .normal + 1 && !$0.isHidden }) else { return stop() }
-            let bottom = intro.rootViewController?.view.layer.sublayers?.first?.presentation()?.frame.maxY ?? .infinity
-            if bottom < intro.safeAreaInsets.top { level(1.5) }
+            guard scene?.windows.contains(where: { $0.windowLevel == .normal + 1 && !$0.isHidden }) == true else { return stop() }
+            if LaunchIntro.shared.uncovered { level(1.5) }
         }
         private func stop() { link?.invalidate(); link = nil; level(0.5) }
         private func level(_ over: CGFloat) {

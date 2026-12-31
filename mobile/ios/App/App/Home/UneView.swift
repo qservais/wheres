@@ -86,7 +86,7 @@ struct UneView: View {
             case .carnet(let stamp): carnet(stamp).background(T.crema).transition(turn)
             case .idea(let idea): dhab(idea).background(T.crema).transition(turn)
             case .close(let cafe, let near): close(cafe, near).background(T.crema).transition(turn)
-            case .waiting: column { EmptySlot(.rect).aspectRatio(short ? 1.42 : 1.04, contentMode: .fit).padding(.horizontal, 14).padding(.top, T.s5).accessibilityElement(children: .ignore).accessibilityLabel("Chargement de ta page") }.frame(minHeight: screen.room - from, alignment: .top).background(T.crema).transition(turn)
+            case .waiting: column { EmptySlot(.rect).aspectRatio(short ? 1.42 : 1.04, contentMode: .fit).introSlot().padding(.horizontal, 14).padding(.top, T.s5).accessibilityElement(children: .ignore).accessibilityLabel("Chargement de ta page") }.frame(minHeight: screen.room - from, alignment: .top).background(T.crema).transition(turn)
             case .empty: waiting.background(T.crema).transition(turn)
             }
         }
@@ -121,9 +121,9 @@ struct UneView: View {
                 CafeDoor(cafe: cafe, status: cafe.status(at: now)) {
                     VStack(alignment: .leading, spacing: T.s2) {
                         UnePhoto(cafe: cafe, ratio: big ? 1.5 : short ? 1.42 : 1.04, widest: big ? nil : 1.95, tilt: -1.2)
-                            .overlay(alignment: .topLeading) { Etiquette(text: "À la une").offset(x: 18, y: -9) }
-                            .overlay(alignment: .bottomLeading) { if !big { name(cafe).padding(.trailing, short ? 108 : 124).offset(x: 4, y: 6) } }
-                            .overlayPreferenceValue(PhotoDrawn.self, alignment: .bottomTrailing) { drawn in if !big, !drawn { GrainCut(.photo, side: short ? 124 : 152).offset(x: 8, y: 20) } }
+                            .overlay(alignment: .topLeading) { Etiquette(text: "À la une").offset(x: 18, y: -9).introGlue() }
+                            .overlay(alignment: .bottomLeading) { if !big { name(cafe).padding(.trailing, short ? 108 : 124).offset(x: 4, y: 6).introGlue() } }
+                            .overlayPreferenceValue(PhotoDrawn.self, alignment: .bottomTrailing) { drawn in if !big, !drawn { GrainCut(.photo, side: short ? 124 : 152).introGrain(.photo).offset(x: 8, y: 20) } }
                             .padding(.horizontal, 14).padding(.top, T.s2)
                         if big { NameTag(cafe.shortName, size: 26).padding(.horizontal, T.s4) }
                         facts(cafe, angle: cover.angle).fixedSize(horizontal: false, vertical: true).padding(.horizontal, T.s4).padding(.top, T.s3)
@@ -225,7 +225,7 @@ struct UneView: View {
     /// Deux pièces de la colonne : le titre, puis le café.
     @ViewBuilder private func cobalt(_ title: [String], kicker: String?, pose: GrainPose, cafe: Cafe, reason: String, room: [String] = [], meters: Double? = nil, opened: @escaping () -> Void = {}) -> some View {
             ZStack {
-                UneTitle(spoken: title.joined(separator: " "), lines: [.init(text: title[0], ink: T.crema, cap: 46), .init(text: title[1], ink: T.miel, cap: 46)], kicker: kicker, tone: .cobalt, air: short ? 6 : 14, step: short ? 9 : 15) { if !drawn { GrainCut(pose, side: short ? 112 : 124) } }
+                UneTitle(spoken: title.joined(separator: " "), lines: [.init(text: title[0], ink: T.crema, cap: 46), .init(text: title[1], ink: T.miel, cap: 46)], kicker: kicker, tone: .cobalt, air: short ? 6 : 14, step: short ? 9 : 15) { if !drawn { GrainCut(pose, side: short ? 112 : 124).introGrain(pose) } }
                     .accessibilityFocused($titled).id(title).transition(.identity)
             }
             .animation(nil, value: title)
@@ -233,8 +233,8 @@ struct UneView: View {
             CafeDoor(cafe: cafe, status: cafe.status(at: now), opened: opened) {
                 VStack(alignment: .leading, spacing: short ? T.s2 : T.s5) {
                     UnePhoto(cafe: cafe, ratio: big ? 2.1 : 1.25, widest: big ? nil : short ? 2.5 : 2.2, tilt: -1.6).onPreferenceChange(PhotoDrawn.self) { drawn = $0 } // haute, elle rend sa place aux commandes (UneColumn)
-                        .overlay(alignment: .topLeading) { Scotch(width: 78, tilt: -9).offset(x: 18, y: -5) }
-                        .overlay(alignment: .bottomTrailing) { Scotch(width: 64, tilt: -9).offset(x: -16, y: 5) }
+                        .overlay(alignment: .topLeading) { Scotch(width: 78, tilt: -9).offset(x: 18, y: -5).introGlue() }
+                        .overlay(alignment: .bottomTrailing) { Scotch(width: 64, tilt: -9).offset(x: -16, y: 5).introGlue() }
                         .padding(.horizontal, 14).background { VStack(spacing: 0) { T.cobalt.topTitle(); T.crema } }
                     VStack(alignment: .leading, spacing: short ? 5 : 10) {
                         SideBySide(alignment: .center, gap: T.s4, stacked: T.s4) {
@@ -286,10 +286,10 @@ struct UneView: View {
             UneTitle(spoken: "Escale à \(model.name)", lines: [.init(text: "Escale à", cap: short ? 38 : 43), .init(text: model.name, cap: 56)], underline: true, lit: lit) { Color.clear.frame(width: short ? 124 : 160, height: 1) }
                 .overlay(alignment: .topTrailing) { if !big { TirageUne(tilt: 6, border: 7, perforated: true) { Timbre(path: model.ville?.stamp).frame(width: short ? 122 : 172) }.offset(x: short ? 6 : 2, y: short ? 26 : 34) } }
                 .padding(.horizontal, T.s4).padding(.top, T.s3).zIndex(2)
-            Retrait(least: big ? 1 : 0.68) { TirageUne(tilt: -0.8) { PlanSheet().aspectRatio(PlanSheet.shown.width / PlanSheet.shown.height, contentMode: .fit).overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: T.stroke) } } }
+            Retrait(least: big ? 1 : 0.68) { TirageUne(tilt: -0.8) { PlanSheet().aspectRatio(PlanSheet.shown.width / PlanSheet.shown.height, contentMode: .fit).overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: T.stroke) } }.introSheet(tilt: big ? 0 : -0.8) }
                 .accessibilityElement(children: .ignore).accessibilityLabel("Plan illustré de \(model.name). \(tally)")
-                .overlay(alignment: .bottomLeading) { Etiquette(text: tally, fill: T.praline, ink: T.encrePraline, size: 19, tilt: -3, air: 6).offset(x: 2, y: 28).accessibilityHidden(true) }
-                .overlay(alignment: .bottomTrailing) { if !big { GrainCut(.orient, side: short ? 92 : 128).offset(x: short ? 22 : 6, y: short ? 30 : 26) } }
+                .overlay(alignment: .bottomLeading) { Etiquette(text: tally, fill: T.praline, ink: T.encrePraline, size: 19, tilt: -3, air: 6).offset(x: 2, y: 28).introGlue().accessibilityHidden(true) }
+                .overlay(alignment: .bottomTrailing) { if !big { GrainCut(.orient, side: short ? 92 : 128).introGrain(.orient).offset(x: short ? 22 : 6, y: short ? 30 : 26) } }
                 .padding(.horizontal, short ? 32 : 14).padding(.top, T.s4).zIndex(1).part(.photo)
             UneMain(title: "Explorer \(model.name)") { HomeDoor.catalogue() }.padding(.horizontal, T.s4).padding(.top, T.s4 + T.s5).part(.command)
             firstStop
@@ -325,11 +325,11 @@ struct UneView: View {
     }
     private var elsewhere: some View {
         column {
-            UneTitle(spoken: "Escale à \(model.name)", lines: [.init(text: "Escale à\n\(model.name)", cap: 48)], kicker: model.ville?.countryName, kickerSmall: true, underline: true, lit: lit) { GrainView(.explore).frame(width: 96, height: 96) }.padding(.horizontal, T.s4).padding(.top, T.s4) // un nom long rapetisse, il ne se coupe pas
+            UneTitle(spoken: "Escale à \(model.name)", lines: [.init(text: "Escale à\n\(model.name)", cap: 48)], kicker: model.ville?.countryName, kickerSmall: true, underline: true, lit: lit) { GrainView(.explore).frame(width: 96, height: 96).introGrain(.explore) }.padding(.horizontal, T.s4).padding(.top, T.s4) // un nom long rapetisse, il ne se coupe pas
             // Une ville sans timbre porte le visa de la maison, comme sur le site : jamais un papier vide.
             Retrait(least: big ? 1 : model.ville?.stamp == nil ? 0.68 : 0.88) { // un timbre large garde sa taille : c'est « Mes villes » qui passe dessous
-                TirageUne(tilt: -2, border: 12, perforated: true) { if let stamp = model.ville?.stamp { Timbre(path: stamp).frame(maxWidth: .infinity) } else { Image(decorative: "Visa-city-generic").resizable().scaledToFit() } }
-                    .overlay(alignment: .top) { Scotch(width: 96, tilt: 1).offset(y: -12) }
+                TirageUne(tilt: -2, border: 12, perforated: true) { if let stamp = model.ville?.stamp { Timbre(path: stamp).frame(maxWidth: .infinity) } else { Image(decorative: "Visa-city-generic").resizable().scaledToFit() } }.introSheet(tilt: big ? 0 : -2)
+                    .overlay(alignment: .top) { Scotch(width: 96, tilt: 1).offset(y: -12).introGlue() }
             }
             .frame(maxWidth: (screen.room + screen.below) * 0.46 * (model.ville?.stamp == nil ? 1 : 1.34)).frame(maxWidth: .infinity) // les mesures du site
             .padding(.horizontal, 14).padding(.top, T.s4 + T.s2).padding(.bottom, T.s2).part(.photo)
@@ -353,7 +353,7 @@ struct UneView: View {
         let route = CafeRoute(city: model.city, slug: stamp.cafe.slug)
         return column {
             VStack(alignment: .leading, spacing: big ? T.s6 : short ? T.s2 : T.s4) {
-            UneTitle(spoken: "Dans ton carnet", lines: [.init(text: "Dans ton", cap: 38), .init(text: "carnet", cap: 46)], underline: true, lit: lit) { GrainView(.celebrate).frame(width: short ? 108 : 128, height: short ? 108 : 128) }.padding(.horizontal, T.s4)
+            UneTitle(spoken: "Dans ton carnet", lines: [.init(text: "Dans ton", cap: 38), .init(text: "carnet", cap: 46)], underline: true, lit: lit) { GrainView(.celebrate).frame(width: short ? 108 : 128, height: short ? 108 : 128).introGrain(.celebrate) }.padding(.horizontal, T.s4)
             VStack(alignment: .leading, spacing: big ? T.s5 : T.s3) {
                 VStack(spacing: T.s3) {
                     SideBySide(alignment: .firstTextBaseline) { Surtitre(text: "Visite confirmée").frame(maxWidth: .infinity, alignment: .leading); Text(stamp.time.replacingOccurrences(of: ":", with: " h ")).font(.subheadline.weight(.bold)) }
@@ -374,7 +374,7 @@ struct UneView: View {
                 }
                 .padding(.top, short ? 0 : T.s3)
             }
-            .padding(T.s4).padding(.vertical, short ? -T.s1 : T.s1).background(T.paperHi).rotationEffect(.degrees(big ? 0 : -1)).padding(.horizontal, 14)
+            .padding(T.s4).padding(.vertical, short ? -T.s1 : T.s1).background(T.paperHi).rotationEffect(.degrees(big ? 0 : -1)).introSheet(tilt: big ? 0 : -1).padding(.horizontal, 14)
             }
             .padding(.top, short ? T.s2 : T.s4)
             UneMain(title: "Ouvrir mon passeport") { AppRouter.shared.choose(.passport) }.padding(.horizontal, T.s4).padding(.top, big ? T.s6 : short ? T.s4 : T.s4 + T.s3).part(.command)
@@ -388,7 +388,7 @@ struct UneView: View {
                 StateMessage(title: "La liste n’a pas pu être chargée", text: Trouble.now.text, pose: Trouble.now.pose) { RetryButton { Task { await store.refresh(); await model.refresh() } } }
             } else if store.phase == .ready {
                 StateMessage(title: "Rien à la une pour le moment", text: "Les cafés de \(model.name) sont dans Explorer.", pose: .lookout) { Button("Explorer") { HomeDoor.catalogue() }.buttonStyle(ActStyle(main: true)) }
-            } else { EmptySlot(.rect).aspectRatio(1.04, contentMode: .fit).padding(.horizontal, 14).accessibilityElement(children: .ignore).accessibilityLabel("Chargement des cafés") }
+            } else { EmptySlot(.rect).aspectRatio(1.04, contentMode: .fit).introSlot().padding(.horizontal, 14).accessibilityElement(children: .ignore).accessibilityLabel("Chargement des cafés") }
         }
         .padding(.top, T.s5)
     }

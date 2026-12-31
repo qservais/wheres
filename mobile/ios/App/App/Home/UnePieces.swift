@@ -55,17 +55,19 @@ struct UnePhoto: View {
     var widest: CGFloat?
     var tilt = -1.5
     var width = 1080
+    @State private var arrived = false
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         TirageUne(tilt: tilt) {
             PhotoSouple(ratio: ratio, widest: widest ?? ratio) {
                 ZStack {
-                    PrintedPhoto(cafe.photo, key: cafe.slug, width: width, ratio: nil).source(of: cafe.route)
+                    PrintedPhoto(cafe.photo, key: cafe.slug, width: width, ratio: nil).source(of: cafe.route).onPreferenceChange(PhotoArrived.self) { arrived = $0 }
                         .id(cafe.id).transition(still ? .identity : .releve)
                 }
                 .clipped()
             }
         }
+        .introSheet(tilt: tilt, arrived: arrived)
     }
 }
 

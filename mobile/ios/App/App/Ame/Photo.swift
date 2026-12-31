@@ -167,7 +167,7 @@ struct PhotoDrawn: PreferenceKey {
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 /// La photo d'une carte est à l'écran, ou son dessin de repli. Dit par `PrintedPhoto`, lu par `photoTag`.
-private struct PhotoArrived: PreferenceKey {
+struct PhotoArrived: PreferenceKey {
     static let defaultValue = false
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
@@ -273,7 +273,7 @@ struct PrintedPhoto: View {
     }
     private func show(_ arrived: UIImage) async {
         image = arrived; missing = false
-        if shown == 0 { withAnimation(still ? nil : Motion.print) { shown = 1 } } // une vignette devenue grande photo ne se réimprime pas
+        if shown == 0 { withAnimation(still || LaunchIntro.shared.isUp ? nil : Motion.print) { shown = 1 } } // une vignette devenue grande photo ne se réimprime pas
         if !dry {
             try? await Task.sleep(nanoseconds: 400_000_000)
             if !Task.isCancelled { dry = true } // interrompue en pleine impression, elle garde son papier : la lecture suivante l'ôtera

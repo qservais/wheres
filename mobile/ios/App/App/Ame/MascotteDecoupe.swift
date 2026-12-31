@@ -26,7 +26,7 @@ struct GrainCut: View {
     private static let kept: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 12; return c }()
     private static func key(_ pose: GrainPose, _ side: CGFloat) -> NSString { "\(pose.rawValue)-\(Int(side))" as NSString }
 
-    private nonisolated static func make(_ art: UIImage, side: CGFloat) -> UIImage? {
+    nonisolated static func make(_ art: UIImage, side: CGFloat) -> UIImage? {
         let n = Int(side * 3), margin: CGFloat = 3.2, box = CGRect(x: margin, y: margin, width: side - 2 * margin, height: side - 2 * margin)
         let format = UIGraphicsImageRendererFormat(); format.scale = 3; format.opaque = false
         // Le trait épaissi de sa marge : il ferme la silhouette, et donne le bord du papier.
