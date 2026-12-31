@@ -14,8 +14,8 @@
   { "nom": "place", "max": [{ "H": 1.11, "bas": -1.11 }, { "H": 0.3 }] },
   { "nom": "S", "min": [{ "L": 0.85 }, { "pieds": 1.163, "sousLogo": -1.163 }, { "place": 1 }, { "cte": 360 }] },
   { "nom": "x0", "max": [{ "S": 0.42 }, { "px": 1.25, "gx": -0.25 }], "plafond": { "L": 1, "S": -0.42 } },
-  { "nom": "S2", "min": [{ "S": 0.66 }, { "ph": 0.86, "cte": -20 }, { "pw": 0.8 }] },
-  { "nom": "x2", "max": [{ "x0": 0.4, "gx": 0.6 }, { "px": 1, "pw": -0.5, "S2": 0.6 }], "plafond": { "px": 1, "pw": 0.5, "S2": -0.6 } },
+  { "nom": "S2", "min": [{ "S": 0.58 }, { "ph": 0.86, "cte": -20 }, { "pw": 0.8 }] },
+  { "nom": "x2", "max": [{ "x0": 0.15, "gx": 0.85 }, { "px": 1, "pw": -0.5, "S2": 0.6 }], "plafond": { "px": 1, "pw": 0.5, "S2": -0.53 } },
   { "nom": "pente", "min": [{ "cte": 1 }, { "cte": 1.35, "L": -0.0007 }] },
   { "nom": "y2", "max": [{ "bas": 1, "S2": -0.58, "cte": -12 }] },
   { "nom": "yg", "max": [{ "bas": 1 }] }
@@ -96,7 +96,7 @@
   "photo": { "grand": "photo", "petit": "photo", "sommet": 0.3 },
   "sante": { "grand": "latte", "petit": "latte", "sommet": 0.12 },
   "trouve": { "grand": "nearby", "petit": "pres", "sommet": 0.16 },
-  "drapeau": { "grand": "milestone", "petit": "explore", "sommet": 0.14 },
+  "drapeau": { "grand": "orient", "petit": "orient", "sommet": 0.14 },
   "passeport": { "grand": "passeport", "petit": "fete", "sommet": 0.16 }
  },
  "dessins": { "case": 272, "reserve": 8, "pied": 252, "petitCase": 256 }

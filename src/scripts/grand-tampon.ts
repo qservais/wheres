@@ -120,7 +120,7 @@ export function frapper(v: Visite, { onContact, onLever }: { onContact?: () => v
     </g></g>
     <g data-gt="saut"><image href="${GRAINS[0]}" x="${-G / 2}" y="${n1(-G * .94)}" width="${G}" height="${G}"/></g>
     <g data-gt="grain"><image href="${GRAINS[1]}" x="${-G / 2}" y="${n1(-G * .94)}" width="${G}" height="${G}"/></g>
-    <path data-gt="ombre" d="M-187 6C-192 -18 -150 -30 -62 -33C58 -37 158 -33 186 -13C198 6 178 27 92 32C-22 37 -150 35 -179 22C-185 18 -186 12 -187 6Z" fill="${OMBRE}"/>
+    <path data-gt="ombre" d="M-186 -21C-150 -31 -70 -30 20 -32C92 -34 160 -31 184 -23C191 -8 189 12 185 22C140 32 40 30 -60 33C-120 34 -164 32 -184 25C-191 8 -191 -8 -186 -21Z" fill="${OMBRE}"/>
     ${tampon()}</svg>`;
   document.body.appendChild(hote);
   if ('showPopover' in hote) { hote.popover = 'manual'; hote.showPopover(); } // au-dessus de la feuille « Ma visite », qui se referme dessous
@@ -167,7 +167,7 @@ export function frapper(v: Visite, { onContact, onLever }: { onContact?: () => v
       parti = true; cancelAnimationFrame(image); clearTimeout(minuteur);
       contact(); // passer avant le coup : la visite est bien tamponnée, la vibration le dit
       hote.style.pointerEvents = 'none'; // la fiche est déjà dessous, utilisable
-      hote.dataset.leve = ''; onLever?.(); // le ticket, posé dessous, écrit ses lignes (CafeActions.astro)
+      hote.dataset.leve = ''; onLever?.(); // le ticket, posé dessous, compte son total (CafeActions.astro)
       if (!calme && ms) await svg.animate({ translate: ['0 0', '0 -104%'] }, { duration: ms, easing: 'cubic-bezier(.5, 0, .9, .4)', fill: 'forwards' }).finished.catch(() => {});
       fin();
     };

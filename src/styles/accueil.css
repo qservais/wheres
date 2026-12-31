@@ -490,7 +490,7 @@ button.vb-ville { cursor: pointer; }
   .selection > .s-suite { display: none; }
   .s-tete .lien { display: inline-flex; margin-top: 1.2rem; font-size: var(--fs-md); }
   .duo:not(.avant) .selection:not(.paire) .s-photos { display: block; margin: 0; }
-  .duo:not(.avant) .s-photos .cadre { aspect-ratio: .88; border: 0; }
+  .duo:not(.avant) .s-photos .cadre { aspect-ratio: .88; }
   .duo:not(.avant) .s-photos .tirage { rotate: 1deg; }
   /* Deux adresses sans page à elles : les deux photos gardent leur nom, c'est le seul chemin vers elles. */
   .duo:not(.avant) .paire { align-self: center; }
@@ -501,6 +501,7 @@ button.vb-ville { cursor: pointer; }
 
   .suite-2 { width: var(--w); display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); column-gap: 3rem; margin-top: 3rem; }
   .suite-2 > .quartiers { grid-column: 1; }
+  .suite-2:not(:has(> .themes)) > .quartiers { grid-column: 1 / -1; }
   .suite-2 > .quartier { grid-column: 1; grid-template-columns: minmax(0, 1fr) 13rem; padding: 2rem 0 0; }
   .quartier h2 { font-size: 2.4rem; }
   .q-photo .cadre { aspect-ratio: .9; }
@@ -532,9 +533,9 @@ button.vb-ville { cursor: pointer; }
    tout change à la même image ; seule la photo se découvre peu à peu. */
 @media (prefers-reduced-motion: no-preference) {
   .ac :is(.mag-photo, .esc-plan, .esc-poste) > :first-child, .id-photo, .feuillet { animation: ac-pose .5s var(--bond) both; }
-  .ac .une .scotch { animation: ac-scotch .22s .42s var(--ease-out) backwards; }
-  .ac .une .etiq { animation: ac-etiq .3s .34s var(--ease-out) backwards; }
-  .ac :is(.mag-pose, .esc-orient, .esc-pose, .car-pose) { animation: ac-grain .42s .3s var(--bond) backwards; }
+  .ac .une .scotch { animation: ac-scotch .22s .2s var(--ease-out) backwards; }
+  .ac .une .etiq { animation: ac-etiq .3s .08s var(--ease-out) backwards; }
+  .ac :is(.mag-pose, .esc-orient, .esc-pose, .car-pose) { animation: ac-grain .42s .1s var(--bond) backwards; }
   /* L'introduction vient de coller la une : tout est déjà à sa place sous ses papiers. */
   .ac[data-intro] .une:not(.pres) :is(.tirage, .poste, .feuillet, .id-photo, .scotch, .etiq, .esc-timbre, .pose) { animation: none; }
   .ac[data-intro] [data-idees]:not([data-change]) .id-pose * { animation: none; } /* une autre envie, elle, le fait bien sauter */
@@ -556,7 +557,10 @@ button.vb-ville { cursor: pointer; }
   [data-change] .id-pose [data-idee][data-on] { animation: ac-saut .25s steps(3); }
 }
 .ac[data-tourne] .pres img[src^='/media/'] { clip-path: none !important; transition: none !important; }
-@keyframes ac-pose { from { translate: 0 14px; rotate: 2.4deg; clip-path: inset(0 0 100% 0); } 60% { clip-path: inset(-20% -20% -20% -20%); } to { clip-path: inset(-20% -20% -20% -20%); } }
+/* Le papier est entier dès la première image, même si le téléphone tarde : il se cale, il ne se découvre pas. */
+@keyframes ac-pose { from { translate: 0 14px; rotate: 2.4deg; } }
+/* La photo n'est pas encore là : la feuille Cobalt à points de l'introduction, jamais un gris rayé. */
+.ac .une .cadre:has(> img[src^='/media/']:not([data-ld='x'])) { background: radial-gradient(circle, var(--crema) 1.5px, transparent 1.9px) 0 0 / 15px 15px, radial-gradient(circle, var(--crema) 1.5px, transparent 1.9px) 7.5px 7.5px / 15px 15px var(--cobalt); }
 @keyframes ac-marche { from { translate: 56px 0; rotate: 0deg; } 17% { translate: 46px -7px; rotate: -4deg; } 33% { translate: 37px 0; rotate: 0deg; } 50% { translate: 28px -7px; rotate: 4deg; } 67% { translate: 18px 0; rotate: 0deg; } 83% { translate: 9px -6px; rotate: -3deg; } to { translate: 0 0; rotate: 0deg; } }
 @property --dechire { syntax: '<percentage>'; inherits: true; initial-value: 108%; }
 @keyframes ac-part { from { --dechire: 102%; opacity: 1; visibility: visible; } to { --dechire: -8%; opacity: 1; visibility: visible; } }

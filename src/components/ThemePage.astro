@@ -69,7 +69,7 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
     )}
   </header>
 
-  <section class="all wrap" aria-labelledby="list-title">
+  <section class="all wrap" data-liste aria-labelledby="list-title">
     <SectionLabel id="list-title" text={page.tour === undefined ? `Les ${cafes.length} adresses` : `Le tour des ${cafes.length} adresses`} />
     {page.tour !== undefined && (
       <div class="tour">

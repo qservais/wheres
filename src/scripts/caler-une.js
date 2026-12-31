@@ -54,6 +54,10 @@ export function calerUne(ac, tenir) {
   if (choix.n) ac.style.setProperty('--retrait', choix.n + 'px');
   choix.pousses.forEach((p, i) => pousser(groupes[i].x, p));
   if (!page) return; // premier passage : la suite n'est pas encore lue
-  const suite = lignes(page, 0), coupee = (p) => suite.some((k) => k.bas + p > bas && k.haut + p < ecran), marge = Array.from({ length: 36 }, (_, i) => i * 4).find((p) => !coupee(p));
+  const suite = lignes(page, 0), coupee = (p) => suite.some((k) => k.bas + p > bas && k.haut + p < ecran), essais = Array.from({ length: 36 }, (_, i) => i * 4);
+  // Le pointillé et le bloc de couleur qui suivent : vus pour de bon, ou pas du tout. Jamais un liseré ni un bout de trait autour de la barre.
+  const bloc = page.firstElementChild, trait = page.getBoundingClientRect().top + y, debut = bloc ? bloc.getBoundingClientRect().top + y : 0;
+  const lisere = (p) => (debut + p > innerHeight - 44 && debut + p < innerHeight) || (trait + p > bas && trait + p < innerHeight);
+  const marge = essais.find((p) => !coupee(p) && !lisere(p)) ?? essais.find((p) => !coupee(p));
   pousser(page, marge || 0);
 }

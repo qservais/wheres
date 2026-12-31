@@ -8,7 +8,7 @@ export const GESTES: Record<string, { geste: Geste; grains: string[] }> = {
   magazine: { geste: 'photo', grains: ['photo'] },
   dhab: { geste: 'sante', grains: ['latte'] },
   pres: { geste: 'trouve', grains: ['nearby'] },
-  escale: { geste: 'drapeau', grains: ['milestone'] },
+  escale: { geste: 'drapeau', grains: ['orient'] }, // la carte dépliée, avant et après la photo
   carnet: { geste: 'passeport', grains: ['passeport'] },
 };
 /** Sans eux, rien ne se dessine ; les autres peuvent arriver pendant que ça joue. */

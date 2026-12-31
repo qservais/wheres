@@ -408,7 +408,7 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
         if (fresh) main.querySelector(sel)?.replaceChildren(...document.adoptNode(fresh).childNodes);
       }
       const ticket = actions.querySelector<HTMLElement>('[data-ticket]'), total = ticket?.querySelector<HTMLElement>('[data-ticket-total]');
-      if (document.querySelector('.grand-tampon')) { ticket?.setAttribute('data-dessous', ''); if (total) total.dataset.wait = '150'; } // ses lignes suivent la page qui se lève, sans attendre
+      if (document.querySelector('.grand-tampon')) { ticket?.setAttribute('data-dessous', ''); if (total) total.dataset.wait = '150'; } // déjà écrit en entier : la page qui se lève le découvre, seul le total se compte
       ticket?.scrollIntoView({ block: 'nearest' });
       pose = true;
     }
@@ -597,8 +597,6 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
   .cafe-actions { display: grid; gap: var(--s-3); }
   /* Le grand tampon, posé par-dessus tout l'écran (créé par grand-tampon.ts dans <body>, d'où :global). */
   :global(.grand-tampon) { position: fixed; z-index: 95; inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; display: grid; place-items: center; overflow: clip; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
-  /* Le ticket attend dessous, titre écrit ; ses lignes arrivent quand la page se lève. */
-  :global(:root:has(.grand-tampon:not([data-leve])) [data-ticket] > :not(.tk-head, .tkc-head)), :global(:root:has(.grand-tampon:not([data-leve])) [data-ticket] .tk-next > *) { animation-play-state: paused; }
   :global(.grand-tampon svg) { display: block; max-width: none; overflow: visible; }
   /* Rangée « Y aller » | visite : l'allure et la place des deux pilules viennent du kit (.act-duo, .act, tokens.css). */
   .trio :global(.go-there) { display: contents; }
