@@ -249,7 +249,7 @@ function swap(next: Screen) {
 function enter(s: Screen, back: boolean) {
   if (still() || s.main.querySelector(FIXED)) return;
   const from = back ? '-24px 0' : s.back.length ? '24px 0' : '0 10px';
-  s.main.animate([{ translate: from }, { translate: '0 0' }], { duration: 180, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+  s.main.animate([{ translate: from }, { translate: '0 0' }], { duration: 160, easing: 'cubic-bezier(.22, 1, .36, 1)' });
 }
 
 // ── Branchement ──
