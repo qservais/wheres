@@ -165,7 +165,7 @@ struct InkTool: View, Animatable {
     /// Les poses du site, comptées du milieu du pied de l'empreinte. L'encre lit la même.
     static func pose(_ n: Int) -> Pose? { poses.indices.contains(n) ? poses[n] : nil }
     private static let poses: [Pose?] = [nil, nil, Pose(-17, -118, -8.8), Pose(-9, -106, -7), Pose(-5, -124, -9), Pose(-2, -142, -11), Pose(-1, -52, -5, 0.98, 1.06),
-                                         Pose(0, 1, 0, 1.05, 0.92), Pose(0, 0, 0), Pose(0, 0, -0.7, 1, 1.01), Pose(2, -11, 3.1, 0.985, 1.045), Pose(5, -84, 4.4, 1, 1.03), Pose(10, -262, 5.8, 1, 1.03), Pose(15, -520, 7.2, 1, 1.03)]
+                                         Pose(0, 1, 0, 1.06, 0.88), Pose(0, 1, 0, 1.03, 0.94), Pose(0, 0, -0.7, 1, 1.01), Pose(2, -11, 3.1, 0.985, 1.045), Pose(5, -84, 4.4, 1, 1.03), Pose(10, -262, 5.8, 1, 1.03), Pose(15, -520, 7.2, 1, 1.03)]
     /// L'ombre : sa place, sa taille. Remontée d'un rien : le billet est moins haut que la page du site, elle doit y tomber.
     private static let shades: [(x: CGFloat, y: CGFloat, size: CGFloat)?] = [nil, (-45, -6, 0.42), (5, -8, 0.86), (17, -10, 1), (11, -12, 0.94), (9, -14, 0.86), (4, -18, 0.97), (2, -25, 1.04), (1, -26, 1.01), (1, -26, 1.01), (3, -27, 0.98)]
     /// La gomme touche un peu plus bas que le pied de l'empreinte : elle la couvre toute.
