@@ -31,6 +31,10 @@ Aucune couleur ni police hors de cette liste. Contraste : 4,5:1 pour le texte, 3
 - Une liste par ville ou quartier est bornée et prévoit des milliers d'entrées.
 - **Barre du bas** : le grain flottant et sa transformation avec la pilule sont l'identité du produit. Ne jamais les retirer ni les remplacer par une barre fixe.
 - **Mouvement** : le langage de l'intro, aplat qui monte, bord net, papier qui se pose, à l'ouverture comme à la fermeture. Jamais un simple fondu. Le mode « mouvement réduit » est respecté. Preuve dans WebKit (`AGENTS.md`).
+- **Introduction** : le grain colle la photo de la une, puis passe derrière son bord déchiré et ressort à sa place. Une seule partition pour le site et l'iPhone : `public/motion/intro/poses.json` (temps en ms, places calculées sur les vrais cadres de l'Accueil). Site : `Intro.astro`, `src/scripts/intro.ts`, `intro-scene.ts` ; revoir : `/fr/?intro=premiere` ou `?intro=quotidienne`.
+- **Grand tampon** : le noir et Miel « W? » ne frappe que pour une visite confirmée, et laisse la vraie visite (`src/scripts/grand-tampon.ts`). Jamais pour décorer autre chose.
+- **Changement d'idée** : à la une, textes, titre, grain et boutons changent à la même image ; seule la photo se découpe.
+- **Un seul grain par écran d'ouverture** : sans photo, la une montre la tasse (`public/brand/fallback/tasse.svg`), pas une deuxième mascotte. Cadrage : le point de chaque photo (`focal`), jamais une règle commune.
 
 ## Kit d'interface
 

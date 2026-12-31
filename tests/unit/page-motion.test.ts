@@ -48,7 +48,7 @@ describe('lecture', () => {
   const g = globalThis as any;
   g.matchMedia = () => ({ get matches() { return reduce; }, addEventListener() {}, removeEventListener() {} });
   g.window = globalThis;
-  g.document = { hidden: false, addEventListener() {}, removeEventListener() {} };
+  g.document = { hidden: false, documentElement: { dataset: {} }, addEventListener() {}, removeEventListener() {} };
   g.Image = class { onload?: () => void; set src(_: string) { queueMicrotask(() => this.onload?.()); } };
   g.IntersectionObserver = class { constructor(cb: IntersectionObserverCallback) { onIO = cb; } observe() {} unobserve() {} disconnect() {} };
   g.requestAnimationFrame = (cb: FrameRequestCallback) => (frames.set(++id, cb), id);
