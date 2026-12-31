@@ -124,16 +124,26 @@ La onzième n'a trouvé aucun défaut bloquant. Après elle :
 - Les films 01 et 03 faisaient croire que la photo se déchirait après les textes. Mesuré dans la page : la déchirure part à la même image. Les deux films ont été refaits image par image.
 - Relevé en même temps sur l'iPhone : la carte « Ton premier tampon » montrait un cachet rouge avant toute visite, la page est maintenant vierge ; les éclats de la fête ne traversent plus les gants ; le grain bouge dès sa montée dans l'introduction.
 
-**La scène de l'introduction a ensuite été redessinée**, parce que le grain regardait la photo tomber au lieu de la coller. Un nouvel agent l'a notée deux fois, seule :
+**La scène de l'introduction a ensuite été redessinée**, parce que le grain regardait la photo tomber au lieu de la coller. Un nouvel agent l'a notée deux fois, seule, puis un autre l'a notée sans rien savoir des deux premières :
 
 | Relecture de cette scène | Note |
 |---|---|
 | 12, première version | 6,9 (première ouverture 7,4 ; quotidienne 7,0 ; ordinateur 6,2 ; jeu du personnage 6,3) |
 | 13, même agent, après corrections | 7,8 (première ouverture 8,1 ; quotidienne 8,0 ; ordinateur 7,0 ; jeu du personnage 7,7) |
+| 14, agent neuf, sur les films de ce dossier | 8,3 (première ouverture 8,4 ; quotidienne 8,1 ; ordinateur 7,8 ; jeu du personnage 8,0 ; identité et fidélité 9,0) |
 
-Après la treizième : les mains se ferment sur le bord avant de s'ouvrir pour lisser, elles ne traînent plus sous la photo, le sac garde le même dessin, le jaune sort avant que la barre n'apparaisse, le petit grain rebondit moins, et sur ordinateur le grain est plus grand d'un sixième, ne mord plus sur le logo, et ses deux bras passent derrière la photo avec le corps. Restent ouverts : un léger jour sous la casquette au salut ; la ligne de sol du petit grain qui apparaît d'un coup ; après une visite, la carte postale qui devient la fiche sans lien évident.
+Après la treizième : les mains se ferment sur le bord avant de s'ouvrir pour lisser, elles ne traînent plus sous la photo, le sac garde le même dessin, le jaune sort avant que la barre n'apparaisse, le petit grain rebondit moins, et sur ordinateur le grain est plus grand d'un sixième, ne mord plus sur le logo, et ses deux bras passent derrière la photo avec le corps.
 
-Ces dernières corrections n'ont pas été renotées. **L'objectif de plus de 9 n'est donc atteint par aucune relecture du site.**
+**Laissé ouvert, relevé par la quatorzième**, du plus gênant au plus léger :
+- Le petit grain est découvert par la déchirure plus qu'il ne surgit. Dans « Comme d'hab ? », après une visite et dans une ville nouvelle, il part sous la photo et reparaît au-dessus : rien ne relie les deux.
+- Le lissage dure trois images au quotidien : trop court pour bien se lire.
+- Le sol descend pendant qu'il plaque la photo.
+- Après une visite, le timbre de la ville se déchire sur la fiche, qui est une autre image.
+- À la première ouverture, il guette un quart de seconde presque sans bouger.
+- Sur ordinateur, il reste un vide à gauche. « À la une » se colle une fois tout arrêté.
+- Au ralenti seulement : un léger jour sous la casquette au salut, les poings fermés une image avant le contact, la ligne de sol du petit grain qui apparaît d'un coup.
+
+**L'objectif de plus de 9 n'est donc atteint par aucune relecture du site.**
 
 ## 7. Choix assumés et limites
 
