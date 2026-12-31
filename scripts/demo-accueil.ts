@@ -12,7 +12,7 @@
 //   visite d'il y a 24 min   CAISSE_COOKIE                /fr/   (Dans ton carnet)
 //   bon qui finit            BONS_COOKIE                  /fr/?ville=namur   (un café inventé : jamais une offre inventée chez un vrai café)
 import { and, eq, inArray, like, notLike } from 'drizzle-orm';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { getDb, type Db } from '../src/db/client';
 import { cafeMedia, cafes, cities, collectionItems, collections, countries, favorites, offers, openingHours, redemptions, selections, user, visits } from '../src/db/schema';
@@ -30,7 +30,13 @@ const NOMS: Record<string, [demo: string, test: string]> = {
 // Une ville posée en mer, dans un autre fuseau : à 11 h à Liège, il y est 5 h du matin et tout est fermé.
 const PORT = { id: 'demo-port', slug: 'port-exemple', nameFr: 'Port-Exemple', lat: 40.2, lon: -72.5, timezone: 'America/New_York' };
 const PORT_CAFES = [['demo-phare', 'Phare Imaginaire', 'Bord de l’eau', ['terrasse', 'patisserie']], ['demo-dock', 'Dock Fictif', 'Centre', ['specialty']], ['demo-ponton', 'Le Ponton modèle', 'Bord de l’eau', ['patisserie', 'matcha']]] as const;
-const DESSINS = [['20-cups', '#F3A5BC'], ['18-latte', '#F5C232'], ['05-coffee-break', '#EC4C2F'], ['29-grind', '#F3A5BC'], ['06-favorite', '#F5C232'], ['21-cycling', '#F3A5BC'], ['04-nearby', '#EC4C2F']] as const;
+const DESSINS = [['38-flat-white', '#F5C232'], ['47-pour-over', '#F3A5BC'], ['16-moka', '#F5EDDA'], ['44-coffee-date', '#F3A5BC'], ['39-cold-brew', '#2044B8'], ['40-double-shot', '#F5C232'], ['37-espresso-club', '#EC4C2F']] as const;
+
+// Le point d'intérêt d'une seule photo : l'enseigne peinte de Coffee Club, tout en haut de l'image, reste entière. Les autres ne bougent pas.
+const cadrer = async (db: Db, focal: { focalX: number; focalY: number } | null) => {
+  const [club] = await db.select({ id: cafes.id }).from(cafes).where(eq(cafes.slug, 'coffee-club-liege'));
+  if (club) await db.update(cafeMedia).set(focal ?? { focalX: null, focalY: null }).where(eq(cafeMedia.cafeId, club.id));
+};
 
 const demonter = async (db: Db) => {
   await db.delete(redemptions).where(like(redemptions.id, 'demo-%'));
@@ -51,6 +57,7 @@ const demonter = async (db: Db) => {
   for (const [id, [, test]] of Object.entries(NOMS)) await db.update(cafes).set({ name: test }).where(eq(cafes.id, id));
   await db.update(user).set({ name: '' }).where(eq(user.id, 'e2e-dhab'));
   await db.delete(favorites).where(eq(favorites.userId, 'e2e-dhab'));
+  await cadrer(db, null);
 };
 
 const monter = async (db: Db) => {
@@ -68,6 +75,7 @@ const monter = async (db: Db) => {
     await db.insert(cafeMedia).values({ id: `m-${id}`, cafeId: id, r2Key: `cafes/${id}/1.webp`, altFr: 'Dessin de démonstration', sourceUrl: SITE, author: "Where's Coffee?", platform: 'demo', retrievedAt: new Date(), position: 1 });
     await db.insert(openingHours).values([0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ cafeId: id, weekday, opens: '08:00', closes: '18:00', source: 'demo', verifiedAt: n })));
   }
+  await cadrer(db, { focalX: 0.35, focalY: 0.16 });
   await db.update(user).set({ name: 'Camille' }).where(eq(user.id, 'e2e-dhab'));
   await db.insert(favorites).values({ userId: 'e2e-dhab', cafeId: grain.id, createdAt: n }).onConflictDoNothing();
   await db.insert(visits).values({ id: 'demo-carnet', userId: 'e2e-caisse', cafeId: grain.id, visitedOn: jour(n), confirmation: 'confirmed', confirmedAt: at(-24 * 6e4), createdAt: at(-24 * 6e4) });
@@ -81,28 +89,29 @@ const monter = async (db: Db) => {
   ]);
 };
 
-/** Un dessin de la marque tient la place des photos qu'on n'a pas : jamais la photo d'un vrai café sous un nom inventé. */
+/** Une affiche de la marque tient la place des photos des villes inventées : jamais la photo d'un vrai café sous un nom inventé, ni un second grain à côté de celui de la page. */
 const dessins = () => Promise.all(DESSINS.map(async ([nom, fond]) => {
-  const m = await sharp(readFileSync(`public/brand/mascots/${nom}.svg`), { density: 300 }).resize(760, 760, { fit: 'inside' }).png().toBuffer();
-  const papier = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350"><defs><pattern id="p" width="36" height="36" patternUnits="userSpaceOnUse"><circle cx="9" cy="9" r="4" fill="#F5EDDA" opacity=".45"/></pattern></defs><rect width="100%" height="100%" fill="${fond}"/><rect width="100%" height="100%" fill="url(#p)"/><rect y="1010" width="100%" height="340" fill="#F5EDDA"/></svg>`);
-  return sharp(papier).composite([{ input: m, left: 160, top: 330 }]).webp({ quality: 88 }).toBuffer();
+  const m = await sharp(readFileSync(`public/brand/stickers/${nom}.svg`), { density: 300 }).resize(780, 780, { fit: 'contain', background: '#0000' }).png().toBuffer();
+  const papier = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350"><defs><pattern id="p" width="36" height="36" patternUnits="userSpaceOnUse"><circle cx="9" cy="9" r="4" fill="${fond === '#F5EDDA' ? '#EC4C2F' : '#F5EDDA'}" opacity=".45"/></pattern></defs><rect width="100%" height="100%" fill="${fond}"/><rect width="100%" height="100%" fill="url(#p)"/></svg>`);
+  return sharp(papier).composite([{ input: m, left: 150, top: 285 }]).webp({ quality: 88 }).toBuffer();
 }));
 const images = async (db: Db, media: Env['MEDIA'], vraies: boolean) => {
-  const rows = await db.select({ key: cafeMedia.r2Key, ville: cities.slug, pos: cafeMedia.position }).from(cafeMedia).innerJoin(cafes, eq(cafes.id, cafeMedia.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId)).orderBy(cafes.slug);
+  const rows = await db.select({ slug: cafes.slug, key: cafeMedia.r2Key, ville: cities.slug, pos: cafeMedia.position }).from(cafeMedia).innerJoin(cafes, eq(cafes.id, cafeMedia.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId)).orderBy(cafes.slug);
   const art = await dessins();
   let vues = 0, manque = 0;
   const lire = async (key: string) => { const r = await fetch(`${SITE}/media/${key}`).catch(() => null); return r?.ok ? Buffer.from(await r.arrayBuffer()) : null; };
-  const une = async ({ key, ville }: (typeof rows)[number], i: number) => {
-    const vraie = vraies && ville === 'liege', b = (vraie && await lire(key)) || (vraie ? null : art[i % art.length]);
+  const locale = (r: { slug: string; key: string }) => `data/liege/photos/${r.slug}-${/(\d+)\.webp$/.exec(r.key)?.[1]}.webp`; // le numéro de la photo, pas son rang : la couverture a pu changer
+  const une = async ({ slug, key, ville }: (typeof rows)[number], i: number) => {
+    const b = ville !== 'liege' ? art[i % art.length] : existsSync(locale({ slug, key })) ? readFileSync(locale({ slug, key })) : await lire(key);
     if (!b) return void manque++;
     vues++;
     // L'adresse d'une photo porte sa date : sans la changer, l'ancien dessin sortirait du cache.
-    if (ville !== 'liege') await db.update(cafeMedia).set({ retrievedAt: new Date() }).where(eq(cafeMedia.r2Key, key));
+    await db.update(cafeMedia).set({ retrievedAt: new Date() }).where(eq(cafeMedia.r2Key, key));
     await media.put(key, b, { httpMetadata: { contentType: 'image/webp' } });
     for (const w of PHOTO_WIDTHS) await media.put(variantKey(key, w), await sharp(b).resize(w).webp().toBuffer(), { httpMetadata: { contentType: 'image/webp' } });
   };
-  // Sans --photos, les photos déjà en place à Liège restent : seules les villes inventées reçoivent un dessin.
-  const file = rows.filter((r) => r.ville !== 'liege' || (vraies && r.pos === 1)).entries().toArray();
+  // À Liège, les vraies photos du dépôt ; avec --photos, celles qui n'y sont pas sont relues sur le site public.
+  const file = rows.filter((r) => r.ville !== 'liege' || existsSync(locale(r)) || (vraies && r.pos === 1)).entries().toArray();
   await Promise.all([0, 1, 2, 3].map(async () => { for (let x; (x = file.shift());) await une(x[1], x[0]); }));
   return { vues, manque };
 };
