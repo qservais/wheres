@@ -75,6 +75,7 @@ import UIKit
                     // Prête, mais ailleurs que sur l'Accueil, ou sans rien à la une : le papier s'en va sans attendre.
                     if let readyAt, now - readyAt > 0.4, now - began > stage.rest, !IntroMarks.shared.coming || late { return leave(0.25) }
                     if now - began > Self.patience { return leave(0.25) }
+                    if now - began > stage.rest + 0.35 { await stage.linger() }
                 }
                 try? await Task.sleep(nanoseconds: 16_000_000)
             }
@@ -269,8 +270,18 @@ private final class IntroViewController: UIViewController {
     func more() async {
         guard first else { return }
         for pose in [GrainPose.orient, .discover, .empty] { cuts[pose] = await Self.cut(pose, side: big) }
-        frames(grain, "contents", drawn, from: began)
+        frames(grain, "contents", drawn)
     }
+    /// La une tarde : il ressort sa carte, sa loupe, puis scrute encore, au lieu de rester figé.
+    func linger() async {
+        guard !lingers else { return }
+        lingers = true
+        for pose in [GrainPose.orient, .discover] where cuts[pose] == nil { cuts[pose] = await Self.cut(pose, side: big) }
+        let now = CACurrentMediaTime() - began
+        frames(grain, "contents", drawn.filter { $0.0 < now } + (0..<12).compactMap { n in cuts[[GrainPose.orient, .discover, .lookout][n % 3]].map { (now + Double(n) * 0.5, $0) } })
+    }
+    private var lingers = false
+    /// Le même départ pour toutes les pièces : à quelques millisecondes près, l'une manquerait à une image.
     private var began = 0.0
     private var drawn: [(Double, Any)] { (first ? [(0, .lookout), (0.5, .orient), (0.75, .discover), (1, .empty)] : [(0.0, GrainPose.lookout)]).compactMap { at in cuts[at.1].map { (at.0, $0) } } }
     private var spot: CGPoint { CGPoint(x: W / 2, y: H * 0.8 - big / 2 + 8) }
@@ -338,6 +349,7 @@ private final class IntroViewController: UIViewController {
     /// Le déclic, le plongeon derrière la feuille, et la sortie dans le même élan : du dessous vers sa place, sans jamais redescendre.
     func print() {
         guard let ready else { return }
+        began = CACurrentMediaTime()
         let s = Self.half, sheet = ready.marks.sheet, box = sheet.rect, mid = CGPoint(x: box.midX, y: box.midY), low = box.maxY, turn = sheet.tilt * .pi / 180
         let feet = max(spot.y, min(H - big * 0.38, low + big * 0.3)) // il déclenche au pied de la feuille
         func leaf(_ r: CGRect, _ torn: Bool) -> CGPath {
@@ -403,11 +415,11 @@ private final class IntroViewController: UIViewController {
             return (at, NSValue(caTransform3D: last))
         })
     }
-    private func frames(_ layer: CALayer, _ path: String, _ stops: [(Double, Any)], from: Double? = nil) {
+    private func frames(_ layer: CALayer, _ path: String, _ stops: [(Double, Any)]) {
         guard let end = stops.last?.0 else { return }
         let whole = end + 0.01, move = CAKeyframeAnimation(keyPath: path)
         move.values = stops.map(\.1); move.keyTimes = stops.map { NSNumber(value: $0.0 / whole) } + [1]
-        move.calculationMode = .discrete; move.duration = whole; move.beginTime = from ?? CACurrentMediaTime()
+        move.calculationMode = .discrete; move.duration = whole; move.beginTime = began
         move.fillMode = .both; move.isRemovedOnCompletion = false
         layer.add(move, forKey: path) // la partie suivante remplace la précédente
     }
