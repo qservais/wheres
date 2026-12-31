@@ -161,7 +161,7 @@ struct SignGrain: View {
         GrainPlayer(.wave, playing: seen).frame(width: art, height: art)
             .overlay {
                 Text(text.poster).font(.custom("BowlbyOne-Regular", fixedSize: art * 0.1)).foregroundStyle(T.espresso)
-                    .lineLimit(1).minimumScaleFactor(0.5).frame(width: art * 0.72).offset(y: art * 0.16) // le milieu du panneau, relevé sur la bande
+                    .lineLimit(1).minimumScaleFactor(0.5).frame(width: art * 0.72).offset(y: art * 0.18) // le milieu du panneau, relevé sur le dessin
             }
             .frame(width: side, height: side).background(T.miel, in: Circle())
             .onSight(0.6) { if $0 { seen = true } }

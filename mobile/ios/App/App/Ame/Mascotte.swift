@@ -279,5 +279,31 @@ struct AmeMascotteDemo: View {
     }
 }
 
+/// Les onze gestes l'un après l'autre, à 64, 96 et 144 points, avec et sans papier : pour le film de la revue.
+struct AmeGestesDemo: View {
+    @State private var move = GrainMove.allCases[0]
+    @State private var playing = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.s5) {
+            Text(move.rawValue.poster).font(.section)
+            row(false)
+            row(true).background(T.cobalt)
+        }
+        .padding(T.s4).foregroundStyle(T.cobalt).frame(maxWidth: .infinity, maxHeight: .infinity).background(T.crema.ignoresSafeArea())
+        .task {
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            for one in GrainMove.allCases {
+                playing = false; move = one
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                playing = true
+                try? await Task.sleep(nanoseconds: UInt64((one.length + 500) * 1_000_000))
+            }
+        }
+    }
+    private func row(_ paper: Bool) -> some View {
+        HStack(alignment: .bottom, spacing: T.s2) { ForEach([64.0, 96, 144], id: \.self) { GrainPlayer(move, playing: playing, urgent: true, paper: paper).frame(width: $0) } }.padding(.vertical, T.s4)
+    }
+}
+
 #Preview { AmeMascotteDemo() }
 #endif
