@@ -8,8 +8,8 @@ export const GESTES: Record<string, { geste: Geste; grains: string[] }> = {
   magazine: { geste: 'photo', grains: ['photo'] },
   dhab: { geste: 'sante', grains: ['latte'] },
   pres: { geste: 'trouve', grains: ['nearby'] },
-  escale: { geste: 'drapeau', grains: ['milestone', 'explore'] },
-  carnet: { geste: 'passeport', grains: ['passeport', 'fete0'] },
+  escale: { geste: 'drapeau', grains: ['milestone'] },
+  carnet: { geste: 'passeport', grains: ['passeport'] },
 };
 /** Sans eux, rien ne se dessine ; les autres peuvent arriver pendant que ça joue. */
 export const ENTREE = ['fete3', 'lookout'];

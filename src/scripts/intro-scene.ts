@@ -8,11 +8,12 @@ type Piste<T = Pose> = [number, T | null][];
 type Courbe = [number, number, number, number];
 type Bord = { dents: number; fibre: number };
 type Bande = { mot: string; papier: string; encre: string; bord: string; y: Somme; h: number; pente: number; graine: number; texte: { x: number; y: number }; scotch: { x: number; y: number; w: number; h: number; angle: number } };
+type Regle = { nom: string; min?: Somme[]; max?: Somme[]; plafond?: Somme };
 export type Geste = 'photo' | 'sante' | 'trouve' | 'drapeau' | 'passeport';
 export type Partition = {
-  temps: { duree: number; contact: number; tenue: number; premiere: { insere: number; a: number }; quitter: number };
+  temps: { duree: number; contact: number; tenue: number; premiere: { insere: number; a: number; relais: { de: number; a: number; plus: number } }; quitter: number };
   couleurs: Record<string, string>; ombre: { x: number; y: number };
-  regles: { nom: string; min?: Somme[]; max?: Somme[]; plafond?: Somme }[];
+  regles: Regle[]; large: { si: Somme; regles: Regle[] };
   papiers: {
     haut: Bord & { graine: number; ombre: number };
     sol: Bord & { couleur: string; graine: number; pente: number; trame: { couleur: string; opacite: number; pas: number; rayon: number; rangs: number; depart: number; interligne: number; force: number } };
@@ -31,7 +32,7 @@ export type Partition = {
   };
   premiere: Piste; attente: { boucle: number; poses: Piste };
   quitter: { monte: Somme; grain: Somme; plonge: { part: number } };
-  gestes: Record<Geste, { grand: string; plonge?: string; sommet: number }>;
+  gestes: Record<Geste, { grand: string; sommet: number }>;
   dessins: { case: number; reserve: number; pied: number; petitCase: number };
 };
 export type Logo = Record<string, { d: string; coupe?: string }[]>;
@@ -70,10 +71,12 @@ const entre = (pts: [number, number][], t: number) => {
 export function places(P: Partition, m: Mesure, haut = 0): Somme {
   const { photo: f, grain: g } = m;
   const V: Somme = { L: m.largeur, H: m.hauteur, haut, px: f.cx, py: f.cy, pw: f.w, ph: f.h, gs: g.taille, gx: g.x + g.taille / 2, gy: g.y + g.taille / 2 };
-  for (const r of P.regles) {
+  const calculer = (regles: Regle[]) => { for (const r of regles) {
     V[r.nom] = Math[r.min ? 'min' : 'max'](...(r.min ?? r.max)!.map((t) => somme(t, V)));
     if (r.plafond) V[r.nom] = Math.min(V[r.nom], somme(r.plafond, V));
-  }
+  } };
+  calculer(P.regles);
+  if (somme(P.large.si, V) > 0) calculer(P.large.regles);
   return V;
 }
 
@@ -246,7 +249,6 @@ export function creer(hote: HTMLElement, P: Partition, logo: Logo, m: Mesure, o:
       if (attente) p = { ...pose(suite, T.tenue - 1), ...pose(P.attente.poses, attente % P.attente.boucle) };
       else if (plus && mur > T.premiere.a && mur < T.premiere.a + plus) p = { ...pose(g.entree, T.tenue - 1), ...pose(P.premiere, mur) };
       else p = pose(suite, t);
-      if (p?.plonge) p.d = G.plonge ?? G.grand;
       if (p && sortie) { // s'il plonge déjà, il finit d'abord derrière la feuille
         const z = P.quitter.plonge, e = p.plonge ? sortie / z.part : sortie;
         if (p.plonge) decouvre = Math.max(0, (sortie - z.part) / (1 - z.part));
@@ -257,14 +259,20 @@ export function creer(hote: HTMLElement, P: Partition, logo: Logo, m: Mesure, o:
     const p = pose(J.feuille.poses, t), k = entre(J.feuille.bord, t);
     if (p) laFeuille(p, sortie ? Math.max(k, 0) + decouvre * 1.06 : k);
   }
-  const enPartition = (ms: number) => (!plus || ms < T.premiere.a ? ms : ms < T.premiere.a + plus ? T.tenue - 1 : ms - plus);
+  const R = T.premiere.relais, lent = plus ? R.plus : 0; // la première fois, le relais du grain prend son temps
+  const enPartition = (ms: number) => {
+    if (!plus || ms < T.premiere.a) return ms;
+    if (ms < T.premiere.a + plus) return T.tenue - 1;
+    const t = ms - plus, l = R.a - R.de;
+    return t <= R.de ? t : t >= R.a + lent ? t - lent : R.de + ((t - R.de) * l) / (l + lent);
+  };
   // Entre deux poses, rien ne bouge : on ne redessine que ce qui change.
   const instants = [J.sol.poses, J.bande1, J.bande2, J.grand.entree, J.grand.coup, J.grand.geste, J.petit.poses, J.feuille.poses, J.eclats].flat().map(([q]) => q);
   const rang = (l: number[], t: number) => l.reduce((n, q) => n + +(q <= t + 1), 0), glisse = (t: number) => t > J.envol.de && t < J.sol.fluide.a + 1;
   const cle = (t: number, mur: number, attente: number) => (glisse(t) ? null : [rang(instants, t), plus ? rang(P.premiere.map(([q]) => q), mur) : 0, plus && mur > T.premiere.a && mur < T.premiere.a + plus, attente && 1 + rang(P.attente.poses.map(([q]) => q), attente % P.attente.boucle), Object.keys(grains).length].join());
   let ici = 0, att = 0, derniere: string | null = null;
   return {
-    duree: T.duree + plus, contact: T.contact + plus, tenue: T.tenue + plus - 1, sortie: T.quitter,
+    duree: T.duree + plus + lent, contact: T.contact + plus, tenue: T.tenue + plus - 1, sortie: T.quitter,
     donner, imprimer,
     dessiner(ms: number, attente = 0) { ici = ms; att = attente;
       const t = enPartition(ms), k = cle(t, ms, attente);

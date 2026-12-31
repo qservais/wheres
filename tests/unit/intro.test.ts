@@ -12,14 +12,14 @@ describe('la partition, partagée avec l’app iPhone', () => {
   it('tient dans les durées décidées : 0,8 à 1 s au quotidien, environ 2 s la première fois, sortie en 150 ms', () => {
     expect(P.temps.duree).toBeGreaterThanOrEqual(800);
     expect(P.temps.duree).toBeLessThanOrEqual(1000);
-    expect(P.temps.duree + P.temps.premiere.insere).toBe(2000);
+    expect(P.temps.duree + P.temps.premiere.insere + P.temps.premiere.relais.plus).toBe(2000);
     expect(P.temps.quitter).toBe(150);
     expect(P.temps.tenue).toBeLessThan(P.temps.contact);
   });
   it('chaque une a son geste, et tous ses grains existent et sont chargés', () => {
     for (const { geste, grains } of Object.values(GESTES)) {
       const g = P.gestes[geste];
-      expect(new Set(grains)).toEqual(new Set([g.grand, g.plonge ?? g.grand]));
+      expect(new Set(grains)).toEqual(new Set([g.grand]));
     }
     const nommes = [...P.pistes.grand.entree, ...P.pistes.grand.coup, ...P.premiere, ...P.attente.poses].flatMap(([, p]) => p?.d ?? []);
     for (const n of nommes) expect([...ENTREE, ...FLANERIE]).toContain(n);

@@ -93,8 +93,8 @@ export function frapper(v: Visite, { onContact }: { onContact?: () => void } = {
   hote.setAttribute('aria-hidden', 'true');
   // La page remplit l'écran ; tout se dessine dans une colonne de 390, au milieu, et le fond va jusqu'aux bords.
   const vw = innerWidth, vh = innerHeight, telephone = vw < 560;
-  const k = telephone ? vw / L : Math.min(1.5, vh / 620), H = vh / k, bord = Math.max(0, (vw / k - L) / 2); // ce que la page a de plus, de chaque côté
-  const cy = Math.max(320, H * .47), y0 = cy - 122, y1 = cy + 122, xg = 44, YC = cy + 98; // la carte vierge ; la ligne où la gomme touche
+  const k = telephone ? vw / L : Math.min(1.5, vh / 620, vw / L), H = vh / k, bord = Math.max(0, (vw / k - L) / 2); // ce que la page a de plus, de chaque côté
+  const cy = Math.max(320, H * .47), y0 = cy - 122, y1 = cy + 122, xg = 44, YC = cy + 114; // la carte vierge ; la ligne où la gomme touche
   const b = 8; // elle déborde un peu : le cran du choc ne découvre rien
   const G = Math.round(Math.min(186, y0 - 14)); // le grain, debout sur le bord de la carte
   const nom = lignes(v.cafe.toLocaleUpperCase('fr'));
@@ -171,7 +171,7 @@ export function frapper(v: Visite, { onContact }: { onContact?: () => void } = {
     };
     const touche = (e: KeyboardEvent) => { if (e.key !== 'Escape' && e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); e.stopPropagation(); void sortir(150); };
     addEventListener('keydown', touche, { capture: true, signal: ecoute.signal });
-    addEventListener('resize', () => { if (innerWidth !== vw) void sortir(0); }, { signal: ecoute.signal }); // téléphone tourné : la page n'a plus sa taille
+    addEventListener('resize', () => { if (innerWidth !== vw || (!telephone && innerHeight > vh)) void sortir(0); }, { signal: ecoute.signal }); // téléphone tourné : la page n'a plus sa taille
     document.addEventListener('astro:before-swap', () => void sortir(0), { signal: ecoute.signal }); // retour en arrière : il ne reste pas sur l'écran d'avant
     hote.addEventListener('click', () => void sortir(150));
     if (calme) { dessiner(LU); contact(); minuteur = window.setTimeout(() => void sortir(0), 1400); return; }

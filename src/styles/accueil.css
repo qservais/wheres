@@ -23,6 +23,7 @@
 .tirage { position: relative; display: block; }
 .tirage .cadre { display: block; overflow: hidden; border: clamp(5px, 1.6cqw, 9px) solid var(--paper-hi); background: var(--paper-hi); }
 .tirage .cadre img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ac :has(> img[src^='/media/'][src][data-ld='x']):not(:has(> [data-lb-img])) { background: var(--praline) url('/brand/fallback/tasse.svg') center / cover no-repeat; } /* photo qui ne charge pas : la tasse aussi, pas un deuxième grain */
 .tirage .cadre .repli { object-fit: cover; background: var(--praline); }
 .scotch { --d: 3px; position: absolute; z-index: 1; width: var(--sw, 96px); height: var(--sh, 26px); background: color-mix(in oklab, var(--miel) 74%, var(--paper)); }
 .scotch.haut { left: 6%; top: calc(var(--sh, 26px) * -.35); rotate: -9deg; }
@@ -101,7 +102,6 @@ button.vb-ville { cursor: pointer; }
 .mag-photo .etiq .scribble { width: 4.4em; max-width: 100%; margin-top: -.02em; }
 .mag-pose { position: absolute !important; z-index: 3; right: -1%; bottom: -5%; width: 33% !important; }
 .mag-bas { display: grid; gap: .55rem; margin-top: 1.6rem; }
-.mag-nom { display: none; }
 .mag-ligne { font-size: var(--fs-md); line-height: 1.35; }
 .mag-bas .act { margin-top: .4rem; }
 
@@ -198,12 +198,18 @@ button.vb-ville { cursor: pointer; }
 .carnet h1 .grand { font-size: 1.12em; }
 .car-tete .scribble { width: 54%; }
 .car-pose { position: absolute !important; right: -3%; top: -.9rem; width: min(38%, 9.4rem) !important; }
-.feuillet { margin: 1.9rem -6px 0; padding: 1.6rem 1.35rem 1.5rem; background: var(--paper-hi); rotate: -.8deg; }
-.f-haut { display: flex; justify-content: space-between; gap: var(--s-3); padding-bottom: .65rem; border-bottom: 1.5px solid var(--ink); font: 800 .8125rem/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
+.feuillet { margin: 1.9rem -6px 0; padding: 1rem 1.35rem 1.5rem; background: var(--paper-hi); rotate: -.8deg; }
+.feuillet { padding-inline: .8rem; }
+/* Le cachet du comptoir, tel que le tampon l'a laissé (scripts/grand-tampon.ts) : cadre double, un peu de travers, encre qui a manqué par endroits. Le petit texte, lui, se lit. */
+.f-cachet { --encre: url('/brand/encre.svg') center / 100% 100% no-repeat; position: relative; padding: 1rem 1.05rem 1rem; rotate: -1.6deg; }
+.f-cachet::before, .f-cachet::after { content: ''; position: absolute; inset: 0; border: 4px solid var(--ink); border-radius: 15px 13px 16px 12px; pointer-events: none; -webkit-mask: var(--encre); mask: var(--encre); }
+.f-cachet::after { inset: 7px; border-width: 1.3px; border-radius: 9px; }
+.f-cachet h2 { --encre: url('/brand/encre.svg') 20% 60% / 30rem auto; -webkit-mask: var(--encre); mask: var(--encre); }
+.f-haut { display: flex; justify-content: space-between; gap: var(--s-3); padding-bottom: .5rem; border-bottom: 1.5px solid var(--ink); font: 800 .8125rem/1.2 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
 .f-haut time { font-size: var(--fs-sm); letter-spacing: 0; text-transform: none; }
-.feuillet h2 { margin-top: 1.1rem; font-size: clamp(1.6rem, 64cqw / (var(--n, 6) * .82), min(12.4cqw, 3.6rem)); overflow-wrap: anywhere; line-height: 1.08; }
+.feuillet h2 { margin-top: .8rem; font-size: clamp(1.6rem, 60cqw / (var(--n, 6) * .82), min(12cqw, 3.4rem)); overflow-wrap: anywhere; line-height: 1.08; }
 .f-lieu { margin-top: .2rem !important; }
-.f-bas { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--s-3); margin-top: 1.7rem; }
+.f-bas { padding-inline: .55rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--s-3); margin-top: 1.7rem; }
 .f-bas img { width: min(36cqw, 11rem); height: auto; }
 .f-bas .f-timbre { width: min(34cqw, 10.5rem); --p: 6px; rotate: 5deg; }
 .f-compte { line-height: 1.35; }
@@ -314,10 +320,12 @@ button.vb-ville { cursor: pointer; }
     .id-tete { grid-template-columns: minmax(0, 1fr) 25cqw; }
     .escale h1 { font-size: min(2.5rem, 11cqw); }
     .carnet h1 { font-size: min(2.2rem, 9.6cqw); }
-    .feuillet { margin-top: .8rem; padding-block: .9rem; }
+    .feuillet { margin-top: .45rem; padding-block: .8rem; }
     .feuillet h2 { margin-top: .6rem; }
     .f-bas { margin-top: .6rem; }
-    .f-fait { margin-top: .4rem !important; }
+    .f-fait { display: none; } /* le bouton du passeport tient au premier écran */
+    .f-cachet { padding: .7rem .95rem .75rem; }
+    .car-bas { margin-top: .5rem; }
   }
 }
 
@@ -392,7 +400,6 @@ button.vb-ville { cursor: pointer; }
   .mag-photo .etiq.papier { font-size: clamp(1.8rem, 26cqw / (var(--n) * .82), 3.4rem); }
   .mag-pose { width: 30% !important; }
   .mag-bas { align-content: start; gap: 1rem; margin-top: 1.9rem; }
-  .mag-nom { display: block; margin-bottom: -.7rem !important; font: 700 2rem/1.15 var(--font-ui); }
 
   .idees .aplat { width: var(--w); grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr); grid-template-rows: auto auto 1fr; column-gap: 3rem; padding: 2.6rem 2.4rem 2.8rem 3.1rem; background: var(--ink); color: var(--paper); }
   .idees .aplat::before { display: none; }
@@ -534,18 +541,18 @@ button.vb-ville { cursor: pointer; }
   .pres:not([hidden]) .aplat::before { animation: ac-aplat .24s .06s var(--ease-out) backwards; }
   .pres:not([hidden]) .id-tete > * { animation: ac-grain .3s .16s var(--ease-out) backwards; } /* le titre Crema attend son aplat */
   .esc-timbre { animation: ac-pose .45s .15s var(--bond) both; }
-  /* Changer d'envie : une photo neuve se colle sur l'ancienne, son bord déchiré monte. Le titre, le nom, le motif, l'heure et les boutons changent tous
-     à la première image, d'un coup : seul le papier qui se cale (deux crans) les accompagne, jamais un texte coupé ni deux textes à la fois. */
-  [data-change] .id-photo [data-idee][data-part] { animation: ac-part .28s cubic-bezier(.4, 0, .4, 1); }
-  [data-change] .id-photo [data-idee][data-on] { animation: ac-monte .28s cubic-bezier(.4, 0, .4, 1); }
-  [data-change] :is(h1, .id-infos) > [data-idee][data-on] { animation: ac-cale .13s steps(2, jump-none); }
+  /* Changer d'envie : la photo d'avant se déchire vers le haut, par-dessus la neuve, avec le bord de l'introduction (fibre claire, ombre courte).
+     Titre, nom, motif, heure et boutons changent tous à la première image, d'un coup ; seul le titre se cale (deux crans). Ni texte coupé, ni bouton qui bouge. */
+  [data-change] .id-photo [data-idee][data-part] { position: relative; z-index: 1; background: none !important; filter: drop-shadow(0 4px 0 rgb(27 23 20 / .2)); animation: ac-part .28s cubic-bezier(.25, .2, .5, 1); }
+  [data-change] .id-photo [data-part]::before { content: ''; position: absolute; inset: 0; background: #FFFDF7; clip-path: polygon(-2% -5%, 102% -5%, 102.3% calc(var(--dechire) + 2.7px), 99.8% calc(var(--dechire) + 1px), 97.9% calc(var(--dechire) + 7.4px), 96.5% calc(var(--dechire) + 2.7px), 93.4% calc(var(--dechire) + 4px), 90.9% calc(var(--dechire) + 7.5px), 88.5% calc(var(--dechire) + 6.1px), 86.2% calc(var(--dechire) + 2.3px), 84.1% calc(var(--dechire) + 5.2px), 82.4% calc(var(--dechire) + 2.1px), 78.9% calc(var(--dechire) + 3.9px), 75.9% calc(var(--dechire) + 5.3px), 73.9% calc(var(--dechire) + 5.5px), 71.6% calc(var(--dechire) + 0.7px), 69.6% calc(var(--dechire) + 3.3px), 67.1% calc(var(--dechire) + 5.5px), 64.1% calc(var(--dechire) + 3px), 62% calc(var(--dechire) + 6.5px), 59.1% calc(var(--dechire) + 4.8px), 57.5% calc(var(--dechire) + 2.7px), 55.1% calc(var(--dechire) + 0.8px), 53.9% calc(var(--dechire) + 6.3px), 51.1% calc(var(--dechire) + 2.9px), 48.4% calc(var(--dechire) + 6.3px), 45.5% calc(var(--dechire) + 4.5px), 43% calc(var(--dechire) + 7.5px), 40.2% calc(var(--dechire) + 7.8px), 37.7% calc(var(--dechire) + 10px), 34.7% calc(var(--dechire) + 4.4px), 31.3% calc(var(--dechire) + 3.1px), 29.6% calc(var(--dechire) + 3.8px), 26.8% calc(var(--dechire) + 2.9px), 24.7% calc(var(--dechire) + 4.4px), 21.7% calc(var(--dechire) + 2.5px), 20.3% calc(var(--dechire) + 1.4px), 17% calc(var(--dechire) + 8.2px), 14.4% calc(var(--dechire) + 4.9px), 11.3% calc(var(--dechire) + 8.6px), 9.2% calc(var(--dechire) + 1.6px), 5.8% calc(var(--dechire) + 1.9px), 3.3% calc(var(--dechire) + 0.2px), 2.2% calc(var(--dechire) + 0.6px), -0.1% calc(var(--dechire) + 0.7px), -1.8% calc(var(--dechire) + 2.4px)); }
+  [data-change] .id-photo [data-part] img { position: relative; transition: none !important; clip-path: polygon(-2% -5%, 102% -5%, 102% calc(var(--dechire) + -1.5px), 99.6% calc(var(--dechire) + -1.3px), 97.6% calc(var(--dechire) + -0.3px), 96.2% calc(var(--dechire) + 0.6px), 92.9% calc(var(--dechire) + 2px), 90.7% calc(var(--dechire) + 2.2px), 88.1% calc(var(--dechire) + 1.9px), 85.8% calc(var(--dechire) + 0.6px), 84.1% calc(var(--dechire) + 1.6px), 81.9% calc(var(--dechire) + 0.2px), 78.8% calc(var(--dechire) + 1.6px), 75.5% calc(var(--dechire) + 1.3px), 73.7% calc(var(--dechire) + 0.2px), 71.3% calc(var(--dechire) + -0.8px), 69.3% calc(var(--dechire) + 1px), 66.7% calc(var(--dechire) + -0.4px), 63.8% calc(var(--dechire) + 1.6px), 61.6% calc(var(--dechire) + 1.1px), 59.1% calc(var(--dechire) + -0.1px), 57.5% calc(var(--dechire) + 0.2px), 55% calc(var(--dechire) + -0.8px), 53.4% calc(var(--dechire) + -0.6px), 50.9% calc(var(--dechire) + -0.4px), 48.3% calc(var(--dechire) + 0.7px), 45.3% calc(var(--dechire) + 1.3px), 42.9% calc(var(--dechire) + 2.8px), 40.1% calc(var(--dechire) + 3.4px), 37.3% calc(var(--dechire) + 3.2px), 34.6% calc(var(--dechire) + 2.6px), 31.3% calc(var(--dechire) + 1.4px), 29.2% calc(var(--dechire) + 0.5px), 26.6% calc(var(--dechire) + 1px), 24.2% calc(var(--dechire) + 0.9px), 21.4% calc(var(--dechire) + -1px), 20% calc(var(--dechire) + -0.1px), 16.9% calc(var(--dechire) + 1.5px), 14.3% calc(var(--dechire) + -0.3px), 10.9% calc(var(--dechire) + 1px), 9% calc(var(--dechire) + -0.2px), 5.6% calc(var(--dechire) + 0px), 3.3% calc(var(--dechire) + -1.3px), 1.9% calc(var(--dechire) + -1.8px), -0.6% calc(var(--dechire) + -2.1px), -2% calc(var(--dechire) + -2px)) !important; }
+  [data-change] h1 > [data-idee][data-on] { animation: ac-cale .13s steps(2, jump-none); }
   [data-change] .id-pose [data-idee][data-on] { animation: ac-saut .25s steps(3); }
 }
 @keyframes ac-pose { from { translate: 0 14px; rotate: 2.4deg; clip-path: inset(0 0 100% 0); } 60% { clip-path: inset(-20% -20% -20% -20%); } to { clip-path: inset(-20% -20% -20% -20%); } }
 @keyframes ac-marche { from { translate: 56px 0; rotate: 0deg; } 17% { translate: 46px -7px; rotate: -4deg; } 33% { translate: 37px 0; rotate: 0deg; } 50% { translate: 28px -7px; rotate: 4deg; } 67% { translate: 18px 0; rotate: 0deg; } 83% { translate: 9px -6px; rotate: -3deg; } to { translate: 0 0; rotate: 0deg; } }
-/* Le même bord déchiré pour les deux photos, l'ancienne quelques points plus haut : entre elles, la fibre du papier. */
-@keyframes ac-monte { from { clip-path: polygon(-10% calc(112% + -3.5px), -4.5% calc(112% + 3.8px), 0.9% calc(112% + -3.0px), 6.4% calc(112% + 2.3px), 11.8% calc(112% + -4.1px), 17.3% calc(112% + -1.4px), 22.7% calc(112% + 0.3px), 28.2% calc(112% + 0.6px), 33.6% calc(112% + -1.1px), 39.1% calc(112% + 1.5px), 44.5% calc(112% + -1.9px), 50% calc(112% + 1.4px), 55.5% calc(112% + -3.8px), 60.9% calc(112% + 2.7px), 66.4% calc(112% + -3.8px), 71.8% calc(112% + -1.3px), 77.3% calc(112% + -6.3px), 82.7% calc(112% + -2.3px), 88.2% calc(112% + -4.2px), 93.6% calc(112% + 3.0px), 99.1% calc(112% + -1.7px), 104.5% calc(112% + -1.1px), 110% calc(112% + -4.6px), 120% 130%, -20% 130%); } to { clip-path: polygon(-10% calc(-14% + -3.5px), -4.5% calc(-14% + 3.8px), 0.9% calc(-14% + -3.0px), 6.4% calc(-14% + 2.3px), 11.8% calc(-14% + -4.1px), 17.3% calc(-14% + -1.4px), 22.7% calc(-14% + 0.3px), 28.2% calc(-14% + 0.6px), 33.6% calc(-14% + -1.1px), 39.1% calc(-14% + 1.5px), 44.5% calc(-14% + -1.9px), 50% calc(-14% + 1.4px), 55.5% calc(-14% + -3.8px), 60.9% calc(-14% + 2.7px), 66.4% calc(-14% + -3.8px), 71.8% calc(-14% + -1.3px), 77.3% calc(-14% + -6.3px), 82.7% calc(-14% + -2.3px), 88.2% calc(-14% + -4.2px), 93.6% calc(-14% + 3.0px), 99.1% calc(-14% + -1.7px), 104.5% calc(-14% + -1.1px), 110% calc(-14% + -4.6px), 120% 130%, -20% 130%); } }
-@keyframes ac-part { from { clip-path: polygon(-20% -30%, 120% -30%, 110% calc(112% + -12.2px), 104.5% calc(112% + -7.2px), 99.1% calc(112% + -7.6px), 93.6% calc(112% + -4.6px), 88.2% calc(112% + -11.4px), 82.7% calc(112% + -9.0px), 77.3% calc(112% + -14.1px), 71.8% calc(112% + -6.9px), 66.4% calc(112% + -10.3px), 60.9% calc(112% + -5.1px), 55.5% calc(112% + -9.0px), 50% calc(112% + -4.0px), 44.5% calc(112% + -8.6px), 39.1% calc(112% + -6.2px), 33.6% calc(112% + -8.0px), 28.2% calc(112% + -5.9px), 22.7% calc(112% + -6.8px), 17.3% calc(112% + -7.4px), 11.8% calc(112% + -11.1px), 6.4% calc(112% + -3.8px), 0.9% calc(112% + -9.9px), -4.5% calc(112% + -1.4px), -10% calc(112% + -11.5px)); opacity: 1; visibility: visible; } to { clip-path: polygon(-20% -30%, 120% -30%, 110% calc(-14% + -12.2px), 104.5% calc(-14% + -7.2px), 99.1% calc(-14% + -7.6px), 93.6% calc(-14% + -4.6px), 88.2% calc(-14% + -11.4px), 82.7% calc(-14% + -9.0px), 77.3% calc(-14% + -14.1px), 71.8% calc(-14% + -6.9px), 66.4% calc(-14% + -10.3px), 60.9% calc(-14% + -5.1px), 55.5% calc(-14% + -9.0px), 50% calc(-14% + -4.0px), 44.5% calc(-14% + -8.6px), 39.1% calc(-14% + -6.2px), 33.6% calc(-14% + -8.0px), 28.2% calc(-14% + -5.9px), 22.7% calc(-14% + -6.8px), 17.3% calc(-14% + -7.4px), 11.8% calc(-14% + -11.1px), 6.4% calc(-14% + -3.8px), 0.9% calc(-14% + -9.9px), -4.5% calc(-14% + -1.4px), -10% calc(-14% + -11.5px)); opacity: 1; visibility: visible; } }
+@property --dechire { syntax: '<percentage>'; inherits: true; initial-value: 108%; }
+@keyframes ac-part { from { --dechire: 102%; opacity: 1; visibility: visible; } to { --dechire: -8%; opacity: 1; visibility: visible; } }
 @keyframes ac-cale { from { translate: 0 4px; rotate: .5deg; } to { translate: 0 0; rotate: 0deg; } }
 @keyframes ac-saut { 25% { translate: 0 -7px; rotate: -4deg; } 60% { translate: 0 -3px; rotate: 3deg; } }
 @keyframes ac-aplat { from { clip-path: inset(0 0 100% 0); } }
