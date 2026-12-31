@@ -64,7 +64,7 @@ function tampon() {
     <path d="M-172 -46C-174 -34 -174 -24 -172 -16.5C-120 -14 -40 -15.5 30 -15C90 -14.2 140 -14 173 -16C175 -26 175 -36 173 -46Z" fill="${PRALINE}"/>
     <g transform="translate(0 ${-GOMME - 122 * HAUT_BLOC}) scale(${E * .56} ${E * .45}) translate(${-AXE} ${-BAS + 32}) ${tour} translate(-1.9 5.2)">${g(T.manche, ESPRESSO)}${g(T.reflet, CREMA)}</g>
     <g transform="translate(0 ${-GOMME}) scale(${E} ${E * HAUT_BLOC}) translate(${-AXE} ${-BAS})"><g transform="${tour}">${g(T.bloc, ESPRESSO)}${g(T.creux, MIEL)}</g></g>
-    <g transform="translate(-62 -138) scale(.66)">${g(T.w, COBALT)}</g></g>`;
+    <g transform="translate(-60.5 -158) scale(.66)">${g(T.w, COBALT)}</g></g>`;
 }
 
 /** Le nom en une, deux ou trois lignes : la coupe qui le laisse le plus gros dans la place de la gomme, entre deux mots seulement. */

@@ -247,7 +247,7 @@ function swap(next: Screen) {
 
 /** L'entrée du nouvel écran, déjà utilisable pendant qu'elle se joue : il monte (onglet), arrive de côté (sous-page), de l'autre au retour. Une feuille opaque qui se cale, jamais un fondu. */
 function enter(s: Screen, back: boolean) {
-  if (still() || s.main.querySelector(FIXED)) return;
+  if (still() || s.main.querySelector(FIXED) || 'dechire' in root.dataset) return;
   const from = back ? '-24px 0' : s.back.length ? '24px 0' : '0 10px';
   s.main.animate([{ translate: from }, { translate: '0 0' }], { duration: 160, easing: 'cubic-bezier(.22, 1, .36, 1)' });
 }

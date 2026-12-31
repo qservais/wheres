@@ -16,6 +16,36 @@ const frais = () => (ici && Date.now() - ici.at < PRES_FRESH_MS ? ici : (ici = n
 const put = (el: Element | null | undefined, text: string) => { if (el && el.textContent !== text) el.textContent = text; };
 const reduit = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// ── Changer de ville ── La page d'avant, barre de la ville comprise, est une feuille qui se déchire par-dessus la neuve, comme pour « À deux pas ».
+let choix = -1e6, quittee: { page: HTMLElement; voile: number; cadre: DOMRect } | null = null;
+document.addEventListener('click', (e) => { if ((e.target as Element).closest?.('#villes a[data-ville]')) choix = performance.now(); }, true);
+document.addEventListener('astro:before-swap', () => {
+  const ac = document.querySelector<HTMLElement>('[data-accueil]'), une = ac?.querySelector('[data-une]:not([hidden])'), barre = ac?.querySelector('.ville-bar'), depuis = performance.now() - choix;
+  quittee = null; choix = -1e6;
+  if (!ac || !une || !barre || depuis > 4000 || reduit() || scrollY > 40) return;
+  const page = ac.cloneNode(false) as HTMLElement;
+  page.appendChild(barre.cloneNode(true)); page.appendChild(une.cloneNode(true));
+  for (const x of [page, ...page.querySelectorAll('*')]) for (const a of ['id', 'data-accueil', 'data-ville', 'data-ville-param', 'data-une', 'data-pousse', 'data-idees', 'data-pres', 'data-intro', 'data-nearby', 'popovertarget']) x.removeAttribute(a);
+  quittee = { page, voile: Math.max(0, 0.42 * (1 - depuis / 300)), cadre: ac.getBoundingClientRect() }; // le voile de « Mes villes » finit de partir avec elle
+  document.documentElement.dataset.dechire = ''; // l'écran neuf ne glisse pas : il est déjà à sa place dessous (router.ts, enter)
+});
+document.addEventListener('astro:after-swap', () => {
+  delete document.documentElement.dataset.dechire;
+  const q = quittee, ac = document.querySelector<HTMLElement>('[data-accueil]'); quittee = null;
+  if (!q || !ac) return;
+  const f = document.createElement('div'), papier = document.createElement('div'), voile = document.createElement('i');
+  f.className = 'ac-volet ville'; f.inert = true; f.setAttribute('aria-hidden', 'true');
+  papier.appendChild(q.page); papier.appendChild(voile); f.appendChild(papier);
+  ac.dataset.tourne = ''; ac.insertBefore(f, ac.firstChild);
+  const o = f.offsetParent?.getBoundingClientRect() ?? new DOMRect(0, 0), haut = Math.max(0, q.cadre.top);
+  f.style.cssText = `top:${haut - o.top}px;left:${-o.left}px;width:${document.documentElement.clientWidth}px;height:${innerHeight - haut}px`;
+  q.page.style.cssText += `;position:absolute;top:0;left:${q.cadre.left}px;width:${q.cadre.width}px;height:${q.cadre.height}px;margin:0;--retrait:${q.page.style.getPropertyValue('--retrait') || '0px'}`;
+  voile.style.opacity = String(q.voile);
+  // Sa photo d'abord, si elle arrive vite : pas de cadre vide sous la déchirure. Un quart de seconde au plus.
+  const i = ac.querySelector<HTMLImageElement>('[data-une]:not([hidden]) :is(.tirage, .poste) img'), part = () => { f.dataset.part = ''; window.setTimeout(() => f.remove(), 340); };
+  void Promise.race([i ? i.decode().catch(() => {}) : null, new Promise((ok) => setTimeout(ok, 250))]).then(part);
+});
+
 mount('[data-accueil]', (root, gone) => {
   const $ = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel);
   const idees = $('[data-idees]'), pres = $('[data-une="pres"]'), une = $('[data-une]:not([data-une="pres"])')!;

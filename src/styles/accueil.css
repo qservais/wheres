@@ -120,8 +120,8 @@ button.vb-ville { cursor: pointer; }
 .id-tete :is(h1, .titre) { grid-column: 1; grid-row: 2; align-self: start; color: var(--paper); font-size: min(3.3rem, 14.2cqw); line-height: 1.02; white-space: nowrap; outline: 0; }
 .id-tete :is(h1:not(.titre) > span > span, .titre > span) { display: block; }
 .id-tete .miel { color: var(--miel); }
-@media (max-width: 63.99rem) { .id-tete h1 .large { font-size: .88em; line-height: 1.16; } .id-tete h1 .large .miel { font-size: .93em; } } /* « Cap sur » ne touche pas le grain */
-.id-tete .long .miel { font-size: .82em; line-height: 1.25; }
+@media (max-width: 63.99rem) { .id-tete h1 .large { font-size: .88em; line-height: 1.16; } } /* « Cap sur » ne touche pas le grain */
+.id-tete .long { font-size: .86em; line-height: 1.19; }
 .id-pose { grid-column: 2; grid-row: 1 / 3; align-self: end; width: 110%; margin-left: -5%; max-width: 9.5rem; justify-self: end; }
 .id-photo { margin-inline: -6px; rotate: -2deg; --sw: 5.2rem; --sh: 1.6rem; }
 .id-photo .cadre { height: var(--photo); }
@@ -252,14 +252,14 @@ button.vb-ville { cursor: pointer; }
 .s-photos li:nth-child(2) .cadre { aspect-ratio: .86; }
 .s-photos .tirage { margin-inline: -3px; rotate: -1.5deg; }
 .s-photos li:nth-child(2) .tirage { rotate: 1.6deg; }
-.s-nom { display: flex; justify-content: space-between; align-items: center; gap: var(--s-2); margin-top: .8rem; font-size: var(--fs-md); line-height: 1.2; }
+.s-nom { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-top: .8rem; font-size: var(--fs-md); line-height: 1.2; }
 .s-nom .icon { flex: none; }
 .s-rue { display: block; margin-top: .2rem; font-size: var(--fs-sm); line-height: 1.3; }
 /* Tablette : le trait s'arrête avant la mascotte, qui monte à sa hauteur. */
 @media (max-width: 63.99rem) { @container (min-width: 36rem) { .selection .filet { padding-right: 8.6rem; } } }
 
 .suite-2 { width: var(--col); margin: 2.2rem auto 0; }
-.quartiers { display: flex; align-items: center; justify-content: space-between; min-height: 76px; font: 700 var(--fs-md)/1.2 var(--font-ui); text-decoration: none; }
+.quartiers { display: flex; align-items: center; justify-content: space-between; min-height: 76px; padding-block: .8em; font: 700 var(--fs-md)/1.2 var(--font-ui); text-decoration: none; }
 .quartiers, .quartier, .themes { background: repeating-linear-gradient(90deg, var(--ink) 0 7px, transparent 7px 14px) left top / 100% 1.5px no-repeat; }
 .quartier { display: grid; grid-template-columns: minmax(0, 1fr) 34cqw; gap: 1rem; align-items: center; padding: 1.7rem 0 1.4rem; }
 .quartier h2 { font-size: clamp(1.2rem, min(7cqw, (var(--col-l) - 34cqw - 1rem) / (var(--n, 8) * .74)), 2rem); line-height: 1.12; } /* « Hors-Château » ne se coupe pas */
@@ -277,7 +277,7 @@ button.vb-ville { cursor: pointer; }
 .q-photo .cadre { aspect-ratio: .74; border-width: 4px; }
 .themes { padding: 1.5rem 0 1.3rem; }
 .themes ul { list-style: none; display: flex; flex-wrap: wrap; gap: .1rem 1.3rem; margin: .5rem 0 0; padding: 0; }
-.themes a { display: inline-flex; align-items: center; min-height: var(--tap); font: 700 var(--fs-sm)/1.2 var(--font-ui); text-decoration: underline 1.5px; text-underline-offset: .35em; }
+.themes a { display: inline-flex; align-items: center; min-height: var(--tap); padding-block: .5em; font: 700 var(--fs-sm)/1.5 var(--font-ui); text-decoration: underline 1.5px; text-underline-offset: .35em; }
 .fin { display: grid; margin-top: .4rem; padding-top: 1.35rem; background: repeating-linear-gradient(90deg, var(--ink) 0 7px, transparent 7px 14px) left top / 100% 1.5px no-repeat; }
 .hasard { display: flex; align-items: center; justify-content: center; gap: .8rem; min-height: 60px; margin-top: .3rem; font: 700 var(--fs-md)/1.2 var(--font-ui); text-decoration: none; }
 .remonter { display: flex; align-items: center; justify-content: space-between; min-height: 56px; margin-top: .6rem; font: 800 .8125rem/1.2 var(--font-ui); letter-spacing: .11em; text-transform: uppercase; text-decoration: none; background: repeating-linear-gradient(90deg, var(--ink) 0 7px, transparent 7px 14px) left top / 100% 1.5px no-repeat; }
@@ -410,7 +410,6 @@ button.vb-ville { cursor: pointer; }
   .id-tete .salut { font-size: 1.2rem; }
   .id-tete :is(h1, .titre) { margin-top: 1rem; font-size: min(5.6rem, 6.7cqw); line-height: .98; }
   .id-tete .long { font-size: .8em; line-height: 1.21; }
-  .id-tete .long .miel { font-size: 1em; line-height: inherit; }
   .id-pose { align-self: center; width: 100%; max-width: none; margin: 1rem 0 0; }
   .id-photo { grid-column: 2; grid-row: 1 / 4; align-self: center; margin: 0; --sw: 7rem; --sh: 2rem; }
   .id-photo .cadre { height: auto; aspect-ratio: 1.31; }
@@ -508,8 +507,10 @@ button.vb-ville { cursor: pointer; }
   .q-photo .cadre { aspect-ratio: .9; }
   .suite-2 > .themes { grid-column: 2; grid-row: 1 / 3; padding-top: 1.75rem; }
   .themes ul { display: grid; gap: 0; }
+  .suite-2 .hasard { margin-top: 0; }
   .suite-2 > .fin { grid-column: 1 / -1; display: flex; align-items: center; gap: 2.4rem; margin-top: 2.4rem; padding-top: 1.6rem; }
   .fin .remonter { margin: 0 0 0 auto; gap: 1.4rem; background: none; }
+  .suite-2 > .quartiers + .fin { margin-top: 0; } /* la ligne reste au milieu de ses deux filets */
   .suite-2 > .preuve { grid-column: 1 / -1; margin-top: .6rem; }
 }
 /* Petit ordinateur, tablette couchée : le titre, le grain et les trois gestes tiennent à côté de la photo sans la toucher. */
@@ -549,6 +550,9 @@ button.vb-ville { cursor: pointer; }
   /* Changer d'envie : la photo d'avant se déchire vers le haut, par-dessus la neuve, avec le bord de l'introduction (fibre claire, ombre courte).
      Titre, nom, motif, heure et boutons changent tous à la première image, d'un coup ; seul le titre se cale (deux crans). Ni texte coupé, ni bouton qui bouge. */
   .ac-volet { position: absolute; z-index: 3; overflow: clip; pointer-events: none; filter: drop-shadow(0 4px 0 rgb(27 23 20 / .2)); animation: ac-part .34s cubic-bezier(.3, .15, .55, 1) both; }
+  .ac-volet.ville:not([data-part]) { animation-play-state: paused; }
+  .ac-volet.ville { z-index: 6; }
+  .ac-volet.ville i { position: absolute; inset: 0; background: var(--espresso); }
   .ac-volet > * { position: relative; box-sizing: border-box; width: 100%; height: 100%; margin: 0 !important; background-color: var(--paper); }
   [data-change] .id-photo [data-idee][data-part] { position: relative; z-index: 1; background: none !important; filter: drop-shadow(0 4px 0 rgb(27 23 20 / .2)); animation: ac-part .28s cubic-bezier(.25, .2, .5, 1); }
   [data-change] .id-photo [data-part]::before, .ac-volet::before { content: ''; position: absolute; inset: 0; background: #FFFDF7; clip-path: polygon(-2% -5%, 102% -5%, 102.3% calc(var(--dechire) + 2.7px), 99.8% calc(var(--dechire) + 1px), 97.9% calc(var(--dechire) + 7.4px), 96.5% calc(var(--dechire) + 2.7px), 93.4% calc(var(--dechire) + 4px), 90.9% calc(var(--dechire) + 7.5px), 88.5% calc(var(--dechire) + 6.1px), 86.2% calc(var(--dechire) + 2.3px), 84.1% calc(var(--dechire) + 5.2px), 82.4% calc(var(--dechire) + 2.1px), 78.9% calc(var(--dechire) + 3.9px), 75.9% calc(var(--dechire) + 5.3px), 73.9% calc(var(--dechire) + 5.5px), 71.6% calc(var(--dechire) + 0.7px), 69.6% calc(var(--dechire) + 3.3px), 67.1% calc(var(--dechire) + 5.5px), 64.1% calc(var(--dechire) + 3px), 62% calc(var(--dechire) + 6.5px), 59.1% calc(var(--dechire) + 4.8px), 57.5% calc(var(--dechire) + 2.7px), 55.1% calc(var(--dechire) + 0.8px), 53.9% calc(var(--dechire) + 6.3px), 51.1% calc(var(--dechire) + 2.9px), 48.4% calc(var(--dechire) + 6.3px), 45.5% calc(var(--dechire) + 4.5px), 43% calc(var(--dechire) + 7.5px), 40.2% calc(var(--dechire) + 7.8px), 37.7% calc(var(--dechire) + 10px), 34.7% calc(var(--dechire) + 4.4px), 31.3% calc(var(--dechire) + 3.1px), 29.6% calc(var(--dechire) + 3.8px), 26.8% calc(var(--dechire) + 2.9px), 24.7% calc(var(--dechire) + 4.4px), 21.7% calc(var(--dechire) + 2.5px), 20.3% calc(var(--dechire) + 1.4px), 17% calc(var(--dechire) + 8.2px), 14.4% calc(var(--dechire) + 4.9px), 11.3% calc(var(--dechire) + 8.6px), 9.2% calc(var(--dechire) + 1.6px), 5.8% calc(var(--dechire) + 1.9px), 3.3% calc(var(--dechire) + 0.2px), 2.2% calc(var(--dechire) + 0.6px), -0.1% calc(var(--dechire) + 0.7px), -1.8% calc(var(--dechire) + 2.4px)); }
