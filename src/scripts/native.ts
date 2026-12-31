@@ -452,8 +452,6 @@ export function initNative() {
     const a = (e.target as Element).closest<HTMLAnchorElement>('a[href]');
     if (a && !e.defaultPrevented && !a.target && a.origin === location.origin && a.pathname !== location.pathname) a.dataset.going = '';
   });
-  // Check-in confirmé arrivé avec la page (formulaire sans fetch) : le sticker « Tamponné ! » y est déjà.
-  mount('[data-moment]', () => { haptic('checkin'); });
 
   bindStickers();
   const tour = plugin('Tour'); // iPhone, iOS 16.2 et plus
