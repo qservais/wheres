@@ -191,7 +191,7 @@ struct UneView: View {
     private func dhab(_ idea: Une.Idea) -> some View {
         column {
             cobalt(idea.mood == .usual ? ["Comme", "d’hab ?"] : idea.mood == .different ? ["On", "change ?"] : ["Cap sur", "ailleurs"],
-                   kicker: big ? nil : model.mine?.firstName.map { "Bonjour \($0)" } ?? "Bonjour", grain: idea.mood == .usual ? .latte : idea.mood == .different ? .walk : .lookout, cafe: idea.cafe, reason: idea.line, room: idea.lines) { model.tell("touche") }
+                   kicker: big ? nil : model.mine?.firstName.map { "Bonjour \($0)" } ?? "Bonjour", grain: idea.mood == .usual ? .latte : idea.mood == .different ? .walk : .orient, cafe: idea.cafe, reason: idea.line, room: idea.lines) { model.tell("touche") }
             SideBySide(alignment: .center, gap: T.s3, stacked: T.s3) {
                 ForEach(idea.others.indices, id: \.self) { n in // les pilules restent en place, seul leur mot change
                     let mood = idea.others[n], said = mood == .usual ? "Comme d’hab" : mood == .different ? "Un peu différent" : "Surprends-moi"
