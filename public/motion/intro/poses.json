@@ -26,7 +26,12 @@
  "large": { "note": "La photo laisse un grand vide à sa gauche (ordinateur) : le grand grain se tient là, entier, posé sur le sol, et se cache derrière le bord gauche. Ces règles remplacent alors celles du même nom, dans l'ordre.",
   "si": { "px": 1, "pw": -0.5, "L": -0.3 }, "geste": "paste-side", "gants": "paste-side-hands", "miroir": true,
   "regles": [
-   { "nom": "S", "min": [{ "pieds": 1.26, "sousLogo": -1.26 }, { "cte": 460 }] },
+   { "nom": "K", "min": [{ "L": 0.00209 }, { "H": 0.00118 }] },
+   { "nom": "logo", "max": [{ "H": 0.222 }, { "haut": 1, "K": 152, "cte": 8 }] },
+   { "nom": "sousLogo", "max": [{ "logo": 1, "K": 156 }] },
+   { "nom": "pieds", "max": [{ "H": 0.85 }] },
+   { "nom": "sol", "max": [{ "H": 0.795 }] },
+   { "nom": "S", "min": [{ "pieds": 1.13, "sousLogo": -1.13 }, { "cte": 560 }] },
    { "nom": "x0", "max": [{ "px": 1, "pw": -0.5, "S": -0.383 }] },
    { "nom": "S2", "min": [{ "S": 0.6 }, { "ph": 0.8, "cte": -20 }, { "pw": 0.8 }] },
    { "nom": "x2", "max": [{ "px": 1, "pw": -0.5, "S2": -0.383 }] },

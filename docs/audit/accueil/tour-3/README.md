@@ -131,7 +131,7 @@ La onzième n'a trouvé aucun défaut bloquant. Après elle :
 | 12, première version | 6,9 (première ouverture 7,4 ; quotidienne 7,0 ; ordinateur 6,2 ; jeu du personnage 6,3) |
 | 13, même agent, après corrections | 7,8 (première ouverture 8,1 ; quotidienne 8,0 ; ordinateur 7,0 ; jeu du personnage 7,7) |
 
-Après la treizième : les mains se ferment sur le bord avant de s'ouvrir pour lisser, elles ne traînent plus sous la photo, le sac garde le même dessin, le jaune sort avant que la barre n'apparaisse, le petit grain rebondit moins, et sur ordinateur les deux bras passent derrière la photo avec le corps. Restent ouverts : sur ordinateur, un grain petit et un grand vide à gauche ; un léger jour sous la casquette au salut ; la ligne de sol du petit grain qui apparaît d'un coup ; après une visite, la carte postale qui devient la fiche sans lien évident.
+Après la treizième : les mains se ferment sur le bord avant de s'ouvrir pour lisser, elles ne traînent plus sous la photo, le sac garde le même dessin, le jaune sort avant que la barre n'apparaisse, le petit grain rebondit moins, et sur ordinateur le grain est plus grand d'un sixième, ne mord plus sur le logo, et ses deux bras passent derrière la photo avec le corps. Restent ouverts : un léger jour sous la casquette au salut ; la ligne de sol du petit grain qui apparaît d'un coup ; après une visite, la carte postale qui devient la fiche sans lien évident.
 
 Ces dernières corrections n'ont pas été renotées. **L'objectif de plus de 9 n'est donc atteint par aucune relecture du site.**
 
