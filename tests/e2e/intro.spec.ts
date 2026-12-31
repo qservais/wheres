@@ -95,6 +95,34 @@ test('un toucher, une touche ou un défilement l’arrête aussitôt, et ce touc
   await expect(page).toHaveURL(/\/fr\/belgique\/liege\//);
 });
 
+test('au doigt, pendant le papier Crema : la page paraît et rien ne s’ouvre dessous ; l’essai du jour est compté', async ({ browser, baseURL }) => {
+  const c = await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined, baseURL } as object), p = await c.newPage();
+  await noter(p); await lent(p, 'grain/lookout.webp', 6000);
+  await ouvrir(p, '/fr/');
+  await expect(p.locator('[data-intro-veil]')).toBeAttached();
+  const b = (await p.locator('[data-voir]').first().boundingBox())!;
+  await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+  await expect(p.locator('[data-intro-veil]')).toHaveCount(0);
+  await p.waitForTimeout(500);
+  await expect(p).toHaveURL(/\/fr\/$/);
+  await expect(p.locator('[data-consent]')).toBeVisible(); // la question n'attend pas le grain qui ne vient pas
+  await p.evaluate(() => sessionStorage.clear());
+  await ouvrir(p, '/fr/'); await settle(p);
+  expect(await note(p)).toMatchObject({ jouees: [], voile: false }); // pas de papier Crema à chaque ouverture
+  await p.locator('[data-voir]').first().tap(); // le toucher suivant agit
+  await expect(p).toHaveURL(/\/fr\/belgique\/liege\//);
+  await c.close();
+});
+
+test('invité d’une autre ville : le relais vers sa ville (VilleInvite) reste une ouverture ; le même lien sans relais, non', async ({ page }) => {
+  await noter(page); await chaud(page);
+  await vue(page, Date.now() - 2 * DAY);
+  await page.evaluate(() => sessionStorage.setItem('wc:intro:v1:relais', '')); // posé juste avant la redirection ; le guide de test n'a qu'une ville
+  await ouvrir(page, '/fr/?ville=liege');
+  await expect.poll(async () => (await note(page)).jouees.length, { timeout: 5000 }).toBe(1);
+  expect(await page.evaluate(() => sessionStorage.getItem('wc:intro:v1:relais'))).toBeNull();
+});
+
 test('liens directs, retour de connexion, moins de mouvement, stockage bloqué : jamais, ni voile', async ({ browser }) => {
   const rien = async (prepare: (p: Page) => Promise<unknown>, u: string, o: object = {}) => {
     const p = await browser.newPage(o);
@@ -117,7 +145,7 @@ test('le grain n’arrive pas : la page paraît à l’échéance, l’intro ne 
   await expect(page.locator('[data-intro-veil]')).toHaveCount(0, { timeout: 2500 });
   await page.waitForTimeout(3500);
   expect((await note(page)).jouees).toHaveLength(0);
-  expect(await page.evaluate(() => localStorage.getItem('wc:intro:v1:seen'))).toBeNull(); // elle jouera la prochaine fois
+  expect(await page.evaluate(() => localStorage.getItem('wc:intro:v1:seen'))).toBeNull(); // la longue version attend un autre jour
   // Un seul grain manquant, celui du geste : elle joue, patiente un peu, et rend la page.
   await page.route('**/motion/intro/grain/photo.webp', (r) => r.fulfill({ status: 404, body: '' }));
   await ouvrir(page, '/fr/?intro=quotidienne');

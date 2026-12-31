@@ -521,7 +521,8 @@ button.vb-ville { cursor: pointer; }
   .ac .une .etiq { animation: ac-etiq .3s .34s var(--ease-out) backwards; }
   .ac :is(.mag-pose, .esc-orient, .esc-pose, .car-pose) { animation: ac-grain .42s .3s var(--bond) backwards; }
   /* L'introduction vient de coller la une : tout est déjà à sa place sous ses papiers. */
-  .ac[data-intro] .une:not(.pres) :is(.tirage, .poste, .feuillet, .id-photo, .scotch, .etiq, .esc-timbre, .pose, .id-pose *) { animation: none; }
+  .ac[data-intro] .une:not(.pres) :is(.tirage, .poste, .feuillet, .id-photo, .scotch, .etiq, .esc-timbre, .pose) { animation: none; }
+  .ac[data-intro] [data-idees]:not([data-change]) .id-pose * { animation: none; } /* une autre envie, elle, le fait bien sauter ou marcher */
   /* Le grain arrive en marchant : trois pas, puis il s'arrête. */
   .ac .esc-pose { animation: ac-marche .9s .2s linear backwards; }
   .id-pose [data-on] > [src*='02-explore'] { animation: ac-marche .9s .1s linear backwards; }

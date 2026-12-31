@@ -72,6 +72,10 @@ export function lignes(nom: string) {
   return mieux;
 }
 
+const GRAINS = ['fete3', 'passeport'].map((n) => `/motion/intro/grain/${n}.webp`);
+/** Dès que la feuille « Ma visite » s'ouvre : au comptoir, sur un réseau lent, le grain est là quand le tampon frappe. */
+export const preparer = () => GRAINS.forEach((src) => { new Image().src = src; });
+
 /** Joue le tampon par-dessus la fiche. La promesse se tient quand le papier est reparti (ou qu'on est passé). */
 export function frapper(v: Visite, { onContact }: { onContact?: () => void } = {}): Promise<void> {
   const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -104,8 +108,8 @@ export function frapper(v: Visite, { onContact }: { onContact?: () => void } = {
       ${nom.map((l) => `<text data-gt="nom" x="${xg}" font-family="var(--font-display)" font-size="${CORPS}">${sur(l)}</text>`).join('')}
       ${[v.lieu, longDate(day)].map((l) => `<text data-gt="suite" x="${xg}" font-size="16" font-weight="700">${sur(l)}</text>`).join('')}
     </g></g>
-    <g data-gt="saut"><image href="/motion/intro/grain/fete3.webp" x="-62" y="-116" width="124" height="124"/></g>
-    <g data-gt="grain"><image href="/motion/intro/grain/passeport.webp" x="-62" y="-116" width="124" height="124"/></g>
+    <g data-gt="saut"><image href="${GRAINS[0]}" x="-62" y="-116" width="124" height="124"/></g>
+    <g data-gt="grain"><image href="${GRAINS[1]}" x="-62" y="-116" width="124" height="124"/></g>
     <path data-gt="ombre" d="M-188 -30C-120 -37 110 -35 186 -31C196 -14 194 20 187 31C100 37 -110 36 -186 32C-196 14 -195 -16 -188 -30Z" fill="${OMBRE}"/>
     ${tampon()}</svg>`;
   document.body.appendChild(hote);
@@ -147,18 +151,21 @@ export function frapper(v: Visite, { onContact }: { onContact?: () => void } = {
 
   return new Promise((fini) => {
     let dernier = -1, coup = false, image = 0, minuteur = 0, parti = false;
+    const ecoute = new AbortController();
     const contact = () => { if (!coup) { coup = true; onContact?.(); } };
-    const fin = () => { cancelAnimationFrame(image); clearTimeout(minuteur); removeEventListener('keydown', touche, true); hote.remove(); fini(); };
+    const fin = () => { cancelAnimationFrame(image); clearTimeout(minuteur); ecoute.abort(); hote.remove(); fini(); };
     const sortir = async (ms: number) => {
       if (parti) return;
       parti = true; cancelAnimationFrame(image); clearTimeout(minuteur);
       contact(); // passer avant le coup : la visite est bien tamponnée, la vibration le dit
       hote.style.pointerEvents = 'none'; // la fiche est déjà dessous, utilisable
-      if (!calme) await svg.animate({ translate: ['0 0', '0 -104%'] }, { duration: ms, easing: 'cubic-bezier(.5, 0, .9, .4)', fill: 'forwards' }).finished.catch(() => {});
+      if (!calme && ms) await svg.animate({ translate: ['0 0', '0 -104%'] }, { duration: ms, easing: 'cubic-bezier(.5, 0, .9, .4)', fill: 'forwards' }).finished.catch(() => {});
       fin();
     };
     const touche = (e: KeyboardEvent) => { if (e.key !== 'Escape' && e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); e.stopPropagation(); void sortir(150); };
-    addEventListener('keydown', touche, true);
+    addEventListener('keydown', touche, { capture: true, signal: ecoute.signal });
+    addEventListener('resize', () => { if (innerWidth !== vw) void sortir(0); }, { signal: ecoute.signal }); // téléphone tourné : la page n'a plus sa taille
+    document.addEventListener('astro:before-swap', () => void sortir(0), { signal: ecoute.signal }); // retour en arrière : il ne reste pas sur l'écran d'avant
     hote.addEventListener('click', () => void sortir(150));
     if (calme) { dessiner(LU); contact(); minuteur = window.setTimeout(() => void sortir(0), 1400); return; }
     dessiner(0);

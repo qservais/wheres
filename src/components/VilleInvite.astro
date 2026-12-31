@@ -6,5 +6,5 @@ interface Props { villes: Ville[]; ici: string }
 const { villes, ici } = Astro.props;
 ---
 <script is:inline define:vars={{ ici, villes: villes.map((v) => v.slug), cookie: VILLE_COOKIE, param: VILLE_PARAM }}>
-  (function () { var m = document.cookie.match(new RegExp('(?:^|; )' + cookie + '=([a-z0-9-]+)')); if (m && m[1] !== ici && villes.indexOf(m[1]) > -1) { var u = new URL(location.href); u.searchParams.set(param, m[1]); location.replace(u); } })();
+  (function () { var m = document.cookie.match(new RegExp('(?:^|; )' + cookie + '=([a-z0-9-]+)')); if (m && m[1] !== ici && villes.indexOf(m[1]) > -1) { var u = new URL(location.href); u.searchParams.set(param, m[1]); try { sessionStorage.setItem('wc:intro:v1:relais', document.referrer); } catch (e) { /* sans relais, pas d'introduction */ } location.replace(u); } })();
 </script>

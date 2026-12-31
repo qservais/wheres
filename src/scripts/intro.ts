@@ -67,7 +67,7 @@ async function leSien(el: HTMLElement, cote: number) {
 }
 
 /** Le clic du doigt qui vient de fermer la couche ne touche pas ce qui se trouvait dessous ; le toucher suivant, si. */
-export function sansClic() {
+function sansClic() {
   const fin = new AbortController(), a = { signal: fin.signal, capture: true };
   addEventListener('click', (e) => { e.preventDefault(); e.stopImmediatePropagation(); fin.abort(); }, a);
   setTimeout(() => { addEventListener('pointerdown', () => fin.abort(), a); }, 0);

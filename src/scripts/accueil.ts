@@ -31,7 +31,7 @@ mount('[data-accueil]', (root, gone) => {
     if (!idees) return;
     idees.dataset.change = '';
     for (const el of idees.querySelectorAll<HTMLElement>('[data-idee]')) { const on = el.dataset.idee === id; el.toggleAttribute('data-part', !on && 'on' in el.dataset); el.toggleAttribute('data-on', on); el.inert = !on; }
-    clearTimeout(fini); fini = window.setTimeout(() => { delete idees.dataset.change; }, 600); // le geste ne se rejoue pas au retour sur l'écran
+    clearTimeout(fini); fini = window.setTimeout(() => { delete idees.dataset.change; }, 1100); // le geste ne se rejoue pas au retour sur l'écran
   }
   idees?.addEventListener('click', (e) => {
     const t = e.target as Element, b = t.closest<HTMLButtonElement>('[data-envie]');

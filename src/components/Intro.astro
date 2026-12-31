@@ -21,16 +21,18 @@ const demande = Astro.url.searchParams.get('intro'), rejeu = demande === 'premie
         if (document.prerendering || (document.hidden && !app)) return;
         var nav = performance.getEntriesByType('navigation')[0];
         if (!nav || nav.type !== 'navigate' || nav.activationStart > 0) return; // rechargement, précédent, suivant
-        if (location.hash || /[?&](ville|escale|envie)\b/.test(location.search)) return; // un lien direct mène droit à ce qu'il montre
-        if (document.referrer) { try { if (new URL(document.referrer).origin === location.origin) return; } catch (e) { return; } }
+        // Un invité dont la ville n'est pas la première du guide arrive par un relais (VilleInvite.astro) : c'est bien une ouverture, pas un lien vers une ville.
+        var ls = window.localStorage, ss = window.sessionStorage, relais = ss.getItem('wc:intro:v1:relais'), venu = relais === null ? document.referrer : relais;
+        ss.removeItem('wc:intro:v1:relais');
+        if (location.hash || (relais === null ? /[?&](ville|escale|envie)\b/ : /[?&](escale|envie)\b/).test(location.search)) return; // un lien direct mène droit à ce qu'il montre
+        if (venu) { try { if (new URL(venu).origin === location.origin) return; } catch (e) { return; } }
         var c = navigator.connection;
         if (c && (c.saveData || /2g/.test(c.effectiveType || ''))) return;
-        var ls = window.localStorage, ss = window.sessionStorage;
         ss.setItem('wc:intro:v1:probe', '1'); ss.removeItem('wc:intro:v1:probe'); // stockage bloqué : on saute
         if (ss.getItem('wc:intro:v1:session')) return; // jamais deux fois dans la même session
         if (!app && Date.now() - (Number(ls.getItem('wc:intro:v1:auth')) || 0) < 15 * 60 * 1000) return; // retour d'un lien de connexion
         neuve = !ls.getItem('wc:intro:v1:seen');
-        if (!app && !neuve && Date.now() - (Number(ls.getItem('wc:intro:v1:last-shown')) || 0) < 24 * 3600 * 1000) return;
+        if (!app && Date.now() - (Number(ls.getItem('wc:intro:v1:last-shown')) || 0) < 24 * 3600 * 1000) return;
       }
       quotidien.concat(neuve ? premiere : []).forEach(function (u) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = u; document.head.appendChild(l); });
       ['poses.json', 'logo.json'].forEach(function (f) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.href = BASE + f; document.head.appendChild(l); });
@@ -41,7 +43,17 @@ const demande = Astro.url.searchParams.get('intro'), rejeu = demande === 'premie
       var evs = ['pointerdown', 'keydown', 'wheel', 'touchmove'];
       g.decouvrir = function () { voile.remove(); clearTimeout(minuteur); evs.forEach(function (e) { removeEventListener(e, touche, true); }); };
       // À l'échéance, ou au premier geste : la page, tout de suite, même si le script de l'intro n'arrive jamais.
-      var touche = function () { g.non = true; g.decouvrir(); delete document.documentElement.dataset.intro; }, minuteur = setTimeout(touche, g.fin - performance.now());
+      var touche = function (e) {
+        g.non = g.over = true; g.decouvrir(); delete document.documentElement.dataset.intro;
+        // Le clic de ce doigt-là n'active pas ce que le papier cachait. Le toucher suivant, lui, agit.
+        if (e && e.type === 'pointerdown') {
+          var avale = function (c) { c.preventDefault(); c.stopImmediatePropagation(); lache(); }, lache = function () { removeEventListener('click', avale, true); removeEventListener('pointerdown', lache, true); };
+          addEventListener('click', avale, true); setTimeout(function () { addEventListener('pointerdown', lache, true); }, 0); setTimeout(lache, 700);
+        }
+        // Essai compté : sur un réseau lent, le papier Crema ne revient pas à chaque ouverture. La première, elle, garde sa longue version pour un autre jour.
+        if (!rejeu) try { sessionStorage.setItem('wc:intro:v1:session', '1'); localStorage.setItem('wc:intro:v1:last-shown', String(Date.now())); } catch (x) { /* rien à retenir */ }
+        document.dispatchEvent(new Event('wc:intro-end')); // la question sur la mesure et les mascottes n'attendent pas une image qui ne vient pas
+      }, minuteur = setTimeout(function () { touche(); }, g.fin - performance.now());
       evs.forEach(function (e) { addEventListener(e, touche, { capture: true, passive: true }); });
       document.body.appendChild(voile);
       document.documentElement.dataset.intro = ''; // les petites mascottes de la page attendent leur tour (page-motion.ts)
@@ -50,13 +62,13 @@ const demande = Astro.url.searchParams.get('intro'), rejeu = demande === 'premie
   })();
 </script>
 <script>
-  import { charger, jouer, sansClic } from '../scripts/intro';
+  import { charger, jouer } from '../scripts/intro';
   import { haptic } from '../scripts/native';
 
   type Garde = { premiere: boolean; rejeu: boolean; app: boolean; fin: number; non?: boolean; over?: boolean; decouvrir: () => void };
   const g = (window as unknown as { __wcIntro?: Garde }).__wcIntro;
   // Le guide de première ouverture (guide.ts) et les petites mascottes (page-motion.ts) attendent ce signal.
-  const fini = () => { g!.decouvrir(); g!.over = true; delete document.documentElement.dataset.intro; document.dispatchEvent(new Event('wc:intro-end')); };
+  const fini = () => { g!.decouvrir(); if (g!.over) return; g!.over = true; delete document.documentElement.dataset.intro; document.dispatchEvent(new Event('wc:intro-end')); };
   async function ouvrir(g: Garde) {
     const [reserve] = await Promise.all([charger(), document.fonts.ready]);
     const ac = document.querySelector<HTMLElement>('[data-accueil]');
@@ -67,7 +79,5 @@ const demande = Astro.url.searchParams.get('intro'), rejeu = demande === 'premie
     // Marquée seulement quand elle s'affiche vraiment, même si on la passe.
     try { localStorage.setItem('wc:intro:v1:seen', '1'); localStorage.setItem('wc:intro:v1:last-shown', String(Date.now())); sessionStorage.setItem('wc:intro:v1:session', '1'); } catch { /* elle rejouera */ }
   }
-  // Toucher pendant l'attente : la page paraît, sans que ce doigt-là active ce qui était caché.
-  if (g) addEventListener('pointerdown', () => { if (!g.over && document.querySelector('[data-intro-veil]')) sansClic(); }, { capture: true, passive: true, once: true });
   if (g) ouvrir(g).catch(() => { document.querySelectorAll('.wc-intro-host').forEach((h) => h.remove()); fini(); });
 </script>

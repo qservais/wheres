@@ -13,9 +13,9 @@ test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
 
 const jour = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' });
 /** Confirme une visite au comptoir : position et réponse simulées. Les vibrations demandées sont comptées avec leur instant. */
-async function tamponne(page: Page, confirmed = true) {
+async function tamponne(page: Page, confirmed = true, newBadges: string[] = []) {
   await page.route('**/api/visits/', (r) => (r.request().method() !== 'POST' ? r.fallback() : r.fulfill({
-    json: { visit: { id: 'e2e-x', visitedOn: jour, confirmedAt: confirmed ? Date.parse('2026-12-31T10:36:00Z') : null }, newBadges: [], woffees: 0, confirmed, secrets: 0, ticket: { status: confirmed ? 'confirmed' : 'far', from: 1, to: 2 } },
+    json: { visit: { id: 'e2e-x', visitedOn: jour, confirmedAt: confirmed ? Date.parse('2026-12-31T10:36:00Z') : null }, newBadges, woffees: 0, confirmed, secrets: 0, ticket: { status: confirmed ? 'confirmed' : 'far', from: 1, to: 2 } },
   })));
   await page.goto(FICHE);
   await page.evaluate(() => {
@@ -68,4 +68,29 @@ test('une visite notée, pas confirmée, ne reçoit pas de tampon', async ({ pag
   await expect(ticket(page)).toHaveCount(1, { timeout: 60_000 });
   await expect(scene(page)).toHaveCount(0);
   expect(await coups(page)).toBe(0);
+});
+
+test('les stickers attendent que le papier soit reparti', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { ensemble: boolean }; w.ensemble = false;
+    const voir = () => { if (document.querySelector('.grand-tampon') && document.querySelector('dialog[open]')) w.ensemble = true; requestAnimationFrame(voir); };
+    requestAnimationFrame(voir);
+  });
+  await tamponne(page, true, ['first-sip']);
+  await expect(scene(page)).toBeVisible();
+  await expect(page.locator('dialog[open]')).toBeVisible({ timeout: 8000 });
+  await expect(scene(page)).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { ensemble: boolean }).ensemble)).toBe(false);
+});
+
+test('arrivée avec la page : une fois, pas au rechargement ; téléphone tourné : il s’efface', async ({ page }) => {
+  const u = `${FICHE}?visite=confirmed&ticket=5000-5000`;
+  await page.goto(u, { waitUntil: 'commit' });
+  await expect(scene(page)).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(scene(page)).toHaveCount(0, { timeout: 900 });
+  await page.reload();
+  await expect(ticket(page)).toHaveCount(1);
+  await page.waitForTimeout(400);
+  await expect(scene(page)).toHaveCount(0);
 });

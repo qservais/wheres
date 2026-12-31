@@ -92,7 +92,7 @@ const ticket = user && status && tTo >= tFrom && tTo - tFrom <= TICKET_WINDOW_MS
 const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await nextGoal(db, 'fr', await evaluateBadges(db, user.id, new Date(), { award: false })) : null;
 ---
 <div class="cafe-actions" data-cafe-actions data-tz={timezone} data-cafe={go.name} data-lieu={[place?.quartier, city.name].filter(Boolean).join(' · ')} data-lat={go.lat} data-lon={go.lon} data-scan={scan ? '' : undefined}>
-  {flash === 'confirmed' && <div data-moment={tTo || Date.now()} hidden></div>}
+  {flash === 'confirmed' && ticket && <div data-moment={tTo || Date.now()} hidden></div>}
 
   <!-- Deux actions en pilule (kit : .act). La seconde suit l'état ([data-bar], mis à jour par le script). -->
   <div class="trio act-duo" data-bar={barState} data-inline-cta>
@@ -263,7 +263,7 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
   import { haversineMeters, MAX_ACCURACY_M, VISIT_RADIUS_M } from '../lib/geo';
   import { locationAllowed } from '../lib/locate';
   import { shrinkPhoto } from '../scripts/photo';
-  import { frapper } from '../scripts/grand-tampon';
+  import { frapper, preparer } from '../scripts/grand-tampon';
   import { revealBadges } from '../scripts/sticker-reveal';
   import { local } from '../lib/open-status';
   import { backCopy, backState, REBONJOUR, REBONJOUR_FAIL } from '../lib/rebonjour';
@@ -279,6 +279,7 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
   if (notes.length) {
     syncNote();
     actions!.addEventListener('toggle', syncNote, { capture: true, signal: gone });
+    actions!.addEventListener('toggle', preparer, { capture: true, once: true, signal: gone });
     document.addEventListener('visibilitychange', syncNote, { signal: gone });
     document.addEventListener('astro:after-swap', syncNote, { signal: gone }); // fiche gardée en mémoire : la permission a pu changer sur un autre écran
   }
@@ -316,8 +317,13 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
     const { cafe = '', lieu = '' } = actions?.dataset ?? {};
     return frapper({ cafe, lieu, quand, tz }, { onContact: () => document.dispatchEvent(new CustomEvent('wc:haptic', { detail: 'checkin' })) }); // l'app y répond (native.ts)
   };
-  const arrive = main.querySelector<HTMLElement>('[data-moment]'); // confirmée avec la page (formulaire classique)
-  if (arrive) { arrive.remove(); void showMoment(Number(arrive.dataset.moment)); }
+  const frappes = { lire: () => { try { return sessionStorage.getItem('wc:tampon'); } catch { return null; } }, noter: (t: string) => { try { sessionStorage.setItem('wc:tampon', t); } catch { /* il se rejouera */ } } };
+  const arrive = main.querySelector<HTMLElement>('[data-moment]'); // confirmée avec la page (formulaire classique) : une fois, pas à chaque rechargement
+  if (arrive) {
+    const t = new URLSearchParams(location.search).get('ticket')!, deja = frappes.lire() === t;
+    frappes.noter(t);
+    void (deja ? Promise.resolve() : showMoment(Number(arrive.dataset.moment))).then(() => { arrive.remove(); document.dispatchEvent(new Event('wc:tampon-fin')); }); // les stickers attendent (StickerReveal.astro)
+  }
 
   /** Pulsation de confirmation (la règle globale la coupe sous mouvement réduit). */
   const pulse = (el: Element | null) => { el?.classList.remove('pulse'); void (el as HTMLElement | null)?.offsetWidth; el?.classList.add('pulse'); };
@@ -372,6 +378,7 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
     if (!back) document.dispatchEvent(new CustomEvent('wc:visit', { detail: { confirmed: r.confirmed } })); // un Coffee Tour en cours avance (coffee-tour.ts), la mesure le compte (analytics.ts)
     r.newBadges.forEach((item) => track('sticker_earned', { item }));
     // D'abord le grand tampon, puis les stickers obtenus, puis le ticket (avec l'objectif suivant et le nombre de passages à jour).
+    frappes.noter(`${r.ticket.from}-${r.ticket.to}-${r.visit.id}`); // le repli recharge la page : pas un second coup
     const tampon = r.confirmed ? showMoment(r.visit.confirmedAt ?? Date.now()) : Promise.resolve();
     void tampon.then(async () => {
       if (r.newBadges.length) await revealBadges(r.newBadges);
@@ -398,7 +405,7 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
     // Sticker secret : sa carte attend la fin de la révélation classique.
     if (r.secrets) void tampon.then(() => setTimeout(() => document.dispatchEvent(new Event('wc:secrets')), 100));
     const done = main.querySelector<HTMLElement>('[data-city-complete]');
-    if (done && r.newBadges.some((b) => b === `local-legend:${done.dataset.citySlug}`)) done.hidden = false;
+    if (done && r.newBadges.some((b) => b === `local-legend:${done.dataset.citySlug}`)) void tampon.then(() => { done.hidden = false; });
   }
 
   // « Rebonjour ! » : la feuille du second passage écrit l'état du moment (trop tôt, demain, prêt, déjà gagné) et le renvoie.
