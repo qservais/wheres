@@ -110,7 +110,7 @@ private struct ClockInk: View {
     var body: some View {
         ClockAsk(light: shown ? light : nil).frame(width: 0, height: 0)
             .task(id: passport.revealing) {
-                if passport.revealing, !still { do { try await Task.sleep(nanoseconds: 290_000_000) } catch { return } }
+                if passport.revealing, !still { do { try await Task.sleep(nanoseconds: 200_000_000) } catch { return } }
                 flooded = passport.revealing
             }
             .onAppear { place = min(place ?? depth, depth) }

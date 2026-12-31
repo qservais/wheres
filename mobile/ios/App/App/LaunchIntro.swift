@@ -403,13 +403,19 @@ private final class IntroViewController: UIViewController {
     func linger() { if !waiting { waiting = true; from = score.hold; began = CACurrentMediaTime(); bake(length: score.loop, turns: .infinity) { [score] in score.frame(score.hold, wait: max(1, $0)) } } }
     /// Du dernier regard à la page découverte. Rend la durée de chaque étape, en secondes.
     func reveal() -> (contact: Double, clear: Double, end: Double) {
+        let was = score
         if let ready {
             let sheet = ready.marks.sheet
             score = IntroScore(json, first: first, move: ready.marks.grain?.move.rawValue ?? "photo", screen: screen, top: top, place: .init(photo: sheet.rect, tilt: sheet.tilt, little: ready.marks.grain?.rect))
             score.pixel = UIScreen.main.scale
             still { fit(ready.proof) }
         }
-        waiting = false; let start = score.hold; run(start, score.length)
+        waiting = false; let start = score.hold; from = start; began = CACurrentMediaTime()
+        bake(length: score.length - start) { [score] in
+            var f = score.frame(start + $0)
+            f.bean = f.bean.map { [k = $0 / 100] in k < 1 ? $0.coming(from: was.frame(start + 100 * k).bean, k) : $0 } // la vraie photo le veut plus grand, plus petit ou plus loin : il y va avant de la saisir
+            return f
+        }
         return ((score.contact - start) / 1000, (score.clear - start) / 1000, (score.length - start) / 1000)
     }
     /// Coupée : tout s'écarte de là où il est, et la page est déjà rendue au doigt.

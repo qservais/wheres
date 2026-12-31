@@ -17,6 +17,13 @@ struct IntroScore {
         var gloves: String?
         /// Tourné vers la photo, quand elle est à côté de lui.
         var flipped = false
+        /// D'une place à l'autre, sans à-coup : `k` de 0 (`old`) à 1 (la sienne).
+        func coming(from old: Bean?, _ k: Double) -> Bean {
+            guard let old else { return self }
+            let e = k * k * (3 - 2 * k); var b = self
+            b.x = old.x + (x - old.x) * e; b.y = old.y + (y - old.y) * e; b.side = old.side + (side - old.side) * e
+            return b
+        }
         /// Du dessin (`box` de côté, les pieds à `foot`) à l'écran.
         func place(box: Double, foot: Double) -> CGAffineTransform {
             CGAffineTransform(translationX: x, y: y).rotated(by: turn * .pi / 180).scaledBy(x: (flipped ? -side : side) / box / stretch, y: side / box * stretch).translatedBy(x: -box / 2, y: -foot)

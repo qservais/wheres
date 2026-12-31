@@ -69,7 +69,7 @@ struct StampSheet: View {
         .onPreferenceChange(RevealUp.self) { revealed = $0 }.onPreferenceChange(ToolUp.self) { flying = $0 }
         .overlay(alignment: .top) { if whole, !flooded { StatusPaper(tone: .cobalt).opacity(flying || revealed ? 0 : 1) } }
         .task(id: revealed) {
-            if revealed, !still { do { try await Task.sleep(nanoseconds: 290_000_000) } catch { return } }
+            if revealed, !still { do { try await Task.sleep(nanoseconds: 200_000_000) } catch { return } }
             flooded = revealed
         }
         .overlay(alignment: .topTrailing) { // hors du défilement : « Fermer » reste au même endroit, même en très grand texte
