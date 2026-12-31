@@ -579,7 +579,7 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
 <style>
   .cafe-actions { display: grid; gap: var(--s-3); }
   /* Le grand tampon, posé par-dessus tout l'écran (créé par grand-tampon.ts dans <body>, d'où :global). */
-  :global(.grand-tampon) { position: fixed; z-index: 95; inset: 0; display: grid; place-items: center; overflow: clip; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
+  :global(.grand-tampon) { position: fixed; z-index: 95; inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; display: grid; place-items: center; overflow: clip; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
   :global(.grand-tampon svg) { display: block; max-width: none; overflow: visible; }
   /* Rangée « Y aller » | visite : l'allure et la place des deux pilules viennent du kit (.act-duo, .act, tokens.css). */
   .trio :global(.go-there) { display: contents; }

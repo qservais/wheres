@@ -109,6 +109,7 @@ export function frapper(v: Visite, { onContact }: { onContact?: () => void } = {
     <path data-gt="ombre" d="M-188 -30C-120 -37 110 -35 186 -31C196 -14 194 20 187 31C100 37 -110 36 -186 32C-196 14 -195 -16 -188 -30Z" fill="${OMBRE}"/>
     ${tampon()}</svg>`;
   document.body.appendChild(hote);
+  if ('showPopover' in hote) { hote.popover = 'manual'; hote.showPopover(); } // au-dessus de la feuille « Ma visite », qui se referme dessous
   const de = (q: string) => hote.querySelector<SVGGraphicsElement>(`[data-gt="${q}"]`)!, svg = hote.querySelector('svg')!;
   const page = de('page'), dessous = de('dessous'), encre = de('encre'), vu = de('vu'), saut = de('saut'), grain = de('grain'), ombre = de('ombre'), bloc = de('tampon');
   const trous = [...hote.querySelectorAll<SVGPathElement>('[data-manque]')];
