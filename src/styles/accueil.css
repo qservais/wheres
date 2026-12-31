@@ -54,6 +54,7 @@
 .statut { font-weight: 500; }
 .statut strong { font-weight: 700; }
 .statut > :is(.angle, [data-distance])::before { content: ' · '; }
+@media (max-width: 63.99rem) { .une .statut:has([data-distance]:not([hidden])) .angle { display: none; } } /* la distance vient d'être demandée : une seule ligne, elle prend la place du trait du café */
 .statut .point { display: inline-block; width: 10px; height: 10px; margin-right: .6em; border-radius: 50%; background: currentColor; }
 .statut:is([data-open-status='closed'], [data-open-status='unsure']) .point { background: none; box-shadow: inset 0 0 0 2px currentColor; }
 .ac :is(.lien, .lien-centre, .liens a, .quartiers, .hasard, .remonter, .s-photos a, .esc-plan, .mag-photo, .ligne):active { opacity: .7; }
@@ -172,7 +173,7 @@ button.vb-ville { cursor: pointer; }
 .esc-plan { position: relative; display: block; margin: .9rem -6px 0; }
 .esc-plan .tirage { rotate: -1deg; }
 .esc-plan .cadre { height: calc((var(--col-l) + 12px) / 1.24 - var(--retrait, 0px)); border-width: 4px; }
-.esc-plan .cadre img { object-position: 46% 50%; }
+.esc-plan .cadre img { object-position: 46% 0; }
 .esc-plan .etiq { left: -4px; bottom: -2.5%; rotate: -2deg; font-size: 1.3rem; padding: .5em .9em .44em; }
 .esc-orient { position: absolute !important; right: -2%; bottom: -8%; width: 38% !important; }
 .esc-poste { display: block; margin: 1.6rem -4px 0; }

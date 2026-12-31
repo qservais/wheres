@@ -113,7 +113,8 @@ mount('[data-accueil]', (root, gone) => {
       const tel = innerWidth < 1024, bord = tel ? Math.max(0, r.left) : 0, bas = tel ? Math.max(0, innerHeight - r.bottom) : 0, st = getComputedStyle(avant);
       f.style.cssText += `;top:${r.top - parent.top}px;left:${r.left - bord - parent.left}px;width:${r.width + 2 * bord}px;height:${r.height + bas}px`;
       copie.style.cssText += `;padding:${st.paddingTop} ${parseFloat(st.paddingRight) + bord}px ${parseFloat(st.paddingBottom) + bas}px ${parseFloat(st.paddingLeft) + bord}px`;
-      tour1 = window.setTimeout(() => { f.remove(); teinter(); }, 340); // la barre de la ville change de couleur quand la déchirure l'atteint
+      window.setTimeout(() => { if (f.isConnected) teinter(); }, 250); // la barre de la ville change de couleur quand la déchirure l'atteint
+      tour1 = window.setTimeout(() => f.remove(), 340);
     } else teinter();
     avant.hidden = true; apres.hidden = false; calerUne(root);
   }
