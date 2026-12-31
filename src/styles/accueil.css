@@ -137,7 +137,7 @@ button.vb-ville { cursor: pointer; }
 .id-infos .note { font-size: var(--fs-sm); }
 .id-infos .phrase + p { margin-top: .3rem; }
 .pres .id-infos .phrase { margin-top: .45rem; }
-.id-nom + p { margin-top: .4rem; }
+.ac[data-court='non'] .id-nom + p { margin-top: .4rem; }
 .id-gestes { margin-top: 1.35rem; }
 .id-gestes > div { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .id-gestes .voir { display: none; }
