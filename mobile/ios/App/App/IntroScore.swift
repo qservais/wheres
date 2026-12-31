@@ -26,7 +26,7 @@ struct IntroScore {
 
     let json: Fields, first: Bool, move: String, size: CGSize, place: Place
     private let act: [GrainCurve.Key], jump: Double
-    /// Le geste commencé avant que la page dise le sien : il en change au sommet du petit saut.
+    /// Le geste commencé avant que la page dise le sien : le grand le garde, et c'est derrière la photo qu'il en change.
     var opens: String?
     private var big: Flow = [:], small: Flow = [:], hello: Flow = [:], hail: [GrainCurve.Key] = []
     private(set) var v: [String: Double] = [:]
@@ -179,12 +179,8 @@ struct IntroScore {
         func p(_ key: String, _ other: Double = 0) -> Double { (greets ? hello : big)[key].map { GrainCurve.read($0, greets ? ms : here) } ?? other }
         let idle = fields("attente"), breath = wait > 0 ? sin(wait / loop * 2 * .pi) : 0
         let flies = ms < number(track, "touche") || t >= number(track, "part") || out > 0
-        if let opens, opens != move, !first, here < big["pieds"]?.filter({ $0.at > number(fields("temps"), "tenue") && $0.at < number(fields("temps"), "contact") }).min(by: { $0.value < $1.value })?.at ?? 0 {
-            let early = Self.keys((fields("gestes")[opens] as? Fields)?["temps"])
-            return (Bean(move: opens, at: GrainCurve.read(early, here) + breath * number(idle, "geste"), x: p("x"), y: p("pieds") + (out > 0 ? out * sum(fields("quitter")["grain"]) : 0), side: v["S"] ?? 0,
-                         turn: p("r"), stretch: p("e", 1) * (1 + breath * number(idle, "e")), shade: p("ombre"), flies: flies), out)
-        }
-        let at = (first ? GrainCurve.read(hail, ms) : GrainCurve.read(act, here)) + breath * number(idle, "geste") // la première fois, il salue jusqu'à sa cachette
+        let own = opens ?? move, acts = own == move ? act : Self.keys((fields("gestes")[own] as? Fields)?["temps"])
+        let at = (first ? GrainCurve.read(hail, ms) : GrainCurve.read(acts, here)) + breath * number(idle, "geste") // la première fois, il salue jusqu'à sa cachette
         var hides = p("vers"), falls = 0.0, uncovered = out // de sa place à sa cachette, derrière la photo : il rapetisse en reculant
         if out > 0 { // il finit d'abord de passer derrière la feuille s'il plongeait déjà
             let leave = fields("quitter"), part = number(leave["plonge"] as? Fields ?? [:], "part", 1), done = hides > 0 ? out / part : out
@@ -194,7 +190,7 @@ struct IntroScore {
         }
         func slide(_ a: Double, _ b: Double) -> Double { a + (b - a) * hides }
         let S = v["S"] ?? 0, S2 = v["S2"] ?? 0
-        return (Bean(move: first ? fields("premiere")["geste"] as? String ?? move : move, at: at, x: slide(p("x"), v["x2"] ?? 0), y: slide(p("pieds"), (v["y2"] ?? 0) + (foot / box - 0.5) * S2) + falls,
+        return (Bean(move: first ? fields("premiere")["geste"] as? String ?? move : own, at: at, x: slide(p("x"), v["x2"] ?? 0), y: slide(p("pieds"), (v["y2"] ?? 0) + (foot / box - 0.5) * S2) + falls,
                      side: slide(S, S2), turn: p("r"), stretch: p("e", 1) * (1 + breath * number(idle, "e")), shade: p("ombre"), flies: flies), uncovered)
     }
     private func little(_ t: Double, box: Double, foot: Double) -> Bean? {

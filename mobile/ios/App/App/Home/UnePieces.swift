@@ -201,12 +201,14 @@ struct Rideau<C: View>: View {
     /// Le bord part : ce qui se lit dessus change de couleur. iOS met une image ou deux à repeindre l'heure.
     var leaving: () -> Void = {}
     @ViewBuilder let content: (Tone) -> C
+    /// La bande de l'heure, au-dessus : elle se déchire du même geste.
+    private static var clock: CGFloat { 70 }
     @State private var old: Tone?
     @State private var p = 1.0
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         content(tone)
-            .overlay { if let old { content(old).modifier(Dechire(p: 1 - p)).modifier(Depart(p: p, act: leaving)).allowsHitTesting(false).accessibilityHidden(true).transition(.identity) } }
+            .overlay { if let old { content(old).padding(.top, Self.clock).background(old.ground).modifier(Dechire(p: 1 - p)).modifier(Depart(p: p, act: leaving)).allowsHitTesting(false).accessibilityHidden(true).padding(.top, -Self.clock).transition(.identity) } }
             .onChange(of: tone) { [tone] _ in
                 guard !still else { return }
                 old = tone; p = 1

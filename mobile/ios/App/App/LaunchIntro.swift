@@ -23,6 +23,7 @@ import UIKit
 
     /// Au lancement de l'app, avant que sa scène n'arrive à l'écran.
     func start() {
+        Task.detached(priority: .userInitiated) { _ = GrainBook.shared } // lu ici, jamais pendant le premier dessin
         let center = NotificationCenter.default
         center.addObserver(forName: UIScene.willEnterForegroundNotification, object: nil, queue: .main) { note in
             MainActor.assumeIsolated { if let scene = note.object as? UIWindowScene { LaunchIntro.shared.show(in: scene) } }
@@ -143,6 +144,8 @@ import UIKit
     @Published fileprivate(set) var away = false
     /// Ses étiquettes et son scotch se collent une fois la photo imprimée.
     @Published fileprivate(set) var bare = false
+    /// Le papier découvre la page : la une ne change plus sous lui.
+    var opening: Bool { away && !bare }
     fileprivate func settle() { if away { away = false }; if bare { bare = false }; picture = nil }
     /// La une est en route : son cadre d'attente est à l'écran.
     fileprivate var slots: Set<UUID> = []

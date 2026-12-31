@@ -57,6 +57,7 @@ struct VisitCard: View {
             }
             .padding(.horizontal, 20).padding(.top, T.s4)
             .modifier(Tall { if ticket == nil { onPaper($0) } })
+            .enBloc() // la ligne du ticket arrive avec le nom qui remonte, jamais dessous
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(TicketHalf(cut: laid && (ticket?.woffees ?? 0) > 0 ? .bottom : nil))
@@ -251,7 +252,7 @@ struct VisitFit: Equatable {
         name = low ? 36 : 40
         photo = around.map { min(wide / 1.34, max(96, sheet.height - $0)) } ?? min(196, max(104, sheet.height - 560))
         place = CGSize(width: min(276, width - 40), height: low ? 128 : 140)
-        stamp = min(352, width - 9, (place.height + (low ? 44 : 68)) / CachetView.ratio) // l'empreinte déborde de sa place
+        stamp = min(352, width - 9, (place.height + (low ? 30 : 44)) / CachetView.ratio) // l'empreinte déborde de sa place, pas du billet
         small = min(252, width - 70)
         kept = min(small, (place.height - 12) / CachetView.ratio)
         full = low ? small : min(stamp, width - 40, 300)
@@ -310,11 +311,11 @@ private struct Gain: View, Animatable {
     var body: some View {
         let now = Int((Double(woffees) * (1 - pow(1 - min(1, max(0, share)), 2))).rounded())
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(tight: "+\(woffees)", size: 30).hidden().overlay(alignment: .leading) { Text(tight: "+\(now)", size: 30).fixedSize() } // la place du total, dès le premier chiffre
+            Text(tight: "+\(woffees)", size: 30).hidden().overlay(alignment: .leading) { Text(tight: "+\(now)", size: 30).fixedSize() } // la place du total, dès le premier chiffre ; jamais « +0 »
                 .font(.custom("BowlbyOne-Regular", size: 30, relativeTo: .title2)).lineLimit(1).dynamicTypeSize(...DynamicTypeSize.accessibility2)
             Text(woffees < 2 ? "woffee" : "woffees").font(.subheadline.bold()).lineLimit(1)
         }
-        .foregroundStyle(T.cobalt)
+        .foregroundStyle(T.cobalt).modifier(Unveil(p: min(1, share * 6)))
         .accessibilityElement(children: .ignore).accessibilityLabel(plural(woffees, "woffee gagné", "woffees gagnés"))
     }
 }

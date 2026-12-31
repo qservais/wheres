@@ -59,7 +59,7 @@ struct PassportPanel: View {
             }
             .foregroundStyle(ink).frame(maxWidth: .infinity, alignment: .leading)
             if !type.isAccessibilitySize {
-                if let art = s.sticker { StickerView(art: art, id: art, side: 136) } else if let grain = s.grain { GrainPlayer(grain, playing: seen && grain != .stamp, paper: true).frame(width: 132, height: 132).onSight(0.6) { if $0 { seen = true } } } else if let pose = s.pose { GrainCut(pose, side: 132) }
+                if let art = s.sticker { StickerView(art: art, id: art, side: 136) } else if let grain = s.grain { Group { if grain == .stamp { GrainDrawing(move: .stamp, ms: 0, paper: true) } else { GrainPlayer(grain, playing: seen, paper: true) } }.frame(width: 132, height: 132).onSight(0.6) { if $0 { seen = true } } } else if let pose = s.pose { GrainCut(pose, side: 132) }
             }
         }
     }

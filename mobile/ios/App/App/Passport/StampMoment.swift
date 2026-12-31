@@ -99,6 +99,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
                 }
                 .padding(.horizontal, T.s4).padding(.bottom, T.s5).frame(maxWidth: .infinity).id("haut")
             }
+            .overflows(ticket != nil && !settled) // le tampon repart, et le grain saute, par le haut de l'écran, pas par une coupe
             .contentShape(Rectangle())
             .simultaneousGesture(TapGesture().onEnded { finish() }) // pas sur le bas : son bouton quitte la scène, il ne la finit pas
             // Défilée pour lire, sur un petit écran ou en très grand texte : le coup se voit, puis le ticket s'ouvre sur son titre.
@@ -209,7 +210,8 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
             await InkTime.pause(6 / 12) // le tampon a quitté la page
             guard !laid else { return }
             perched = true
-            await InkTime.pause(InkTime.ticket - 6 / 12); lay()
+            withAnimation(InkTime.pace(Ease.pose.over(0.16))) { word = false } // un seul « Tamponné ! » à la fois
+            await InkTime.pause(max(0.16, InkTime.ticket - 6 / 12)); lay()
         }
     }
     private func lay() {
@@ -226,7 +228,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
     }
     /// Le ticket se lit d'abord ; le sticker vient ensuite, s'il est prêt. Passé trois secondes, il ne coupe plus la parole : le Passeport le collera.
     private func follow() async {
-        await InkTime.pause(calm || rushed ? 0.35 : 0.2)
+        await InkTime.pause(calm || rushed ? 0.35 : 1.05) // le compte finit, puis se lit
         if ticket?.won.isEmpty == false {
             for _ in 0..<60 where won == nil && there && !away { try? await Task.sleep(nanoseconds: 50_000_000) }
             if let won, !won.isEmpty, there, !away { return withAnimation(still ? Motion.touch : InkTime.pace(Motion.flat)) { shown = won } }
@@ -239,7 +241,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
     private func finish() {
         guard ticket != nil, !laid else { return }
         rushed = true // InkImpact pose tout, et appelle `hit` s'il n'avait pas encore touché
-        if word { lay() }
+        if dent != InkTime.hit { lay() }
     }
     /// Vu ici : le Passeport ne le révélera pas une seconde fois. Fermée avant, la feuille le lui laisse.
     private func stick(_ s: Passport.Sticker) {
@@ -274,6 +276,11 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
         if shown.isEmpty { finish() } else { shown.forEach { passport.stuck($0.id) }; back() }
     }
     #endif
+}
+
+private extension View {
+    /// Avant iOS 17, il est coupé sous l'heure.
+    @ViewBuilder func overflows(_ on: Bool) -> some View { if #available(iOS 17, *) { scrollClipDisabled(on) } else { self } }
 }
 
 /// Le tampon reparti, le grain surgit de derrière le billet, bras levés, et retombe dessus. Temps et hauteurs de `src/scripts/grand-tampon.ts`.

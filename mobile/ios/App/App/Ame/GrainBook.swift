@@ -4,7 +4,7 @@ import Foundation
 /// Les gestes du grain, calculés par le moteur du site (`src/scripts/grain`) et lus tels quels : `design/grain/gestes.json` et `gestes.bin`.
 /// Que des formes remplies, trente instants par seconde ; entre deux, les points glissent en ligne droite. Aucun geste ne s'invente ici.
 struct GrainBook: Sendable {
-    struct Gesture: Sendable { let length, accent: Double, times: [Double], frames: [[Int]]
+    struct Gesture: Sendable { let length: Double, times: [Double], frames: [[Int]]
         /// Les mêmes instants quand il ne touche plus le sol : sans son trait de sol. nil : ce geste reste posé.
         let air: [[Int]]?
     }
@@ -22,15 +22,24 @@ struct GrainBook: Sendable {
         struct File: Decodable {
             struct Paper: Decodable { let couleur: String, contour: Double }
             struct Trace: Decodable { let ops: String, couleur: Int }
-            struct Geste: Decodable { let duree, accent: Double, instants: [Double], images: [[Int]], enLAir: [[Int]]? }
+            struct Geste: Decodable { let duree: Double, instants: [Double], images: [[Int]], enLAir: [[Int]]? }
             let papier: Paper, couleurs: [String], traces: [Trace], gestes: [String: Geste]
         }
         let file = try JSONDecoder().decode(File.self, from: Data(contentsOf: folder.appendingPathComponent("gestes.json")))
         func hex(_ s: String) -> UInt32 { UInt32(s.dropFirst(), radix: 16) ?? 0 }
         inks = file.couleurs.map(hex); paper = hex(file.papier.couleur); border = file.papier.contour
         traces = file.traces.map { (Array($0.ops.utf8), $0.couleur) }
-        gestures = file.gestes.mapValues { Gesture(length: $0.duree, accent: $0.accent, times: $0.instants, frames: $0.images, air: $0.enLAir) }
+        gestures = file.gestes.mapValues { Gesture(length: $0.duree, times: $0.instants, frames: $0.images, air: $0.enLAir) }
         points = try Data(contentsOf: folder.appendingPathComponent("gestes.bin")).withUnsafeBytes { $0.bindMemory(to: Int16.self).map(Int16.init(littleEndian:)) }
+        // Un dessin qui sort du fichier : pas de grain, plutôt qu'une app qui s'arrête.
+        let needs = traces.map { t in t.ops.reduce(0) { $0 + ($1 == UInt8(ascii: "C") ? 6 : $1 == UInt8(ascii: "Z") ? 0 : 2) } }
+        for g in gestures.values {
+            for list in [g.frames, g.air ?? g.frames] {
+                guard list.count == g.times.count, list.allSatisfy({ f in f.count % 2 == 0 && stride(from: 0, to: f.count, by: 2).allSatisfy { traces.indices.contains(f[$0]) && f[$0 + 1] >= 0 && f[$0 + 1] + needs[f[$0]] <= points.count } })
+                else { throw CocoaError(.fileReadCorruptFile) }
+            }
+        }
+        guard traces.allSatisfy({ inks.indices.contains($0.ink) }) else { throw CocoaError(.fileReadCorruptFile) }
     }
 
     /// Le dessin d'un geste à l'instant `ms`, dans un carré de 256 placé par `place`. `whole` : tous ses contours, pour le papier.

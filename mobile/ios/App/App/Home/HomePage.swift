@@ -42,6 +42,12 @@ private struct Bandeau: View {
     }
 }
 
+/// La dernière une affichée. Pas un état : elle se lit dans le même rendu, sinon la photo de l'intro et celle de la page diffèrent.
+@MainActor private final class Montree {
+    private var une: Une?
+    func une(_ now: Une, held: Bool) -> Une { if held, let une { return une }; une = now; return now }
+}
+
 struct HomePage: View {
     @ObservedObject var store: ExploreStore
     @ObservedObject var model: AccueilModel
@@ -54,6 +60,9 @@ struct HomePage: View {
     @State private var head: CGFloat = 0
     /// L'en-tête sans le bandeau « Hors ligne ».
     @State private var calm: CGFloat = 0
+    @ObservedObject private var intro = IntroMarks.shared
+    /// La une que l'intro découvre : une réponse arrivée entre-temps attend que le grain soit posé.
+    @State private var last = Montree()
     /// Lu seul : observer toute la barre recalculerait la page à chaque repli.
     @State private var online = true
 
@@ -62,10 +71,10 @@ struct HomePage: View {
 
     var body: some View {
         TimelineView(.everyMinute) { tick in // un écran resté ouvert : « Ouvert » devient « Fermé » à l'heure
-            let now = Clock.now(max(tick.date, Date())), front = Une.pick(model, store, now: now), selection = selection(now, front), first = selection?.0.featured == true && !coupon
+            let now = Clock.now(max(tick.date, Date())), newest = Une.pick(model, store, now: now), front = last.une(newest, held: intro.opening), selection = selection(now, front), first = selection?.0.featured == true && !coupon
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Bandeau(text: note)
+                    Bandeau(text: note).background(front.tone.ground).zIndex(1)
                     Rideau(tone: front.tone, wait: 0.26) { UneHeader(model: model, tone: $0).background($0.ground) }
                         .background(GeometryReader { g in Color.clear.onAppear { calm = g.size.height }.onChange(of: g.size.height) { calm = $0 } })
                 }
@@ -139,7 +148,7 @@ struct HomePage: View {
     }
 }
 
-private extension View {
+extension View {
     /// La page descend sous le bandeau d'une seule pièce : sans cela, la photo arrivait avant son titre. Avant iOS 17, un léger décalage reste.
     @ViewBuilder func enBloc() -> some View { if #available(iOS 17, *) { geometryGroup() } else { self } }
 }
