@@ -266,12 +266,12 @@ struct UneAct: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(quiet ? .subheadline.weight(.bold) : .body.weight(.bold)).foregroundStyle(ink).multilineTextAlignment(.center)
-            .padding(.horizontal, quiet ? T.s2 : T.s4).padding(.vertical, T.s2).frame(maxWidth: .infinity, minHeight: quiet ? T.tap : 50)
+            .padding(.horizontal, quiet ? T.s2 : T.s4).padding(.vertical, T.s2).frame(maxWidth: .infinity, minHeight: quiet ? T.tap : 52)
             .background { if main { Self.shape.fill(fill) } else { Self.shape.strokeBorder(T.cobalt, lineWidth: quiet ? 1.5 : 2) } }
             .contentShape(Self.shape).grainAside()
             .opacity(configuration.isPressed && still ? 0.8 : 1).scaleEffect(configuration.isPressed && !still ? 0.97 : 1).animation(Motion.touch, value: configuration.isPressed)
     }
-    private static let shape = RoundedRectangle(cornerRadius: 25, style: .circular)
+    private static let shape = RoundedRectangle(cornerRadius: 26, style: .circular)
 }
 
 /// « Voir le café », à droite du nom : un dessin, pas un bouton. Toute la pièce qui le porte ouvre déjà la fiche.
@@ -279,8 +279,8 @@ struct UnePill: View {
     let title: String
     var wide = false
     var body: some View {
-        Text(title).font(.subheadline.weight(.bold)).foregroundStyle(T.cobalt).padding(.horizontal, T.s4).padding(.vertical, T.s2).frame(maxWidth: wide ? .infinity : nil, minHeight: T.tap)
-            .background(T.miel, in: RoundedRectangle(cornerRadius: T.tap / 2, style: .circular)).fixedSize(horizontal: !wide, vertical: true).grainAside()
+        Text(title).font(.subheadline.weight(.bold)).foregroundStyle(T.cobalt).padding(.horizontal, T.s4).padding(.vertical, T.s2).frame(maxWidth: wide ? .infinity : nil, minHeight: 52)
+            .background(T.miel, in: RoundedRectangle(cornerRadius: 26, style: .circular)).fixedSize(horizontal: !wide, vertical: true).grainAside()
     }
 }
 

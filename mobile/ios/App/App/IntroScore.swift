@@ -24,13 +24,16 @@ struct IntroScore {
 
     let json: Fields, first: Bool, move: String, size: CGSize, place: Place
     private let act: [GrainCurve.Key], jump: Double
-    /// Le geste commencé avant que la page dise le sien : il en change au sommet du petit saut, comme à la première ouverture.
+    /// Le geste commencé avant que la page dise le sien : il en change au sommet du petit saut.
     var opens: String?
     private var big: Flow = [:], small: Flow = [:], hello: Flow = [:], hail: [GrainCurve.Key] = []
     private(set) var v: [String: Double] = [:]
     /// Points d'écran par point.
     var pixel = 3.0
-    private var recoil = 0.0 // il se pose sur la photo : il l'attend dessous, à sa place, et la déchirure le montre
+    /// Où il part derrière la photo, de sa place (0) à sa cachette (1).
+    private var recoil = 0.0
+    /// Le grain est à côté de la photo : elle ne peut pas couvrir son visage.
+    private var beside = false
 
     init(_ json: Fields, first: Bool, move: String, screen: CGSize, top: Double, place: Place) {
         self.json = json; self.first = first; size = screen; self.place = place
@@ -45,7 +48,7 @@ struct IntroScore {
             v[rule["nom"] as? String ?? ""] = value
         } }
         work(json["regles"])
-        let wide = fields("large"); if sum(wide["si"]) > 0 { work(wide["regles"]) }
+        let wide = fields("large"); beside = sum(wide["si"]) > 0; if beside { work(wide["regles"]) }
         let tracks = fields("pistes"), opening = fields("premiere")
         big = flow((tracks["grand"] as? Fields)?["poses"]); small = flow((tracks["petit"] as? Fields)?["poses"]); hello = flow(opening["poses"]); hail = Self.keys(opening["temps"])
         // Où le petit grain sort de derrière la photo : le point de sa trajectoire qui passe sur le bord.
@@ -53,6 +56,7 @@ struct IntroScore {
             let at = path(k), a = -place.tilt * .pi / 180, x = at.x - p.midX, y = at.y - p.midY
             return abs(x * cos(a) - y * sin(a)) < p.width / 2 && abs(x * sin(a) + y * cos(a)) < p.height / 2
         }
+        recoil = number(fields("pistes", "petit"), "dessous") // il se pose sur la photo : il court dessous vers sa place, et la déchirure le découvre en train de se poser
         if !inside(0) { var lo = 0.0, hi = 1.0; for _ in 0..<24 { let m = (lo + hi) / 2; if inside(m) { hi = m } else { lo = m } }; recoil = hi }
     }
 
@@ -96,7 +100,7 @@ struct IntroScore {
 
     private var insert: Double { first ? number(fields("temps", "premiere"), "insere") : 0 }
     var length: Double { number(fields("temps"), "duree") + insert + slower }
-    /// La première fois, le relais du grain prend son temps.
+    /// La première fois, la partition ralentit pendant qu’il se cache.
     private var relay: Fields { fields("temps", "premiere", "relais") }
     private var slower: Double { first ? number(relay, "plus") : 0 }
     /// L'instant de la partition, au temps de la montre.
@@ -142,7 +146,12 @@ struct IntroScore {
         (f.bean, uncovered) = grain(t, clock: ms, wait: wait, out: out)
         let leaf = tracks["feuille"] as? Fields ?? [:]
         if let p = pose(track(leaf["poses"]), t) {
-            f.sheet = Paper(x: place.photo.midX + sum(p["x"]), y: place.photo.midY + sum(p["y"]), turn: place.tilt + number(p, "r"), size: number(p, "e", 1), shade: number(p, "ombre"))
+            var y = sum(p["y"]); let pull = leaf["tire"] as? Fields ?? [:]
+            if !beside, t >= number(pull, "de"), t < number(pull, "a") { // la photo tombe à sa suite, au ras de son chapeau : jamais sur son visage
+                func now(_ key: String, _ other: Double) -> Double { big[key].map { GrainCurve.read($0, t) } ?? other }
+                y = min(y, now("pieds", 0) - number(pull, "tete") * (v["S"] ?? 0) * now("e", 1) - place.photo.midY - place.photo.height / 2)
+            }
+            f.sheet = Paper(x: place.photo.midX + sum(p["x"]), y: place.photo.midY + y, turn: place.tilt + number(p, "r"), size: number(p, "e", 1), shade: number(p, "ombre"))
         }
         let edges = (leaf["bord"] as? [[NSNumber]] ?? []).map { ($0[0].doubleValue, $0[1].doubleValue) }
         f.edge = edges.first?.1 ?? 0
@@ -158,13 +167,13 @@ struct IntroScore {
         guard ms >= big["r"]?.first?.at ?? 0 else { return (nil, out) }
         let greets = first && ms < hello["r"]?.last?.at ?? 0, here = first && ms < number(opening, "a") + insert ? ms - insert : t // le temps du corps, sans la pause des papiers
         func p(_ key: String, _ other: Double = 0) -> Double { (greets ? hello : big)[key].map { GrainCurve.read($0, greets ? ms : here) } ?? other }
-        let idle = fields("attente"), breath = wait > 0 ? sin(wait / loop * 2 * .pi) : 0, before = greets && ms < number(fields("premiere"), "relais")
+        let idle = fields("attente"), breath = wait > 0 ? sin(wait / loop * 2 * .pi) : 0
         if let opens, opens != move, !first, here < big["pieds"]?.filter({ $0.at > number(fields("temps"), "tenue") && $0.at < number(fields("temps"), "contact") }).min(by: { $0.value < $1.value })?.at ?? 0 {
             let early = Self.keys((fields("gestes")[opens] as? Fields)?["temps"])
             return (Bean(move: opens, at: GrainCurve.read(early, here) + breath * number(idle, "geste"), x: p("x"), y: p("pieds") + (out > 0 ? out * sum(fields("quitter")["grain"]) : 0), side: v["S"] ?? 0,
                          turn: p("r"), stretch: p("e", 1) * (1 + breath * number(idle, "e")), shade: p("ombre")), out)
         }
-        let at = before ? GrainCurve.read(hail, ms) : GrainCurve.read(act, here) + breath * number(idle, "geste")
+        let at = (first ? GrainCurve.read(hail, ms) : GrainCurve.read(act, here)) + breath * number(idle, "geste") // la première fois, il salue jusqu'à sa cachette
         var hides = p("vers"), falls = 0.0, uncovered = out // de sa place à sa cachette, derrière la photo : il rapetisse en reculant
         if out > 0 { // il finit d'abord de passer derrière la feuille s'il plongeait déjà
             let leave = fields("quitter"), part = number(leave["plonge"] as? Fields ?? [:], "part", 1), done = hides > 0 ? out / part : out
@@ -174,7 +183,7 @@ struct IntroScore {
         }
         func slide(_ a: Double, _ b: Double) -> Double { a + (b - a) * hides }
         let S = v["S"] ?? 0, S2 = v["S2"] ?? 0
-        return (Bean(move: before ? fields("premiere")["geste"] as? String ?? move : move, at: at, x: slide(p("x"), v["x2"] ?? 0), y: slide(p("pieds"), (v["y2"] ?? 0) + (foot / box - 0.5) * S2) + falls,
+        return (Bean(move: first ? fields("premiere")["geste"] as? String ?? move : move, at: at, x: slide(p("x"), v["x2"] ?? 0), y: slide(p("pieds"), (v["y2"] ?? 0) + (foot / box - 0.5) * S2) + falls,
                      side: slide(S, S2), turn: p("r"), stretch: p("e", 1) * (1 + breath * number(idle, "e")), shade: p("ombre")), uncovered)
     }
     private func little(_ t: Double, box: Double, foot: Double) -> Bean? {
@@ -185,8 +194,7 @@ struct IntroScore {
             let x = grid(g.minX), side = grid(g.maxX) - x
             return Bean(move: move, at: GrainCurve.read(act, end), x: x + side / 2, y: grid(g.minY) + side * foot / box, side: side)
         }
-        // Il se pose sur la photo : il l'attend dessous, sans sauter, et la déchirure le montre.
-        func p(_ key: String, _ still: Double = 0) -> Double { recoil == 0 ? still : small[key].map { GrainCurve.read($0, t) } ?? still }
+        func p(_ key: String, _ still: Double = 0) -> Double { small[key].map { GrainCurve.read($0, t) } ?? still }
         let at = path(recoil * p("cache")), side = g.width
         return Bean(move: move, at: GrainCurve.read(act, t), x: at.x, y: at.y + (foot / box - 0.5) * side - p("sommet") * jump * side, side: side, turn: p("r"), stretch: p("e", 1))
     }

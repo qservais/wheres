@@ -28,10 +28,10 @@ function acteur(P: any, donnees: any, premiere: boolean) {
   const l = P.gestes[donnees.geste].temps, fin = l[l.length - 1][1];
   const s = creer({ appendChild() {} } as any, P, logo, mesure(donnees) as any, moteur, { premiere, geste: donnees.geste, densite: DENSITE, haut: donnees.haut });
   return (ms: number, attente: number, sortie: number) => {
-    vu = peint = null; s.dessiner(ms, attente);
+    vu = peint = null; s.dessiner(ms, attente); const pose = vu as any;
     const plonge = ms - (premiere ? P.temps.premiere.insere : 0) > 575 && ms - (premiere ? P.temps.premiere.insere : 0) < 750, part = P.quitter.plonge.part;
     if (sortie) { vu = null; s.quitter(sortie * P.temps.quitter); }
-    return { points: vu?.points ?? null, dessin: vu ? [vu.nom, vu.t] : null, decouvre: sortie && plonge ? Math.max(0, (sortie - part) / (1 - part)) : sortie };
+    return { avant: pose?.points as number[] | undefined, points: vu?.points ?? null, dessin: vu ? [vu.nom, vu.t] : null, decouvre: sortie && plonge ? Math.max(0, (sortie - part) / (1 - part)) : sortie };
   };
 }
 function relever(P: any, donnees: any, premiere: boolean) {
@@ -42,13 +42,15 @@ function relever(P: any, donnees: any, premiere: boolean) {
   const R = T.premiere.relais, lent = plus ? R.plus : 0, l = R.a - R.de;
   const horloge = (ms: number) => { if (!plus || ms < T.premiere.a) return ms; if (ms < T.premiere.a + plus) return T.tenue - 1; const t = ms - plus; return t <= R.de ? t : t >= R.a + lent ? t - lent : R.de + ((t - R.de) * l) / (l + lent); };
   return (ms: number, attente = 0, sortie = 0) => {
-    const t = horloge(ms), parti = sortie * v(P.quitter.monte), o: any = { ms, attente, sortie }; let decouvre = sortie;
+    const t = horloge(ms), parti = sortie * v(P.quitter.monte), o: any = { ms, attente, sortie }; let decouvre = sortie, debout: number[] | undefined;
     { const h = J.haut, y0 = v(h.bord[0]); o.haut = [y0 + (v(h.bord[1]) - y0) * courbe(h.courbe, (t - h.de) / (h.a - h.de)) - parti]; }
     { const s = J.sol, p = pose(s.poses, t), q = s.fluide; o.sol = p && [L / 2, V.sol + v(p.y) + courbe(q.courbe, (t - q.de) / (q.a - q.de)) * v(q.y) + sortie * v(q.y), P.papiers.sol.pente + p.r]; }
     P.papiers.bandes.forEach((b: any, i: number) => { const p = pose(J['bande' + (i + 1)], t), n = J.envol; o['bande' + (i + 1)] = p && [L / 2 + v(p.x), v(b.y) + v(p.y) + courbe(n.courbe, (t - n.de) / (n.a - n.de)) * v(n.bandes) - parti, b.pente * V.pente + p.r, p.e, p.ombre]; });
     o.eclats = null; if (!sortie) for (const [q, z] of J.eclats) if (q <= t + 1) o.eclats = z;
-    { const g = grain(ms, attente, sortie); o.grain = g.points; o.dessin = g.dessin; decouvre = g.decouvre; }
-    { const p = pose(J.feuille.poses, t), k = entre(J.feuille.bord, t); o.feuille = p && [F.cx + v(p.x), F.cy + v(p.y), F.angle + p.r, p.e, p.ombre]; o.bord = [sortie ? Math.max(k, 0) + decouvre * 1.06 : k]; }
+    { const g = grain(ms, attente, sortie); o.grain = g.points; o.dessin = g.dessin; decouvre = g.decouvre; debout = g.avant; }
+    { let p = pose(J.feuille.poses, t); const q = J.feuille.tire, k = entre(J.feuille.bord, t);
+      if (p && debout && !V.large && t >= q.de && t < q.a) { const [x, y, a, b] = debout, e = Math.hypot(a - x, b - y) / ((240 / 256) * V.S); p = { ...p, y: { cte: Math.min(v(p.y), y - q.tete * V.S * e - F.cy - F.h / 2) } }; } // le grain tel que le vrai code vient de le dessiner
+      o.feuille = p && [F.cx + v(p.x), F.cy + v(p.y), F.angle + p.r, p.e, p.ombre]; o.bord = [sortie ? Math.max(k, 0) + decouvre * 1.06 : k]; }
     return o;
   };
 }
@@ -57,7 +59,7 @@ const etats = [
   { geste: 'latte', largeur: 320, hauteur: 568, haut: 20, photo: { cx: 160, cy: 280, w: 292, h: 160, angle: -1.5 }, grain: { x: 200, y: 80, taille: 112 } },
   { geste: 'orient', largeur: 430, hauteur: 932, haut: 59, photo: { cx: 215, cy: 480, w: 330, h: 400, angle: -2 }, grain: { x: 318.4, y: 120.7, taille: 96 } }];
 const cas = etats.flatMap((donnees) => [false, true].map((premiere) => { const f = relever(poses, donnees, premiere), fin = poses.temps.duree + (premiere ? poses.temps.premiere.insere + poses.temps.premiere.relais.plus : 0), images: any[] = [];
-  for (let ms = 0; ms < fin; ms += 25) images.push(f(ms));
+  for (let ms = 0; ms < fin; ms += 20) images.push(f(ms));
   images.push(f(fin - 5)); // à la toute fin, le site a déjà rendu la page
   for (const a of [500, 1000, 1800, 3000, 5000]) images.push(f(poses.temps.tenue + (premiere ? poses.temps.premiere.insere : 0) - 1, a));
   for (const ms of [200, 480, 690]) for (const s of [0.2, 0.6, 0.95]) images.push(f(ms + (premiere ? poses.temps.premiere.insere : 0), 0, s));
