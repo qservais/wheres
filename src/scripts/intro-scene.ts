@@ -20,7 +20,7 @@ export type Geste = 'photo' | 'latte' | 'lookout' | 'orient' | 'walk' | 'celebra
 export type Partition = {
   temps: { duree: number; contact: number; tenue: number; premiere: { insere: number; a: number; relais: { de: number; a: number; plus: number } }; quitter: number };
   couleurs: Record<string, string>; ombre: { x: number; y: number };
-  regles: Regle[]; large: { si: Somme; bond: number; regles: Regle[] };
+  regles: Regle[]; large: { si: Somme; geste: NomGeste; gants: NomGeste; miroir: boolean; regles: Regle[] };
   papiers: {
     haut: Bord & { graine: number; ombre: number };
     sol: Bord & { couleur: string; graine: number; pente: number; trame: { couleur: string; opacite: number; pas: number; rayon: number; rangs: number; depart: number; interligne: number; force: number } };
@@ -32,12 +32,12 @@ export type Partition = {
     haut: { courbe: Courbe; de: number; a: number; bord: [Somme, Somme] };
     sol: { poses: Piste; fluide: { de: number; a: number; courbe: Courbe; y: Somme } };
     bande1: Piste; bande2: Piste; envol: { de: number; a: number; courbe: Courbe; bandes: Somme };
-    grand: { poses: Fluide; fin: number; touche: number; part: number; chute: { de: number; a: number } };
+    grand: { geste: NomGeste; gants: NomGeste; temps: Temps; lache: number; poses: Fluide; fin: number; touche: number; part: number; chute: { de: number; a: number } };
     petit: { dessus: Fluide; depuis: { x: Somme; y: Somme }; poses: Fluide };
     feuille: { tire: { de: number; a: number; tete: number }; poses: Piste; bord: [number, number][] };
     eclats: Piste<string>;
   };
-  premiere: { geste: NomGeste; temps: Temps; poses: Fluide }; attente: { tour: number; geste: number; e: number };
+  premiere: { geste: NomGeste; temps: Temps; relais: number; suite: Temps; poses: Fluide }; attente: { tour: number; geste: number; e: number };
   quitter: { monte: Somme; grain: Somme; plonge: { part: number } };
   gestes: Record<Geste, { temps: Temps; sommet: number }>;
   dessins: { case: number; pied: number };
@@ -188,11 +188,11 @@ export function creer(hote: HTMLElement, P: Partition, logo: Logo, m: Mesure, { 
   // ── Le grain : dessiné à chaque image dans une toile à part, puis posé d'un bloc avec son ombre ──
   const [atelier, k0] = toile(1.5 * V.S, 1.5 * V.S, d);
   /** `x`, `y` : le point du dessin (128, `ancre`) à l'écran ; `S` : la taille de son carré. */
-  function poser(nom: NomGeste, t: number, x: number, y: number, S: number, ancre: number, { r = 0, e = 1, ombre = 0, vole = false }) {
+  function poser(nom: NomGeste, t: number, x: number, y: number, S: number, ancre: number, { r = 0, e = 1, ombre = 0, vole = false, papier = true, miroir = false }) {
     const c0 = 0.75 * V.S, X = Math.round((x - c0) * d) / d, Y = Math.round((y - (ancre / D.case - 0.5) * S - c0) * d) / d, k = S / D.case;
     k0.setTransform(d, 0, 0, d, 0, 0); k0.clearRect(0, 0, 1.5 * V.S, 1.5 * V.S);
-    k0.translate(x - X, y - Y); k0.rotate(r * RAD); k0.scale(k / e, k * e); k0.translate(-D.case / 2, -ancre);
-    surToile(k0, instant(nom, t, vole));
+    k0.translate(x - X, y - Y); k0.rotate(r * RAD); k0.scale((miroir ? -k : k) / e, k * e); k0.translate(-D.case / 2, -ancre);
+    surToile(k0, instant(nom, t, vole), papier);
     c.save();
     if (ombre > 0.2) { c.shadowColor = C.ombre; c.shadowOffsetX = ombre * P.ombre.x * d; c.shadowOffsetY = ombre * P.ombre.y * d; }
     c.drawImage(atelier, X, Y, 1.5 * V.S, 1.5 * V.S);
@@ -200,22 +200,28 @@ export function creer(hote: HTMLElement, P: Partition, logo: Logo, m: Mesure, { 
   }
   const temps = (l: Temps, t: number) => lirePiste(l, t);
   const entree = fluide(J.grand.poses, v), saut = fluide(dessus ? J.petit.dessus : J.petit.poses, v), choc = (dessus ? J.petit.dessus : J.petit.poses).find(([, p]) => p.choc)![0], salut = fluide(P.premiere.poses, v);
-  const T0 = T.tenue - 1, atterri = plus && P.premiere.poses[P.premiere.poses.length - 1][0]; // à la première ouverture, tous les jours reprend là
+  const T0 = T.tenue - 1, atterri = plus && P.premiere.poses[P.premiere.poses.length - 1][0], repris = P.premiere.suite[P.premiere.suite.length - 1][0]; // à la première ouverture, tous les jours reprend là
+  const Q0 = V.large ? P.large : J.grand; // sur un écran large, la photo est à côté de lui : il la colle par le côté, tourné vers elle
+  let gants: (() => void) | null = null; // ses gants, à plat sur la feuille : dessinés après elle
   /** Une seule image du grain à la fois : le grand jusqu'à sa cachette, le petit ensuite. Rend ce que la feuille découvre si l'on quitte. */
   function grand(t: number, mur: number, attente: number, sortie: number) {
     const debut = plus > 0 && mur < atterri, ici = plus && mur < T.premiere.a + plus ? mur - plus : t; // le temps du corps, sans la pause des papiers
+    gants = null;
     if (mur < J.grand.poses[0][0] || t >= J.grand.fin) return null;
     const p = debut ? salut(mur) : entree(ici), souffle = attente && Math.sin((attente / P.attente.tour) * 2 * Math.PI);
-    const tg = (plus ? temps(P.premiere.temps, mur) : temps(G.temps, ici)) + souffle * P.attente.geste;
+    const salue = plus > 0 && mur < P.premiere.relais, fini = J.grand.temps[J.grand.temps.length - 1][1];
+    let tg = (salue ? temps(P.premiere.temps, mur) : plus && mur < repris ? temps(P.premiere.suite, mur) : temps(J.grand.temps, ici)) + souffle * P.attente.geste;
     let { vers } = p, fuite = 0, decouvre = sortie;
     if (sortie) { // s'il plonge déjà, il finit d'abord derrière la feuille
       const z = P.quitter.plonge, e = vers > 0 ? sortie / z.part : sortie;
       if (vers > 0) decouvre = Math.max(0, (sortie - z.part) / (1 - z.part));
       if (e >= 1) return decouvre;
-      if (vers > 0) vers = Math.max(e, vers); else fuite = e * v(P.quitter.grain);
+      if (vers > 0) { vers = Math.max(e, vers); tg += (fini - tg) * e; } else fuite = e * v(P.quitter.grain);
     }
     const entreDeux = (a: number, b: number) => a + (b - a) * vers, S = entreDeux(V.S, V.S2); // de sa place à sa cachette, derrière la photo : il rapetisse en reculant
-    poser(plus ? P.premiere.geste : o.geste, tg, entreDeux(p.x, V.x2), entreDeux(p.pieds, V.y2 + (D.pied / D.case - 0.5) * V.S2) + fuite - (V.large ? P.large.bond * V.S * Math.sin(Math.PI * vers) : 0), S, D.pied, { vole: mur < J.grand.touche || t >= J.grand.part || sortie > 0, r: p.r, e: p.e * (1 + souffle * P.attente.e), ombre: p.ombre });
+    const pose = (nom: NomGeste, ombre: number, papier: boolean) => poser(nom, tg, entreDeux(p.x, V.x2), entreDeux(p.pieds, V.y2 + (D.pied / D.case - 0.5) * V.S2) + fuite, S, D.pied, { vole: mur < J.grand.touche || t >= J.grand.part || sortie > 0, r: p.r, e: p.e * (1 + souffle * P.attente.e), ombre, papier, miroir: !!V.large && P.large.miroir });
+    pose(salue ? P.premiere.geste : Q0.geste, p.ombre, true);
+    if (!salue && tg < J.grand.lache) gants = () => pose(Q0.gants, 0, false);
     return decouvre;
   }
   function petit(t: number) {
@@ -287,6 +293,7 @@ export function creer(hote: HTMLElement, P: Partition, logo: Logo, m: Mesure, { 
       p = { ...p, y: { cte: Math.min(v(p.y), g.pieds - q.tete * V.S * g.e - F.cy - F.h / 2) } };
     }
     if (p) laFeuille(p, sortie ? Math.max(k, 0) + decouvre * 1.06 : k);
+    gants?.();
   }
   const R = T.premiere.relais, lent = plus ? R.plus : 0; // la première fois, le relais du grain prend son temps
   const enPartition = (ms: number) => {
