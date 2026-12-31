@@ -36,7 +36,7 @@ const fini = r.kind === 'objectif' && (r.info.family === 'quartier' ? `Pour fini
       <p>{r.title}, chez {r.cafe}. Jusqu’au {longDate(lastCivilDay(r.endsAt)!)}.</p>
       <a class="lien" href={`/${lang}/passport/portefeuille/`}>Voir mes bons<Icon name="arrow-right" size={20} /></a>
     </div>
-    <Pose dessin="05-coffee-break" class="r-img" />
+    <Pose geste="sip" class="r-img" />
   </section>
 ) : (
   <section class="rappel" aria-labelledby="rappel-t">

@@ -16,7 +16,7 @@ interface Props { lang: string; prenom: string | null; idees: Idee[]; choisie: I
 const { lang, prenom, idees, choisie, ville, villeSlug, explorer, villeParam, vue } = Astro.props;
 const MISE: Record<IdeeId, { haut: string; bas: string; bouton: string; geste?: MotionName; dessin?: string }> = {
   dhab: { haut: 'Comme', bas: 'd’hab ?', bouton: 'Comme d’hab', dessin: '18-latte' },
-  different: { haut: 'On', bas: 'change ?', bouton: 'Un peu différent', dessin: '02-explore' },
+  different: { haut: 'On', bas: 'change ?', bouton: 'Un peu différent', geste: 'walk' },
   surprise: { haut: 'Cap sur', bas: 'ailleurs', bouton: 'Surprends-moi', geste: 'lookout' },
 };
 const on = (id: IdeeId) => ({ 'data-idee': id, 'data-on': id === choisie ? '' : undefined, inert: id === choisie ? undefined : true });

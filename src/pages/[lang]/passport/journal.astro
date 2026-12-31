@@ -87,7 +87,7 @@ const cafeHref = (v: { countrySlug: string; citySlug: string; cafeSlug: string }
     {dateRefused && <p class="refused" role="alert"><Icon name="error" size={20} />Date pas changée : elle est dans le futur, ou tu as déjà un passage ce jour-là dans ce café.</p>}
     {mine.length === 0 ? (
       <div class="empty">
-        <Mascot name="coffee" class="empty-mascot" />
+        <Mascot name="sip" class="empty-mascot" />
         <p><strong>Ton passeport attend son premier tampon.</strong> Note une visite depuis la fiche d’un café avec « Tamponner », ou ajoute ceux que tu as déjà faits.</p>
         <a class="go" href={u('explore/')}>Explorer les cafés<Icon name="arrow-right" size={20} /></a>
       </div>

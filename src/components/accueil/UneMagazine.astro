@@ -26,7 +26,7 @@ const nom = couverture && splitCafeName(couverture.cafe.name).main, lignes = nom
           <span class="etiq tomate">À la une</span>
           <span class="etiq papier" style={`--n:${Math.max(...lignes.map((l) => l.length))}`}><span class="nom">{lignes.map((l) => <><span>{keepHyphens(l)}</span>{' '}</>)}</span><Scribble kind="underline" delay={0.6} /></span>
         </Tirage>
-        <Pose dessin="13-photo" class="mag-pose" />
+        <Pose geste="photo" class="mag-pose" />
       </a>
       <div class="mag-bas">
         {/* À l'ordinateur, la photo est de l'autre côté : l'horaire redit de qui il parle. */}

@@ -541,9 +541,6 @@ button.vb-ville { cursor: pointer; }
   /* L'introduction vient de coller la une : tout est déjà à sa place sous ses papiers. */
   .ac[data-intro] .une:not(.pres) :is(.tirage, .poste, .feuillet, .id-photo, .scotch, .etiq, .esc-timbre, .pose) { animation: none; }
   .ac[data-intro] [data-idees]:not([data-change]) .id-pose * { animation: none; } /* une autre envie, elle, le fait bien sauter */
-  /* Le grain arrive en marchant : trois pas, puis il s'arrête. Seulement en arrivant : une autre envie le trouve déjà là, il saute. */
-  .ac .esc-pose { animation: ac-marche .9s .2s linear backwards; }
-  [data-idees]:not([data-bouge]) .id-pose [data-on] > [src*='02-explore'] { animation: ac-marche .9s .1s linear backwards; }
   /* « À deux pas », et le retour à la une : la page d'avant est une feuille qui se déchire vers le haut, comme une photo. Dessous, la neuve est entière et ne bouge pas (tourner, scripts/accueil.ts). */
   .ac[data-tourne] .une *, .ac[data-tourne] .une ::before, .ac[data-tourne] .une ::after { animation: none !important; }
   .esc-timbre { animation: ac-pose .45s .15s var(--bond) both; }
@@ -566,7 +563,6 @@ button.vb-ville { cursor: pointer; }
 @keyframes ac-pose { from { translate: 0 14px; rotate: 2.4deg; } }
 /* La photo n'est pas encore là : la feuille Cobalt à points de l'introduction, jamais un gris rayé. */
 .ac .une .cadre:has(> img[src^='/media/']:not([data-ld='x'])) { background: radial-gradient(circle, var(--crema) 1.5px, transparent 1.9px) 0 0 / 15px 15px, radial-gradient(circle, var(--crema) 1.5px, transparent 1.9px) 7.5px 7.5px / 15px 15px var(--cobalt); }
-@keyframes ac-marche { from { translate: 56px 0; rotate: 0deg; } 17% { translate: 46px -7px; rotate: -4deg; } 33% { translate: 37px 0; rotate: 0deg; } 50% { translate: 28px -7px; rotate: 4deg; } 67% { translate: 18px 0; rotate: 0deg; } 83% { translate: 9px -6px; rotate: -3deg; } to { translate: 0 0; rotate: 0deg; } }
 @property --dechire { syntax: '<percentage>'; inherits: true; initial-value: 108%; }
 @keyframes ac-part { from { --dechire: 102%; opacity: 1; visibility: visible; } to { --dechire: -8%; opacity: 1; visibility: visible; } }
 @keyframes ac-cale { from { translate: 0 4px; rotate: .5deg; } to { translate: 0 0; rotate: 0deg; } }

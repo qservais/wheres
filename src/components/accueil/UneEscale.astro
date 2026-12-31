@@ -17,7 +17,7 @@ const compte = visites ? `${visites} café${visites > 1 ? 's' : ''} sur ${ville.
     {!plan && <p class="pays">{ville.countryName}</p>}
     <h1 id="une-titre" style={`--n:${ville.name.length}`}><span>Escale à</span> <span class="grand">{ville.name}</span></h1>
     <Scribble kind="underline" delay={0.5} />
-    {plan ? <img class="esc-timbre" src={timbre.file} alt="" width={timbre.width} height={timbre.height} /> : <Pose dessin="02-explore" class="esc-pose" />}
+    {plan ? <img class="esc-timbre" src={timbre.file} alt="" width={timbre.width} height={timbre.height} /> : <Pose geste="walk" class="esc-pose" />}
   </div>
   {plan ? (
     <a class="esc-plan" href={explorer} aria-label={`Explorer ${ville.name}, ${compte}`}>
