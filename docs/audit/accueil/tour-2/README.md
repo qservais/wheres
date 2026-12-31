@@ -5,11 +5,15 @@ Demande de Quentin du 30/12/2026, 16 h : traiter tous les P1 et P2 de la [revue 
 | | |
 |---|---|
 | Branche et PR | `qs/project-thread-rbpebg`, PR 257 (brouillon) |
-| Commit du site | `fe03f82`. Planches 03, 04 et 07 : `fe03f82`. Les autres : `ebc2b4c`, avant les finitions citées plus bas |
-| Commit et build iPhone | @@IPHONE@@ |
+| Commit du site | `0a5f19e` |
+| Commit et build iPhone | `174845ff`, branche `claude/accueil-iphone-219`, PR 261 (brouillon). Version 1.0.0, build 1 de développement : aucun build envoyé sur TestFlight |
+| Dossier iPhone | [planches, treize films et suivi](https://github.com/qservais/wheres/blob/70a916cf7367fa4006b4d45435fda2c34df7e84f/docs/audit/accueil/iphone/revue-2/LISEZ-MOI.md), commit `70a916cf` (documents seulement) |
+| Introduction | [trois pistes en vidéo, avant et recommandation](../intro/README.md). Rien n'est intégré, Quentin choisit d'abord |
 | Avant | `a7e9463`, le commit relu par ChatGPT |
 
-**Mêmes données partout.** Le site et l'iPhone lisent le même serveur local, le mardi 22/12/2026 à 11 h (`scripts/demo-accueil.ts`). « Avant » et « après » sont deux versions du code, avec la même base, prises au même instant (`outils/captures.mjs`). Membres, visites et bons sont fictifs. Namur, Maastricht et Port-Exemple portent des cafés inventés, avec un dessin de la marque à la place de la photo.
+**Mêmes données partout.** Le site et l'iPhone lisent le même serveur local, le mardi 22/12/2026 à 11 h (`scripts/demo-accueil.ts`). « Avant » et « après » sont deux versions du code, avec la même base, prises au même instant (`outils/captures.mjs`). Membres, visites et bons sont fictifs. Namur, Maastricht et Port-Exemple portent des cafés inventés, avec un dessin de la marque à la place de la photo. Les planches 01 à 13 utilisent les quelques photos du dépôt ; la planche 14 et les planches iPhone, les vraies photos des cafés de Liège.
+
+Planches et films du site refaits le 31/12/2026 à `0a5f19e`, sauf la planche 09 (Gestion), dont le code n'a pas changé depuis.
 
 ## Suivi des remarques
 
@@ -35,7 +39,7 @@ Demande de Quentin du 30/12/2026, 16 h : traiter tous les P1 et P2 de la [revue 
 | 9 | Adresse répétée, sélection de sept puis huit adresses | C'était la simulation de l'iPhone : elle est remplacée par le serveur commun. Le café de la une ne revient ni dans la sélection ni dans le quartier. « Voir les 12 adresses » ouvre bien ces 12, les deux premières en tête | film 08, planche 08 ; `selections.test.ts` | Corrigé |
 | 10 | « À deux pas » | Le bon et l'horaire se revérifient tant que l'idée est à l'écran : elle s'efface si le bon finit ou si le café ferme. L'état du site a sa capture | planche 13, film 06, planche 10 ; `pres.spec.ts` | Corrigé |
 | 11 | Villes au-delà du fuseau belge | Chaque ville a son fuseau (migration additive 0023). Ouverture, habitudes, numéro, « mardi matin », escale et sélections programmées suivent l'heure de la ville, même avec un téléphone réglé ailleurs | planche 07 : à Port-Exemple il est 5 h, « Ouvert jusqu'à 18 h » est devenu « Fermé, rouvre à 8 h » ; film 09 ; `fuseaux.test.ts`, `heure-ville.test.ts` | Corrigé pour l'Accueil, Explorer, les fiches et la Gestion |
-| 12 | Photos difficiles à 320, 375, 768 et 1280 px | Le point d'intérêt de chaque photo guide le cadrage, et la photo ne descend jamais sous un plancher de hauteur | @@PHOTOS@@ | @@PHOTOS_ETAT@@ |
+| 12 | Photos difficiles à 320, 375, 768 et 1280 px | Le point d'intérêt de chaque photo guide le cadrage, et la photo ne descend jamais sous un plancher de hauteur | planche 14 : vraies photos à 390 px dans Safari et 1280 px dans Chromium ; [petit iPhone, 375 px](https://github.com/qservais/wheres/blob/70a916cf7367fa4006b4d45435fda2c34df7e84f/docs/audit/accueil/iphone/revue-2/07-petit-iphone.jpg) | Corrigé à 375, 390 et 1280 px. À 320 et 768 px, regardé avec les photos du dépôt seulement. « Coffee Club » reste coupé en bas au téléphone : un meilleur point d'intérêt est prêt, à saisir dans les données lors de la mise en ligne |
 | 13 | Stickers et mouvement à garder | Contour, ombre, timbre et poses inchangés. L'alternative à mouvement réduit reste | films 01 et 02 | Conservé |
 
 ### Demandes pour ce dépôt
@@ -43,12 +47,12 @@ Demande de Quentin du 30/12/2026, 16 h : traiter tous les P1 et P2 de la [revue 
 | Demande | Où |
 |---|---|
 | Aller-retour vers la sélection, mêmes données | film 08 |
-| Même membre, même ville, même instant sur le site et l'iPhone | @@PAIRES@@ |
+| Même membre, même ville, même instant sur le site et l'iPhone | [02](https://github.com/qservais/wheres/blob/70a916cf7367fa4006b4d45435fda2c34df7e84f/docs/audit/accueil/iphone/revue-2/02-paires-invite-et-nouveau.jpg), [03](https://github.com/qservais/wheres/blob/70a916cf7367fa4006b4d45435fda2c34df7e84f/docs/audit/accueil/iphone/revue-2/03-paires-trois-envies.jpg), [04](https://github.com/qservais/wheres/blob/70a916cf7367fa4006b4d45435fda2c34df7e84f/docs/audit/accueil/iphone/revue-2/04-paires-carnet-deux-pas-hors-ligne.jpg), [05](https://github.com/qservais/wheres/blob/70a916cf7367fa4006b4d45435fda2c34df7e84f/docs/audit/accueil/iphone/revue-2/05-paires-escales.jpg), [06](https://github.com/qservais/wheres/blob/70a916cf7367fa4006b4d45435fda2c34df7e84f/docs/audit/accueil/iphone/revue-2/06-paires-villes-et-selection.jpg) |
 | Commit commun et build | tableau du haut |
 
 ## Trouvé en plus par nos relectures
 
-Quatre relectures du site par des agents qui n'avaient rien écrit, et deux du code : 8,3 puis 8,6/10 aux deux dernières, sans défaut majeur à la dernière. Corrigé en plus :
+Relectures par des agents qui n'avaient rien écrit. Notes visuelles du site : 8,3 puis 8,6/10. Note d'ensemble, site et app : 8,7/10, sans défaut bloquant. Une relecture neuve a ensuite trouvé cinq défauts sur le site et trois sur l'app, tous corrigés. Aucune note n'a été redonnée depuis : **nous n'affirmons pas avoir atteint 9/10**. Corrigé en plus :
 
 - timbre d'escale trop large sur certains écrans, dessin posé sur un titre à 1024 px ;
 - horaire coupé par la barre après un changement d'idée : la place de la phrase la plus longue est réservée ;
@@ -59,7 +63,14 @@ Quatre relectures du site par des agents qui n'avaient rien écrit, et deux du c
 - 375 x 553 : l'horaire d'une envie à deux lignes passait sous la barre ;
 - ticket : « 1 café visité », « 10 h 36 », et plus de photo entre les dents de l'étiquette ;
 - « Explorer Maastricht » sur deux lignes : le nom de la ville s'efface quand il ne tient pas ;
-- texte à 200 % : une colonne, aucun mot coupé (planche 12).
+- texte à 200 % : une colonne, aucun mot coupé (planche 12) ;
+- changer d'idée passait par un fondu : un bord net monte, l'ancienne idée part au-dessus du trait, la nouvelle arrive dessous ;
+- un café « À deux pas » pouvait revenir dans la sélection : une autre adresse du dossier prend sa place ;
+- l'étiquette du café à la une s'arrête au bord du texte, sur deux lignes au plus ;
+- « Maastricht » était plus petit que « Escale à » : la ville est toujours la plus grande ;
+- hors ligne, l'horaire dit d'où il vient : « Horaire enregistré : ouvert jusqu'à 18 h » ;
+- timbres : dentelure irrégulière à droite dans Safari, corrigée et vérifiée dans WebKit ;
+- iPhone : écran noir au lancement dans le simulateur (image de lancement trop lourde), remplacé par une couleur ; logo de la une écrasé, remis à ses proportions.
 
 ## Choix assumés
 
@@ -70,16 +81,25 @@ Quatre relectures du site par des agents qui n'avaient rien écrit, et deux du c
 | Sur 320 x 568 et hors ligne à 375 x 667, les deux autres envies passent sous la barre, entières | le café, sa raison et son horaire d'abord |
 | À 200 %, un peu de blanc sous l'horaire | rien ne bouge quand on change d'idée |
 
+## Limites connues, laissées visibles
+
+- App : sur « Comme d'hab ? », deux petits bouts de pointillé dépassent de chaque côté de la barre du bas.
+- App : sous le dessin de « À deux pas », la bande crème est le sol de l'illustration ; elle se voit plus que sur le site.
+- App : « Retrouver mon idée » existe dans Explorer sur le site, pas dans l'app. Explorer y garde sa propre composition.
+- La barre du bas diffère : Explorer et Moi sur le site, Accueil et Boutique dans l'app.
+- Au tout premier lancement après installation, le simulateur a mis plus de dix secondes à reconnaître le membre : le magazine passe d'abord.
+- L'app garde la suggestion du jour sur le téléphone pour l'afficher dès l'ouverture, sans boisson, visite, position ni bon. Effacée à la déconnexion et le lendemain. Choix soumis à Quentin.
+
 ## Tests
 
 - Types : 0 erreur. Build de production : réussi.
 - 1 258 tests unitaires et de service verts.
-- 178 parcours de navigateur verts en local sur les pages touchées, un ignoré. CI entièrement verte à `@@CI@@`, Chromium et WebKit.
-- iPhone : @@TESTS_IPHONE@@
+- 178 parcours de navigateur verts en local sur les pages touchées, un ignoré. CI entièrement verte à `0a5f19e`, Chromium et WebKit.
+- iPhone : 26 suites Swift sur 26, compilation Xcode réussie, trois tailles d'iPhone regardées dans le simulateur.
 
 ## À vérifier sur un appareil réel
 
-Fluidité, VoiceOver à l'oreille, mode avion, Safari à la main. Le fond de carte ne se charge pas dans l'environnement de développement : la Carte du site n'a pas de capture ici.
+Fluidité, vrais touchers dans l'app (gestes déclenchés par le simulateur), VoiceOver à l'oreille, mode avion, iOS 16, paysage, Safari à la main, café gardé si iOS ferme l'app pendant la connexion. Le fond de carte ne se charge pas dans l'environnement de développement : la Carte du site n'a pas de capture ici.
 
 Restent à l'heure de Bruxelles, volontairement hors de ce chantier : séries, quêtes, classement, bons et boutique, et une partie des stickers. À traiter avant d'ouvrir une ville dans un autre fuseau. Pas de frein pour Namur ni Maastricht.
 
