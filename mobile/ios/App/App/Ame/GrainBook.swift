@@ -2,11 +2,14 @@ import CoreGraphics
 import Foundation
 
 /// Les gestes du grain, calculés par le moteur du site (`src/scripts/grain`) et lus tels quels : `design/grain/gestes.json` et `gestes.bin`.
-/// Que des formes remplies, trente instants par seconde ; entre deux, les points glissent en ligne droite. Aucun geste ne s'invente ici.
+/// Que des formes remplies, trente instants par seconde ; entre deux, les points glissent en ligne droite. Quand une forme en devient une autre (une main
+/// se ferme, un bras passe devant), tout le dessin attend l'instant le plus proche : sinon le bras glisse sans sa main. Aucun geste ne s'invente ici.
 struct GrainBook: Sendable {
     struct Gesture: Sendable { let length: Double, times: [Double], frames: [[Int]]
         /// Les mêmes instants quand il ne touche plus le sol : sans son trait de sol. nil : ce geste reste posé.
         let air: [[Int]]?
+        /// De cet instant au suivant, chaque forme reste la même.
+        func slides(_ n: Int) -> Bool { let a = frames[n], b = frames[n + 1]; return a.count == b.count && stride(from: 0, to: a.count, by: 2).allSatisfy { a[$0] == b[$0] } }
     }
     struct Drawing { var shapes: [(path: CGPath, ink: Int)] = [], whole = CGMutablePath() }
 
@@ -43,14 +46,17 @@ struct GrainBook: Sendable {
     }
 
     /// Le dessin d'un geste à l'instant `ms`, dans un carré de 256 placé par `place`. `whole` : tous ses contours, pour le papier.
-    func drawing(_ name: String, at ms: Double, flies: Bool = false, place: CGAffineTransform = .identity) -> Drawing {
+    /// `with` : le geste dessiné en même temps que lui, au même instant (ses gants, son corps).
+    func drawing(_ name: String, at ms: Double, with other: String? = nil, flies: Bool = false, place: CGAffineTransform = .identity) -> Drawing {
         var out = Drawing()
         guard let g = gestures[name], let last = g.times.indices.last else { return out }
-        let t = min(g.length, max(0, ms)), n = g.times.lastIndex { $0 <= t } ?? 0, frames = flies ? g.air ?? g.frames : g.frames, a = frames[n], b = n < last ? frames[n + 1] : a
-        let share = n < last ? (t - g.times[n]) / (g.times[n + 1] - g.times[n]) : 0
+        let t = min(g.length, max(0, ms)), frames = flies ? g.air ?? g.frames : g.frames
+        var n = g.times.lastIndex { $0 <= t } ?? 0, share = n < last ? (t - g.times[n]) / (g.times[n + 1] - g.times[n]) : 0
+        if n < last, !g.slides(n) || other.flatMap({ gestures[$0] }).map({ $0.times == g.times && !$0.slides(n) }) == true { if share >= 0.5 { n += 1 }; share = 0 }
+        let a = frames[n], b = n < last ? frames[n + 1] : a
         for k in stride(from: 0, to: a.count - 1, by: 2) {
-            let trace = traces[a[k]], path = CGMutablePath(), slides = k < b.count && b[k] == a[k]
-            var from = a[k + 1], to = slides ? b[k + 1] : a[k + 1]
+            let trace = traces[a[k]], path = CGMutablePath()
+            var from = a[k + 1], to = share > 0 ? b[k + 1] : a[k + 1]
             func point() -> CGPoint {
                 defer { from += 2; to += 2 }
                 func at(_ i: Int) -> Double { let p = Double(points[from + i]); return (p + (Double(points[to + i]) - p) * share) / 64 }

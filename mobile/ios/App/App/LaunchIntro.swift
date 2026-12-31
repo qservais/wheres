@@ -56,7 +56,7 @@ import UIKit
     }
 
     private func play() {
-        guard let stage, work == nil else { return }
+        guard let stage, work == nil, !leaving else { return }
         Perf.mark("intro-shown")
         #if DEBUG // « -WCPasse 0.4 » : la même sortie que sous le doigt, 0,4 s après l'arrivée à l'écran
         if let after = UserDefaults.standard.object(forKey: "WCPasse") as? NSString { DispatchQueue.main.asyncAfter(deadline: .now() + after.doubleValue) { self.leave() } }
@@ -73,6 +73,7 @@ import UIKit
                 if pageReady, last == nil || IntroMarks.shared.coming || IntroMarks.shared.now != nil { last = now }
                 // La photo du jour n'est pas encore là : un instant de plus, puis la feuille part sans elle.
                 let bare = now - began > stage.holds + 0.8
+                if pageReady, let marks = IntroMarks.shared.now { stage.aim(marks) }
                 if pageReady, now - began > 0.12, let marks = IntroMarks.shared.now, marks.sheet.arrived || bare, let page = pageWindow { await stage.prepare(marks, page: page) }
                 guard !Task.isCancelled else { return }
                 let played = CACurrentMediaTime() - began
@@ -227,6 +228,8 @@ private final class IntroViewController: UIViewController {
     private var ready: (marks: IntroMarks.Now, proof: CGImage)?
     /// La lecture en cours : d'où elle est partie, et quand.
     private var began = 0.0, from = 0.0, waiting = false
+    /// Sa partition d'avant, le temps d'aller à la nouvelle place, et l'instant du changement.
+    private var was: IntroScore?, since = 0.0
     private var ms: Double { from + (CACurrentMediaTime() - began) * 1000 }
 
     init(first: Bool, screen: CGSize, top: Double) {
@@ -399,33 +402,32 @@ private final class IntroViewController: UIViewController {
 
     var holds: Double { score.hold / 1000 }
     func search() { run(0, score.hold) }
+    /// La page est dessinée, sa photo pas encore là : il prend sa taille dès l'entrée, pas devant la photo.
+    func aim(_ marks: IntroMarks.Now) {
+        guard was == nil, !waiting, began > 0, ms < score.hold - 110, marks.sheet.rect.width > 40, marks.sheet.rect.height > 40 else { return }
+        let at = ms; place(marks, at); run(at, score.hold)
+    }
+    private func place(_ marks: IntroMarks.Now, _ at: Double) {
+        was = score; since = at
+        score = IntroScore(json, first: first, move: marks.grain?.move.rawValue ?? "photo", screen: screen, top: top, place: .init(photo: marks.sheet.rect, tilt: marks.sheet.tilt, little: marks.grain?.rect))
+        score.pixel = UIScreen.main.scale
+    }
     /// La page tarde : il scrute encore, au lieu de rester figé.
-    func linger() { if !waiting { waiting = true; from = score.hold; began = CACurrentMediaTime(); bake(length: score.loop, turns: .infinity) { [score] in score.frame(score.hold, wait: max(1, $0)) } } }
+    func linger() { if !waiting { waiting = true; from = score.hold; began = CACurrentMediaTime(); bake(length: score.loop, turns: .infinity) { [score, was, since] in score.frame(score.hold, wait: max(1, $0), from: was, since: since) } } }
     /// Du dernier regard à la page découverte. Rend la durée de chaque étape, en secondes.
     func reveal() -> (contact: Double, clear: Double, end: Double) {
-        let was = score
-        if let ready {
-            let sheet = ready.marks.sheet
-            score = IntroScore(json, first: first, move: ready.marks.grain?.move.rawValue ?? "photo", screen: screen, top: top, place: .init(photo: sheet.rect, tilt: sheet.tilt, little: ready.marks.grain?.rect))
-            score.pixel = UIScreen.main.scale
-            still { fit(ready.proof) }
-        }
-        waiting = false; let start = score.hold; from = start; began = CACurrentMediaTime()
-        bake(length: score.length - start) { [score] in
-            var f = score.frame(start + $0)
-            f.bean = f.bean.map { [k = $0 / 100] in k < 1 ? $0.coming(from: was.frame(start + 100 * k).bean, k) : $0 } // la vraie photo le veut plus grand, plus petit ou plus loin : il y va avant de la saisir
-            return f
-        }
+        if let ready { place(ready.marks, score.hold); still { fit(ready.proof) } }
+        waiting = false; let start = score.hold; run(start, score.length)
         return ((score.contact - start) / 1000, (score.clear - start) / 1000, (score.length - start) / 1000)
     }
     /// Coupée : tout s'écarte de là où il est, et la page est déjà rendue au doigt.
     func drop() -> Double {
         let at = waiting ? score.hold : began == 0 ? 0 : min(ms, score.length), wait = waiting ? max(1, (CACurrentMediaTime() - began) * 1000) : 0, long = score.quit
         began = CACurrentMediaTime()
-        bake(length: long) { [score] in score.frame(at, wait: wait, out: max(0.001, min(1, $0 / long))) }
+        bake(length: long) { [score, was, since] in score.frame(at, wait: wait, out: max(0.001, min(1, $0 / long)), from: was, since: since) }
         return long / 1000
     }
-    private func run(_ a: Double, _ b: Double) { from = a; began = CACurrentMediaTime(); bake(length: b - a) { [score] in score.frame(a + $0) } }
+    private func run(_ a: Double, _ b: Double) { from = a; began = CACurrentMediaTime(); bake(length: b - a) { [score, was, since] in score.frame(a + $0, from: was, since: since) } }
 
     /// La feuille, son papier et ses éclats, au cadre exact de la photo.
     private func fit(_ proof: CGImage) {
@@ -459,8 +461,8 @@ private final class IntroViewController: UIViewController {
     private func grain(_ beans: [IntroScore.Bean?], _ set: (CALayer, String, [Any]) -> Void) {
         guard let book = GrainBook.shared else { return }
         let d = score.fields("dessins"), box = score.number(d, "case", 256), foot = score.number(d, "pied", 240), none = CGMutablePath(), scale = UIScreen.main.scale
-        let drawn = beans.map { b in b.map { book.drawing($0.move, at: $0.at, flies: $0.flies, place: $0.place(box: box, foot: foot)) } }
-        let held = beans.map { b in b.flatMap { b in b.gloves.map { book.drawing($0, at: b.at, place: b.place(box: box, foot: foot)) } } }
+        let drawn = beans.map { b in b.map { book.drawing($0.move, at: $0.at, with: $0.gloves, flies: $0.flies, place: $0.place(box: box, foot: foot)) } }
+        let held = beans.map { b in b.flatMap { b in b.gloves.map { book.drawing($0, at: b.at, with: b.move, place: b.place(box: box, foot: foot)) } } }
         let inks = book.inks.map { UIColor(hex: $0).cgColor }, border = beans.map { ($0?.side ?? 0) / box * book.border }
         cut.fillColor = UIColor(hex: book.paper).cgColor; cut.strokeColor = cut.fillColor
         beanFar.fillColor = Self.shade.withAlphaComponent(1).cgColor; beanFar.strokeColor = beanFar.fillColor

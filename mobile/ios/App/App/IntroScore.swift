@@ -176,6 +176,13 @@ struct IntroScore {
         return f
     }
 
+    /// La même image pendant qu'il change de place : la vraie photo le veut plus grand, plus petit ou plus loin que la partition d'avant (`was`), et il y va en 100 ms.
+    func frame(_ ms: Double, wait: Double = 0, out: Double = 0, from was: IntroScore?, since: Double) -> Frame {
+        var f = frame(ms, wait: wait, out: out); let k = max(0, (ms - since) / 100)
+        if let was, k < 1 { f.bean = f.bean?.coming(from: was.frame(ms, wait: wait, out: out).bean, k) }
+        return f
+    }
+
     /// La photo le pousse vers le bas : le sol cède avec ses pieds, qui ne le quittent pas.
     private func sinks(_ t: Double) -> Double {
         let g = fields("pistes", "grand", "chute")

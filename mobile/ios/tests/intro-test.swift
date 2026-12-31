@@ -50,6 +50,20 @@ import Foundation
             precondition(site.count == drawn.count, "échec : \(name), \(drawn.count) formes, \(site.count) sur le site")
             for (a, b) in zip(drawn.map(\.path.boundingBoxOfPath), site) { precondition(abs(a.minX - b.minX) + abs(a.minY - b.minY) + abs(a.maxX - b.maxX) + abs(a.maxY - b.maxY) < 0.5, "échec : \(name), \(a) \(b)") }
         }
+        // Une main qui se ferme : le bras et le gant attendent ensemble, aucun ne part seul.
+        func same(_ a: GrainBook.Drawing, _ b: GrainBook.Drawing) -> Bool { a.shapes.count == b.shapes.count && zip(a.shapes, b.shapes).allSatisfy { $0.path == $1.path } }
+        let hand = book.gestures["paste-hands"]!, closes = hand.times.indices.dropLast().filter { !hand.frames[$0].isEmpty && !hand.frames[$0 + 1].isEmpty && !hand.slides($0) }
+        precondition(!closes.isEmpty)
+        for n in closes { for (name, other) in [("paste", "paste-hands"), ("paste-hands", "paste")] { for part in [0.2, 0.8] {
+            let at = hand.times[n] + (hand.times[n + 1] - hand.times[n]) * part
+            precondition(same(book.drawing(name, at: at, with: other), book.drawing(name, at: hand.times[part < 0.5 ? n : n + 1], with: other)), "échec : \(name) glisse seul à \(at) ms")
+        } } }
+        // Il change de place sans saut, et une coupure part de là où il est.
+        func score(_ h: Double) -> IntroScore { IntroScore(json, first: false, move: "photo", screen: CGSize(width: 375, height: 667), top: 20, place: .init(photo: CGRect(x: 14, y: 190, width: 347, height: h), tilt: -1.5, little: nil)) }
+        let old = score(220), new = score(330), start = old.hold
+        func gap(_ a: IntroScore.Bean?, _ b: IntroScore.Bean?) -> Double { abs(a!.x - b!.x) + abs(a!.y - b!.y) + abs(a!.side - b!.side) }
+        precondition(gap(old.frame(start).bean, new.frame(start).bean) > 10 && gap(old.frame(start).bean, new.frame(start, from: old, since: start).bean) < 0.01 && gap(new.frame(start + 100).bean, new.frame(start + 100, from: old, since: start).bean) < 0.01)
+        for k in [0.0, 50, 90] { precondition(gap(new.frame(start + k, from: old, since: start).bean, new.frame(start + k, out: 0.001, from: old, since: start).bean) < 1, "échec : coupé à \(k) ms, il saute") }
         precondition(seen > 1500); print("intro : \(seen) places identiques au site, \(book.gestures.count) gestes")
     }
 }
