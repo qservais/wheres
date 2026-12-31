@@ -59,7 +59,7 @@ const FLATS = ['cobalt', 'miel', 'tomate', 'crema']; // jamais deux écrans vois
           <div class="mid">
             <h1 id="yr-t" class="t">Mon année en cafés</h1>
             <div class="stage">
-              <span class="disc"><Mascot name="walk" trigger="manual" /></span>
+              <span class="disc"><Mascot name="walk" trigger="manual" papier /></span>
               <div class="paper">
                 <p class="n">{y.year}</p>
                 <p class="note">Du 1<sup>er</sup> janvier à aujourd’hui.</p>
@@ -73,7 +73,7 @@ const FLATS = ['cobalt', 'miel', 'tomate', 'crema']; // jamais deux écrans vois
             <div class="mid">
               <h2 id={`yr-${s.id}`} class="t">{s.title}</h2>
               <div class="stage">
-                <span class="disc">{GESTES[s.mascot] ? <Mascot name={GESTES[s.mascot]!} trigger="manual" /> : <img src={`/brand/mascots/${s.mascot}.svg`} alt="" width="256" height="256" loading="lazy" />}</span>
+                <span class="disc">{GESTES[s.mascot] ? <Mascot name={GESTES[s.mascot]!} trigger="manual" papier /> : <img src={`/brand/mascots/${s.mascot}.svg`} style={`background:url(/motion/fonds/${s.mascot}.webp) 0 0/100% 100%`} alt="" width="256" height="256" loading="lazy" />}</span>
                 <div class="paper">
                   {s.n !== undefined ? <p class="n" data-count>{s.n}</p> : <p class="name">{s.name}</p>}
                   <p class="unit">{s.unit}</p>

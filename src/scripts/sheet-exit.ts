@@ -9,6 +9,20 @@ function leave(d: HTMLDialogElement) {
   Promise.all(d.getAnimations().map((a) => a.finished)).then(done, done);
 }
 
+/** Une copie inerte de la feuille, à la place qu'elle occupe, qui redescend : la vraie peut disparaître d'un coup. `deja` : sa sortie a commencé il y a tant de ms, la copie la reprend là. */
+export function descendre(sheet: HTMLElement, deja = 0) {
+  if (deja) Object.assign(sheet.style, { transition: 'none', translate: '0 0' });
+  const r = sheet.getBoundingClientRect(), ghost = sheet.cloneNode(true) as HTMLElement;
+  ghost.removeAttribute('popover'); ghost.removeAttribute('id');
+  ghost.inert = true; ghost.classList.add('leaving');
+  // Sans l'attribut popover, la copie perd la mise en page du navigateur : on fige celle de la feuille ouverte.
+  // `translate` vidé : une feuille lâchée en cours de glissé est déjà mesurée là où le doigt l'a laissée.
+  Object.assign(ghost.style, { transition: '', animationDelay: `${-deja}ms`, display: getComputedStyle(sheet).display, left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, translate: '' });
+  ghost.addEventListener('animationend', () => ghost.remove());
+  document.body.appendChild(ghost);
+  if (deja) sheet.style.transition = sheet.style.translate = '';
+}
+
 export function mountSheetExit() {
   // Croix, voile et Échap : ces trois façons de fermer une fenêtre passent ici (le glissé vers le bas est plus loin).
   const sheet = (e: Event) => { const d = (e.target as Element).closest?.('dialog.sheet[open]'); return d instanceof HTMLDialogElement ? d : null; };
@@ -30,14 +44,7 @@ export function mountSheetExit() {
     const sheet = e.target as HTMLElement;
     if ((e as ToggleEvent).newState !== 'closed' || !sheet.matches?.('[popover].sheet')) return;
     if (CSS.supports('overlay: auto') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const r = sheet.getBoundingClientRect(), ghost = sheet.cloneNode(true) as HTMLElement;
-    ghost.removeAttribute('popover'); ghost.removeAttribute('id');
-    ghost.inert = true; ghost.classList.add('leaving');
-    // Sans l'attribut popover, la copie perd la mise en page du navigateur : on fige celle de la feuille ouverte.
-    // `translate` vidé : une feuille lâchée en cours de glissé est déjà mesurée là où le doigt l'a laissée.
-    Object.assign(ghost.style, { display: getComputedStyle(sheet).display, left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, translate: '' });
-    ghost.addEventListener('animationend', () => ghost.remove());
-    document.body.appendChild(ghost);
+    descendre(sheet);
   }, true);
 
   // Glisser vers le bas ferme une feuille du bas : elle suit le doigt, puis part (assez loin ou assez vite) ou revient se poser.
