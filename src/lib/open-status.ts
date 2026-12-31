@@ -62,6 +62,8 @@ export function statusAt(t: Times, now: Date): OpenStatus {
   }
   return { state: 'closed', text: 'Fermé' };
 }
+/** À l'écran : « Fermé · » ne reste pas seul en bout de ligne. */
+export const insecable = (text: string) => text.replace(' · ', '\u00A0·\u00A0');
 /** « dimanche 27 décembre » */
 export const longDate = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 /** Fiche café : ce que ce jour a d'inhabituel, à lire avant de partir. `detail` : la date. `more` : les créneaux annoncés ou la reprise quand elle est connue, sur sa propre ligne. */

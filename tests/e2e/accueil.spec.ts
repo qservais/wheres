@@ -30,7 +30,7 @@ test.describe('invité', () => {
     await expect(rappel).toHaveCount(1); // un seul rappel, jamais une pile
     await expect(rappel.getByRole('heading')).toHaveText('Ton premier tampon');
     await expect(rappel.getByRole('link', { name: 'Découvrir le passeport' })).toHaveAttribute('href', '/fr/passport/');
-    for (const a of await main.locator('.s-photos a').all()) await expect(a).toHaveAccessibleName(/\S+, \S+/); // le nom et la rue, même quand l'ordinateur ne montre que la photo
+    for (const a of await main.locator('.s-photos li:not([hidden]) a').all()) await expect(a).toHaveAccessibleName(/\S+, \S+/); // le nom et la rue, même quand l'ordinateur ne montre que la photo
     const hrefs = await main.locator('.s-photos a').evaluateAll((l) => l.map((a) => a.getAttribute('href') ?? ''));
     expect(hrefs.length).toBeGreaterThan(0);
     for (const h of hrefs) expect(h).toMatch(/^\/fr\/belgique\/liege\/[^/]+\/$/);
@@ -94,7 +94,9 @@ test.describe('invité', () => {
 test.describe('habitué', () => {
   const cookie = process.env.DHAB_COOKIE;
   test.skip(!cookie, 'DHAB_COOKIE absent : pas de membre avec une habitude');
-  test.beforeEach(async ({ page, baseURL }) => { await session(page, cookie!, baseURL!); });
+  // Un mardi matin figé : sans lui, le premier test était ignoré selon l'heure du passage.
+  const MARDI = '2026-12-22T10:00:00Z';
+  test.beforeEach(async ({ page, baseURL }) => { await session(page, cookie!, baseURL!); await page.context().addCookies([{ name: 'wc_maintenant', value: MARDI, url: baseURL! }]); await page.clock.setFixedTime(new Date(MARDI)); });
 
   test('« Comme d’hab ? » ouvre l’Accueil ; « Surprends-moi » change le titre et le café, la ville et le cadre ne bougent pas', async ({ page }) => {
     const res = await page.goto('/fr/');
@@ -102,17 +104,20 @@ test.describe('habitué', () => {
     const une = page.locator('[data-une="dhab"]'), h1 = page.getByRole('heading', { level: 1 });
     test.skip(await une.count() === 0, 'l’habitude du compte de test ne vaut pas à cette heure');
     await expect(h1).toHaveText(/Comme\s*d’hab \?/);
+    await page.locator('.id-photo').evaluate((e) => Promise.all(e.getAnimations().map((x) => x.finished))); // la photo finit de se poser avant la mesure
     const cadre = () => page.locator('.id-photo .cadre').boundingBox(), avant = await cadre();
     const cafe = () => page.locator('.id-infos [data-on] h2').innerText(), premier = await cafe();
     const autre = page.locator('.id-gestes [data-on] button[data-envie]').last();
     const envie = await autre.getAttribute('data-envie');
     await autre.click();
+    // Un bord net qui monte : l'ancienne idée part pendant que la nouvelle arrive, jamais un fondu.
+    expect(await page.evaluate(() => { const l = [...document.querySelectorAll('.id-photo [data-part], .id-photo [data-on]')]; return l.map((e) => getComputedStyle(e).animationName).sort(); })).toEqual(['ac-monte', 'ac-part']);
     await expect(page.locator('.id-gestes [data-on] button').first()).toBeFocused(); // le bouton touché s'efface : le foyer suit
     await expect(page.locator('.id-infos [data-on]')).toHaveAttribute('data-idee', envie!);
     expect(await cafe()).not.toBe(premier);
     await page.waitForTimeout(500);
     expect(await cadre()).toEqual(avant); // même place au pixel près
-    await expect(h1).not.toHaveText(/Comme/);
+    await expect(h1.locator('[data-on]')).not.toHaveText(/Comme/);
     await expect(page.locator('[data-idee]:not([data-on])').first()).toHaveJSProperty('inert', true);
     // Le retour est toujours proposé.
     await page.locator('.id-gestes [data-on] button[data-envie="dhab"]').click();

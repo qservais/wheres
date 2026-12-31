@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatPhone, frTypo, served } from '../../src/domain/cafes';
-import { branchInAddress, splitCafeName } from '../../src/lib/names';
+import { branchInAddress, lignesNom, splitCafeName } from '../../src/lib/names';
 
 describe('splitCafeName', () => {
   it("sépare l'antenne entre parenthèses finale", () => {
@@ -22,6 +22,16 @@ describe('branchInAddress', () => {
   it('un vrai nom distinct reste', () => {
     for (const [b, a] of [['Gare', 'Rue des Guillemins 106'], ['rue des Mineurs', 'Rue des Mineur 21'], ['Carré', 'Rue du Pot d’Or 12']])
       expect(branchInAddress(b, a), `${b} / ${a}`).toBe(false);
+  });
+});
+
+describe('étiquette de la une', () => {
+  it('un nom long se coupe au plus égal, un nom court reste entier', () => {
+    expect(lignesNom('Grain')).toEqual(['Grain']);
+    expect(lignesNom('Baliô Café')).toEqual(['Baliô Café']);
+    expect(lignesNom('Les cafés Meers')).toEqual(['Les cafés', 'Meers']);
+    expect(lignesNom('De Verzonnen Kop')).toEqual(['De Verzonnen', 'Kop']);
+    expect(lignesNom('Hors-Château-Coffee')).toEqual(['Hors-Château-Coffee']);
   });
 });
 

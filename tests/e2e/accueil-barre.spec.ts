@@ -145,9 +145,12 @@ test('hors ligne : un bandeau le dit, il pousse l’Accueil sans rien couvrir, e
   const [a, b] = [(await bandeau.boundingBox())!, (await titre.boundingBox())!];
   expect(a.y + a.height).toBeLessThan(b.y);
   await expect.poll(() => sousLaBarre(page)).toEqual([]);
+  const heure = page.locator('.une [data-open-text]').first();
+  await expect(heure).toHaveText(/^Horaire enregistré : /);
   await context.setOffline(false);
   await expect.poll(async () => (await bandeau.boundingBox())!.height).toBe(0);
   await expect(bandeau).toHaveText('');
+  await expect(heure).not.toHaveText(/enregistré/);
 });
 
 test('hors ligne, sur la carte : le bandeau reste lisible, la carte commence dessous', async ({ page, context }) => {

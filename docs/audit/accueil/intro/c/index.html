@@ -1,0 +1,16 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><title>Le grain colle la une : démonstration</title>
+<style>body{margin:0;background:#1b1714}#ecran{position:relative;overflow:hidden;background-size:100% 100%}#g{position:absolute}</style>
+<div id="ecran"></div>
+<script type="module">
+// ?etat=une|dhab|pres|escale|carnet &taille=390|320|430|1280 &premiere=1 &lecture=1 &attente=ms (page lente) &toucher=ms
+import { charger, creer } from './scene.js';
+const Q = new URLSearchParams(location.search), e = document.getElementById('ecran'), nom = `${Q.get('etat') || 'une'}-${Q.get('taille') || 390}`;
+const D = (await (await fetch('donnees.json')).json())[nom], premiere = Q.has('premiere'), partition = await charger('./');
+e.style.cssText = `width:${D.largeur}px;height:${D.hauteur}px;background-image:url(dessous/${nom}.png)`; // la vraie page, immobile
+const g = new Image(); g.id = 'g'; g.src = `assets/petit/${D.grain.pose}.png`; g.style.cssText = `left:${D.grain.x}px;top:${D.grain.y}px;width:${D.grain.taille}px;visibility:hidden`; e.append(g); // son petit grain, qu'elle masque pendant l'intro
+const s = creer(e, D, { premiere, partition }), attente = +(Q.get('attente') || 0), toucher = Q.has('toucher') ? +Q.get('toucher') : Infinity; let sortie = null;
+window.DUREE = Math.min(s.duree + attente, toucher + 150); window.HAPTIQUES = [{ t: s.contact + attente, force: s.vibration }]; window.places = s.places;
+window.seek = (ms) => { const mur = Math.min(ms, toucher), a = mur <= s.tenue ? 0 : Math.min(mur - s.tenue, attente); s.dessiner(mur - a, a < attente ? a : 0); if (ms > toucher) { s.quitter().dessiner(ms - toucher); } g.style.visibility = ms > toucher || ms >= DUREE - 1 ? 'visible' : 'hidden'; };
+window.pret = Promise.all([s.pret, g.decode()]).then(() => window.seek(0)); window.prete = 1;
+if (Q.has('lecture')) { await window.pret; const t0 = performance.now(), f = () => { const t = performance.now() - t0; window.seek(t); if (t < DUREE) requestAnimationFrame(f); }; f(); e.onclick = () => location.reload(); }
+</script></html>
