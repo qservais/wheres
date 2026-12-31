@@ -66,7 +66,7 @@ struct HomePage: View {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     Bandeau(text: note)
-                    Rideau(tone: front.tone, wait: 0.1) { UneHeader(model: model, tone: $0).background($0.ground) }
+                    Rideau(tone: front.tone, wait: 0.23) { UneHeader(model: model, tone: $0).background($0.ground) }
                         .background(GeometryReader { g in Color.clear.onAppear { calm = g.size.height }.onChange(of: g.size.height) { calm = $0 } })
                 }
                 .background { front.tone.ground.padding(.top, -900) }.id(HomeView.topID).zIndex(1)

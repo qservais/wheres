@@ -82,7 +82,7 @@ struct UneView: View {
     private func column<C: View>(@ViewBuilder _ rows: () -> C) -> some View { UneColumn(from: from, calm: calm, screen: apart ? FirstScreen() : screen, tail: tail) { rows() } }
 
     var body: some View {
-        ZStack(alignment: .topLeading) { // d'une une à l'autre, l'aplat monte : jamais deux textes l'un dans l'autre
+        ZStack(alignment: .topLeading) { // d'une une à l'autre, l'ancienne se déchire vers le haut : jamais deux textes l'un dans l'autre
             switch front {
             case .magazine(let cover): magazine(cover).background(T.crema).transition(turn)
             case .escale: escale.background(T.crema).transition(turn)
@@ -97,7 +97,7 @@ struct UneView: View {
         .task(id: seen) { if seen != nil { model.shown() } }
     }
 
-    private var turn: AnyTransition { still ? .identity : .releve }
+    private var turn: AnyTransition { still ? .identity : .dechire }
 
     /// Le jour de la suggestion réellement à l'écran : l'onglet est devant, et la une est la sienne.
     private var seen: String? { if active, model.sure, case .idea = front { model.mine?.day } else { nil } }

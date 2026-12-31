@@ -148,20 +148,21 @@ struct UnePoster: View {
 }
 
 extension AnyTransition {
-    /// Une chose en remplace une autre au même endroit : un seul bord net monte, la nouvelle dessous, l'ancienne dessus. Le même geste à l'aller et au retour.
-    static var releve: AnyTransition { .asymmetric(insertion: .unveil(.bottom, bleed: T.s2), removal: .unveil(.top, bleed: T.s2)) } // les accents débordent du cadre
-    /// La photo d'avant se déchire vers le haut, par-dessus la neuve, déjà entière dessous : la fibre claire du papier, puis une ombre courte.
+    /// La photo, ou la une, d'avant se déchire vers le haut, par-dessus la neuve, déjà entière dessous : la fibre claire du papier, puis une ombre courte.
     static var dechire: AnyTransition {
-        .asymmetric(insertion: .identity, removal: .modifier(active: Dechire(p: 1), identity: Dechire(p: 0)).animation(.timingCurve(0.25, 0.2, 0.5, 1, duration: 0.28)))
+        .asymmetric(insertion: .identity, removal: .modifier(active: Dechire(p: 1, over: true), identity: Dechire(p: 0)).animation(.timingCurve(0.25, 0.2, 0.5, 1, duration: 0.28)))
     }
 }
 private struct Dechire: ViewModifier, Animatable {
     var p: Double
+    /// Celle qui part passe devant : la nouvelle arrive d'habitude au-dessus.
+    var over = false
     var animatableData: Double { get { p } set { p = newValue } }
     func body(content: Content) -> some View {
         content.clipShape(Bord(p: p, fibre: false)).background {
             if p > 0 { ZStack { Bord(p: p, fibre: true).fill(T.espresso.opacity(0.2)).offset(y: 4); Bord(p: p, fibre: true).fill(T.paperHi) } }
         }
+        .zIndex(over ? 1 : 0)
     }
 
     private struct Bord: Shape {
@@ -171,7 +172,8 @@ private struct Dechire: ViewModifier, Animatable {
             let edge = IntroScore.torn(-8, r.width + 8, seed: 57, teeth: 3.4, fibre: 6, down: true), y = r.minY + r.height * (1.02 - 1.1 * p)
             return Path { q in
                 q.addLines((fibre ? edge.fibre : edge.ink).map { CGPoint(x: r.minX + $0.x, y: y + $0.y) })
-                q.addLine(to: CGPoint(x: r.maxX + 20, y: r.minY - 40)); q.addLine(to: CGPoint(x: r.minX - 20, y: r.minY - 40)); q.closeSubpath()
+                let top = fibre ? y - 16 : min(y, r.minY) - 400 // la fibre : une bande sous le bord, rien au-dessus de la pièce
+                q.addLine(to: CGPoint(x: r.maxX + 20, y: top)); q.addLine(to: CGPoint(x: r.minX - 20, y: top)); q.closeSubpath()
             }
         }
     }
@@ -219,7 +221,7 @@ struct Rideau<C: View>: View {
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         content(tone)
-            .overlay { if let old { content(old).modifier(Unveil(p: p, from: .top)).modifier(Depart(p: p, act: leaving)).allowsHitTesting(false).accessibilityHidden(true).transition(.identity) } }
+            .overlay { if let old { content(old).modifier(Dechire(p: 1 - p)).modifier(Depart(p: p, act: leaving)).allowsHitTesting(false).accessibilityHidden(true).transition(.identity) } }
             .onChange(of: tone) { [tone] _ in
                 guard !still else { return }
                 old = tone; p = 1
