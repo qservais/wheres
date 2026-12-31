@@ -198,7 +198,7 @@ struct InkTool: View, Animatable {
         static let pieces: [(path: Path, ink: Color)] = {
             let base = CGAffineTransform(translationX: 0, y: -27).scaledBy(x: 3.8, y: 3.8 * 1.3).translatedBy(x: -285.6, y: -251.6).turned
             let handle = CGAffineTransform(translationX: 0, y: -27 - 122 * 1.3).scaledBy(x: 3.8 * 0.56, y: 3.8 * 0.45).translatedBy(x: -285.6, y: -251.6 + 32).turned.translatedBy(x: -1.9, y: 5.2)
-            let letters = CGAffineTransform(translationX: -62, y: -138).scaledBy(x: 0.66, y: 0.66)
+            let letters = CGAffineTransform(translationX: -60.5, y: -158).scaledBy(x: 0.66, y: 0.66)
             func drawn(_ d: String, _ t: CGAffineTransform = .identity) -> Path { Path(IntroScore.path(d)).applying(t) }
             return [
                 (drawn("M-181 -52C-184 -34 -184 -20 -181 -9C-150 -5.5 -60 -7.5 20 -6.5C90 -6 150 -5 182 -8.5C185 -22 185 -36 181 -52Z"), T.espresso),
