@@ -195,7 +195,10 @@ struct UneView: View {
             doors.padding(.top, T.s1).part(short ? .minor : .command) // petit écran : la photo ne se réduit pas à une fente pour elles
             options.part(.minor)
         }
-        .task(id: idea.photos) { for url in idea.photos { _ = await RemoteImage.load(url) } } // prêtes d'avance : l'aller se découvre comme le retour
+        .task(id: idea.photos) {
+            for pose in [GrainPose.latte, .explore, .lookout] { await GrainCut.ready(pose, side: short ? 112 : 124) }
+            for url in idea.photos { _ = await RemoteImage.load(url) }
+        } // prêtes d'avance : l'aller se découvre comme le retour
     }
     /// Se passer de la suggestion : aujourd'hui seulement, ou pour de bon dans les réglages.
     private var options: some View {

@@ -14,13 +14,18 @@ struct GrainCut: View {
         ZStack { if let cut { Image(uiImage: cut).resizable() } }
             .frame(width: side, height: side).allowsHitTesting(false).accessibilityHidden(true)
             .task(id: pose) {
-                let pose = pose, side = side
-                if let ready = Self.kept.object(forKey: Self.key(pose, side)) { cut = ready; return }
-                guard let art = UIImage(named: pose.asset), let ready = await art.byPreparingForDisplay() else { return } // lu du catalogue hors du fil principal, un dessin pouvait faire tomber l'app
-                guard let made = await Task.detached(priority: .userInitiated, operation: { Self.make(ready, side: side) }).value else { return }
-                Self.kept.setObject(made, forKey: Self.key(pose, side))
-                if !Task.isCancelled { cut = made }
+                let ready = await Self.ready(pose, side: side)
+                if let ready, !Task.isCancelled { cut = ready }
             }
+    }
+
+    /// Découpé une fois, puis gardé. Appelé d'avance pour les poses qui vont venir : le grain change alors dans la même image que les mots.
+    @discardableResult static func ready(_ pose: GrainPose, side: CGFloat) async -> UIImage? {
+        if let ready = kept.object(forKey: key(pose, side)) { return ready }
+        guard let art = UIImage(named: pose.asset), let drawn = await art.byPreparingForDisplay() else { return nil } // lu du catalogue hors du fil principal, un dessin pouvait faire tomber l'app
+        guard let made = await Task.detached(priority: .userInitiated, operation: { make(drawn, side: side) }).value else { return nil }
+        kept.setObject(made, forKey: key(pose, side))
+        return made
     }
 
     private static let kept: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 12; return c }()
