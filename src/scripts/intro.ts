@@ -4,7 +4,7 @@ import { pose } from './page-motion';
 import { creer, type Geste, type Logo, type Mesure, type Partition } from './intro-scene';
 
 export const BASE = '/motion/intro/';
-/** Le geste de l'introduction est celui du grain de la page (`data-wc-mascot`) : il commence en grand et finit à sa place. */
+/** Le geste du petit grain, quand il ressort de derrière la photo, est celui de la page (`data-wc-mascot`) : il finit à sa place. */
 export const GESTES: readonly string[] = ['photo', 'latte', 'lookout', 'orient', 'walk', 'celebrate'] satisfies Geste[];
 /** Page pas prête : le grain tient sa pose et respire, au plus ce temps. */
 export const PATIENCE = 1200;
