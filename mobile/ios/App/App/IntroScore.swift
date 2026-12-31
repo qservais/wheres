@@ -2,35 +2,52 @@ import CoreGraphics
 import Foundation
 
 /// La partition de l'introduction, commune au site et à l'app : `public/motion/intro/poses.json`, lue telle quelle. Aucun temps, aucune place ici.
-/// Même lecture que le site (`docs/audit/accueil/intro/c/scene.js`), comparée dans `ios/tests/intro-test.swift`.
+/// Même lecture que le site (`src/scripts/intro-scene.ts`), comparée dans `ios/tests/intro-test.swift`.
 struct IntroScore {
     typealias Fields = [String: Any]
     /// Ce que la page montre : la photo (droite), son angle, et le petit grain. Sans grain, `little` est nil.
     struct Place: Equatable { var photo: CGRect, tilt: Double, little: CGRect? }
 
     struct Paper: Equatable { var x = 0.0, y = 0.0, turn = 0.0, size = 1.0, shade = 0.0 }
-    struct Bean: Equatable { var art: String, x: Double, y: Double, onFeet: Bool, turn: Double, shade: Double, size = 1.0 }
+    /// Le grain, et l'instant de son geste. `x`, `y` : ses pieds. `side` : la taille de son dessin. `stretch` : sa hauteur, autour des pieds (sa largeur : l'inverse).
+    struct Bean: Equatable { var move: String, at: Double, x: Double, y: Double, side: Double, turn = 0.0, stretch = 1.0, shade = 0.0
+        /// Du dessin (`box` de côté, les pieds à `foot`) à l'écran.
+        func place(box: Double, foot: Double) -> CGAffineTransform {
+            CGAffineTransform(translationX: x, y: y).rotated(by: turn * .pi / 180).scaledBy(x: side / box / stretch, y: side / box * stretch).translatedBy(x: -box / 2, y: -foot)
+        }
+    }
     /// Tout ce qu'on voit à un instant ; nil : la pièce n'est pas là.
     struct Frame: Equatable {
         var top = 0.0, ground: Paper?, strips: [Paper?] = [nil, nil], sparks: String?
-        var bean: Bean?, little: Paper?, sheet: Paper?, edge = 0.0
+        var bean: Bean?, sheet: Paper?, edge = 0.0
     }
 
-    let json: Fields, first: Bool, move: Fields, size: CGSize, place: Place
+    let json: Fields, first: Bool, move: String, size: CGSize, place: Place
+    private let act: [GrainCurve.Key], jump: Double
+    /// Le geste commencé avant que la page dise le sien : il en change au sommet du petit saut, comme à la première ouverture.
+    var opens: String?
+    private var big: Flow = [:], small: Flow = [:], hello: Flow = [:], hail: [GrainCurve.Key] = []
     private(set) var v: [String: Double] = [:]
+    /// Points d'écran par point.
+    var pixel = 3.0
     private var recoil = 0.0 // il se pose sur la photo : il l'attend dessous, à sa place, et la déchirure le montre
 
     init(_ json: Fields, first: Bool, move: String, screen: CGSize, top: Double, place: Place) {
         self.json = json; self.first = first; size = screen; self.place = place
-        self.move = (json["gestes"] as? Fields)?[move] as? Fields ?? [:]
+        let gesture = (json["gestes"] as? Fields)?[move] as? Fields ?? [:]
+        self.move = move; act = Self.keys(gesture["temps"]); jump = (gesture["sommet"] as? NSNumber)?.doubleValue ?? 0
         let p = place.photo, g = place.little ?? CGRect(x: p.midX, y: p.midY, width: 0, height: 0)
         v = ["L": screen.width, "H": screen.height, "haut": top, "px": p.midX, "py": p.midY, "pw": p.width, "ph": p.height, "gs": g.width, "gx": g.midX, "gy": g.midY]
-        for rule in json["regles"] as? [Fields] ?? [] {
+        func work(_ rules: Any?) { for rule in rules as? [Fields] ?? [] {
             let low = rule["min"] as? [Fields], sums = (low ?? rule["max"] as? [Fields] ?? []).map(sum)
             var value = (low == nil ? sums.max() : sums.min()) ?? 0
             if let roof = rule["plafond"] as? Fields { value = min(value, sum(roof)) }
             v[rule["nom"] as? String ?? ""] = value
-        }
+        } }
+        work(json["regles"])
+        let wide = fields("large"); if sum(wide["si"]) > 0 { work(wide["regles"]) }
+        let tracks = fields("pistes"), opening = fields("premiere")
+        big = flow((tracks["grand"] as? Fields)?["poses"]); small = flow((tracks["petit"] as? Fields)?["poses"]); hello = flow(opening["poses"]); hail = Self.keys(opening["temps"])
         // Où le petit grain sort de derrière la photo : le point de sa trajectoire qui passe sur le bord.
         func inside(_ k: Double) -> Bool {
             let at = path(k), a = -place.tilt * .pi / 180, x = at.x - p.midX, y = at.y - p.midY
@@ -52,6 +69,14 @@ struct IntroScore {
         var p: Fields?
         for (at, new) in track { if at > t + 1 { break }; p = new.map { (p ?? [:]).merging($0) { $1 } } }
         return p
+    }
+    /// Le grain ne s'arrête pas entre deux poses : chaque grandeur a sa courbe.
+    private typealias Flow = [String: [GrainCurve.Key]]
+    private static func keys(_ any: Any?) -> [GrainCurve.Key] { (any as? [[NSNumber]] ?? []).map { ($0[0].doubleValue, $0[1].doubleValue, false) } }
+    private func flow(_ any: Any?) -> Flow {
+        var l: Flow = [:]
+        for (at, new) in track(any) { for (key, x) in new ?? [:] where key != "choc" { l[key, default: []].append((at, x is Fields ? sum(x) : (x as? NSNumber)?.doubleValue ?? 0, new?["choc"] != nil)) } }
+        return l
     }
     private func ease(_ any: Any?, _ x: Double) -> Double {
         let c = (any as? [NSNumber] ?? []).map(\.doubleValue); guard c.count == 4 else { return min(1, max(0, x)) }
@@ -86,18 +111,14 @@ struct IntroScore {
     /// Jusqu'où l'on joue sans la page.
     var hold: Double { number(fields("temps"), "tenue") + insert - 1 }
     var quit: Double { number(fields("temps"), "quitter", 150) }
-    var loop: Double { number(fields("attente"), "boucle", 4000) }
+    var loop: Double { number(fields("attente"), "tour", 1500) }
     /// Le papier a quitté la barre d'état.
     var clear: Double { stride(from: contact, to: length, by: 8).first { frame($0).top < (v["haut"] ?? 0) } ?? length }
-    /// Les dessins à préparer : ceux du début, et ceux du geste.
-    var opening: [String] { ["fete3", "lookout"] + (first ? track(json["premiere"]).compactMap { $0.pose?["d"] as? String } : []) }
-    var gesture: [String] { [move["grand"]].compactMap { $0 as? String } }
 
     // MARK: Une image
 
     /// `wait` : depuis combien de temps on attend la page. `out` : de 0 à 1 quand un toucher coupe la scène ; `edge` monte alors avec.
     func frame(_ ms: Double, wait: Double = 0, out: Double = 0) -> Frame {
-        let begins = number(fields("temps", "premiere"), "a"), still = number(fields("temps"), "tenue") - 1
         let t = beat(ms)
         let tracks = fields("pistes"), leave = fields("quitter"), gone = out * sum(leave["monte"])
         var f = Frame()
@@ -117,35 +138,8 @@ struct IntroScore {
         }
         if out == 0 { for step in tracks["eclats"] as? [[Any]] ?? [] where (step[0] as? NSNumber)?.doubleValue ?? 0 <= t + 1 { f.sparks = step[1] as? String } }
 
-        var uncovered = out
-        let big = tracks["grand"] as? Fields ?? [:], enter = track(big["entree"])
-        // Le geste se pose par son centre : il oublie les pieds de la recherche.
-        let act: Track = track(big["geste"]).map { at, p in (at, p?.merging(["d": move["grand"] ?? "photo", "pieds": NSNull()]) { $1 }) }
-        let all = enter + track(big["coup"]) + act
-        var p: Fields?
-        if wait > 0 {
-            let idle = pose(track(fields("attente")["poses"]), wait.truncatingRemainder(dividingBy: loop)) ?? [:]
-            p = (pose(all, still) ?? [:]).merging(idle) { $1 }
-        } else if first, ms > begins, ms < begins + insert { p = (pose(enter, still) ?? [:]).merging(pose(track(json["premiere"]), ms) ?? [:]) { $1 } } else { p = pose(all, t) }
-        if let p {
-            let dives = p["plonge"] as? Bool == true, feet = p["pieds"] as? Fields
-            var bean = Bean(art: p["d"] as? String ?? "lookout", x: sum(p["x"]), y: sum(feet ?? p["y"]), onFeet: feet != nil, turn: number(p, "r"), shade: number(p, "ombre"))
-            var hides = number(p, "vers"), stays = true // de sa place à sa cachette, derrière la photo : il rapetisse en reculant
-            if out > 0 { // il finit d'abord de passer derrière la feuille s'il plongeait déjà
-                let part = number(leave["plonge"] as? Fields ?? [:], "part", 1), done = dives ? out / part : out
-                if dives { uncovered = max(0, (out - part) / (1 - part)); hides = max(hides, done) } else { bean.y += done * sum(leave["grain"]) }
-                stays = done < 1
-            }
-            if hides > 0, let S = v["S"], let x = v["x2"], let y = v["y2"], let small = v["S2"] { bean.x += (x - bean.x) * hides; bean.y += (y - bean.y) * hides; bean.size += (small / S - 1) * hides }
-            f.bean = stays ? bean : nil
-        }
-        let steps = track((tracks["petit"] as? Fields)?["poses"])
-        if out == 0, place.little != nil, var p = pose(steps, t) { // si l'on coupe, la page a déjà rendu le sien
-            // Il se pose sur la photo : il l'attend dessous dans la pose où on le verra, et la déchirure lui découvre d'abord les pieds.
-            if p["bord"] as? Bool == true, recoil == 0, let next = steps.first(where: { $0.1?["bord"] as? Bool != true })?.1 { p = next }
-            let at = path(p["bord"] as? Bool == true ? recoil : 0)
-            f.little = Paper(x: at.x, y: at.y - number(p, "sommet") * number(move, "sommet") * (v["gs"] ?? 0), turn: number(p, "r"))
-        }
+        let uncovered: Double
+        (f.bean, uncovered) = grain(t, clock: ms, wait: wait, out: out)
         let leaf = tracks["feuille"] as? Fields ?? [:]
         if let p = pose(track(leaf["poses"]), t) {
             f.sheet = Paper(x: place.photo.midX + sum(p["x"]), y: place.photo.midY + sum(p["y"]), turn: place.tilt + number(p, "r"), size: number(p, "e", 1), shade: number(p, "ombre"))
@@ -155,6 +149,46 @@ struct IntroScore {
         for (a, b) in zip(edges, edges.dropFirst()) where t >= a.0 { f.edge = t >= b.0 ? b.1 : a.1 + (b.1 - a.1) * (t - a.0) / (b.0 - a.0) }
         if out > 0 { f.edge = max(f.edge, 0) + uncovered * 1.06 }
         return f
+    }
+
+    /// Une seule image du grain à la fois : le grand jusqu'à sa cachette, le petit ensuite. Et ce que la feuille découvre si l'on coupe.
+    private func grain(_ t: Double, clock ms: Double, wait: Double, out: Double) -> (Bean?, Double) {
+        let track = fields("pistes", "grand"), opening = fields("temps", "premiere"), drawn = fields("dessins"), box = number(drawn, "case", 256), foot = number(drawn, "pied", 240)
+        guard t < number(track, "fin") else { return (out == 0 ? little(t, box: box, foot: foot) : nil, out) }
+        guard ms >= big["r"]?.first?.at ?? 0 else { return (nil, out) }
+        let greets = first && ms < hello["r"]?.last?.at ?? 0, here = first && ms < number(opening, "a") + insert ? ms - insert : t // le temps du corps, sans la pause des papiers
+        func p(_ key: String, _ other: Double = 0) -> Double { (greets ? hello : big)[key].map { GrainCurve.read($0, greets ? ms : here) } ?? other }
+        let idle = fields("attente"), breath = wait > 0 ? sin(wait / loop * 2 * .pi) : 0, before = greets && ms < number(fields("premiere"), "relais")
+        if let opens, opens != move, !first, here < big["pieds"]?.filter({ $0.at > number(fields("temps"), "tenue") && $0.at < number(fields("temps"), "contact") }).min(by: { $0.value < $1.value })?.at ?? 0 {
+            let early = Self.keys((fields("gestes")[opens] as? Fields)?["temps"])
+            return (Bean(move: opens, at: GrainCurve.read(early, here) + breath * number(idle, "geste"), x: p("x"), y: p("pieds") + (out > 0 ? out * sum(fields("quitter")["grain"]) : 0), side: v["S"] ?? 0,
+                         turn: p("r"), stretch: p("e", 1) * (1 + breath * number(idle, "e")), shade: p("ombre")), out)
+        }
+        let at = before ? GrainCurve.read(hail, ms) : GrainCurve.read(act, here) + breath * number(idle, "geste")
+        var hides = p("vers"), falls = 0.0, uncovered = out // de sa place à sa cachette, derrière la photo : il rapetisse en reculant
+        if out > 0 { // il finit d'abord de passer derrière la feuille s'il plongeait déjà
+            let leave = fields("quitter"), part = number(leave["plonge"] as? Fields ?? [:], "part", 1), done = hides > 0 ? out / part : out
+            if hides > 0 { uncovered = max(0, (out - part) / (1 - part)) }
+            if done >= 1 { return (nil, uncovered) }
+            if hides > 0 { hides = max(done, hides) } else { falls = done * sum(leave["grain"]) }
+        }
+        func slide(_ a: Double, _ b: Double) -> Double { a + (b - a) * hides }
+        let S = v["S"] ?? 0, S2 = v["S2"] ?? 0
+        return (Bean(move: before ? fields("premiere")["geste"] as? String ?? move : move, at: at, x: slide(p("x"), v["x2"] ?? 0), y: slide(p("pieds"), (v["y2"] ?? 0) + (foot / box - 0.5) * S2) + falls,
+                     side: slide(S, S2), turn: p("r"), stretch: p("e", 1) * (1 + breath * number(idle, "e")), shade: p("ombre")), uncovered)
+    }
+    private func little(_ t: Double, box: Double, foot: Double) -> Bean? {
+        guard let g = place.little, t >= small["r"]?.first?.at ?? 0 else { return nil }
+        let end = number(fields("temps"), "duree")
+        if t >= end - 20 { // la dernière image tombe sur la même grille que celle de la page, qui prend sa place
+            func grid(_ x: Double) -> Double { (x * pixel).rounded() / pixel }
+            let x = grid(g.minX), side = grid(g.maxX) - x
+            return Bean(move: move, at: GrainCurve.read(act, end), x: x + side / 2, y: grid(g.minY) + side * foot / box, side: side)
+        }
+        // Il se pose sur la photo : il l'attend dessous, sans sauter, et la déchirure le montre.
+        func p(_ key: String, _ still: Double = 0) -> Double { recoil == 0 ? still : small[key].map { GrainCurve.read($0, t) } ?? still }
+        let at = path(recoil * p("cache")), side = g.width
+        return Bean(move: move, at: GrainCurve.read(act, t), x: at.x, y: at.y + (foot / box - 0.5) * side - p("sommet") * jump * side, side: side, turn: p("r"), stretch: p("e", 1))
     }
 
     // MARK: Le papier
@@ -179,7 +213,8 @@ struct IntroScore {
         func p() -> CGPoint { let x = n(); return CGPoint(x: x, y: n()) }
         while !scan.isAtEnd {
             let was = scan.currentIndex
-            if let c = scan.scanCharacters(from: .uppercaseLetters)?.first { verb = c }
+            let at = scan.currentIndex
+            if let c = scan.scanCharacter(), c.isUppercase { verb = c } else { scan.currentIndex = at } // une à la fois : « ZM » en fait deux
             switch verb {
             case "M": path.move(to: p()); verb = "L"
             case "L": path.addLine(to: p())

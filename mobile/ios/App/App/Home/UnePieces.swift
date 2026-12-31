@@ -177,6 +177,22 @@ private struct Dechire: ViewModifier, Animatable {
     }
 }
 
+/// Le grain de la une, découpé dans son papier. L'introduction vient de faire ce geste-là : il ne le refait pas dessous.
+struct UneGrain: View {
+    let move: GrainMove
+    let side: CGFloat
+    @State private var plays = false
+    init(_ move: GrainMove, side: CGFloat) { self.move = move; self.side = side }
+    var body: some View {
+        GrainPlayer(move, playing: plays, paper: true).frame(width: side, height: side).introGrain(move)
+            .task {
+                guard !LaunchIntro.shared.isUp else { return }
+                try? await Task.sleep(nanoseconds: 300_000_000) // les mots d'abord
+                if !Task.isCancelled { plays = true }
+            }
+    }
+}
+
 /// Le petit saut du grain quand l'idée change : trois poses en un quart de seconde, puis il est posé.
 struct Saut: ViewModifier {
     @State private var share: Double

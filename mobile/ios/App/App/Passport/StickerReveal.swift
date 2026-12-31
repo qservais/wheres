@@ -177,7 +177,7 @@ struct StickerReveal: View {
     }
     /// Sa place est tenue dès l'ouverture : rien ne bouge quand elle fait la fête, après le vrai contact.
     @ViewBuilder private func mascot(_ side: CGFloat) -> some View {
-        if !big { GrainPlayer(.celebrate, playing: landed, urgent: true, ink: secret ? T.crema : nil).frame(width: side, height: side).modifier(Shown(on: landed)).padding(.trailing, -T.s3).accessibilityHidden(true) }
+        if !big { GrainPlayer(.celebrate, playing: landed, urgent: true, paper: secret).frame(width: side, height: side).modifier(Shown(on: landed)).padding(.trailing, -T.s3).accessibilityHidden(true) }
     }
 
     /// Découvert au contact, derrière un bord net ; avant, sa place seule, et rien à toucher ni à lire.

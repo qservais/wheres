@@ -1,6 +1,6 @@
 import Foundation
 
-// L'intro native lit la partition comme le site : les mêmes places, image par image, que scene.js (fixtures/intro-places.json, faite par intro-places.mjs).
+// L'intro native lit la partition comme le site : les mêmes places, image par image, que src/scripts/intro-scene.ts (fixtures/intro-places.json, faite par intro-places.ts).
 @main enum IntroTest {
     static func main() throws {
         let args = CommandLine.arguments
@@ -18,7 +18,7 @@ import Foundation
                 let got: [String: [Double]?] = [
                     "haut": [f.top], "sol": f.ground.map { [$0.x, $0.y, $0.turn] },
                     "bande1": f.strips[0].map { [$0.x, $0.y, $0.turn, $0.size, $0.shade] }, "bande2": f.strips[1].map { [$0.x, $0.y, $0.turn, $0.size, $0.shade] },
-                    "grand": f.bean.map { [$0.x, $0.y, $0.turn, $0.shade, $0.size] }, "petit": f.little.map { [$0.x, $0.y, $0.turn] },
+                    "grain": f.bean.map { b in [(128.0, 240.0), (128, 0), (256, 240)].flatMap { x, y -> [Double] in let p = CGPoint(x: x, y: y).applying(b.place(box: 256, foot: 240)); return [p.x, p.y] } + [b.shade > 0.2 ? b.shade : 0] },
                     "feuille": f.sheet.map { [$0.x, $0.y, $0.turn, $0.size, $0.shade] }, "bord": [f.edge]]
                 for (piece, mine) in got {
                     let site = want[piece] as? [NSNumber], at = "échec : \(d["geste"]!) à \(want["ms"]!) ms, \(piece), app \(String(describing: mine)) site \(String(describing: site))"
@@ -26,7 +26,8 @@ import Foundation
                     for (a, b) in zip(mine ?? [], site ?? []) { precondition(abs(a - b.doubleValue) < 0.05, at) }
                     seen += 1
                 }
-                precondition(f.bean?.art == want["dessin"] as? String, "échec : dessin à \(want["ms"]!) ms")
+                let act = want["dessin"] as? [Any]
+                precondition(f.bean?.move == act?[0] as? String && abs((f.bean?.at ?? 0) - ((act?[1] as? NSNumber)?.doubleValue ?? 0)) < 0.05, "échec : geste à \(want["ms"]!) ms, app \(String(describing: f.bean)) site \(String(describing: act))")
                 precondition(f.sparks == want["eclats"] as? String, "échec : éclats à \(want["ms"]!) ms")
             }
         }
@@ -34,6 +35,17 @@ import Foundation
         precondition(edge.ink.count == edge.fibre.count && zip(edge.ink, edge.ink.dropFirst()).allSatisfy { $0.x < $1.x })
         let box = IntroScore.path("M240 110.7H307Q316 110.7 316.8 120L321 132V216H240Z").boundingBox
         precondition(box == CGRect(x: 240, y: 110.7, width: 81, height: 216 - 110.7), "échec : tracé \(box)")
-        precondition(seen > 500); print("intro : \(seen) places identiques au site")
+        // Les gestes : la dernière image de chacun est le dessin fixe du site, forme par forme.
+        let book = try GrainBook(folder: URL(fileURLWithPath: args[3])), stills = URL(fileURLWithPath: args[4])
+        precondition(book.gestures.count == 11)
+        for (name, gesture) in book.gestures {
+            precondition(gesture.times.count == gesture.frames.count && zip(gesture.times, gesture.times.dropFirst()).allSatisfy { $0 < $1 } && gesture.times.last == gesture.length, "échec : instants de \(name)")
+            let svg = try String(contentsOf: stills.appendingPathComponent("\(name).svg"), encoding: .utf8), drawn = book.drawing(name, at: gesture.length).shapes
+            let site = svg.components(separatedBy: "<path d=\"").dropFirst().map { IntroScore.path($0.components(separatedBy: "\"")[0]).boundingBoxOfPath }
+            precondition(site.count == drawn.count, "échec : \(name), \(drawn.count) formes, \(site.count) sur le site")
+            for (a, b) in zip(drawn.map(\.path.boundingBoxOfPath), site) { precondition(abs(a.minX - b.minX) + abs(a.minY - b.minY) + abs(a.maxX - b.maxX) + abs(a.maxY - b.maxY) < 0.5, "échec : \(name), \(a) \(b)") }
+            for t in stride(from: 0, through: gesture.length, by: 7) { precondition(CGRect(x: -20, y: -20, width: 296, height: 296).contains(book.drawing(name, at: t).whole.boundingBoxOfPath), "échec : \(name) sort de sa case à \(t) ms") }
+        }
+        precondition(seen > 1500); print("intro : \(seen) places identiques au site, 11 gestes")
     }
 }

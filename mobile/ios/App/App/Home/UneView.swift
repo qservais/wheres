@@ -126,7 +126,7 @@ struct UneView: View {
                         UnePhoto(cafe: cafe, ratio: big ? 1.5 : short ? 1.42 : 1.04, widest: big ? nil : 1.95, tilt: -1.2, front: true)
                             .overlay(alignment: .topLeading) { Etiquette(text: "À la une").offset(x: 18, y: -9).introGlue() }
                             .overlay(alignment: .bottomLeading) { if !big { name(cafe).padding(.trailing, short ? 108 : 124).offset(x: 4, y: 6).introGlue() } }
-                            .overlay(alignment: .bottomTrailing) { if !big { GrainCut(.photo, side: short ? 124 : 152).introGrain(.photo).offset(x: 8, y: 20) } }
+                            .overlay(alignment: .bottomTrailing) { if !big { UneGrain(.photo, side: short ? 124 : 152).offset(x: 8, y: 20) } }
                             .padding(.horizontal, 14).padding(.top, T.s2)
                         if big { NameTag(cafe.shortName, size: 26).padding(.horizontal, T.s4) }
                         facts(cafe, angle: cover.angle).fixedSize(horizontal: false, vertical: true).padding(.horizontal, T.s4).padding(.top, T.s3)
@@ -188,7 +188,7 @@ struct UneView: View {
     private func dhab(_ idea: Une.Idea) -> some View {
         column {
             cobalt(idea.mood == .usual ? ["Comme", "d’hab ?"] : idea.mood == .different ? ["On", "change ?"] : ["Cap sur", "ailleurs"],
-                   kicker: big ? nil : model.mine?.firstName.map { "Bonjour \($0)" } ?? "Bonjour", pose: idea.mood == .usual ? .latte : idea.mood == .different ? .explore : .lookout, cafe: idea.cafe, reason: idea.line, room: idea.lines) { model.tell("touche") }
+                   kicker: big ? nil : model.mine?.firstName.map { "Bonjour \($0)" } ?? "Bonjour", grain: idea.mood == .usual ? .latte : idea.mood == .different ? .walk : .lookout, cafe: idea.cafe, reason: idea.line, room: idea.lines) { model.tell("touche") }
             SideBySide(alignment: .center, gap: T.s3, stacked: T.s3) {
                 ForEach(idea.others.indices, id: \.self) { n in // les pilules restent en place, seul leur mot change
                     let mood = idea.others[n], said = mood == .usual ? "Comme d’hab" : mood == .different ? "Un peu différent" : "Surprends-moi"
@@ -201,7 +201,6 @@ struct UneView: View {
             options.part(.minor)
         }
         .task(id: idea.photos) {
-            for pose in [GrainPose.latte, .explore, .lookout] { await GrainCut.ready(pose, side: short ? 112 : 124) }
             for url in idea.photos { _ = await RemoteImage.load(url) }
         } // prêtes d'avance : l'aller se découvre comme le retour
     }
@@ -220,7 +219,7 @@ struct UneView: View {
     }
     private func close(_ cafe: Cafe, _ near: AccueilModel.Close) -> some View {
         column {
-            cobalt(["À deux", "pas"], kicker: "Autour de toi", pose: .nearby, cafe: cafe, reason: near.bon ? "Tu as un bon à y utiliser." : "Tu l’avais gardé dans «\u{00A0}À visiter\u{00A0}».", meters: near.meters)
+            cobalt(["À deux", "pas"], kicker: "Autour de toi", grain: .lookout, cafe: cafe, reason: near.bon ? "Tu as un bon à y utiliser." : "Tu l’avais gardé dans «\u{00A0}À visiter\u{00A0}».", meters: near.meters)
             SideBySide(alignment: .center, gap: T.s3, stacked: T.s3) {
                 if near.bon { Button("Voir mes bons") { AppRouter.shared.nav.push(.shop(.bons)) }.buttonStyle(UneAct(main: false, quiet: true)) }
                 Button("Revenir à la une") { move { model.back() } }.buttonStyle(UneAct(main: false, quiet: true))
@@ -229,9 +228,9 @@ struct UneView: View {
         }
     }
     /// Deux pièces de la colonne : le titre, puis le café.
-    @ViewBuilder private func cobalt(_ title: [String], kicker: String?, pose: GrainPose, cafe: Cafe, reason: String, room: [String] = [], meters: Double? = nil, opened: @escaping () -> Void = {}) -> some View {
+    @ViewBuilder private func cobalt(_ title: [String], kicker: String?, grain: GrainMove, cafe: Cafe, reason: String, room: [String] = [], meters: Double? = nil, opened: @escaping () -> Void = {}) -> some View {
             ZStack {
-                UneTitle(spoken: title.joined(separator: " "), lines: [.init(text: title[0], ink: T.crema, cap: 46), .init(text: title[1], ink: T.miel, cap: 46)], kicker: kicker, tone: .cobalt, air: short ? 6 : 14, step: short ? 9 : 15) { GrainCut(pose, side: short ? 112 : 124).introGrain(pose).modifier(Saut(on: changed && !still)) }
+                UneTitle(spoken: title.joined(separator: " "), lines: [.init(text: title[0], ink: T.crema, cap: 46), .init(text: title[1], ink: T.miel, cap: 46)], kicker: kicker, tone: .cobalt, air: short ? 6 : 14, step: short ? 9 : 15) { UneGrain(grain, side: short ? 112 : 124).modifier(Saut(on: changed && !still)) }
                     .accessibilityFocused($titled).id(title).transition(.identity)
             }
             .animation(nil, value: title)
@@ -295,7 +294,7 @@ struct UneView: View {
             Retrait(least: big ? 1 : 0.68) { TirageUne(tilt: -0.8) { PlanSheet().aspectRatio(PlanSheet.shown.width / PlanSheet.shown.height, contentMode: .fit).overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: T.stroke) } }.introSheet(tilt: big ? 0 : -0.8, border: 6) }
                 .accessibilityElement(children: .ignore).accessibilityLabel("Plan illustré de \(model.name). \(tally)")
                 .overlay(alignment: .bottomLeading) { Etiquette(text: tally, fill: T.praline, ink: T.encrePraline, size: 19, tilt: -3, air: 6).offset(x: 2, y: 28).introGlue().accessibilityHidden(true) }
-                .overlay(alignment: .bottomTrailing) { if !big { GrainCut(.orient, side: short ? 92 : 128).introGrain(.orient).offset(x: short ? 22 : 6, y: short ? 30 : 26) } }
+                .overlay(alignment: .bottomTrailing) { if !big { UneGrain(.orient, side: short ? 92 : 128).offset(x: short ? 22 : 6, y: short ? 30 : 26) } }
                 .padding(.horizontal, short ? 32 : 14).padding(.top, T.s4).zIndex(1).part(.photo)
             UneMain(title: "Explorer \(model.name)") { HomeDoor.catalogue() }.padding(.horizontal, T.s4).padding(.top, T.s4 + T.s5).part(.command)
             firstStop
@@ -331,7 +330,7 @@ struct UneView: View {
     }
     private var elsewhere: some View {
         column {
-            UneTitle(spoken: "Escale à \(model.name)", lines: [.init(text: "Escale à\n\(model.name)", cap: 48)], kicker: model.ville?.countryName, kickerSmall: true, underline: true, lit: lit) { GrainView(.explore).frame(width: 96, height: 96).introGrain(.explore) }.padding(.horizontal, T.s4).padding(.top, T.s4) // un nom long rapetisse, il ne se coupe pas
+            UneTitle(spoken: "Escale à \(model.name)", lines: [.init(text: "Escale à\n\(model.name)", cap: 48)], kicker: model.ville?.countryName, kickerSmall: true, underline: true, lit: lit) { UneGrain(.walk, side: 96) }.padding(.horizontal, T.s4).padding(.top, T.s4) // un nom long rapetisse, il ne se coupe pas
             // Une ville sans timbre porte le visa de la maison, comme sur le site : jamais un papier vide.
             Retrait(least: big ? 1 : model.ville?.stamp == nil ? 0.68 : 0.88) { // un timbre large garde sa taille : c'est « Mes villes » qui passe dessous
                 TirageUne(tilt: -2, border: 12, perforated: true) { if let stamp = model.ville?.stamp { Timbre(path: stamp).frame(maxWidth: .infinity) } else { Image(decorative: "Visa-city-generic").resizable().scaledToFit() } }.introSheet(tilt: big ? 0 : -2)
@@ -359,7 +358,7 @@ struct UneView: View {
         let route = CafeRoute(city: model.city, slug: stamp.cafe.slug)
         return column {
             VStack(alignment: .leading, spacing: big ? T.s6 : short ? T.s2 : T.s4) {
-            UneTitle(spoken: "Dans ton carnet", lines: [.init(text: "Dans ton", cap: 38), .init(text: "carnet", cap: 46)], underline: true, lit: lit) { GrainView(.celebrate).frame(width: short ? 108 : 128, height: short ? 108 : 128).introGrain(.celebrate) }.padding(.horizontal, T.s4)
+            UneTitle(spoken: "Dans ton carnet", lines: [.init(text: "Dans ton", cap: 38), .init(text: "carnet", cap: 46)], underline: true, lit: lit) { UneGrain(.celebrate, side: short ? 108 : 128) }.padding(.horizontal, T.s4)
             VStack(alignment: .leading, spacing: big ? T.s5 : T.s3) {
                 CachetComptoir(air: short ? 14 : 18) {
                     VStack(alignment: .leading, spacing: short ? T.s2 : T.s3) {

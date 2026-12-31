@@ -35,7 +35,7 @@ essai "Mise en page du catalogue" 'swiftc -parse-as-library ios/App/Shared/{Cafe
 essai "Accueil : contrat, ville, à deux pas, tris" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Accueil}.swift ios/tests/accueil-test.swift -o "$T/accueil" && "$T/accueil"'
 essai "Accueil, changement de ville et réponses tardives avec un faux site" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,Nav,MapContext,Accueil,Passport,Fiche}.swift ios/App/App/Home/AccueilModel.swift ios/tests/ville-test.swift -o "$T/ville" && "$T/ville"'
 essai "Barre et grain" 'swiftc -parse-as-library ios/App/Shared/{Cafes,CafeGuide,DesignTokens}.swift ios/tests/dock-test.swift -o "$T/dock" && "$T/dock"'
-essai "Introduction, mêmes places que le site" 'swiftc -parse-as-library ios/App/App/IntroScore.swift ios/tests/intro-test.swift -o "$T/intro" && "$T/intro" ../public/motion/intro/poses.json ios/tests/fixtures/intro-places.json'
+essai "Introduction et gestes du grain, mêmes places que le site" 'swiftc -parse-as-library ios/App/App/{IntroScore,Ame/GrainBook}.swift ios/tests/intro-test.swift -o "$T/intro" && "$T/intro" ../public/motion/intro/poses.json ios/tests/fixtures/intro-places.json ../design/grain ../public/motion/grain'
 fi
 if [ "$MODE" != tests ]; then
   L="$TMP/build.log"

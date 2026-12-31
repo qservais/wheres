@@ -122,7 +122,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
     private func card(_ fit: VisitFit) -> some View {
         VisitCard(cafe: cafe, place: place, fit: fit, ticket: ticket, laid: laid, rushed: rushed, counted: counted, open: $open, glued: glued, onStickers: again, onHit: hit, onPaper: { keep($0, $paper) })
             .modifier(PageDent(share: dent, settled: calm)).modifier(Unveil(p: away ? 0 : 1, from: .top, bleed: 40)).offset(y: away ? -10 : 0)
-            .overlay(alignment: .topTrailing) { if perched, !away { Perche(hops: staged).padding(.trailing, T.s4).offset(y: -Perche.side * 0.93).transition(.asymmetric(insertion: .identity, removal: .unveil(.bottom, bleed: 20))) } }
+            .overlay(alignment: .topTrailing) { if perched, !away { Perche(hops: staged).padding(.trailing, T.s4).offset(y: -Perche.over).transition(.asymmetric(insertion: .identity, removal: .unveil(.bottom, bleed: 20))) } }
             .zIndex(1)
     }
 
@@ -192,7 +192,6 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
 
     private func read() async {
         guard let ticket, won == nil else { return } // la feuille reparaît : ils sont déjà là
-        if ticket.fresh { for pose in [GrainPose.celebrate, .checkIn] { await GrainCut.ready(pose, side: Perche.side) } }
         let got = await passport.bring(ticket.won)
         let _: Bool? = await firstAnswer(within: 3) { // collés dessinés, jamais une page blanche ; un dessin qui traîne ne retient pas les autres
             await withTaskGroup(of: Void.self) { all in for s in got { all.addTask { await passport.art(s) } } }
@@ -277,27 +276,27 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
     #endif
 }
 
-/// Le grain, debout sur le bord du billet : il saute de joie en quatre poses, comme sur le site, puis retombe, son passeport en main.
+/// Le tampon reparti, le grain surgit de derrière le billet, bras levés, et retombe dessus. Temps et hauteurs de `src/scripts/grand-tampon.ts`.
 private struct Perche: View {
-    static let side: CGFloat = 92
-    @State private var share: Double
-    init(hops: Bool) { _share = State(initialValue: hops ? 0 : 1) }
+    static let side: CGFloat = 92, over = side * 0.93
+    let hops: Bool
+    @State private var began = Date()
+    @State private var landed = false
     var body: some View {
-        Color.clear.frame(width: Self.side, height: Self.side).modifier(Saut(share: share))
-            .onAppear { if share < 1 { withAnimation(InkTime.pace(.linear(duration: 5 / 12))) { share = 1 } } }
-            .allowsHitTesting(false).accessibilityHidden(true)
-    }
-    private struct Saut: ViewModifier, Animatable {
-        var share: Double
-        var animatableData: Double { get { share } set { share = newValue } }
-        private static let poses: [(x: CGFloat, y: CGFloat, turn: Double, w: CGFloat, h: CGFloat)] = [(-6, -8, -10, 1, 1), (-4, -15, -5, 1, 1), (-2, -8, 6, 1, 1), (0, 0, 0, 1.07, 0.9), (0, 0, 0, 1, 1.04), (0, 0, 0, 1, 1)]
-        func body(content: Content) -> some View {
-            let n = min(5, Int(share * 5 + 0.001)), p = Self.poses[n]
-            return content.overlay {
-                ZStack { GrainCut(.celebrate, side: Perche.side).opacity(n < 4 ? 1 : 0); GrainCut(.checkIn, side: Perche.side).opacity(n < 4 ? 0 : 1) }
-                    .scaleEffect(x: p.w, y: p.h, anchor: .bottom).rotationEffect(.degrees(p.turn), anchor: .bottom).offset(x: p.x, y: p.y)
-            }
+        Group {
+            if hops, !landed { TimelineView(.animation) { now in Self.leap(now.date.timeIntervalSince(began) * 1000 / InkTime.slow) } } else { GrainDrawing(move: .celebrate, ms: GrainMove.celebrate.length, paper: true) }
         }
+        .frame(width: Self.side, height: Self.side).allowsHitTesting(false).accessibilityHidden(true)
+        .task { began = Date(); await InkTime.pause(1.07); landed = true }
+    }
+    private static let rises: [GrainCurve.Key] = [(0, 1.02, false), (170, -0.2, false), (370, 0, true)]
+    private static let gesture: [GrainCurve.Key] = [(0, 150, false), (170, 334, false), (370, 520, false), (840, 1070, false)]
+    private static let squash: [GrainCurve.Key] = [(0, 1.05, false), (170, 1.05, false), (370, 0.92, true), (470, 1.02, false), (560, 1, false)]
+    private static func leap(_ ms: Double) -> some View {
+        let tall = GrainCurve.read(squash, ms)
+        return GrainDrawing(move: .celebrate, ms: GrainCurve.read(gesture, ms), paper: true)
+            .scaleEffect(x: 1 / tall, y: tall, anchor: UnitPoint(x: 0.5, y: 0.94)).offset(y: GrainCurve.read(rises, ms) * side)
+            .mask(alignment: .top) { Rectangle().padding(.horizontal, -side).padding(.top, -2 * side).frame(height: ms < 150 ? over : 4 * side, alignment: .top) } // derrière le billet, jusqu'à ce qu'il en passe le bord
     }
 }
 

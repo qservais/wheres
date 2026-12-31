@@ -9,14 +9,16 @@ struct PassportPanel: View {
     let member: Bool
     @ObservedObject private var dock = AppRouter.shared.dock
     @Environment(\.dynamicTypeSize) private var type
+    /// Le grain du rappel est sous les yeux. Celui du premier tampon ne bouge pas : pas d'encre avant une visite.
+    @State private var seen = false
 
-    private struct Said { let kicker: String, title: String, text: String, link: String; var sticker: String?; var pose: GrainPose?; var tone = Tone.praline; var stamp = false; let act: @MainActor () -> Void }
+    private struct Said { let kicker: String, title: String, text: String, link: String; var sticker: String?; var pose: GrainPose?; var grain: GrainMove?; var tone = Tone.praline; var stamp = false; let act: @MainActor () -> Void }
     private var said: Said {
         let router = AppRouter.shared, open: @MainActor () -> Void = { router.choose(.passport) }
         let reminder = model.mine(on: Clock.now())?.reminder
         switch reminder {
         case .bon(let id, let title, let cafe, let last):
-            return Said(kicker: "Ton bon", title: "Jusqu’au \(Heure.day(last, now: Clock.now()))", text: "\(title), chez \(cafe).", link: "Voir le bon", pose: .coffeeBreak) { router.nav.push(.shop(.bon(id))) }
+            return Said(kicker: "Ton bon", title: "Jusqu’au \(Heure.day(last, now: Clock.now()))", text: "\(title), chez \(cafe).", link: "Voir le bon", grain: .sip) { router.nav.push(.shop(.bon(id))) }
         case .goal(let id, let name, let left, let sticker, let cafe):
             let missing = cafe.flatMap { id in store.cafes.first { $0.id == id } }
             return Said(kicker: "Ton passeport", title: left == 1 ? "Encore\nun café !" : "Encore\n\(left) cafés", text: id.hasPrefix("quartier:") ? "Pour finir \(QuartierNom.colle(QuartierNom.avecArticle(name)))." : "Pour gagner le sticker « \(name.replacingOccurrences(of: " · ", with: "\u{00A0}· ")) ».", link: missing == nil ? "Ouvrir mon passeport" : "Voir le café manquant", sticker: sticker) { if let missing { HomeDoor.cafe(missing.route) } else { open() } }
@@ -25,7 +27,7 @@ struct PassportPanel: View {
                 let p = model.mine?.progress.flatMap { $0.visited > 0 ? $0 : nil }
                 return Said(kicker: "Ton passeport", title: p.map { "\($0.visited) sur \($0.total)" } ?? "Tes tampons,\ntes stickers", text: p.map { "\($0.visited == 1 ? "Café visité" : "Cafés visités") à \(model.name)." } ?? "Tout ce que tu as gagné.", link: "Ouvrir mon passeport", pose: .collection, act: open)
             }
-            return Said(kicker: member ? model.mine?.firstName.map { "Bienvenue, \($0)" } ?? "Bienvenue" : "Le passeport", title: "Ton premier\ntampon", text: "Au comptoir, tamponne ta visite\u{00A0}: ton passeport garde la trace\u{00A0}du\u{00A0}café.", link: member ? "Ouvrir mon passeport" : "Découvrir le passeport", pose: .checkIn, tone: .miel, stamp: true, act: open)
+            return Said(kicker: member ? model.mine?.firstName.map { "Bienvenue, \($0)" } ?? "Bienvenue" : "Le passeport", title: "Ton premier\ntampon", text: "Au comptoir, tamponne ta visite\u{00A0}: ton passeport garde la trace\u{00A0}du\u{00A0}café.", link: member ? "Ouvrir mon passeport" : "Découvrir le passeport", grain: .stamp, tone: .miel, stamp: true, act: open)
         }
     }
     var body: some View {
@@ -57,7 +59,7 @@ struct PassportPanel: View {
             }
             .foregroundStyle(ink).frame(maxWidth: .infinity, alignment: .leading)
             if !type.isAccessibilitySize {
-                if let art = s.sticker { StickerView(art: art, id: art, side: 136) } else if let pose = s.pose { GrainCut(pose, side: 132) }
+                if let art = s.sticker { StickerView(art: art, id: art, side: 136) } else if let grain = s.grain { GrainPlayer(grain, playing: seen && grain != .stamp, paper: true).frame(width: 132, height: 132).onSight(0.6) { if $0 { seen = true } } } else if let pose = s.pose { GrainCut(pose, side: 132) }
             }
         }
     }

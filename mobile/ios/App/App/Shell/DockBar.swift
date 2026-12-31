@@ -396,13 +396,11 @@ private struct BeanFlex: View {
         /// D'un repli au suivant ; à un compte rond, il est au repos.
         var turn: Double
         var animatableData: Double { get { turn } set { turn = newValue } }
-        /// Instant ; rotation, largeur, hauteur, x, y (en 256e du dessin), courbure du sillon. Les mêmes que le site.
-        private static let keys: [(at: Double, v: [Double])] = [(0, [0, 1, 1, 0, 0, 0]), (58, [-12, 1.11, 0.87, -3, 7, -8]), (147, [14, 0.9, 1.12, 3, -8, 9]), (233, [-4, 1.025, 0.98, 0, 1, -2]), (325, [0, 1, 1, 0, 0, 0])]
+        /// Instant ; rotation, largeur, hauteur, x, y (dans un dessin de 24), flexion du sillon : `design/grain/menu.json`.
+        private static let keys: [(at: Double, v: [Double])] = [(0, [0, 1, 1, 0, 0, 0]), (58, [-12, 1.1, 0.88, -0.4, 1, -2.4]), (147, [14, 0.91, 1.1, 0.4, -1, 2.7]), (233, [-4, 1.02, 0.98, 0, 0.2, -0.6]), (325, [0, 1, 1, 0, 0, 0])]
 
         func path(in r: CGRect) -> Path {
-            let ms = (turn - turn.rounded(.down)) * 325, n = max(1, Self.keys.firstIndex { $0.at >= ms } ?? Self.keys.count - 1), a = Self.keys[n - 1], b = Self.keys[n]
-            let u = span(ms, a.at, b.at), soft = u * 0.24 + u * u * (3 - 2 * u) * 0.76
-            let k = zip(a.v, b.v).map { $0 + ($1 - $0) * soft }, bend = k[5]
+            let ms = (turn - turn.rounded(.down)) * 325, k = (0..<6).map { n in GrainCurve.read(Self.keys.map { ($0.at, $0.v[n], false) }, ms) }, bend = k[5]
             func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
             var p = Path()
             p.move(to: at(17.9, 3.4))
@@ -412,9 +410,9 @@ private struct BeanFlex: View {
             p.addCurve(to: at(17.9, 3.4), control1: at(9.6, 2.9), control2: at(14.5, 0.8))
             p.closeSubpath()
             p.move(to: at(16.3, 4.2))
-            p.addCurve(to: at(7.7, 20.1), control1: at(10.5 + 0.13 * bend, 8), control2: at(13.4 - 0.09 * bend, 14.7))
+            p.addCurve(to: at(7.7, 20.1), control1: at(10.5 + 0.88 * bend, 8), control2: at(13.4 + 0.48 * bend, 14.7))
             let side = r.width / 24
-            return p.applying(CGAffineTransform(translationX: r.midX + k[3] / 256 * r.width, y: r.midY + k[4] / 256 * r.width).rotated(by: k[0] * .pi / 180).scaledBy(x: k[1] * side, y: k[2] * side).translatedBy(x: -12, y: -12))
+            return p.applying(CGAffineTransform(translationX: r.midX + k[3] * side, y: r.midY + k[4] * side).rotated(by: k[0] * .pi / 180).scaledBy(x: k[1] * side, y: k[2] * side).translatedBy(x: -12, y: -12))
         }
     }
 }

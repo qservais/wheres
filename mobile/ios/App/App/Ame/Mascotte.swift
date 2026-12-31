@@ -3,12 +3,12 @@ import SwiftUI
 import UIKit
 
 // Le grain explorateur : ses poses, ses gestes, et ce qu'on écrit à la main à côté de lui.
-// Dessins de public/brand/mascots, public/motion et public/brand/motion, tels quels (Assets.xcassets/Ame/Mascotte). Aucune pose ne s'invente ici.
+// Dessins de public/brand/mascots, tels quels (Assets.xcassets/Ame/Mascotte), et gestes du moteur du site (`GrainBook`). Aucune pose ne s'invente ici.
 // Il décore : VoiceOver ne le lit pas, et le doigt le traverse. Sa taille vient de l'écran, par `.frame(width:)` : 64 à 144 pt sur le site.
 
 // MARK: Une pose
 
-/// Les 30 poses du kit, et les deux repos que seuls les gestes emploient. Valeur : le nom du fichier.
+/// Les 30 poses du kit. Valeur : le nom du fichier.
 enum GrainPose: String, CaseIterable, Identifiable {
     case discover, explore, orient, nearby
     case coffeeBreak = "coffee-break"
@@ -19,9 +19,6 @@ enum GrainPose: String, CaseIterable, Identifiable {
     case cups, cycling, celebrate, closed, trophy, maintenance, rain, scan, message, grind
     /// Le grain au cadenas (30-private).
     case locked = "private"
-    /// Repos de `GrainMove.walk` et de `GrainMove.hatTip`.
-    case walk
-    case hatTip = "hat-tip"
 
     var id: String { rawValue }
     var asset: String { "GrainPose-\(rawValue)" }
@@ -31,13 +28,12 @@ enum GrainPose: String, CaseIterable, Identifiable {
 struct GrainView: View {
     let pose: GrainPose
     /// Le trait est Espresso. Sur Cobalt il se perd : `T.crema`. La pose devient alors d'une seule encre, cœur, cachet et drapeau compris.
-    /// Sans effet sur `walk`, dont le corps est peint.
     var ink: Color?
 
     init(_ pose: GrainPose, ink: Color? = nil) { self.pose = pose; self.ink = ink }
 
     var body: some View {
-        Image(decorative: pose.asset).resizable().inked(pose == .walk ? nil : ink).aspectRatio(1, contentMode: .fit).allowsHitTesting(false)
+        Image(decorative: pose.asset).resizable().inked(ink).aspectRatio(1, contentMode: .fit).allowsHitTesting(false)
     }
 }
 
@@ -47,58 +43,59 @@ private extension Image {
 
 // MARK: Un geste
 
-/// Les neuf gestes du kit. Temps, ordre et repos : src/scripts/mascot-manifest.json et page-motion.ts, à changer ensemble.
+/// Les onze gestes du grain, redessinés courbe par courbe (`GrainBook`). Valeur : leur nom dans `design/grain/gestes.json`.
 enum GrainMove: String, CaseIterable, Identifiable {
-    case walk, sip
+    case photo, latte, walk, sip
     case hatTip = "hat-tip"
     case stamp, lookout, celebrate, orient, waiting, wave
 
     var id: String { rawValue }
+    /// Durée jouée, en millisecondes.
+    var length: Double { GrainBook.shared?.gestures[rawValue]?.length ?? 0 }
 
-    /// Millisecondes de chaque image de la bande.
-    var timing: [Int] {
-        switch self {
-        case .walk: [105, 105, 105, 105, 105, 105, 105, 105, 200]
-        case .sip: [300, 90, 90, 240, 240, 100, 100, 330, 160]
-        case .hatTip: [180, 85, 90, 280, 280, 100, 90, 220]
-        case .stamp: [190, 100, 180, 90]
-        case .lookout: [130, 95, 160, 90, 90, 90, 160, 90, 170]
-        case .celebrate: [180, 75, 75, 95, 75, 75, 180, 100, 90, 95, 90, 220]
-        case .orient: [180, 85, 160, 180, 85, 100, 85, 160, 180, 85, 200]
-        case .waiting: [160, 80, 85, 80, 150, 160, 80, 85, 80, 180]
-        case .wave: [150, 80, 95, 80, 80, 95, 80, 80, 95, 180]
-        }
-    }
-
-    /// Les images dans l'ordre joué : la marche fait deux cycles de huit, le tampon finit sur l'impact, les autres vont d'un bout à l'autre.
-    var sequence: [Int] {
-        switch self {
-        case .walk: Array(0..<8) + Array(0..<8)
-        case .stamp: [0, 1, 2, 3, 2]
-        default: Array(timing.indices)
-        }
-    }
-
-    /// Durée jouée, en secondes : pour caler la suite d'une scène.
-    var duration: Double { Double(sequence.reduce(0) { $0 + timing[$1] }) / 1000 }
-
-    /// La pose où le geste commence et finit : la même image que le repos de la bande, en vectoriel (la marche exceptée, son dessin a des masques).
+    /// Le dessin d'origine le plus proche, là où le geste n'a pas la place.
     var rest: GrainPose {
         switch self {
-        case .walk: .walk
+        case .photo: .photo
+        case .latte: .latte
+        case .walk: .explore
         case .sip: .coffeeBreak
-        case .hatTip: .hatTip
+        case .hatTip, .wave: .welcome
         case .stamp: .checkIn
         case .lookout: .lookout
         case .celebrate: .celebrate
         case .orient: .orient
         case .waiting: .waiting
-        case .wave: .welcome
         }
     }
+    /// Le geste qui anime ce dessin. Le tampon n'en est pas : son encre ne se pose qu'après une visite confirmée.
+    init?(playing pose: GrainPose) {
+        guard let move = Self.allCases.first(where: { ![.walk, .hatTip, .stamp].contains($0) && $0.rest == pose }) else { return nil }
+        self = move
+    }
+}
 
-    /// La bande, décodée hors du fil principal : jusqu'à 7 Mo en 3x. On la prend pour jouer, on la rend après.
-    fileprivate func strip() async -> UIImage? { await UIImage(named: "GrainBande-\(rawValue)")?.byPreparingForDisplay() }
+/// Une image d'un geste. `paper` : découpée dans son papier Crema, qui suit la silhouette du moment ; pour une photo, un plan ou un aplat.
+struct GrainDrawing: View {
+    let move: GrainMove
+    let ms: Double
+    var paper = false
+    var body: some View {
+        GeometryReader { g in
+            let side = min(g.size.width, g.size.height), air = (side * 0.08).rounded(.up) // un bras levé et le papier sortent un peu de la case
+            Canvas { c, _ in
+                guard let book = GrainBook.shared else { return }
+                let k = side / GrainBook.side, one = book.drawing(move.rawValue, at: ms, place: CGAffineTransform(translationX: air, y: air).scaledBy(x: k, y: k))
+                if paper {
+                    let whole = Path(one.whole), crema = GraphicsContext.Shading.color(Color(hex: book.paper))
+                    c.fill(whole, with: crema); c.stroke(whole, with: crema, style: StrokeStyle(lineWidth: book.border * k, lineJoin: .round))
+                }
+                for (path, ink) in one.shapes { c.fill(Path(path), with: .color(Color(hex: book.inks[ink]))) }
+            }
+            .frame(width: side + 2 * air, height: side + 2 * air).offset(x: (g.size.width - side) / 2 - air, y: (g.size.height - side) / 2 - air)
+        }
+        .aspectRatio(1, contentMode: .fit).allowsHitTesting(false).accessibilityHidden(true)
+    }
 }
 
 /// Un seul geste à la fois sur l'écran, comme sur le site. Les autres attendent leur tour.
@@ -113,25 +110,25 @@ enum GrainMove: String, CaseIterable, Identifiable {
     func leave(_ id: UUID) { if holder == id { holder = nil } }
 }
 
-/// Le grain fait un geste, une fois, puis se remet au repos (M12). Au repos, il n'y a ni bande en mémoire ni horloge.
+/// Le grain fait un geste, une fois, et reste sur sa dernière image (M12). Au repos, aucune horloge ne tourne.
 /// `playing` passe à vrai : le geste part. Pour le revoir, repasser par faux. Dans une longue page, l'écran le met à vrai quand le grain est visible.
-/// « Réduire les animations » : la pose, immobile.
+/// « Réduire les animations » : la dernière image, tout de suite.
 struct GrainPlayer: View {
     let move: GrainMove
     let playing: Bool
     /// Un vrai succès (sticker reçu, visite confirmée) n'attend pas : il prend la place du geste en cours.
     let urgent: Bool
-    let ink: Color?
+    let paper: Bool
 
-    init(_ move: GrainMove, playing: Bool = true, urgent: Bool = false, ink: Color? = nil) {
+    init(_ move: GrainMove, playing: Bool = true, urgent: Bool = false, paper: Bool = false) {
         self.move = move
         self.playing = playing
         self.urgent = urgent
-        self.ink = ink
+        self.paper = paper
     }
 
-    /// Un autre geste est un autre passage : l'ancien s'arrête et rend sa bande, le nouveau part de zéro.
-    var body: some View { GrainAct(move: move, playing: playing, urgent: urgent, ink: ink).id(move).transition(.identity) }
+    /// Un autre geste est un autre passage : l'ancien s'arrête, le nouveau part de zéro.
+    var body: some View { GrainAct(move: move, playing: playing, urgent: urgent, paper: paper).id(move).transition(.identity) }
 }
 
 /// Un passage en scène, pour un geste donné.
@@ -139,101 +136,34 @@ private struct GrainAct: View {
     let move: GrainMove
     let playing: Bool
     let urgent: Bool
-    let ink: Color?
+    let paper: Bool
 
     @Environment(\.accessibilityReduceMotion) private var still
     @ObservedObject private var stage = GrainStage.shared
     @State private var me = UUID()
-    @State private var strip: UIImage?
-    @State private var frame = 0
+    @State private var began: Date?
     /// Chaque montée de `playing` est une demande. Honorée, elle ne rejoue pas quand le grain revient à l'écran.
     @State private var request = 0
     @State private var honored: Int?
 
-    init(move: GrainMove, playing: Bool, urgent: Bool, ink: Color?) {
-        self.move = move
-        self.playing = playing
-        self.urgent = urgent
-        self.ink = ink
-    }
-
     private var ready: Bool { playing && !still && honored != request && (urgent || stage.holder == nil || stage.holder == me) }
 
     var body: some View {
-        GrainView(move.rest, ink: ink)
-            .opacity(strip == nil ? 1 : 0) // elle garde la place : rien ne bouge autour quand la bande la remplace
-            .overlay { if let strip { GrainStrip(image: strip, move: move, frame: frame, ink: ink).transition(.identity) } }
-            .animation(nil, value: strip == nil) // l'échange est net, même dans un écran qui s'anime
-            .onChange(of: playing) { if !$0 { request += 1 } }
-            .task(id: ready) { if ready { await play() } } // quitter l'écran, ou perdre son tour, arrête le geste
+        Group {
+            if let began { TimelineView(.animation) { now in GrainDrawing(move: move, ms: now.date.timeIntervalSince(began) * 1000, paper: paper) } } else { GrainDrawing(move: move, ms: move.length, paper: paper) }
+        }
+        .transition(.identity).animation(nil, value: began) // l'échange est net, même dans un écran qui s'anime
+        .onChange(of: playing) { if !$0 { request += 1 } }
+        .task(id: ready) { if ready { await play() } } // quitter l'écran, ou perdre son tour, arrête le geste
     }
 
     @MainActor private func play() async {
         guard stage.take(me, urgent: urgent) else { return }
         let asked = request
-        defer { strip = nil; honored = asked; stage.leave(me) }
-        guard let image = await move.strip(), !Task.isCancelled else { return }
-        frame = move.sequence[0]
-        strip = image
-        // Chaque image a son échéance depuis le départ : un retard se rattrape, il ne s'ajoute pas.
-        let clock = ContinuousClock()
-        var due = clock.now
-        for n in move.sequence {
-            guard stage.holder == me else { return }
-            frame = n
-            due = due.advanced(by: .milliseconds(move.timing[n]))
-            do { try await clock.sleep(until: due, tolerance: .milliseconds(2)) } catch { return }
-        }
+        defer { began = nil; honored = asked; stage.leave(me) }
+        began = Date()
+        try? await Task.sleep(nanoseconds: UInt64(move.length * 1_000_000))
     }
-}
-
-/// Une image de la bande : elle glisse d'une case derrière une fenêtre carrée. Aucun fondu, aucune image entre deux crans.
-private struct GrainStrip: View {
-    let image: UIImage
-    let move: GrainMove
-    let frame: Int
-    var ink: Color?
-    var body: some View {
-        GeometryReader { g in
-            Image(uiImage: image).resizable().inked(move == .walk ? nil : ink)
-                .frame(width: g.size.width * CGFloat(move.timing.count), height: g.size.height)
-                .offset(x: -g.size.width * CGFloat(frame))
-        }
-        .clipped()
-        .animation(nil, value: frame)
-        .allowsHitTesting(false).accessibilityHidden(true)
-    }
-}
-
-/// La marche au bout du doigt : tirer pour rafraîchir (M21). `travel` : le chemin fait, en points.
-/// Une pose tous les 12/256 de sa largeur : décalé d'autant par l'écran, le pied d'appui ne glisse pas. À zéro, il est au repos et rend sa bande.
-/// Au lâcher, l'écran anime `travel` : le grain compte ses pas tout le long du trajet, sans sauter.
-struct GrainWalk: View, Animatable {
-    var travel: CGFloat
-    var animatableData: CGFloat { get { travel } set { travel = newValue } }
-    @Environment(\.accessibilityReduceMotion) private var still
-    @State private var strip: UIImage?
-
-    init(travel: CGFloat) { self.travel = travel }
-
-    var body: some View {
-        let moving = travel > 0 && !still
-        let walks = moving && strip != nil
-        GrainView(.walk)
-            .opacity(walks ? 0 : 1)
-            .overlay {
-                if walks, let strip { GeometryReader { g in GrainStrip(image: strip, move: .walk, frame: Self.pose(travel, side: g.size.width)) }.transition(.identity) }
-            }
-            .animation(nil, value: walks)
-            .task(id: moving) {
-                guard moving else { strip = nil; return }
-                let image = await GrainMove.walk.strip()
-                if !Task.isCancelled { strip = image }
-            }
-            .onDisappear { strip = nil }
-    }
-
-    private static func pose(_ travel: CGFloat, side: CGFloat) -> Int { side > 0 ? Int(travel / (side * 12 / 256)) % 8 : 0 }
 }
 
 // MARK: Une note au feutre
@@ -300,10 +230,9 @@ struct Annotation: View {
 // MARK: Galerie
 
 #if DEBUG
-/// Toutes les poses, tous les gestes, la marche au doigt et les notes.
+/// Toutes les poses, tous les gestes et les notes.
 struct AmeMascotteDemo: View {
     @State private var playing: GrainMove? = .walk
-    @State private var travel = 0.0
     private let columns = [GridItem(.adaptive(minimum: 96), spacing: T.s3)]
 
     var body: some View {
@@ -317,9 +246,8 @@ struct AmeMascotteDemo: View {
                     }
                 }
                 part("Deux arrivées : l’une après l’autre") { HStack { GrainPlayer(.hatTip); GrainPlayer(.wave) }.frame(height: 112) }
-                part("Marche au doigt") {
-                    GrainWalk(travel: travel).frame(width: 96).offset(x: travel)
-                    Slider(value: $travel, in: 0...220).accessibilityLabel("Chemin")
+                part("Tailles et papier") {
+                    HStack(alignment: .bottom) { ForEach([64.0, 96, 144], id: \.self) { GrainPlayer(playing ?? .walk, playing: playing != nil, urgent: true, paper: true).frame(width: $0) } }.padding(T.s3).background(T.cobalt)
                 }
                 part("Notes") {
                     Annotation("À bientôt\u{00A0}!")
@@ -330,7 +258,7 @@ struct AmeMascotteDemo: View {
                 }
                 part("Poses") { LazyVGrid(columns: columns, spacing: T.s4) { ForEach(GrainPose.allCases) { pose in tile(pose.rawValue) { GrainView(pose) } } } }
                 part("Sur Cobalt") {
-                    HStack { GrainView(.checkIn, ink: T.crema); GrainPlayer(.celebrate, ink: T.crema); GrainView(.walk) }.padding(T.s3).background(T.cobalt)
+                    HStack { GrainView(.checkIn, ink: T.crema); GrainPlayer(.celebrate, paper: true) }.padding(T.s3).background(T.cobalt)
                 }
             }
             .padding(T.s4)

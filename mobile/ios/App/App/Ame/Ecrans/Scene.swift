@@ -119,7 +119,7 @@ private struct SceneGrain: View {
 private struct SceneMove: View {
     let pose: GrainPose
     @State private var seen = false
-    private var move: GrainMove? { GrainMove.allCases.first { $0 != .walk && $0.rest == pose } }
+    private var move: GrainMove? { GrainMove(playing: pose) }
     var body: some View {
         Group { if let move { GrainPlayer(move, playing: seen) } else { GrainView(pose) } }
             .task { // après le titre : une chose à la fois
