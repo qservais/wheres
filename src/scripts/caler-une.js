@@ -8,6 +8,13 @@
 export function calerUne(ac, tenir) {
   const seuil = ac && ac.querySelector('.seuil');
   if (!seuil) return;
+  // Une photo qui se pose est mesurée à sa place d'arrivée, pas en route : ses mouvements sont mis à leur fin le temps de la mesure, puis reprennent où ils en étaient.
+  const enRoute = (ac.getAnimations ? ac.getAnimations({ subtree: true }) : []).filter((a) => a.playState === 'running' && a.timeline === document.timeline && a.effect.getComputedTiming().endTime < Infinity).map((a) => [a, a.currentTime]);
+  for (const [a] of enRoute) a.currentTime = a.effect.getComputedTiming().endTime;
+  mesurer(ac, tenir, seuil);
+  for (const [a, t] of enRoute) a.currentTime = t;
+}
+function mesurer(ac, tenir, seuil) {
   const ecran = innerHeight + 8, une = [...ac.querySelectorAll('[data-une]')].find((x) => !x.hidden), page = ac.querySelector('.suite');
   const avant = (tenir && parseFloat(ac.style.getPropertyValue('--retrait'))) || 0;
   ac.style.removeProperty('--retrait');

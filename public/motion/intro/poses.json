@@ -93,12 +93,12 @@
  "quitter": { "note": "de 0 à 1 en 150 ms : le papier crème et les bandes montent, le sol descend, la feuille se découvre, le grand grain descend. S'il plonge déjà, il finit d'abord derrière la feuille.", "monte": { "H": 1, "cte": 60 }, "grain": { "S": 1.6 }, "plonge": { "part": 0.35 } },
 
  "gestes": {
-  "photo": { "temps": [[133, 0], [500, 660], [750, 830], [1000, 1125]], "sommet": 0.3 },
+  "photo": { "temps": [[67, 0], [500, 660], [750, 830], [1000, 1125]], "sommet": 0.3 },
   "latte": { "temps": [[67, 200], [500, 820], [750, 960], [1000, 1200]], "sommet": 0.12 },
   "lookout": { "temps": [[67, 0], [500, 460], [750, 760], [1000, 1050]], "sommet": 0.16 },
   "orient": { "temps": [[67, 0], [500, 520], [750, 820], [1000, 1190]], "sommet": 0.14 },
   "walk": { "temps": [[67, 0], [500, 560], [750, 900], [1000, 1320]], "sommet": 0.14 },
-  "celebrate": { "temps": [[133, 0], [395, 334], [500, 480], [750, 760], [1000, 1070]], "sommet": 0.16 }
+  "celebrate": { "temps": [[67, 0], [395, 334], [500, 480], [750, 760], [1000, 1070]], "sommet": 0.16 }
  },
  "dessins": { "case": 256, "pied": 240 }
 }

@@ -21,8 +21,8 @@ const fini = r.kind === 'objectif' && (r.info.family === 'quartier' ? `Pour fini
       <p class="mob">Au comptoir, tamponne ta visite&nbsp;: ton passeport garde la trace du café.</p>
       <p class="ordi">Au comptoir, ouvre le site sur ton téléphone pour tamponner ta visite.</p>
     </div>
-    {/* Le geste du tampon ne se joue qu’après une visite confirmée : ici, il montre seulement ce qui l’attend. */}
-    <Pose geste="stamp" trigger="manual" class="r-img" />
+    {/* Aucune visite encore : le tampon est levé, la page est vierge. Son encre ne vient qu’après une visite confirmée. */}
+    <img class="pose r-img" src="/motion/grain/stamp-depart.svg" alt="" width="256" height="256" loading="lazy" decoding="async" />
     <div class="r-gestes">
       {/* La même feuille que le tampon de la barre (StampSheet), sans passer par elle : repliée, la barre n'est qu'un grain. Sur ordinateur, ni barre ni feuille. */}
       <button type="button" class="act mob" popovertarget="tampon" data-tamponner><Icon name="nav-checkin" size={22} />Tamponner sur place</button>
