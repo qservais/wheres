@@ -47,6 +47,18 @@ describe('la partition, partagée avec l’app iPhone', () => {
       expect(pieds - chapeau * V.S * e, `${largeur} ${h}`).toBeGreaterThanOrEqual(bas - 3); // quand elle se colle, il est déjà dessous
     }
   });
+  it('posé, il ne décolle jamais : ses pieds ne remontent pas entre son arrivée et son saut derrière la photo', () => {
+    const { poses, touche, part, chute } = P.pistes.grand;
+    expect(chute.a).toBeLessThan(part); // le papier Miel descend avec ses pieds, puis il saute, sans son trait de sol
+    for (const [largeur, hauteur] of [[320, 568], [390, 844], [1280, 800]]) {
+      const V = places(P, { ...tel, largeur, hauteur });
+      for (const piste of [poses, P.premiere.poses]) {
+        const f = fluide(piste, (t) => somme(t, V)), fin = Math.min(chute.a - 75, piste.at(-1)![0]);
+        let avant = f(touche + 7).pieds;
+        for (let t = touche + 7; t <= (piste === poses ? fin : piste.at(-1)![0]); t += 10) { const { pieds } = f(t); expect(pieds, `${largeur} à ${t}`).toBeGreaterThanOrEqual(avant - 0.5); avant = pieds; }
+      }
+    }
+  });
   it('le grand grain est entièrement caché avant de disparaître, et la photo ne se déchire qu’après', () => {
     const { poses, fin } = P.pistes.grand, [cache] = poses.at(-1)!, D = P.dessins;
     expect(poses.at(-1)![1].vers).toBe(1);

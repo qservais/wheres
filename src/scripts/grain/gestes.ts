@@ -21,7 +21,12 @@ function suite(corps: (t: number) => { x: number; y: number; penche: number; cou
   };
 }
 
-export interface Geste { nom: string; duree: number; accent: number; image: (t: number) => Forme[] }
+/** `enLAir` : il ne touche plus le sol. Le trait de sol reste au sol : il n'est pas dessiné. */
+export interface Geste { nom: string; duree: number; accent: number; image: (t: number, enLAir?: boolean) => Forme[] }
+let vole = false;
+const sol = (f: () => void) => { if (!vole) f(); };
+/** Des pieds dessinés d'un seul trait avec le sol : en l'air, il reste deux semelles. */
+const pieds = (o: Objet, semelles: P[]) => { if (!vole) return objet(o); for (const [x, y] of semelles) ovale(x, y, 11, 4.2); };
 
 // ── Le photographe (13-photo) ──
 const PHOTO = GRAINS.photo;
@@ -56,7 +61,7 @@ const photoS = suite((t) => photoP(t), 1125);
 function photo(t: number) {
   const q = photoP(t), c: Corps = { ...q, ...photoS(t), clin: Math.max(bosse(t, 60, 112, 172), bosse(t, 560, 610, 760, 670)), regard: lirePiste([[0, 0], [180, -4.5], [420, -2], [800, -2], [1000, 0]], t) };
   const app = place({ x: q.ax, y: q.ay, a: q.ar, autour: [94, 120] }), pli = plier(c, PHOTO), clic = bosse(t, 600, 660, 760);
-  peindre(SOL);
+  sol(() => peindre(SOL));
   const ep = pli(190.5, 141), eg = pli(76.1, 162.2), md = app(137, 151), mg = app(51.2, 141);
   grain(c, { m: PHOTO, entre: () => {
     jambes(pli, [[[106.4, 205.3], [103, 230]], [[161.6, 204.3], [165, 230]]]);
@@ -153,7 +158,7 @@ function auFront(t: number, q: ReturnType<typeof guetP>, extra: Partial<Corps>, 
     const a = pli(95, 194), z = 1.6 * (a[1] - 194);
     ruban(a, [68 + a[0] - 95 - z, 213], [97, 234], [8, 7.4, 8.6]); jambes(pli, [[[165, 193], [188, 232]]]);
   } });
-  objet(O.pieds);
+  pieds(O.pieds, [[94, 235], [185, 234]]);
   const e = pli(69.5, 122), h = place({ x: q.mx + v.x * suit + (casque.x ?? 0) * suit, y: q.my + (v.y + (q.my < -1.5 ? 0 : casque.y ?? 0)) * suit, a: q.ma, autour: [68, 72] }), p = h(63, 72);
   const loin = Math.min(1, Math.abs(q.my) / 60); // le coude s'ouvre quand la main monte
   const k = coude(e, p, 46, 1);
@@ -202,7 +207,7 @@ const sautS = suite(sautP, 1070, .8);
 function celebrate(t: number) {
   const O = OBJETS.celebrate, m = GRAINS.celebrate, q = sautP(t), c: Corps = { ...q, ...sautS(t), clin: Math.max(bosse(t, 110, 170, 260), bosse(t, 330, 400, 690, 600)), leve: -3 * bosse(t, 250, 360, 560) }, pli = plier(c, m);
   const air = -q.p / 22, pg = place({ x: 5 * air, y: q.p, a: 22 * air, autour: [90, 214] }), pd = place({ x: -5 * air, y: q.p, a: -22 * air, autour: [152, 214] });
-  dans(place({ sx: 1 - .22 * air, sy: 1, autour: [118, 222] }), () => objet(O.sol));
+  sol(() => dans(place({ sx: 1 - .22 * air, sy: 1, autour: [118, 222] }), () => objet(O.sol)));
   grain(c, { m, entre: () => {
     jambes(pli, [[[97, 188], pg(90, 215)], [[145, 188], pd(152, 215)]], [7.6, 7.4, 8]);
     for (const [p, o] of [[pg, O.piedG], [pd, O.piedD]] as const) dans(p, () => objet(o));
@@ -231,7 +236,7 @@ function orient(t: number) {
   const O = OBJETS.orient, m = GRAINS.orient, q = plan3P(t), c: Corps = { ...q, ...plan3S(t), clin: Math.max(bosse(t, 350, 385, 425), bosse(t, 960, 1000, 1050)), regard: lirePiste([[0, 0], [160, -3.5], [330, 3.5], [410, 0], [720, 3], [900, -3], [1100, 0]], t) }, pli = plier(c, m);
   const carte = place({ x: q.cx, y: q.cy, a: q.ca, autour: [100, 168] }), pd = carte(166, 172);
   grain(c, { m, entre: () => jambes(pli, [[[104.5, 203], [105, 233]], [[151, 203], [154, 233]]], [7.4, 7.2, 7.6]) });
-  objet(O.pieds);
+  pieds(O.pieds, [[101, 235], [158, 235]]);
   ruban(pli(186, 138), [Math.max(pli(186, 138)[0], pd[0]) + 1, (pli(186, 138)[1] + pd[1]) / 2 + 8], pd, [5.6, 5.6, 5.6]);
   // la carte ondule : ses plis respirent quand il la bouge
   dans((x, y) => { const [u, v] = carte(x, y); return [u, v + Math.sin((x - 30) / 140 * Math.PI * 2) * .22 * q.ca]; }, () => {
@@ -240,7 +245,7 @@ function orient(t: number) {
     main(O.poingG); main(O.poingD);
   });
   const k = lirePiste([[0, 1], [130, 0], [385, 0], [480, 1.18], [600, .96], [720, 1]], t);
-  if (k > .04) dans(place({ sx: k, a: (1 - k) * 24, autour: [208, 62] }), () => O.question.forEach((d) => peindre(d)));
+  if (k > .35) dans(place({ sx: k, a: (1 - k) * 24, autour: [208, 62] }), () => O.question.forEach((d) => peindre(d)));
 }
 
 // L'attente : le pied bat la mesure, puis un soupir (11-waiting).
@@ -275,10 +280,10 @@ const TOUR = 1320, RECUL: Piste = [[0, 0], [.1, 6], [.5, 116], [.62, 104], [.82,
 function walk(t: number) {
   const O = OBJETS.walk, m = GRAINS.walk, f = t / TOUR, W = Math.PI * 2;
   const fin = Math.min(1, t / 120, (TOUR - t) / 160), pas = Math.cos(f * 2 * W); // +1 quand les jambes sont ouvertes
-  const c: Corps = { y: (1 - pas) * -3.2 * fin, h: 1 - .02 * Math.sin(f * 2 * W) * fin, penche: 3 * Math.sin(f * W) * fin, courbe: 2 * Math.sin(f * W) * fin, tourne: .1 * Math.sin(f * W), casquette: { y: Math.min(.4, -1.6 * Math.sin(f * 2 * W + .8) * fin), a: 1.8 * Math.sin(f * 2 * W + .6) * fin }, sac: { a: 1.4 * Math.sin(f * 2 * W + .9) * fin, h: 1 - .02 * Math.sin(f * 2 * W + .9) * fin }, clin: bosse(t, 600, 645, 700) }, pli = plier(c, m);
+  const c: Corps = { y: (1 - pas) * -4.4 * fin, h: 1 - .032 * Math.sin(f * 2 * W) * fin, penche: 3 * Math.sin(f * W) * fin, courbe: 2 * Math.sin(f * W) * fin, tourne: .1 * Math.sin(f * W), casquette: { y: Math.min(.4, -1.6 * Math.sin(f * 2 * W + .8) * fin), a: 1.8 * Math.sin(f * 2 * W + .6) * fin }, sac: { a: 1.4 * Math.sin(f * 2 * W + .9) * fin, h: 1 - .02 * Math.sin(f * 2 * W + .9) * fin }, clin: bosse(t, 600, 645, 700) }, pli = plier(c, m);
   // un pied : posé à l'avant, il recule au sol, se lève de l'arrière et repasse devant ; la hanche pivote avec lui, cachée par le corps
   const pied = (p: number) => { p = ((p % 1) + 1) % 1; return { hx: 98 + 30 * (1 - Math.cos(p * W)), x: lirePiste(RECUL, p), y: lirePiste(LEVEE, p), a: lirePiste(BASCULE, p) }; };
-  objet(O.sol);
+  sol(() => objet(O.sol));
   const g = pied(f), d = pied(f + .5), pg = place({ x: g.x, y: g.y, a: g.a, autour: [67, 216] }), pd = place({ x: d.x, y: d.y, a: d.a, autour: [67, 216] }), pose = fin < .34; // le dessin d'origine montre le pied arrière de profil
   grain(c, { m, entre: () => {
     for (const [k, p, o] of [[d, pose ? [182.5, 218] as P : pd(68, 214), () => (pose ? objet(O.piedD) : dans(pd, () => objet(O.piedG)))], [g, pg(68, 214), () => dans(pg, () => objet(O.piedG))]] as const) {
@@ -287,8 +292,8 @@ function walk(t: number) {
   } });
   // les bras balancent à l'opposé des jambes : quand elles ont changé de côté, eux aussi
   const bras = (1 - Math.cos(f * W)) / 2, bas = Math.sin(f * W) ** 2, a = porte(pli, 66, 136), b = porte(pli, 183, 138);
-  dans(place({ x: a.x + 15 * bras, y: a.y + 13 * bras + 5 * bas, a: -34 * bras, autour: [66, 136] }), () => main(O.poingG));
-  dans(place({ x: b.x - 17 * bras, y: b.y - 9 * bras + 5 * bas, a: 30 * bras, autour: [183, 138] }), () => main(O.poingD));
+  dans(place({ x: a.x + 24 * bras, y: a.y + 17 * bras + 9 * bas, a: -46 * bras, autour: [66, 136] }), () => main(O.poingG));
+  dans(place({ x: b.x - 25 * bras, y: b.y - 11 * bras + 9 * bas, a: 40 * bras, autour: [183, 138] }), () => main(O.poingD));
   eclats(O.eclats, [76, 82], lirePiste([[0, 1], [110, 0], [1180, 0], [1270, 1.12], [1320, 1]], t));
 }
 /** Le genou d'une jambe qui marche : toujours vers l'avant (la gauche). */
@@ -299,8 +304,8 @@ const pauseP = poses([...CORPS5, 'mx', 'my', 'ma', 'tourne', 'leve'], [
   [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
   [220, 0, 0, .985, 3, 2, 5, 9, 5, .05, 2.5],
   [380, 0, 0, 1.012, 3, 2, 3, 3, -3, .06, 1.5],
-  [636, 0, 0, 1.03, -5, -5, -6, -7, -30, -.04, -2],
-  [820, 0, 0, 1.026, -6, -5, -6, -7, -33, -.05, -2],
+  [636, 0, 1, 1, -9, -9, -3, 1, -24, -.08, -1],
+  [820, 0, 1, .992, -11, -11, -3, 1, -28, -.1, -1],
   [1000, 0, 0, .965, 3, 2, 4, 6, 4, .05, 1],
   [1160, 0, 0, 1.006, 0, 0, 0, -1, -1, 0, 0],
   [1320, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]]);
@@ -319,7 +324,7 @@ function sip(t: number) {
   dans(h, () => { objet(O.tasse); peindre(O.poing[0]); peindre(O.pouce[0]); peindre(O.poing[1], PAPIER); peindre(O.pouce[1], PAPIER); });
   // la vapeur monte en ondulant ; elle s'efface quand la tasse penche
   const k = 1 - bosse(t, 430, 600, 1080, 940), T = h(168, 96);
-  if (k > .05) dans((x, y) => { const u = (92 - y) / 50; return [T[0] - 168 + 186 + (x - 186) * (.4 + .6 * k) + 3.2 * Math.sin(u * 5 - t / 105) * Math.sin(Math.PI * t / 1320) * u, 92 - (92 - y) * k + (T[1] - 96) * .5]; }, () => O.vapeur.forEach((d) => peindre(d)));
+  if (k > .5) dans((x, y) => { const u = (92 - y) / 50; return [T[0] - 168 + 186 + (x - 186) * (.4 + .6 * k) + 3.2 * Math.sin(u * 5 - t / 105) * Math.sin(Math.PI * t / 1320) * u, 92 - (92 - y) * k + (T[1] - 96) * .5]; }, () => O.vapeur.forEach((d) => peindre(d)));
 }
 
 // Le bonjour derrière le panneau : il se baisse, resurgit et secoue la main (12-welcome).
@@ -369,7 +374,7 @@ function latte(t: number) {
   if (k > .08) dans(place({ x: l * .5, y: l, a: 9 * Math.sin(t / 95) * bosse(t, 800, 900, 1180), sx: k, autour: [50, 96] }), () => O.coeur.forEach((d) => peindre(d)));
 }
 
-const geste = (nom: string, duree: number, accent: number, f: (t: number) => void): Geste => ({ nom, duree, accent, image: (t) => dessiner(() => f(Math.min(duree, Math.max(0, t)))) });
+const geste = (nom: string, duree: number, accent: number, f: (t: number) => void): Geste => ({ nom, duree, accent, image: (t, enLAir = false) => { vole = enLAir; try { return dessiner(() => f(Math.min(duree, Math.max(0, t)))); } finally { vole = false; } } });
 export const GESTES = {
   photo: geste('Le photographe', 1125, 660, photo),
   stamp: geste('Le coup de tampon', 1040, CONTACT, tampon),

@@ -35,5 +35,5 @@ export function surToile(c: CanvasRenderingContext2D, formes: Forme[], papier = 
   for (const [d, couleur] of formes) { c.fillStyle = couleur; c.fill(new Path2D(d)); }
 }
 
-export const image = (nom: NomGeste, t: number) => GESTES[nom].image(t);
+export const image = (nom: NomGeste, t: number, enLAir = false) => GESTES[nom].image(t, enLAir);
 export const GESTE = GESTES;

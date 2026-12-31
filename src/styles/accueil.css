@@ -96,7 +96,8 @@ button.vb-ville { cursor: pointer; }
 .mag-photo { position: relative; display: block; margin: 1.1rem -6px 0; text-decoration: none; }
 .mag-photo .tirage { rotate: -1.2deg; }
 .mag-photo .cadre { height: calc(var(--col-l) + 12px - var(--retrait, 0px)); }
-.mag-photo .etiq.tomate { left: 4%; top: -.35em; rotate: -5deg; font-size: 1.4rem; }
+.mag-photo .etiq.tomate { left: 4%; top: -.35em; rotate: -5deg; font-size: 1.4rem; transform-origin: 6% 50%; transition: scale .22s var(--bond); }
+:root[data-intro] .mag-photo .etiq.tomate { scale: 0 1; transition: none; } /* l'étiquette se colle la dernière, l'introduction finie : jamais une tranche rouge au-dessus de la feuille */
 /* Bord gauche droit : il se fond dans le cadre blanc ; dentelé, la photo passait entre les dents. */
 .mag-photo .etiq.papier { --dents: polygon(100% 0%, calc(100% - var(--d)) 10%, 100% 20%, calc(100% - var(--d)) 30%, 100% 40%, calc(100% - var(--d)) 50%, 100% 60%, calc(100% - var(--d)) 70%, 100% 80%, calc(100% - var(--d)) 90%, 100% 100%, 0 100%, 0 0); left: 0; bottom: 1.5%; rotate: -2.5deg; max-width: 66%; padding: .3em .85em .3em max(.5em, .95rem); font-size: clamp(1.15rem, var(--col-l) * .65 / (var(--n) * .76 + 1.4), 2.6rem); white-space: normal; line-height: 1.05; }
 .mag-photo .etiq .nom, .mag-photo .etiq .nom > span { display: block; }
@@ -540,7 +541,6 @@ button.vb-ville { cursor: pointer; }
   .ac :is(.mag-pose, .esc-orient, .esc-pose, .car-pose) { animation: ac-grain .42s .1s var(--bond) backwards; }
   /* L'introduction vient de coller la une : tout est déjà à sa place sous ses papiers. */
   .ac[data-intro] .une:not(.pres) :is(.tirage, .poste, .feuillet, .id-photo, .scotch, .etiq, .esc-timbre, .pose) { animation: none; }
-  .ac[data-intro] [data-idees]:not([data-change]) .id-pose * { animation: none; } /* une autre envie, elle, le fait bien sauter */
   /* « À deux pas », et le retour à la une : la page d'avant est une feuille qui se déchire vers le haut, comme une photo. Dessous, la neuve est entière et ne bouge pas (tourner, scripts/accueil.ts). */
   .ac[data-tourne] .une *, .ac[data-tourne] .une ::before, .ac[data-tourne] .une ::after { animation: none !important; }
   .esc-timbre { animation: ac-pose .45s .15s var(--bond) both; }
@@ -556,17 +556,15 @@ button.vb-ville { cursor: pointer; }
   [data-change] .id-photo [data-part] img { position: relative; transition: none !important; }
   :is([data-change] .id-photo [data-part] img, .ac-volet > *) { clip-path: polygon(-2% -5%, 102% -5%, 102% calc(var(--dechire) + -1.5px), 99.6% calc(var(--dechire) + -1.3px), 97.6% calc(var(--dechire) + -0.3px), 96.2% calc(var(--dechire) + 0.6px), 92.9% calc(var(--dechire) + 2px), 90.7% calc(var(--dechire) + 2.2px), 88.1% calc(var(--dechire) + 1.9px), 85.8% calc(var(--dechire) + 0.6px), 84.1% calc(var(--dechire) + 1.6px), 81.9% calc(var(--dechire) + 0.2px), 78.8% calc(var(--dechire) + 1.6px), 75.5% calc(var(--dechire) + 1.3px), 73.7% calc(var(--dechire) + 0.2px), 71.3% calc(var(--dechire) + -0.8px), 69.3% calc(var(--dechire) + 1px), 66.7% calc(var(--dechire) + -0.4px), 63.8% calc(var(--dechire) + 1.6px), 61.6% calc(var(--dechire) + 1.1px), 59.1% calc(var(--dechire) + -0.1px), 57.5% calc(var(--dechire) + 0.2px), 55% calc(var(--dechire) + -0.8px), 53.4% calc(var(--dechire) + -0.6px), 50.9% calc(var(--dechire) + -0.4px), 48.3% calc(var(--dechire) + 0.7px), 45.3% calc(var(--dechire) + 1.3px), 42.9% calc(var(--dechire) + 2.8px), 40.1% calc(var(--dechire) + 3.4px), 37.3% calc(var(--dechire) + 3.2px), 34.6% calc(var(--dechire) + 2.6px), 31.3% calc(var(--dechire) + 1.4px), 29.2% calc(var(--dechire) + 0.5px), 26.6% calc(var(--dechire) + 1px), 24.2% calc(var(--dechire) + 0.9px), 21.4% calc(var(--dechire) + -1px), 20% calc(var(--dechire) + -0.1px), 16.9% calc(var(--dechire) + 1.5px), 14.3% calc(var(--dechire) + -0.3px), 10.9% calc(var(--dechire) + 1px), 9% calc(var(--dechire) + -0.2px), 5.6% calc(var(--dechire) + 0px), 3.3% calc(var(--dechire) + -1.3px), 1.9% calc(var(--dechire) + -1.8px), -0.6% calc(var(--dechire) + -2.1px), -2% calc(var(--dechire) + -2px)) !important; }
   [data-change] h1 > [data-idee][data-on] { animation: ac-cale .13s steps(2, jump-none); }
-  [data-change] .id-pose [data-idee][data-on] { animation: ac-saut .25s steps(3); }
 }
 .ac[data-tourne] .pres img[src^='/media/'] { clip-path: none !important; transition: none !important; }
 /* Le papier est entier dès la première image, même si le téléphone tarde : il se cale, il ne se découvre pas. */
 @keyframes ac-pose { from { translate: 0 14px; rotate: 2.4deg; } }
 /* La photo n'est pas encore là : la feuille Cobalt à points de l'introduction, jamais un gris rayé. */
-.ac .une .cadre:has(> img[src^='/media/']:not([data-ld='x'])) { background: radial-gradient(circle, var(--crema) 1.5px, transparent 1.9px) 0 0 / 15px 15px, radial-gradient(circle, var(--crema) 1.5px, transparent 1.9px) 7.5px 7.5px / 15px 15px var(--cobalt); }
+.ac .une :is(.cadre, .cadre a):has(> img[src^='/media/']:not([data-ld='x'])) { background: radial-gradient(circle, var(--crema) 1.5px, transparent 1.9px) 0 0 / 15px 15px, radial-gradient(circle, var(--crema) 1.5px, transparent 1.9px) 7.5px 7.5px / 15px 15px var(--cobalt); }
 @property --dechire { syntax: '<percentage>'; inherits: true; initial-value: 108%; }
 @keyframes ac-part { from { --dechire: 102%; opacity: 1; visibility: visible; } to { --dechire: -8%; opacity: 1; visibility: visible; } }
 @keyframes ac-cale { from { translate: 0 4px; rotate: .5deg; } to { translate: 0 0; rotate: 0deg; } }
-@keyframes ac-saut { 25% { translate: 0 -7px; rotate: -4deg; } 60% { translate: 0 -3px; rotate: 3deg; } }
 @keyframes ac-scotch { from { scale: 0 1; } }
 @keyframes ac-etiq { from { clip-path: inset(0 100% 0 0); } }
 @keyframes ac-grain { from { translate: 0 18px; scale: .86; opacity: 0; } }
