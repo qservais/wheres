@@ -133,7 +133,7 @@ button.vb-ville { cursor: pointer; }
 .id-nom { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem var(--s-3); }
 .id-infos h2 { flex: 1 1 9rem; min-width: 0; font-size: clamp(1.45rem, 46cqw / (var(--n, 6) * .7), min(8.6cqw, 2.4rem, (100cqw - 10.7rem) / (var(--l, 1) * .64))); line-height: 1.08; }
 .id-infos h2 a { display: flex; align-items: center; min-height: var(--tap); text-decoration: none; }
-.voir-nom { flex: none; white-space: nowrap; }
+.voir-nom { flex: none; min-height: 52px; white-space: nowrap; }
 .id-infos p { font-size: var(--fs-md); line-height: 1.4; }
 .id-infos :is(.phrase, .note) { color: var(--espresso); }
 .id-infos .note { font-size: var(--fs-sm); }

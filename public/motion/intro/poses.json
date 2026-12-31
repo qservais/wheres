@@ -1,5 +1,5 @@
 {
- "lire": "Unités : ms, points d'écran, degrés (sens horaire). Une place est une somme : {\"S\":0.5,\"cte\":3} vaut 0,5 x S + 3. Une pose garde ce qu'elle ne dit pas de la pose d'avant. Les papiers sont en stop motion : entre deux poses, rien ne bouge. Le grain (grand, petit, premiere) est « fluide » : redessiné à chaque image, ses grandeurs passent d'une pose à l'autre sur la courbe des gestes (moteur.ts, lirePiste ; « choc » : elle arrive vite et s'arrête net). « gestes » : l'instant du geste pour chaque instant de la partition, sur la même courbe ; le grand le commence, le petit le finit, et la dernière image est celle de la page. « pieds » : où touche la ligne « pied » du dessin. « e » : sa hauteur, autour des pieds (sa largeur : 1 / e). « vers » : de 0 (sa place, sa taille S) à 1 (sa cachette : x2, y2, taille S2). « premiere » : à la première ouverture, il salue d'abord, et change de geste au sommet du petit saut (« relais ») ; après 267 + insere, la partition de tous les jours reprend. « attente » : page pas prête, il respire (le geste va et vient de « geste » ms). « cache » : 1 derrière le bord de la photo, 0 à sa place ; s'il se pose sur la photo, il l'attend dessous sans sauter, et la déchirure le montre. La feuille ne se déchire qu'une fois le grand entièrement caché. « temps.relais » : à la première ouverture, la partition ralentit de « de » à « a » et dure « plus » de plus. Une image sans cadre (timbre, sticker) est montrée entière, à 94 %.",
+ "lire": "Unités : ms, points d'écran, degrés (sens horaire). Une place est une somme : {\"S\":0.5,\"cte\":3} vaut 0,5 x S + 3. Une pose garde ce qu'elle ne dit pas de la pose d'avant. Les papiers sont en stop motion : entre deux poses, rien ne bouge. Le grain (grand, petit, premiere) est « fluide » : redessiné à chaque image, ses grandeurs passent d'une pose à l'autre sur la courbe des gestes (moteur.ts, lirePiste ; « choc » : elle arrive vite et s'arrête net). « gestes » : l'instant du geste pour chaque instant de la partition, sur la même courbe ; le grand le commence, le petit le finit, et la dernière image est celle de la page. « pieds » : où touche la ligne « pied » du dessin. « e » : sa hauteur, autour des pieds (sa largeur : 1 / e). « vers » : de 0 (sa place, sa taille S) à 1 (sa cachette : x2, y2, taille S2). « premiere » : à la première ouverture, il salue de son chapeau jusqu'à sa cachette ; le petit ressort de l'autre côté avec le geste de la page. Après 267 + insere, la partition de tous les jours reprend pour les places. « tire » : la feuille tombe à sa suite, jamais plus bas que « tete » x sa taille au-dessus de ses pieds, donc jamais sur son visage (sauf « large », où il est à côté). « attente » : page pas prête, il respire (le geste va et vient de « geste » ms). « cache » : 1 derrière le bord de la photo, 0 à sa place ; s'il se pose sur la photo, il part de « dessous » (0 : sa place, 1 : sa cachette) et la déchirure le découvre en train de se poser. La feuille ne se déchire qu'une fois le grand entièrement caché. « temps.relais » : à la première ouverture, la partition ralentit de « de » à « a » et dure « plus » de plus. Une image sans cadre (timbre, sticker) est montrée entière, à 94 %.",
  "temps": { "duree": 1000, "contact": 500, "tenue": 334, "vibration": "legere", "premiere": { "insere": 900, "a": 334, "relais": { "de": 600, "a": 883, "plus": 100 } }, "quitter": 150 },
  "couleurs": { "crema": "#F5EDDA", "cobalt": "#2044B8", "miel": "#F6C32F", "clair": "#FFFDF7", "encre": "#1B1714", "fibre": "#FFFDF7", "fibreSurClair": "#EFE5CE", "ombre": "rgba(27,23,20,.2)", "scotch": "#F3CD6A" },
  "ombre": { "x": 1, "y": 1.25 },
@@ -61,7 +61,7 @@
     [625, { "r": 0, "e": 1.04, "ombre": 6, "vers": 0.2 }],
     [717, { "r": 6, "e": 1, "ombre": 0, "vers": 1 }]
    ], "fin": 750 },
-  "petit": { "fluide": true, "depuis": { "x": { "x2": 1 }, "y": { "y2": 1 } },
+  "petit": { "fluide": true, "dessous": 0.45, "depuis": { "x": { "x2": 1 }, "y": { "y2": 1 } },
    "poses": [
     [750, { "cache": 1, "sommet": 0, "r": 8, "e": 1.05 }],
     [845, { "cache": 0, "sommet": 1, "r": 3, "e": 1.04 }],
@@ -69,12 +69,13 @@
     [1000, { "r": 0, "e": 1 }]
    ] },
   "feuille": {
-   "poses": [[433, { "x": { "pw": -0.02 }, "y": { "ph": -0.06 }, "r": 8, "e": 1.09, "ombre": 20 }], [500, { "x": { "cte": 0 }, "y": { "cte": 3 }, "r": 0.8, "e": 0.985, "ombre": 1 }], [567, { "r": 0, "e": 1, "ombre": 3 }], [717, { "y": { "cte": -3 }, "r": -0.8, "e": 1.01, "ombre": 8 }], [750, { "y": { "cte": -4 }, "r": 0.9, "e": 1.012, "ombre": 9 }], [783, { "r": 0, "e": 1, "ombre": 3 }]],
+   "tire": { "de": 433, "a": 500, "tete": 0.97 },
+   "poses": [[433, { "x": { "pw": -0.01 }, "y": { "ph": -0.62 }, "r": 5, "e": 1.05, "ombre": 20 }], [467, { "y": { "ph": -0.24 }, "r": 3.5, "e": 1.03, "ombre": 14 }], [500, { "x": { "cte": 0 }, "y": { "cte": 3 }, "r": 0.8, "e": 0.985, "ombre": 1 }], [567, { "r": 0, "e": 1, "ombre": 3 }], [717, { "y": { "cte": -3 }, "r": -0.8, "e": 1.01, "ombre": 8 }], [750, { "y": { "cte": -4 }, "r": 0.9, "e": 1.012, "ombre": 9 }], [783, { "r": 0, "e": 1, "ombre": 3 }]],
    "bord": [[750, 0], [783, 0.5], [850, 1.06]] },
   "eclats": [[500, "longs"], [567, "loin"], [650, null]]
  },
 
- "premiere": { "geste": "hat-tip", "temps": [[133, 0], [960, 1050]], "relais": 1070,
+ "premiere": { "geste": "hat-tip", "temps": [[133, 0], [960, 1050], [1090, 1050], [1400, 560], [1640, 1000]],
   "poses": [
    [67, { "x": { "x0": 1, "S": -0.1 }, "pieds": { "H": 1, "S": 1.05 }, "r": -7, "e": 1.08, "ombre": 14, "vers": 0 }],
    [200, { "x": { "x0": 1 }, "pieds": { "pieds": 1, "S": -0.07 }, "r": -3, "e": 1.05, "ombre": 12 }],
