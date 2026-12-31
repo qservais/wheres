@@ -1,7 +1,7 @@
 // Ce que le grain sait faire. Chaque geste a une intention, un élan, un temps fort et un retour au calme ; il finit sur le dessin d'origine.
 // Les instants sont en millisecondes. `accent` : le déclic, le contact.
 import { type Forme, MIEL, PAPIER, type P, type Piste, type Place, ROUGE, borne, bosse, coude, dans, dessiner, lirePiste, membre, ovale, peindre, piece, place, ressort, ruban } from './moteur';
-import { type Corps, PENCHE, eclats, grain, plier } from './dessin';
+import { type Corps, PENCHE, eclats, eclatsSurPlace, grain, plier } from './dessin';
 import { GRAINS, OBJETS, type Objet } from './traits';
 
 type Pistes<K extends string> = Record<K, Piste>;
@@ -218,7 +218,8 @@ function celebrate(t: number) {
   };
   bras([73.5, 128], [64, 122], [61.5, 113], q.gx, q.gy, -q.gy * .5, [55, 101], O.poingG);
   bras([174, 128.5], [184, 124], [189, 118], q.dx, q.dy, q.dy * .5, [198, 107], O.poingD);
-  dans(place({ y: q.y * 1.1 }), () => eclats(O.eclats, [122, 118], lirePiste([[0, 1], [110, 0], [330, 0], [430, 1.2], [560, 1.06], [760, 1]], t)));
+  // les traits montent avec les poings et s'ouvrent chacun à sa place : partis du centre, ils passeraient dans les gants
+  dans(place({ y: q.y * 1.1 + Math.min(0, q.gy) * .6 }), () => eclatsSurPlace(O.eclats, lirePiste([[0, 1], [110, 0], [330, 0], [430, 1.2], [560, 1.06], [760, 1]], t)));
 }
 
 // La nouvelle ville : il se plonge dans sa carte, relève la tête, retourne la carte (03-orient).

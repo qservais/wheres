@@ -61,3 +61,11 @@ export function eclats(traits: readonly string[], centre: P, force: number, coul
   if (force < .05) return;
   dans(place({ sx: .55 + .45 * force, autour: centre }), () => traits.forEach((d) => peindre(d, couleur)));
 }
+/** Les mêmes, quand ils entourent une main : chacun grandit depuis son propre milieu, sans traverser le dessin. */
+export function eclatsSurPlace(traits: readonly string[], force: number, couleur = ENCRE) {
+  if (force < .05) return;
+  for (const d of traits) {
+    const n = d.match(/-?\d*\.?\d+/g)!.map(Number), milieu = (k: number): number => { const v = n.filter((_, i) => i % 2 === k); return (Math.min(...v) + Math.max(...v)) / 2; };
+    dans(place({ sx: force, autour: [milieu(0), milieu(1)] }), () => peindre(d, couleur));
+  }
+}
