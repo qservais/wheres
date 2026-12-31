@@ -126,7 +126,7 @@ mount('[data-accueil]', (root, gone) => {
 
   // ── Les heures ── À l'arrivée, chaque minute et au retour : aucune promesse d'ouverture périmée. Les distances s'effacent avec la position.
   // Sans réseau, l'horaire est celui de la dernière visite : on le dit.
-  const garde = (texte: string) => (navigator.onLine ? insecable(texte) : `Horaire enregistré : ${texte.toLowerCase().replace(' · ', ', ')}`);
+  const garde = (texte: string) => (navigator.onLine ? insecable(texte) : `Horaire enregistré : ${texte.toLowerCase().replace(' · ', ', ').replace(/^ouvert (?=jusqu)/, '')}`);
   function heures() {
     if (!root.isConnected) return;
     const now = new Date(), at = frais();
@@ -152,12 +152,12 @@ mount('[data-accueil]', (root, gone) => {
   // La place des commandes : mesurée avant la première image, puis quand les polices arrivent, quand l'écran tourne ou qu'on y revient.
   // La hauteur seule ne compte pas : au défilement, Safari replie sa barre d'adresse.
   let large = innerWidth;
-  const caler = () => { if (root.isConnected) calerUne(root); };
+  const caler = (tenir = false) => { if (root.isConnected) calerUne(root, tenir); };
   caler();
-  document.fonts?.ready.then(caler);
+  document.fonts?.ready.then(() => caler());
   addEventListener('resize', () => { if (innerWidth !== large) { large = innerWidth; caler(); } }, { signal: gone });
-  document.addEventListener('astro:after-swap', caler, { signal: gone });
-  document.addEventListener('wc:hors', () => { tour(); caler(); }, { signal: gone }); // le bandeau « Hors ligne » pousse la page
+  document.addEventListener('astro:after-swap', () => caler(), { signal: gone });
+  document.addEventListener('wc:hors', () => { tour(); caler(!navigator.onLine); }, { signal: gone }); // le bandeau « Hors ligne » pousse la page
   if (une.dataset.une === 'escale') deuxPas();
 
   $('[data-remonter]')?.addEventListener('click', (e) => { e.preventDefault(); scrollTo({ top: 0, behavior: reduit() ? 'auto' : 'smooth' }); }, true);

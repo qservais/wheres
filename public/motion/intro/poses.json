@@ -1,5 +1,5 @@
 {
- "lire": "Unités : ms, points d'écran, degrés (sens horaire). Une place est une somme : {\"S\":0.5,\"cte\":3} vaut 0,5 x S + 3. Entre deux poses, rien ne bouge (stop motion) ; seules les pistes « fluide » glissent, à chaque image, en ligne droite entre leurs points après la courbe. « vers » : de 0 (sa place, sa taille S) à 1 (sa cachette : x2, y2, taille S2), en ligne droite. « relais » : à la première ouverture, la partition ralentit de « de » à « a » et dure « plus » de plus. La feuille ne se déchire qu'une fois le grand grain entièrement caché. « bord » : le petit pointe derrière le haut de la photo ; s'il se pose sur la photo elle-même, il reste caché. Une image sans cadre (timbre, sticker) est montrée entière, à 94 %.",
+ "lire": "Unités : ms, points d'écran, degrés (sens horaire). Une place est une somme : {\"S\":0.5,\"cte\":3} vaut 0,5 x S + 3. Entre deux poses, rien ne bouge (stop motion) ; seules les pistes « fluide » glissent, à chaque image, en ligne droite entre leurs points après la courbe. « vers » : de 0 (sa place, sa taille S) à 1 (sa cachette : x2, y2, taille S2), en ligne droite. « relais » : à la première ouverture, la partition ralentit de « de » à « a » et dure « plus » de plus. La feuille ne se déchire qu'une fois le grand grain entièrement caché. « bord » : le petit pointe derrière le haut de la photo ; s'il se pose sur la photo elle-même, il l'attend à sa place, dessous, et c'est la déchirure qui le montre. Une image sans cadre (timbre, sticker) est montrée entière, à 94 %.",
  "temps": { "duree": 967, "contact": 500, "tenue": 334, "vibration": "legere", "premiere": { "insere": 900, "a": 334, "relais": { "de": 600, "a": 883, "plus": 133 } }, "quitter": 150 },
  "couleurs": { "crema": "#F5EDDA", "cobalt": "#2044B8", "miel": "#F6C32F", "clair": "#FFFDF7", "encre": "#1B1714", "fibre": "#FFFDF7", "fibreSurClair": "#EFE5CE", "ombre": "rgba(27,23,20,.2)", "scotch": "#F3CD6A" },
  "ombre": { "x": 1, "y": 1.25 },
@@ -44,11 +44,11 @@
  },
 
  "pistes": {
-  "haut": { "fluide": true, "courbe": [0.4, 0, 0.45, 1], "de": 600, "a": 867, "bord": [{ "H": 1, "cte": 14 }, { "cte": -30 }], "pas": [[0, 0], [500, 3], [567, 0]] },
+  "haut": { "fluide": true, "courbe": [0.45, 0.05, 0.6, 1], "de": 633, "a": 850, "bord": [{ "H": 1, "cte": 14 }, { "cte": -30 }], "pas": [[0, 0], [500, 3], [567, 0]] },
   "sol": { "poses": [[67, { "y": { "H": 0.02 }, "r": 2.4, "ombre": 0 }], [133, { "y": { "cte": 0 }, "r": 0 }], [400, { "y": { "cte": 2 }, "r": 0 }], [467, { "y": { "cte": 0 }, "r": 0 }], [533, { "y": { "cte": 4 }, "r": 0 }], [600, { "y": { "cte": 0 }, "r": 0 }]], "fluide": { "de": 600, "a": 850, "courbe": [0.35, 0.1, 0.7, 0.7], "y": { "H": 0.26, "L": 0.03 } } },
-  "bande1": [[67, { "x": { "L": -0.03 }, "y": { "K": -22 }, "r": -5, "e": 1.04, "ombre": 14 }], [133, { "x": { "cte": 1 }, "y": { "cte": 2 }, "r": 0.5, "e": 1, "ombre": 3 }], [200, { "r": 0, "ombre": 2 }], [367, { "y": { "K": -34 }, "r": 2.4, "ombre": 10 }], [483, null]],
-  "bande2": [[67, { "x": { "L": 0.03 }, "y": { "K": -30 }, "r": 4.5, "e": 1.05, "ombre": 18 }], [133, { "x": { "cte": -1 }, "y": { "cte": 3 }, "r": -0.5, "e": 1, "ombre": 4 }], [200, { "r": 0, "ombre": 3 }], [367, { "y": { "K": -52 }, "r": -3.4, "ombre": 14 }], [483, null]],
-  "envol": { "de": 383, "a": 483, "courbe": [0.3, 0, 1, 1], "bandes": { "K": -470 } },
+  "bande1": [[67, { "x": { "L": -0.03 }, "y": { "K": -22 }, "r": -5, "e": 1.04, "ombre": 14 }], [133, { "x": { "cte": 1 }, "y": { "cte": 2 }, "r": 0.5, "e": 1, "ombre": 3 }], [200, { "r": 0, "ombre": 2 }], [500, { "y": { "K": -34 }, "r": 2.4, "ombre": 10 }], [633, null]],
+  "bande2": [[67, { "x": { "L": 0.03 }, "y": { "K": -30 }, "r": 4.5, "e": 1.05, "ombre": 18 }], [133, { "x": { "cte": -1 }, "y": { "cte": 3 }, "r": -0.5, "e": 1, "ombre": 4 }], [200, { "r": 0, "ombre": 3 }], [500, { "y": { "K": -52 }, "r": -3.4, "ombre": 14 }], [633, null]],
+  "envol": { "de": 517, "a": 633, "courbe": [0.3, 0, 1, 1], "bandes": { "K": -470 } },
   "grand": {
    "entree": [
     [133, { "d": "fete3", "x": { "x0": 1 }, "pieds": { "pieds": 1, "S": -0.06 }, "r": -6, "ombre": 12 }],

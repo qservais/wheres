@@ -139,12 +139,14 @@ test('hors ligne : un bandeau le dit, il pousse l’Accueil sans rien couvrir, e
   await page.goto('/fr/');
   const bandeau = page.locator('[data-hors]'), titre = page.locator('.une h1');
   expect((await bandeau.boundingBox())!.height).toBe(0);
+  const photo = page.locator('.une [data-cede]:visible').first(), pleine = (await photo.boundingBox())!.height;
   await context.setOffline(true);
   await expect(bandeau).toHaveText(/Hors ligne/);
   await expect.poll(async () => (await bandeau.boundingBox())!.height).toBeGreaterThan(30);
   const [a, b] = [(await bandeau.boundingBox())!, (await titre.boundingBox())!];
   expect(a.y + a.height).toBeLessThan(b.y);
   await expect.poll(() => sousLaBarre(page)).toEqual([]);
+  expect((await photo.boundingBox())!.height).toBeLessThanOrEqual(pleine + 1); // le bandeau pousse la page, il ne la recompose pas
   const heure = page.locator('.une [data-open-text]').first();
   await expect(heure).toHaveText(/^Horaire enregistré : /);
   await context.setOffline(false);

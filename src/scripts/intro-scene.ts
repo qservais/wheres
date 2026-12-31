@@ -114,7 +114,7 @@ export function creer(hote: HTMLElement, P: Partition, logo: Logo, m: Mesure, o:
   // Où le petit grain sort de derrière la photo : le point de sa trajectoire qui passe sur le bord.
   const A = [v(J.petit.depuis.x), v(J.petit.depuis.y)], B = [V.gx, V.gy], sur = (k: number) => [B[0] + (A[0] - B[0]) * k, B[1] + (A[1] - B[1]) * k];
   const dedans = (k: number) => { const [x, y] = sur(k), [a, b] = tourne(x - F.cx, y - F.cy, -F.angle); return Math.abs(a) < F.w / 2 && Math.abs(b) < F.h / 2; };
-  let recul = 1; // il se pose sur la photo : rien ne pointe avant qu'elle se déchire
+  let recul = 0; // il se pose sur la photo : il l'attend dessous, à sa place, et la déchirure le montre
   if (!dedans(0)) { let lo = 0, hi = 1; for (let i = 0; i < 24; i++) { const k = (lo + hi) / 2; if (dedans(k)) hi = k; else lo = k; } recul = hi; }
 
   // ── Les papiers, dessinés une fois ──
@@ -186,7 +186,7 @@ export function creer(hote: HTMLElement, P: Partition, logo: Logo, m: Mesure, o:
   }
   function petit(p: Pose) {
     const g = grains.petit;
-    if (!g) return;
+    if (!g || (p.bord && !recul)) return;
     if (!p.sommet && !p.r && !p.bord) { // au repos : calé sur la même grille que l'image de la page, qui prend sa place
       const e = globalThis.devicePixelRatio || 1, n = (z: number) => Math.round(z * e) / e, x = n(m.grain.x), y = n(m.grain.y);
       c.drawImage(g.t, x, y, n(m.grain.x + V.gs) - x, n(m.grain.y + V.gs) - y);

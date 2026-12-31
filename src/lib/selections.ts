@@ -10,18 +10,18 @@ export const MIN_LIBRE = 2, LIBRE_MAX = 12;
 const DIMANCHE = 6, MIDI = 12 * 60;
 
 export interface SelCafe { id: string; name: string; quartier: string | null; status: string; tags: string[]; specialties?: string[] | null; photo: unknown; times: Times | null; /** Maison à plusieurs adresses : une seule dans l'aperçu. */ brand?: string | null }
-export interface Theme { slug: string; tag?: string; title: string; label: string; /** Page de thème de la ville (src/lib/themes.ts). */ path: string }
+export interface Theme { slug: string; tag?: string; title: string; /** Une ligne sous le titre quand la rédaction n'a rien écrit : vraie pour toutes les adresses du thème. */ mot: string; label: string; /** Page de thème de la ville (src/lib/themes.ts). */ path: string }
 
 export const THEMES: Theme[] = [
-  { slug: 'patisseries', tag: 'patisserie', title: 'La pause sucrée', label: 'Pâtisseries' },
-  { slug: 'terrasse', tag: 'terrasse', title: 'Une table dehors', label: 'Terrasses' },
-  { slug: 'matcha', tag: 'matcha', title: 'Matcha en ville', label: 'Matcha' },
-  { slug: 'chiens-admis', tag: 'chiens', title: 'Avec ton chien', label: 'Chiens admis' },
-  { slug: 'specialite', tag: 'specialty', title: 'Café de spécialité', label: 'Café de spécialité' },
-  { slug: 'torrefacteurs', tag: 'torrefaction', title: 'Torréfié sur place', label: 'Torréfacteurs' },
-  { slug: 'brunch', tag: 'brunch', title: 'Le café, et le brunch', label: 'Brunch' },
-  { slug: 'travailler', tag: 'teletravail', title: 'Ouvrir l’ordinateur', label: 'Où travailler' },
-  { slug: 'ouvert-dimanche', title: 'Dimanche matin', label: 'Ouverts le dimanche matin' },
+  { slug: 'patisseries', tag: 'patisserie', title: 'La pause sucrée', mot: 'Un bon café, et de quoi l’accompagner.', label: 'Pâtisseries' },
+  { slug: 'terrasse', tag: 'terrasse', title: 'Une table dehors', mot: 'Pour les jours où le café se boit au grand air.', label: 'Terrasses' },
+  { slug: 'matcha', tag: 'matcha', title: 'Matcha en ville', mot: 'Pour les jours où le café peut attendre.', label: 'Matcha' },
+  { slug: 'chiens-admis', tag: 'chiens', title: 'Avec ton chien', mot: 'Le café se boit à deux, laisse comprise.', label: 'Chiens admis' },
+  { slug: 'specialite', tag: 'specialty', title: 'Café de spécialité', mot: 'Des grains choisis, travaillés avec soin.', label: 'Café de spécialité' },
+  { slug: 'torrefacteurs', tag: 'torrefaction', title: 'Torréfié sur place', mot: 'L’odeur du grain chaud, avant même la première tasse.', label: 'Torréfacteurs' },
+  { slug: 'brunch', tag: 'brunch', title: 'Le café, et le brunch', mot: 'Pour les matins qui se terminent après midi.', label: 'Brunch' },
+  { slug: 'travailler', tag: 'teletravail', title: 'Ouvrir l’ordinateur', mot: 'De quoi avancer, une tasse à portée de main.', label: 'Où travailler' },
+  { slug: 'ouvert-dimanche', title: 'Dimanche matin', mot: 'Déjà ouverts quand la ville dort encore.', label: 'Ouverts le dimanche matin' },
 ].map((t) => ({ ...t, path: `cafes/${t.slug}/` }));
 /** Le grain de la sélection : la pose d'origine qui raconte son thème. L'app iPhone la reçoit dans `pose` (docs/api-mobile.md). */
 const POSES: Record<string, string> = { terrasse: '05-coffee-break', matcha: '18-latte', 'chiens-admis': '02-explore', specialite: '16-approved', torrefacteurs: '29-grind', travailler: '15-review', 'ouvert-dimanche': '05-coffee-break' };
@@ -76,7 +76,7 @@ function apercu<T extends SelCafe>(list: T[], avoid: ReadonlySet<string>, repete
 /** Le dossier de la rédaction s'il tient encore, sinon null. Programmé, il s'affiche : dans une très petite ville, une de ses adresses peut aussi être plus haut. */
 export function editee<T extends SelCafe>(e: Edition, cafes: T[], day: string, avoid: ReadonlySet<string> = new Set()): Selection<T> | null {
   const list = adresses(e, cafes, day), two = apercu(list, avoid, true);
-  return two && { id: e.id, theme: e.theme, title: e.title, intro: e.intro, cafes: list, apercu: two, lien: list.length >= MIN_ENVIE ? 'page' : 'paire', featured: e.featured, until: e.endsAt, n: list.length };
+  return two && { id: e.id, theme: e.theme, title: e.title, intro: e.intro ?? themeOf(e.theme)?.mot ?? null, cafes: list, apercu: two, lien: list.length >= MIN_ENVIE ? 'page' : 'paire', featured: e.featured, until: e.endsAt, n: list.length };
 }
 
 /** Le thème de la semaine. `pages` : les adresses de chaque page de thème qui existe, dans leur ordre ; le lien, le compte et l'aperçu les suivent.
@@ -90,7 +90,7 @@ export function automatique<T extends SelCafe>(cafes: T[], day: string, pages: R
     const two = apercu(adresses({ theme: t.slug, pinned: [], excluded: [] }, cafes, day).filter((c) => at(c) >= 0), avoid);
     if (!two) continue;
     two.sort((a, b) => at(a) - at(b));
-    return { id: null, theme: t.slug, title: t.tag || page.every((id) => by.has(id) && dimanche(by.get(id)!, day)) ? t.title : 'Ouvert ce dimanche', intro: null, cafes: page.flatMap((id) => by.get(id) ?? []), apercu: two, lien: 'theme', featured: false, until: null, n: page.length };
+    return { id: null, theme: t.slug, title: t.tag || page.every((id) => by.has(id) && dimanche(by.get(id)!, day)) ? t.title : 'Ouvert ce dimanche', intro: t.mot, cafes: page.flatMap((id) => by.get(id) ?? []), apercu: two, lien: 'theme', featured: false, until: null, n: page.length };
   }
   return null;
 }

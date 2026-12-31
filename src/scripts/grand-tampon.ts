@@ -71,12 +71,13 @@ function tampon() {
 export function lignes(nom: string) {
   const mots = nom.trim().split(/\s+/), tient = (l: string[]) => Math.min(CORPS, HAUTEUR / (l.length * INTER), LARGE / (Math.max(...l.map((x) => x.length)) * .76));
   let mieux = [mots.join(' ')];
+  const une = mieux;
   for (let i = 1; i < mots.length; i++) {
     const a = mots.slice(0, i).join(' '), essais = [[a, mots.slice(i).join(' ')]];
     for (let j = i + 1; j < mots.length; j++) essais.push([a, mots.slice(i, j).join(' '), mots.slice(j).join(' ')]);
     for (const l of essais) if (tient(l) > tient(mieux) + .5) mieux = l;
   }
-  return mieux;
+  return tient(une) > tient(mieux) * .8 ? une : mieux; // à peine plus petit, un nom d'une ligne remplit le cadre au lieu d'en laisser la moitié vide
 }
 
 const GRAINS = ['fete3', 'passeport'].map((n) => `/motion/intro/grain/${n}.webp`);
