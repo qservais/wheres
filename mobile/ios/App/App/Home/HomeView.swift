@@ -19,12 +19,16 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var still
 
+    /// La une affichée, la même pour la page et pour le haut de l'écran.
+    @State private var last = Montree()
+    @ObservedObject private var intro = IntroMarks.shared
+
     static let topID = "haut"
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                HomePage(store: store, model: model, member: member, active: active) { move(still ? nil : Motion.morph) { proxy.scrollTo(Self.topID, anchor: .top) } }.firstScreenPage()
+                HomePage(store: store, model: model, member: member, active: active, last: last) { move(still ? nil : Motion.morph) { proxy.scrollTo(Self.topID, anchor: .top) } }.firstScreenPage()
             }
                 .firstScreen()
                 .modifier(GrainScroll(active: active))
@@ -36,7 +40,7 @@ struct HomeView: View {
                 .onChange(of: anchor) { step in pilot(step, proxy) }
                 #endif
         }
-        .screenTop(back: nil, title: AppTab.home.title, tone: Une.pick(model, store, now: Clock.now()).tone, plate: .never, room: false)
+        .screenTop(back: nil, title: AppTab.home.title, tone: last.une(Une.pick(model, store, now: Clock.now()), held: intro.opening).tone, plate: .never, room: false)
         .background(T.crema.ignoresSafeArea())
         .background { SessionWatch(member: $member, known: passport) }
         .background { JournalAhead(active: active) }

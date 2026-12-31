@@ -52,7 +52,7 @@ import UIKit
         window.isHidden = false
         self.window = window
         loading = Task { [stage] in await stage?.load() } // ses papiers et ses dessins, pendant que l'app démarre
-        IntroMarks.shared.away = true; IntroMarks.shared.bare = true
+        IntroMarks.shared.away = true; IntroMarks.shared.bare = true; IntroMarks.shared.tagged = false
     }
 
     private func play() {
@@ -98,7 +98,10 @@ import UIKit
         Haptic.action()
         guard await wait(at.contact, at.clear) else { return }
         uncovered = true
-        guard await wait(at.clear, at.end) else { return }
+        let tag = min(at.end, at.clear + 0.1)
+        guard await wait(at.clear, tag) else { return }
+        IntroMarks.shared.tagged = true
+        guard await wait(tag, at.end) else { return }
         IntroMarks.shared.away = false // le vrai grain, au même endroit, sous celui de l'intro
         try? await Task.sleep(nanoseconds: 34_000_000)
         if !Task.isCancelled { close() }
@@ -142,11 +145,13 @@ import UIKit
     struct Now: Equatable { let sheet: Sheet, grain: Grain? }
     /// Le grain de la page attend que celui de l'intro arrive.
     @Published fileprivate(set) var away = false
+    /// La feuille est posée : « À la une » se colle, sans attendre la fin du geste du grain.
+    @Published fileprivate(set) var tagged = true
     /// Ses étiquettes et son scotch se collent une fois la photo imprimée.
     @Published fileprivate(set) var bare = false
     /// Le papier découvre la page : la une ne change plus sous lui.
     var opening: Bool { away && !bare }
-    fileprivate func settle() { if away { away = false }; if bare { bare = false }; picture = nil }
+    fileprivate func settle() { if away { away = false }; if bare { bare = false }; if !tagged { tagged = true }; picture = nil }
     /// La une est en route : son cadre d'attente est à l'écran.
     fileprivate var slots: Set<UUID> = []
     fileprivate var coming: Bool { !slots.isEmpty }
@@ -166,7 +171,7 @@ extension View {
     func introSheet(tilt: Double, border: CGFloat = 0, arrived: Bool = true, own: Bool = false, key: String = "") -> some View { modifier(IntroPlace(state: .init(arrived: arrived, key: key)) { rect, now, id in IntroMarks.shared.put(id, sheet: rect.map { .init(rect: $0, tilt: tilt, border: border, arrived: now.arrived, own: own, key: now.key) }) }) }
     /// Une étiquette ou un scotch posé sur la feuille.
     func introGlue() -> some View { modifier(IntroGlue()) }
-    /// L'étiquette de la une se colle la dernière, l'intro finie : jamais une tranche rouge au-dessus de la feuille.
+    /// L'étiquette de la une se colle la dernière, la photo découverte : jamais une tranche rouge au-dessus de la feuille.
     func introLast() -> some View { modifier(IntroLast()) }
     /// Le cadre où la une va venir.
     func introSlot() -> some View { modifier(IntroPlace { rect, _, id in if rect == nil { IntroMarks.shared.slots.remove(id) } else { IntroMarks.shared.slots.insert(id) } }) }
@@ -193,7 +198,7 @@ private struct IntroGlue: ViewModifier {
 
 private struct IntroLast: ViewModifier {
     @ObservedObject private var marks = IntroMarks.shared
-    func body(content: Content) -> some View { content.scaleEffect(x: marks.away ? 0 : 1, anchor: UnitPoint(x: 0.06, y: 0.5)).animation(marks.away ? nil : .timingCurve(0.3, 1.4, 0.5, 1, duration: 0.22), value: marks.away) }
+    func body(content: Content) -> some View { content.scaleEffect(x: marks.tagged ? 1 : 0, anchor: UnitPoint(x: 0.06, y: 0.5)).animation(marks.tagged ? .timingCurve(0.3, 1.4, 0.5, 1, duration: 0.22) : nil, value: marks.tagged) }
 }
 
 // MARK: La scène

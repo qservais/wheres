@@ -309,7 +309,7 @@ private struct Gain: View, Animatable {
     var share = 1.0
     var animatableData: Double { get { share } set { share = newValue } }
     var body: some View {
-        let now = Int((Double(woffees) * (1 - pow(1 - min(1, max(0, share)), 2))).rounded())
+        let now = max(1, Int((Double(woffees) * (1 - pow(1 - min(1, max(0, share)), 2))).rounded()))
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(tight: "+\(woffees)", size: 30).hidden().overlay(alignment: .leading) { Text(tight: "+\(now)", size: 30).fixedSize() } // la place du total, dès le premier chiffre ; jamais « +0 »
                 .font(.custom("BowlbyOne-Regular", size: 30, relativeTo: .title2)).lineLimit(1).dynamicTypeSize(...DynamicTypeSize.accessibility2)

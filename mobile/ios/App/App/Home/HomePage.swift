@@ -43,7 +43,7 @@ private struct Bandeau: View {
 }
 
 /// La dernière une affichée. Pas un état : elle se lit dans le même rendu, sinon la photo de l'intro et celle de la page diffèrent.
-@MainActor private final class Montree {
+@MainActor final class Montree {
     private var une: Une?
     func une(_ now: Une, held: Bool) -> Une { if held, let une { return une }; une = now; return now }
 }
@@ -53,6 +53,8 @@ struct HomePage: View {
     @ObservedObject var model: AccueilModel
     let member: Bool
     let active: Bool
+    /// La une que l'intro découvre : une réponse arrivée entre-temps attend que le grain soit posé.
+    let last: Montree
     let up: () -> Void
     @Environment(\.accessibilityReduceMotion) private var still
     /// L'intro est partie : le trait de feutre peut se tracer.
@@ -61,8 +63,6 @@ struct HomePage: View {
     /// L'en-tête sans le bandeau « Hors ligne ».
     @State private var calm: CGFloat = 0
     @ObservedObject private var intro = IntroMarks.shared
-    /// La une que l'intro découvre : une réponse arrivée entre-temps attend que le grain soit posé.
-    @State private var last = Montree()
     /// Lu seul : observer toute la barre recalculerait la page à chaque repli.
     @State private var online = true
 
@@ -75,7 +75,7 @@ struct HomePage: View {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     Bandeau(text: note).background(front.tone.ground).zIndex(1)
-                    Rideau(tone: front.tone, wait: 0.26) { UneHeader(model: model, tone: $0).background($0.ground) }
+                    Rideau(tone: front.tone, wait: 0.2) { UneHeader(model: model, tone: $0).background($0.ground) }
                         .background(GeometryReader { g in Color.clear.onAppear { calm = g.size.height }.onChange(of: g.size.height) { calm = $0 } })
                 }
                 .background { front.tone.ground.padding(.top, -900) }.id(HomeView.topID).zIndex(1)

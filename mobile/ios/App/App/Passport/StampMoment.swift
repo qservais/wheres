@@ -99,7 +99,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
                 }
                 .padding(.horizontal, T.s4).padding(.bottom, T.s5).frame(maxWidth: .infinity).id("haut")
             }
-            .overflows(ticket != nil && !settled) // le tampon repart, et le grain saute, par le haut de l'écran, pas par une coupe
+            .overflows(ticket != nil && !settled).preference(key: ToolUp.self, value: ticket != nil && !settled) // le tampon repart, et le grain saute, par le haut de l'écran, pas par une coupe
             .contentShape(Rectangle())
             .simultaneousGesture(TapGesture().onEnded { finish() }) // pas sur le bas : son bouton quitte la scène, il ne la finit pas
             // Défilée pour lire, sur un petit écran ou en très grand texte : le coup se voit, puis le ticket s'ouvre sur son titre.
@@ -235,7 +235,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
         }
         settle()
     }
-    private func settle() { withAnimation(still ? Motion.touch : Motion.change) { settled = true } }
+    private func settle() { if !away { withAnimation(still ? Motion.touch : Motion.change) { settled = true } } }
 
     /// Un toucher : le tampon en l'air s'efface, le cachet est là, le ticket aussi. Le sticker, lui, garde sa scène.
     private func finish() {
@@ -277,6 +277,9 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
     }
     #endif
 }
+
+/// Le tampon et le grain passent sous l'heure : la bande Cobalt de `StampSheet` s'efface devant eux.
+struct ToolUp: PreferenceKey { static let defaultValue = false; static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() } }
 
 private extension View {
     /// Avant iOS 17, il est coupé sous l'heure.

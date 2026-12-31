@@ -238,7 +238,8 @@ struct CafeView: View {
             }
         }
         .overlay(alignment: .top) { compact(cafe) }
-        .fullScreenCover(isPresented: $looking) { Visionneuse(photos: photos, name: cafe.shortName, key: cafe.slug, page: $page).covering().modifier(LensOpen(space: lens, still: still)) }
+        .fullScreenCover(isPresented: $looking) { Visionneuse(photos: photos, name: cafe.shortName, key: cafe.slug, page: $page).covering().modifier(LensOpen(space: lens, still: still)).onDisappear { ClockCover.shared.up = false } }
+        .onChange(of: looking) { ClockCover.shared.up = $0 } // elle masque l'heure : la fiche Cobalt dessous ne la redemande pas
         #if DEBUG
         .onReceive(AppRouter.shared.$anchor) { if $0 == "act:photo", !photos.isEmpty { looking = true } }
         #endif

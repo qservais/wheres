@@ -52,20 +52,21 @@ struct StatusPaper: View {
     var tone = Tone.crema
     var covered = false
     @Environment(\.accessibilityReduceMotion) private var still
-    /// Le ton sous l'heure : elle change quand le bord de l'aplat la croise, à l'aller comme au retour. Elle est tout en haut : son tour vient après l'en-tête (`HomePage`, 0,26 s).
+    /// Le ton sous l'heure : elle change quand le bord de l'aplat la croise, à l'aller comme au retour. Elle est tout en haut : son tour vient après l'en-tête (`HomePage`, 0,2 s).
     @State private var reached: Tone?
     /// Le ton posé pour de bon : jusque-là l'heure reste demandée sombre, sinon iOS la choisit seul, en retard, et la montre blanche sur Crema.
     @State private var settled: Tone?
     var body: some View {
         ZStack {
-            Rideau(tone: tone, wait: 0.33) { $0.ground }
+            Rideau(tone: tone, wait: 0.27) { $0.ground }
             if tone != .crema { T.crema.modifier(Unveil(p: covered ? 1 : 0, from: .bottom)).animation(still ? nil : Motion.change, value: covered).transition(.identity) }
         }
         .ignoresSafeArea(edges: .top).frame(height: 0)
         .background { if tone == .cobalt || reached == .cobalt || settled == .cobalt { ClockInk(light: !covered && reached ?? tone == .cobalt) } }
         .task(id: tone) {
-            if reached != nil, reached != tone, !still { do { try await Task.sleep(nanoseconds: 350_000_000) } catch { return } } // le bord la croise
+            if reached != nil, reached != tone, !still { do { try await Task.sleep(nanoseconds: 290_000_000) } catch { return } } // le bord la croise
             reached = tone
+            if tone == .cobalt { settled = tone }
             do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { return }
             settled = tone
         }
