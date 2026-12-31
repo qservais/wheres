@@ -74,8 +74,10 @@ struct UneView: View {
     @AccessibilityFocusState private var titled: Bool
     /// L'image du ticket est prête pour l'intro.
     @State private var printed = false
-    /// Une autre envie a été choisie ici : le grain, déjà là, saute au lieu d'arriver.
+    /// Une autre envie a été choisie ici : le nouveau grain joue son geste tout de suite.
     @State private var changed = false
+    /// Combien de unes se sont suivies : celle d'avant reste au-dessus, et se déchire.
+    @State private var turns = 0
     private var big: Bool { type.isAccessibilitySize }
     private var short: Bool { ShellView.short }
     /// Très grand texte : la barre a sa bande, rien ne passe dessous.
@@ -84,16 +86,17 @@ struct UneView: View {
     var body: some View {
         ZStack(alignment: .topLeading) { // d'une une à l'autre, l'ancienne se déchire vers le haut : jamais deux textes l'un dans l'autre
             switch front {
-            case .magazine(let cover): magazine(cover).background(T.crema).transition(turn)
-            case .escale: escale.background(T.crema).transition(turn)
-            case .carnet(let stamp): carnet(stamp).background(T.crema).transition(turn)
-            case .idea(let idea): dhab(idea).background(T.crema).transition(turn)
-            case .close(let cafe, let near): close(cafe, near).background(T.crema).transition(turn)
-            case .waiting: column { EmptySlot(.rect).aspectRatio(short ? 1.42 : 1.04, contentMode: .fit).introSlot().padding(.horizontal, 14).padding(.top, T.s5).accessibilityElement(children: .ignore).accessibilityLabel("Chargement de ta page") }.frame(minHeight: screen.room - from, alignment: .top).background(T.crema).transition(turn)
-            case .empty: waiting.background(T.crema).transition(turn)
+            case .magazine(let cover): magazine(cover).background(T.crema).transition(turn).zIndex(-Double(turns))
+            case .escale: escale.background(T.crema).transition(turn).zIndex(-Double(turns))
+            case .carnet(let stamp): carnet(stamp).background(T.crema).transition(turn).zIndex(-Double(turns))
+            case .idea(let idea): dhab(idea).background(T.crema).transition(turn).zIndex(-Double(turns))
+            case .close(let cafe, let near): close(cafe, near).background(T.crema).transition(turn).zIndex(-Double(turns))
+            case .waiting: column { EmptySlot(.rect).aspectRatio(short ? 1.42 : 1.04, contentMode: .fit).introSlot().padding(.horizontal, 14).padding(.top, T.s5).accessibilityElement(children: .ignore).accessibilityLabel("Chargement de ta page") }.frame(minHeight: screen.room - from, alignment: .top).background(T.crema).transition(turn).zIndex(-Double(turns))
+            case .empty: waiting.background(T.crema).transition(turn).zIndex(-Double(turns))
             }
         }
         .foregroundStyle(T.cobalt)
+        .onChange(of: front.kind) { _ in turns += 1 }
         .task(id: seen) { if seen != nil { model.shown() } }
     }
 
@@ -124,7 +127,7 @@ struct UneView: View {
                 CafeDoor(cafe: cafe, status: cafe.status(at: now)) {
                     VStack(alignment: .leading, spacing: T.s2) {
                         UnePhoto(cafe: cafe, ratio: big ? 1.5 : short ? 1.42 : 1.04, widest: big ? nil : 1.95, tilt: -1.2, front: true)
-                            .overlay(alignment: .topLeading) { Etiquette(text: "À la une").offset(x: 18, y: -9).introGlue() }
+                            .overlay(alignment: .topLeading) { Etiquette(text: "À la une").introLast().offset(x: 18, y: -9) }
                             .overlay(alignment: .bottomLeading) { if !big { name(cafe).padding(.trailing, short ? 108 : 124).offset(x: 4, y: 6).introGlue() } }
                             .overlay(alignment: .bottomTrailing) { if !big { UneGrain(.photo, side: short ? 124 : 152).offset(x: 8, y: 20) } }
                             .padding(.horizontal, 14).padding(.top, T.s2)
@@ -230,7 +233,7 @@ struct UneView: View {
     /// Deux pièces de la colonne : le titre, puis le café.
     @ViewBuilder private func cobalt(_ title: [String], kicker: String?, grain: GrainMove, cafe: Cafe, reason: String, room: [String] = [], meters: Double? = nil, opened: @escaping () -> Void = {}) -> some View {
             ZStack {
-                UneTitle(spoken: title.joined(separator: " "), lines: [.init(text: title[0], ink: T.crema, cap: 46), .init(text: title[1], ink: T.miel, cap: 46)], kicker: kicker, tone: .cobalt, air: short ? 6 : 14, step: short ? 9 : 15) { UneGrain(grain, side: short ? 112 : 124).modifier(Saut(on: changed && !still)) }
+                UneTitle(spoken: title.joined(separator: " "), lines: [.init(text: title[0], ink: T.crema, cap: 46), .init(text: title[1], ink: T.miel, cap: 46)], kicker: kicker, tone: .cobalt, air: short ? 6 : 14, step: short ? 9 : 15) { UneGrain(grain, side: short ? 112 : 124, now: changed && !still) }
                     .accessibilityFocused($titled).id(title).transition(.identity)
             }
             .animation(nil, value: title)
@@ -437,6 +440,7 @@ struct Timbre: View {
     /// Un membre était là : sa une arrive, le magazine ne passe pas devant.
     case waiting
 
+    var kind: Int { switch self { case .magazine: 0; case .escale: 1; case .carnet: 2; case .idea: 3; case .close: 4; case .empty: 5; case .waiting: 6 } }
     /// « À deux pas » s'y montre : en une, ou à la ligne de l'escale.
     var nearby: Bool { switch self { case .close, .escale: true; default: false } }
     var tone: Tone { switch self { case .idea, .close: .cobalt; default: .crema } }

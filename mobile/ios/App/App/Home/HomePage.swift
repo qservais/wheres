@@ -108,7 +108,7 @@ struct HomePage: View {
     private func fresh(_ front: Une) -> Bool { if case .carnet = front { return true } else { return false } }
     /// Hors ligne, ou le site se tait : de quand date ce qu'on lit.
     private var note: String? {
-        if !online, !store.cafes.isEmpty { return "Hors ligne\u{00A0}: tu vois la dernière page gardée." }
+        if !online, !store.cafes.isEmpty { return "Hors ligne\u{00A0}: page gardée." }
         if let since = model.since, !store.refreshing { return "\(Trouble.now.title). Édition du \(ExploreView.stamp(since))." }
         return store.refreshing ? nil : store.staleSince.map(ExploreView.dated)
     }

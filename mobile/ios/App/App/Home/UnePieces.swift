@@ -150,19 +150,16 @@ struct UnePoster: View {
 extension AnyTransition {
     /// La photo, ou la une, d'avant se déchire vers le haut, par-dessus la neuve, déjà entière dessous : la fibre claire du papier, puis une ombre courte.
     static var dechire: AnyTransition {
-        .asymmetric(insertion: .identity, removal: .modifier(active: Dechire(p: 1, over: true), identity: Dechire(p: 0)).animation(.timingCurve(0.25, 0.2, 0.5, 1, duration: 0.28)))
+        .asymmetric(insertion: .identity, removal: .modifier(active: Dechire(p: 1), identity: Dechire(p: 0)).animation(.timingCurve(0.25, 0.2, 0.5, 1, duration: 0.28)))
     }
 }
 private struct Dechire: ViewModifier, Animatable {
     var p: Double
-    /// Celle qui part passe devant : la nouvelle arrive d'habitude au-dessus.
-    var over = false
     var animatableData: Double { get { p } set { p = newValue } }
     func body(content: Content) -> some View {
         content.clipShape(Bord(p: p, fibre: false)).background {
             if p > 0 { ZStack { Bord(p: p, fibre: true).fill(T.espresso.opacity(0.2)).offset(y: 4); Bord(p: p, fibre: true).fill(T.paperHi) } }
         }
-        .zIndex(over ? 1 : 0)
     }
 
     private struct Bord: Shape {
@@ -183,28 +180,16 @@ private struct Dechire: ViewModifier, Animatable {
 struct UneGrain: View {
     let move: GrainMove
     let side: CGFloat
-    @State private var plays = false
-    init(_ move: GrainMove, side: CGFloat) { self.move = move; self.side = side }
+    /// `now` : il vient de prendre la place d'un autre, son geste part avec lui.
+    init(_ move: GrainMove, side: CGFloat, now: Bool = false) { self.move = move; self.side = side; _plays = State(initialValue: now) }
+    @State private var plays: Bool
     var body: some View {
         GrainPlayer(move, playing: plays, paper: true).frame(width: side, height: side).introGrain(move)
             .task {
-                guard !LaunchIntro.shared.isUp else { return }
+                guard !plays, !LaunchIntro.shared.isUp else { return }
                 try? await Task.sleep(nanoseconds: 300_000_000) // les mots d'abord
                 if !Task.isCancelled { plays = true }
             }
-    }
-}
-
-/// Le petit saut du grain quand l'idée change : trois poses en un quart de seconde, puis il est posé.
-struct Saut: ViewModifier {
-    @State private var share: Double
-    init(on: Bool) { _share = State(initialValue: on ? 0 : 1) }
-    func body(content: Content) -> some View { content.modifier(Pose(share: share)).onAppear { if share < 1 { withAnimation(.linear(duration: 0.25)) { share = 1 } } } }
-
-    private struct Pose: ViewModifier, Animatable {
-        var share: Double
-        var animatableData: Double { get { share } set { share = newValue } }
-        func body(content: Content) -> some View { let n = Int(share * 3); return content.rotationEffect(.degrees(n == 1 ? -4 : n == 2 ? 3 : 0)).offset(y: n == 1 ? -7 : n == 2 ? -3 : 0) }
     }
 }
 

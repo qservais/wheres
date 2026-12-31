@@ -11,6 +11,8 @@ struct IntroScore {
     struct Paper: Equatable { var x = 0.0, y = 0.0, turn = 0.0, size = 1.0, shade = 0.0 }
     /// Le grain, et l'instant de son geste. `x`, `y` : ses pieds. `side` : la taille de son dessin. `stretch` : sa hauteur, autour des pieds (sa largeur : l'inverse).
     struct Bean: Equatable { var move: String, at: Double, x: Double, y: Double, side: Double, turn = 0.0, stretch = 1.0, shade = 0.0
+        /// Il ne touche plus le sol : le trait de sol n'est pas dessiné.
+        var flies = false
         /// Du dessin (`box` de côté, les pieds à `foot`) à l'écran.
         func place(box: Double, foot: Double) -> CGAffineTransform {
             CGAffineTransform(translationX: x, y: y).rotated(by: turn * .pi / 180).scaledBy(x: side / box / stretch, y: side / box * stretch).translatedBy(x: -box / 2, y: -foot)
@@ -32,6 +34,8 @@ struct IntroScore {
     var pixel = 3.0
     /// Où il part derrière la photo, de sa place (0) à sa cachette (1).
     private var recoil = 0.0
+    /// L'instant où le petit se pose.
+    private var lands = 0.0
     /// Le grain est à côté de la photo : elle ne peut pas couvrir son visage.
     private var beside = false
 
@@ -50,14 +54,15 @@ struct IntroScore {
         work(json["regles"])
         let wide = fields("large"); beside = sum(wide["si"]) > 0; if beside { work(wide["regles"]) }
         let tracks = fields("pistes"), opening = fields("premiere")
-        big = flow((tracks["grand"] as? Fields)?["poses"]); small = flow((tracks["petit"] as? Fields)?["poses"]); hello = flow(opening["poses"]); hail = Self.keys(opening["temps"])
+        big = flow((tracks["grand"] as? Fields)?["poses"]); hello = flow(opening["poses"]); hail = Self.keys(opening["temps"])
         // Où le petit grain sort de derrière la photo : le point de sa trajectoire qui passe sur le bord.
         func inside(_ k: Double) -> Bool {
             let at = path(k), a = -place.tilt * .pi / 180, x = at.x - p.midX, y = at.y - p.midY
             return abs(x * cos(a) - y * sin(a)) < p.width / 2 && abs(x * sin(a) + y * cos(a)) < p.height / 2
         }
-        recoil = number(fields("pistes", "petit"), "dessous") // il se pose sur la photo : il court dessous vers sa place, et la déchirure le découvre en train de se poser
-        if !inside(0) { var lo = 0.0, hi = 1.0; for _ in 0..<24 { let m = (lo + hi) / 2; if inside(m) { hi = m } else { lo = m } }; recoil = hi }
+        let over = inside(0), way = (tracks["petit"] as? Fields)?[over ? "dessus" : "poses"] // il se pose sur la photo : il ressort par le bas de la feuille et remonte avec la déchirure
+        small = flow(way); lands = track(way).first { $0.pose?["choc"] != nil }?.at ?? 0
+        if !over { var lo = 0.0, hi = 1.0; for _ in 0..<24 { let m = (lo + hi) / 2; if inside(m) { hi = m } else { lo = m } }; recoil = hi }
     }
 
     // MARK: Lire
@@ -132,7 +137,7 @@ struct IntroScore {
 
         let floor = tracks["sol"] as? Fields ?? [:], slide = floor["fluide"] as? Fields ?? [:]
         if let p = pose(track(floor["poses"]), t) {
-            f.ground = Paper(x: size.width / 2, y: (v["sol"] ?? 0) + sum(p["y"]) + (glide(slide, t) + out) * sum(slide["y"]), turn: number(fields("papiers", "sol"), "pente") + number(p, "r"))
+            f.ground = Paper(x: size.width / 2, y: (v["sol"] ?? 0) + sinks(t) + sum(p["y"]) + (glide(slide, t) + out) * sum(slide["y"]), turn: number(fields("papiers", "sol"), "pente") + number(p, "r"))
         }
         let flight = tracks["envol"] as? Fields ?? [:]
         for (n, band) in (fields("papiers")["bandes"] as? [Fields] ?? []).prefix(2).enumerated() {
@@ -160,6 +165,11 @@ struct IntroScore {
         return f
     }
 
+    /// La photo le pousse vers le bas : le sol cède avec ses pieds, qui ne le quittent pas.
+    private func sinks(_ t: Double) -> Double {
+        let g = fields("pistes", "grand", "chute")
+        return max(0, GrainCurve.read(big["pieds"] ?? [], min(number(g, "a"), max(number(g, "de"), t))) - (v["pieds"] ?? 0))
+    }
     /// Une seule image du grain à la fois : le grand jusqu'à sa cachette, le petit ensuite. Et ce que la feuille découvre si l'on coupe.
     private func grain(_ t: Double, clock ms: Double, wait: Double, out: Double) -> (Bean?, Double) {
         let track = fields("pistes", "grand"), opening = fields("temps", "premiere"), drawn = fields("dessins"), box = number(drawn, "case", 256), foot = number(drawn, "pied", 240)
@@ -168,10 +178,11 @@ struct IntroScore {
         let greets = first && ms < hello["r"]?.last?.at ?? 0, here = first && ms < number(opening, "a") + insert ? ms - insert : t // le temps du corps, sans la pause des papiers
         func p(_ key: String, _ other: Double = 0) -> Double { (greets ? hello : big)[key].map { GrainCurve.read($0, greets ? ms : here) } ?? other }
         let idle = fields("attente"), breath = wait > 0 ? sin(wait / loop * 2 * .pi) : 0
+        let flies = ms < number(track, "touche") || t >= number(track, "part") || out > 0
         if let opens, opens != move, !first, here < big["pieds"]?.filter({ $0.at > number(fields("temps"), "tenue") && $0.at < number(fields("temps"), "contact") }).min(by: { $0.value < $1.value })?.at ?? 0 {
             let early = Self.keys((fields("gestes")[opens] as? Fields)?["temps"])
             return (Bean(move: opens, at: GrainCurve.read(early, here) + breath * number(idle, "geste"), x: p("x"), y: p("pieds") + (out > 0 ? out * sum(fields("quitter")["grain"]) : 0), side: v["S"] ?? 0,
-                         turn: p("r"), stretch: p("e", 1) * (1 + breath * number(idle, "e")), shade: p("ombre")), out)
+                         turn: p("r"), stretch: p("e", 1) * (1 + breath * number(idle, "e")), shade: p("ombre"), flies: flies), out)
         }
         let at = (first ? GrainCurve.read(hail, ms) : GrainCurve.read(act, here)) + breath * number(idle, "geste") // la première fois, il salue jusqu'à sa cachette
         var hides = p("vers"), falls = 0.0, uncovered = out // de sa place à sa cachette, derrière la photo : il rapetisse en reculant
@@ -184,7 +195,7 @@ struct IntroScore {
         func slide(_ a: Double, _ b: Double) -> Double { a + (b - a) * hides }
         let S = v["S"] ?? 0, S2 = v["S2"] ?? 0
         return (Bean(move: first ? fields("premiere")["geste"] as? String ?? move : move, at: at, x: slide(p("x"), v["x2"] ?? 0), y: slide(p("pieds"), (v["y2"] ?? 0) + (foot / box - 0.5) * S2) + falls,
-                     side: slide(S, S2), turn: p("r"), stretch: p("e", 1) * (1 + breath * number(idle, "e")), shade: p("ombre")), uncovered)
+                     side: slide(S, S2), turn: p("r"), stretch: p("e", 1) * (1 + breath * number(idle, "e")), shade: p("ombre"), flies: flies), uncovered)
     }
     private func little(_ t: Double, box: Double, foot: Double) -> Bean? {
         guard let g = place.little, t >= small["r"]?.first?.at ?? 0 else { return nil }
@@ -196,7 +207,7 @@ struct IntroScore {
         }
         func p(_ key: String, _ still: Double = 0) -> Double { small[key].map { GrainCurve.read($0, t) } ?? still }
         let at = path(recoil * p("cache")), side = g.width
-        return Bean(move: move, at: GrainCurve.read(act, t), x: at.x, y: at.y + (foot / box - 0.5) * side - p("sommet") * jump * side, side: side, turn: p("r"), stretch: p("e", 1))
+        return Bean(move: move, at: GrainCurve.read(act, t), x: at.x, y: at.y + (foot / box - 0.5) * side + (p("bas") - p("sommet") * jump) * side, side: side, turn: p("r"), stretch: p("e", 1), flies: t < lands)
     }
 
     // MARK: Le papier

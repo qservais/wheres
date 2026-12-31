@@ -163,6 +163,8 @@ extension View {
     func introSheet(tilt: Double, border: CGFloat = 0, arrived: Bool = true, own: Bool = false, key: String = "") -> some View { modifier(IntroPlace(state: .init(arrived: arrived, key: key)) { rect, now, id in IntroMarks.shared.put(id, sheet: rect.map { .init(rect: $0, tilt: tilt, border: border, arrived: now.arrived, own: own, key: now.key) }) }) }
     /// Une étiquette ou un scotch posé sur la feuille.
     func introGlue() -> some View { modifier(IntroGlue()) }
+    /// L'étiquette de la une se colle la dernière, l'intro finie : jamais une tranche rouge au-dessus de la feuille.
+    func introLast() -> some View { modifier(IntroLast()) }
     /// Le cadre où la une va venir.
     func introSlot() -> some View { modifier(IntroPlace { rect, _, id in if rect == nil { IntroMarks.shared.slots.remove(id) } else { IntroMarks.shared.slots.insert(id) } }) }
     /// Le grain de la page, où celui de l'intro finit.
@@ -184,6 +186,11 @@ private struct IntroAway: ViewModifier {
 private struct IntroGlue: ViewModifier {
     @ObservedObject private var marks = IntroMarks.shared
     func body(content: Content) -> some View { content.opacity(marks.bare ? 0 : 1).animation(nil, value: marks.bare) }
+}
+
+private struct IntroLast: ViewModifier {
+    @ObservedObject private var marks = IntroMarks.shared
+    func body(content: Content) -> some View { content.scaleEffect(x: marks.away ? 0 : 1, anchor: UnitPoint(x: 0.06, y: 0.5)).animation(marks.away ? nil : .timingCurve(0.3, 1.4, 0.5, 1, duration: 0.22), value: marks.away) }
 }
 
 // MARK: La scène
@@ -438,7 +445,7 @@ private final class IntroViewController: UIViewController {
     private func grain(_ beans: [IntroScore.Bean?], _ set: (CALayer, String, [Any]) -> Void) {
         guard let book = GrainBook.shared else { return }
         let d = score.fields("dessins"), box = score.number(d, "case", 256), foot = score.number(d, "pied", 240), none = CGMutablePath(), scale = UIScreen.main.scale
-        let drawn = beans.map { b in b.map { book.drawing($0.move, at: $0.at, place: $0.place(box: box, foot: foot)) } }
+        let drawn = beans.map { b in b.map { book.drawing($0.move, at: $0.at, flies: $0.flies, place: $0.place(box: box, foot: foot)) } }
         while shapes.count < drawn.map({ $0?.shapes.count ?? 0 }).max() ?? 0 { let s = CAShapeLayer(); shapes.append(s); bean.addSublayer(s) }
         let inks = book.inks.map { UIColor(hex: $0).cgColor }, border = beans.map { ($0?.side ?? 0) / box * book.border }
         cut.fillColor = UIColor(hex: book.paper).cgColor; cut.strokeColor = cut.fillColor

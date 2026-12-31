@@ -4,7 +4,10 @@ import Foundation
 /// Les gestes du grain, calculés par le moteur du site (`src/scripts/grain`) et lus tels quels : `design/grain/gestes.json` et `gestes.bin`.
 /// Que des formes remplies, trente instants par seconde ; entre deux, les points glissent en ligne droite. Aucun geste ne s'invente ici.
 struct GrainBook: Sendable {
-    struct Gesture: Sendable { let length, accent: Double, times: [Double], frames: [[Int]] }
+    struct Gesture: Sendable { let length, accent: Double, times: [Double], frames: [[Int]]
+        /// Les mêmes instants quand il ne touche plus le sol : sans son trait de sol. nil : ce geste reste posé.
+        let air: [[Int]]?
+    }
     struct Drawing { var shapes: [(path: CGPath, ink: Int)] = [], whole = CGMutablePath() }
 
     static let shared = Bundle.main.url(forResource: "gestes", withExtension: "json", subdirectory: "grain").flatMap { try? GrainBook(folder: $0.deletingLastPathComponent()) }
@@ -19,22 +22,22 @@ struct GrainBook: Sendable {
         struct File: Decodable {
             struct Paper: Decodable { let couleur: String, contour: Double }
             struct Trace: Decodable { let ops: String, couleur: Int }
-            struct Geste: Decodable { let duree, accent: Double, instants: [Double], images: [[Int]] }
+            struct Geste: Decodable { let duree, accent: Double, instants: [Double], images: [[Int]], enLAir: [[Int]]? }
             let papier: Paper, couleurs: [String], traces: [Trace], gestes: [String: Geste]
         }
         let file = try JSONDecoder().decode(File.self, from: Data(contentsOf: folder.appendingPathComponent("gestes.json")))
         func hex(_ s: String) -> UInt32 { UInt32(s.dropFirst(), radix: 16) ?? 0 }
         inks = file.couleurs.map(hex); paper = hex(file.papier.couleur); border = file.papier.contour
         traces = file.traces.map { (Array($0.ops.utf8), $0.couleur) }
-        gestures = file.gestes.mapValues { Gesture(length: $0.duree, accent: $0.accent, times: $0.instants, frames: $0.images) }
+        gestures = file.gestes.mapValues { Gesture(length: $0.duree, accent: $0.accent, times: $0.instants, frames: $0.images, air: $0.enLAir) }
         points = try Data(contentsOf: folder.appendingPathComponent("gestes.bin")).withUnsafeBytes { $0.bindMemory(to: Int16.self).map(Int16.init(littleEndian:)) }
     }
 
     /// Le dessin d'un geste à l'instant `ms`, dans un carré de 256 placé par `place`. `whole` : tous ses contours, pour le papier.
-    func drawing(_ name: String, at ms: Double, place: CGAffineTransform = .identity) -> Drawing {
+    func drawing(_ name: String, at ms: Double, flies: Bool = false, place: CGAffineTransform = .identity) -> Drawing {
         var out = Drawing()
         guard let g = gestures[name], let last = g.times.indices.last else { return out }
-        let t = min(g.length, max(0, ms)), n = g.times.lastIndex { $0 <= t } ?? 0, a = g.frames[n], b = n < last ? g.frames[n + 1] : a
+        let t = min(g.length, max(0, ms)), n = g.times.lastIndex { $0 <= t } ?? 0, frames = flies ? g.air ?? g.frames : g.frames, a = frames[n], b = n < last ? frames[n + 1] : a
         let share = n < last ? (t - g.times[n]) / (g.times[n + 1] - g.times[n]) : 0
         for k in stride(from: 0, to: a.count - 1, by: 2) {
             let trace = traces[a[k]], path = CGMutablePath(), slides = k < b.count && b[k] == a[k]
