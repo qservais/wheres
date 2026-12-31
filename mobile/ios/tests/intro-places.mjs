@@ -28,7 +28,7 @@ function places(P, donnees, premiere) {
       o.grand = null; o.dessin = null; let bas = 0, la = !!p;
       if (p && sortie) { const z = P.quitter.plonge, e = p.plonge ? sortie / z.part : sortie; if (p.plonge) decouvre = Math.max(0, (sortie - z.part) / (1 - z.part)); la = e < 1; if (cache) vers = Math.max(e, vers); else bas = e * v(P.quitter.grain); }
       if (la) { const x = v(p.x), y = v(p.pieds ?? p.y); o.grand = [x + (V.x2 - x) * vers, y + (V.y2 - y) * vers + bas, p.r || 0, p.ombre || 0, 1 + (V.S2 / V.S - 1) * vers]; o.dessin = p.d; } }
-    { const p = !sortie && pose(J.petit.poses, t); o.petit = null; if (p && (!p.bord || recul)) { const [x, y] = sur(p.bord ? recul : 0); o.petit = [x, y - (p.sommet || 0) * G.sommet * V.gs, p.r]; } }
+    { let p = !sortie && pose(J.petit.poses, t); o.petit = null; if (p && p.bord && !recul) p = J.petit.poses.find(([, q]) => q && !q.bord)[1]; if (p) { const [x, y] = sur(p.bord ? recul : 0); o.petit = [x, y - (p.sommet || 0) * G.sommet * V.gs, p.r]; } }
     { const p = pose(J.feuille.poses, t), k = entre(J.feuille.bord, t); o.feuille = p && [F.cx + v(p.x), F.cy + v(p.y), F.angle + p.r, p.e, p.ombre]; o.bord = [sortie ? Math.max(k, 0) + decouvre * 1.06 : k]; }
     return o;
   };

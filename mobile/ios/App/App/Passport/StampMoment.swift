@@ -77,7 +77,8 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
         .task(id: ticket?.visitId) { if let ticket, !inks(ticket) { lay() } } // rien à encrer : le ticket vient tout de suite
         #if DEBUG
         .onChange(of: router.anchor) { step in // pilote de debug : « scroll:feuille:passer », « scroll:feuille:detail », « scroll:feuille:suite », « scroll:feuille:souvenir », « scroll:feuille:stickers »
-            if step == "feuille:passer" { pass(); router.anchor = nil } else if step == "feuille:detail" { open = true; router.anchor = nil }
+            if step == "feuille:ranger", laid { router.anchor = nil; putAway() }
+            else if step == "feuille:passer" { pass(); router.anchor = nil } else if step == "feuille:detail" { open = true; router.anchor = nil }
             else if step == "feuille:souvenir", settled { keeping = true; router.anchor = nil } else if step == "feuille:stickers", settled { router.anchor = nil; again() }
             else if step == "feuille:suite", settled, let then = ticket?.then { router.anchor = nil; go(then) }
         }

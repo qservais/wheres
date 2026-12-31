@@ -139,7 +139,10 @@ struct IntroScore {
             if hides > 0, let S = v["S"], let x = v["x2"], let y = v["y2"], let small = v["S2"] { bean.x += (x - bean.x) * hides; bean.y += (y - bean.y) * hides; bean.size += (small / S - 1) * hides }
             f.bean = stays ? bean : nil
         }
-        if out == 0, place.little != nil, let p = pose(track((tracks["petit"] as? Fields)?["poses"]), t), p["bord"] as? Bool != true || recoil > 0 { // si l'on coupe, la page a déjà rendu le sien
+        let steps = track((tracks["petit"] as? Fields)?["poses"])
+        if out == 0, place.little != nil, var p = pose(steps, t) { // si l'on coupe, la page a déjà rendu le sien
+            // Il se pose sur la photo : il l'attend dessous dans la pose où on le verra, et la déchirure lui découvre d'abord les pieds.
+            if p["bord"] as? Bool == true, recoil == 0, let next = steps.first(where: { $0.1?["bord"] as? Bool != true })?.1 { p = next }
             let at = path(p["bord"] as? Bool == true ? recoil : 0)
             f.little = Paper(x: at.x, y: at.y - number(p, "sommet") * number(move, "sommet") * (v["gs"] ?? 0), turn: number(p, "r"))
         }
@@ -147,9 +150,9 @@ struct IntroScore {
         if let p = pose(track(leaf["poses"]), t) {
             f.sheet = Paper(x: place.photo.midX + sum(p["x"]), y: place.photo.midY + sum(p["y"]), turn: place.tilt + number(p, "r"), size: number(p, "e", 1), shade: number(p, "ombre"))
         }
-        let steps = (leaf["bord"] as? [[NSNumber]] ?? []).map { ($0[0].doubleValue, $0[1].doubleValue) }
-        f.edge = steps.first?.1 ?? 0
-        for (a, b) in zip(steps, steps.dropFirst()) where t >= a.0 { f.edge = t >= b.0 ? b.1 : a.1 + (b.1 - a.1) * (t - a.0) / (b.0 - a.0) }
+        let edges = (leaf["bord"] as? [[NSNumber]] ?? []).map { ($0[0].doubleValue, $0[1].doubleValue) }
+        f.edge = edges.first?.1 ?? 0
+        for (a, b) in zip(edges, edges.dropFirst()) where t >= a.0 { f.edge = t >= b.0 ? b.1 : a.1 + (b.1 - a.1) * (t - a.0) / (b.0 - a.0) }
         if out > 0 { f.edge = max(f.edge, 0) + uncovered * 1.06 }
         return f
     }
