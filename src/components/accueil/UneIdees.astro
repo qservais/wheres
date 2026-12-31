@@ -17,7 +17,7 @@ const { lang, prenom, idees, choisie, ville, villeSlug, explorer, villeParam, vu
 const MISE: Record<IdeeId, { haut: string; bas: string; bouton: string; geste?: MotionName; dessin?: string }> = {
   dhab: { haut: 'Comme', bas: 'd’hab ?', bouton: 'Comme d’hab', geste: 'latte' },
   different: { haut: 'On', bas: 'change ?', bouton: 'Un peu différent', geste: 'walk' },
-  surprise: { haut: 'Cap sur', bas: 'ailleurs', bouton: 'Surprends-moi', geste: 'lookout' },
+  surprise: { haut: 'Cap sur', bas: 'ailleurs', bouton: 'Surprends-moi', geste: 'orient' },
 };
 const on = (id: IdeeId) => ({ 'data-idee': id, 'data-on': id === choisie ? '' : undefined, inert: id === choisie ? undefined : true });
 const nom = (c: AccueilCafe) => keepHyphens(splitCafeName(c.name).main);
