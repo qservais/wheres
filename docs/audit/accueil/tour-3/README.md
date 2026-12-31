@@ -7,7 +7,7 @@ Demande de Quentin du 31/12/2026, 7 h 51 : intégrer la piste C « Le grain coll
 | | |
 |---|---|
 | Branche et PR | `qs/project-thread-rbpebg`, PR 257 (brouillon) |
-| Commit du site | `4e35d22` |
+| Commit du site | `64606b5` |
 | Commit et build iPhone | IPHONE_COMMIT |
 | Dossier iPhone | IPHONE_DOSSIER |
 | Avant | `0a5f19e`, le commit relu au tour 2 |
