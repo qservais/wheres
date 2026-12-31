@@ -67,7 +67,7 @@ struct UnePhoto: View {
                 .clipped()
             }
         }
-        .introSheet(tilt: tilt, arrived: arrived)
+        .introSheet(tilt: tilt, border: 6, arrived: arrived)
     }
 }
 

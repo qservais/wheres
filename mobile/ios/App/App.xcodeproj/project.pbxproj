@@ -81,6 +81,8 @@
 		C0FFEE0000000000000000A4 /* StickerBook.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000B2 /* StickerBook.swift */; };
 		C0FFEE0000000000000000A5 /* StickersPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000B3 /* StickersPlugin.swift */; };
 		C0FFEE0000000000000000E1 /* LaunchIntro.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000E2 /* LaunchIntro.swift */; };
+		C0FFEE219C31000000000101 /* IntroScore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE219C31000000000001 /* IntroScore.swift */; };
+		C0FFEE219C31000000000102 /* intro in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE219C31000000000002 /* intro */; };
 		C0FFEE0000000000000000A7 /* StickersWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000B5 /* StickersWidget.swift */; };
 		C0FFEE0000000000000000A8 /* StickersViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000B6 /* StickersViewController.swift */; };
 		C0FFEE0000000000000000A9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000000B7 /* Assets.xcassets */; };
@@ -310,6 +312,8 @@
 		C0FFEE0000000000000000B2 /* StickerBook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StickerBook.swift"; sourceTree = "<group>"; };
 		C0FFEE0000000000000000B3 /* StickersPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StickersPlugin.swift"; sourceTree = "<group>"; };
 		C0FFEE0000000000000000E2 /* LaunchIntro.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LaunchIntro.swift"; sourceTree = "<group>"; };
+		C0FFEE219C31000000000001 /* IntroScore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "IntroScore.swift"; sourceTree = "<group>"; };
+		C0FFEE219C31000000000002 /* intro */ = {isa = PBXFileReference; lastKnownFileType = folder; name = intro; path = ../../../public/motion/intro; sourceTree = SOURCE_ROOT; };
 		C0FFEE0000000000000000B5 /* StickersWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StickersWidget.swift"; sourceTree = "<group>"; };
 		C0FFEE0000000000000000B6 /* StickersViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StickersViewController.swift"; sourceTree = "<group>"; };
 		C0FFEE0000000000000000B7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Assets.xcassets"; sourceTree = "<group>"; };
@@ -692,6 +696,8 @@
 				C0FFEE0000000000000000B3 /* StickersPlugin.swift */,
 				C0FFEE0000000000000000F2 /* TourPlugin.swift */,
 				C0FFEE0000000000000000E2 /* LaunchIntro.swift */,
+				C0FFEE219C31000000000001 /* IntroScore.swift */,
+				C0FFEE219C31000000000002 /* intro */,
 				C0FFEE2190000000000000E8 /* StampSheet.swift */,
 				C0FFEE2190000000000003E1 /* CafeMember.swift */,
 				C0FFEE2190000000000000E4 /* CafeView.swift */,
@@ -956,6 +962,7 @@
 				C0FFEE2190000000000000D7 /* BowlbyOne-Regular.ttf in Resources */,
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				C0FFEE219400000000000104 /* carte-style.json in Resources */,
+				C0FFEE219C31000000000102 /* intro in Resources */,
 				C0FFEE219400000000000107 /* MapLibre-LICENSE.txt in Resources */,
 				C0FFEE219600000000000107 /* Licences.txt in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
@@ -1063,6 +1070,7 @@
 				C0FFEE0000000000000000F4 /* CoffeeTour.swift in Sources */,
 				C0FFEE0000000000000000F6 /* TourPlugin.swift in Sources */,
 				C0FFEE0000000000000000E1 /* LaunchIntro.swift in Sources */,
+				C0FFEE219C31000000000101 /* IntroScore.swift in Sources */,
 				C0FFEE2190000000000000D8 /* StampSheet.swift in Sources */,
 				C0FFEE2190000000000003D1 /* CafeMember.swift in Sources */,
 				C0FFEE2190000000000000D6 /* DesignTokens.swift in Sources */,

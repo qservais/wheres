@@ -286,7 +286,7 @@ struct UneView: View {
             UneTitle(spoken: "Escale à \(model.name)", lines: [.init(text: "Escale à", cap: short ? 38 : 43), .init(text: model.name, cap: 56)], underline: true, lit: lit) { Color.clear.frame(width: short ? 124 : 160, height: 1) }
                 .overlay(alignment: .topTrailing) { if !big { TirageUne(tilt: 6, border: 7, perforated: true) { Timbre(path: model.ville?.stamp).frame(width: short ? 122 : 172) }.offset(x: short ? 6 : 2, y: short ? 26 : 34) } }
                 .padding(.horizontal, T.s4).padding(.top, T.s3).zIndex(2)
-            Retrait(least: big ? 1 : 0.68) { TirageUne(tilt: -0.8) { PlanSheet().aspectRatio(PlanSheet.shown.width / PlanSheet.shown.height, contentMode: .fit).overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: T.stroke) } }.introSheet(tilt: big ? 0 : -0.8) }
+            Retrait(least: big ? 1 : 0.68) { TirageUne(tilt: -0.8) { PlanSheet().aspectRatio(PlanSheet.shown.width / PlanSheet.shown.height, contentMode: .fit).overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: T.stroke) } }.introSheet(tilt: big ? 0 : -0.8, border: 6) }
                 .accessibilityElement(children: .ignore).accessibilityLabel("Plan illustré de \(model.name). \(tally)")
                 .overlay(alignment: .bottomLeading) { Etiquette(text: tally, fill: T.praline, ink: T.encrePraline, size: 19, tilt: -3, air: 6).offset(x: 2, y: 28).introGlue().accessibilityHidden(true) }
                 .overlay(alignment: .bottomTrailing) { if !big { GrainCut(.orient, side: short ? 92 : 128).introGrain(.orient).offset(x: short ? 22 : 6, y: short ? 30 : 26) } }

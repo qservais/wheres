@@ -19,7 +19,7 @@ import UIKit
     var direct = false
     private var shown = false, pageReady = false, leaving = false
     private var stage: IntroStage? { (window?.rootViewController as? IntroViewController)?.stage }
-    private var work: Task<Void, Never>?
+    private var work: Task<Void, Never>?, loading: Task<Void, Never>?
 
     /// Au lancement de l'app, avant que sa scène n'arrive à l'écran.
     func start() {
@@ -45,10 +45,11 @@ import UIKit
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .normal + 1
         window.accessibilityElementsHidden = true
-        window.rootViewController = IntroViewController(first: first)
+        window.rootViewController = IntroViewController(IntroStage(first: first, screen: window.bounds.size, top: max(window.safeAreaInsets.top, scene.statusBarManager?.statusBarFrame.height ?? 0)))
         window.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(skip)))
         window.isHidden = false
         self.window = window
+        loading = Task { [stage] in await stage?.load() } // ses papiers et ses dessins, pendant que l'app démarre
         IntroMarks.shared.away = true; IntroMarks.shared.bare = true
     }
 
@@ -56,7 +57,7 @@ import UIKit
         guard let stage, work == nil else { return }
         Perf.mark("intro-shown")
         work = Task { [weak self] in
-            await stage.load() // ses dessins, découpés pendant que l'app démarre : le papier nu reste celui de l'écran de lancement
+            await self?.loading?.value // le papier nu est celui de l'écran de lancement
             guard let self, !Task.isCancelled else { return }
             Perf.mark("intro-play")
             let began = CACurrentMediaTime()
@@ -66,16 +67,17 @@ import UIKit
             while !Task.isCancelled {
                 let now = CACurrentMediaTime()
                 if pageReady, readyAt == nil { readyAt = now }
-                if pageReady, now - began > 0.12, let marks = IntroMarks.shared.now, let page = pageWindow { await stage.prepare(marks, page: page) }
+                // La photo du jour n'est pas encore là : un instant de plus, puis la feuille part sans elle.
+                let bare = now - began > stage.holds + 0.8
+                if pageReady, now - began > 0.12, let marks = IntroMarks.shared.now, marks.sheet.arrived || bare, let page = pageWindow { await stage.prepare(marks, page: page) }
                 guard !Task.isCancelled else { return }
-                if CACurrentMediaTime() - began >= stage.rest - 0.01 {
-                    // Il cherche encore tant que la une ou sa photo arrive : jamais un cadre vide sous le papier.
-                    let late = now - began > stage.rest + 2.5
-                    if let marks = IntroMarks.shared.now, marks.sheet.arrived || late, stage.prepared(for: marks) { return await reveal(stage) }
+                let played = CACurrentMediaTime() - began
+                if played >= stage.holds - 0.01 {
+                    if let marks = IntroMarks.shared.now, stage.prepared(for: marks) { return await reveal(stage) }
                     // Prête, mais ailleurs que sur l'Accueil, ou sans rien à la une : le papier s'en va sans attendre.
-                    if let readyAt, now - readyAt > 0.4, now - began > stage.rest, !IntroMarks.shared.coming || late { return leave(0.25) }
-                    if now - began > Self.patience { return leave(0.25) }
-                    if now - began > stage.rest + 0.35 { await stage.linger() }
+                    if let readyAt, now - readyAt > 0.4, !IntroMarks.shared.coming || played > stage.holds + 2.5 { return leave() }
+                    if played > Self.patience { return leave() }
+                    stage.linger()
                 }
                 try? await Task.sleep(nanoseconds: 16_000_000)
             }
@@ -85,30 +87,29 @@ import UIKit
 
     private func reveal(_ stage: IntroStage) async {
         Perf.mark("intro-leave")
-        stage.print()
-        try? await Task.sleep(nanoseconds: UInt64(IntroStage.click * 1e9))
-        guard !Task.isCancelled else { return }
-        Haptic.action(); uncovered = true
-        try? await Task.sleep(nanoseconds: UInt64((IntroStage.glue - IntroStage.click) * 1e9))
-        guard !Task.isCancelled else { return }
-        IntroMarks.shared.bare = false
-        try? await Task.sleep(nanoseconds: UInt64((IntroStage.end - IntroStage.glue) * 1e9))
-        guard !Task.isCancelled else { return }
+        IntroMarks.shared.bare = false // le papier couvre encore la page
+        let at = stage.reveal()
+        func wait(_ from: Double, _ to: Double) async -> Bool { try? await Task.sleep(nanoseconds: UInt64(max(0, to - from) * 1e9)); return !Task.isCancelled }
+        guard await wait(0, at.contact) else { return }
+        Haptic.action()
+        guard await wait(at.contact, at.clear) else { return }
+        uncovered = true
+        guard await wait(at.clear, at.end) else { return }
         IntroMarks.shared.away = false // le vrai grain, au même endroit, sous celui de l'intro
         try? await Task.sleep(nanoseconds: 34_000_000)
         if !Task.isCancelled { close() }
     }
 
-    @objc private func skip() { leave(0.12) }
+    @objc private func skip() { leave() }
 
     /// Le papier s'en va d'un bord net, et le doigt atteint déjà la page.
-    private func leave(_ seconds: Double) {
+    private func leave() {
         guard let window, !leaving else { return }
         leaving = true; work?.cancel()
         window.isUserInteractionEnabled = false
         IntroMarks.shared.settle(); uncovered = true
         Perf.mark("intro-leave")
-        stage?.drop(seconds)
+        let seconds = stage?.drop() ?? 0
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { self.close() }
     }
 
@@ -127,7 +128,7 @@ import UIKit
 /// Ce que l'Accueil montre à cet instant : la feuille où la photo s'imprime (photo, plan, timbre, ticket), et la place de son grain.
 @MainActor final class IntroMarks: ObservableObject {
     static let shared = IntroMarks()
-    struct Sheet: Equatable { let rect: CGRect, tilt: Double, arrived: Bool }
+    struct Sheet: Equatable { let rect: CGRect, tilt: Double, border: CGFloat, arrived: Bool }
     struct Grain: Equatable { let rect: CGRect, pose: GrainPose }
     struct Now: Equatable { let sheet: Sheet, grain: Grain? }
     /// Le grain de la page attend que celui de l'intro arrive.
@@ -140,7 +141,8 @@ import UIKit
     fileprivate var coming: Bool { !slots.isEmpty }
     fileprivate var sheets: [(id: UUID, mark: Sheet)] = [], grains: [(id: UUID, mark: Grain)] = []
     /// La dernière posée : d'une une à l'autre, l'ancienne est encore là un instant.
-    fileprivate var now: Now? { sheets.last.map { Now(sheet: $0.mark, grain: grains.last?.mark) } }
+    /// Rien tant qu'un cadre d'attente est là : la feuille d'avant peut encore glisser hors de l'écran.
+    fileprivate var now: Now? { coming ? nil : sheets.last.flatMap { s in UIScreen.main.bounds.contains(CGPoint(x: s.mark.rect.midX, y: s.mark.rect.midY)) ? Now(sheet: s.mark, grain: grains.last?.mark) : nil } }
     fileprivate func put(_ id: UUID, sheet: Sheet?) {
         if let n = sheets.firstIndex(where: { $0.id == id }) { if let sheet { sheets[n].mark = sheet } else { sheets.remove(at: n) } } else if let sheet { sheets.append((id, sheet)) }
     }
@@ -150,7 +152,7 @@ import UIKit
 }
 extension View {
     /// La feuille que l'intro imprime. À poser autour de sa rotation : la place se lit droite, `tilt` dit de combien elle penche.
-    func introSheet(tilt: Double, arrived: Bool = true) -> some View { modifier(IntroPlace(arrived: arrived) { rect, there, id in IntroMarks.shared.put(id, sheet: rect.map { .init(rect: $0, tilt: tilt, arrived: there) }) }) }
+    func introSheet(tilt: Double, border: CGFloat = 0, arrived: Bool = true) -> some View { modifier(IntroPlace(arrived: arrived) { rect, there, id in IntroMarks.shared.put(id, sheet: rect.map { .init(rect: $0, tilt: tilt, border: border, arrived: there) }) }) }
     /// Une étiquette ou un scotch posé sur la feuille.
     func introGlue() -> some View { modifier(IntroGlue()) }
     /// Le cadre où la une va venir.
@@ -179,249 +181,299 @@ private struct IntroGlue: ViewModifier {
 
 private final class IntroViewController: UIViewController {
     let stage: IntroStage
-    init(first: Bool) { stage = IntroStage(first: first, screen: UIScreen.main.bounds); super.init(nibName: nil, bundle: nil) }
+    init(_ stage: IntroStage) { self.stage = stage; super.init(nibName: nil, bundle: nil) }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
     override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
     override func viewDidLoad() { super.viewDidLoad(); view.layer.addSublayer(stage.root) }
 }
 
-/// Du papier découpé, image par image, confié à Core Animation : la scène reste juste pendant que l'app démarre. Douze poses par seconde, vingt-quatre
-/// pour le plongeon. Temps comptés en secondes depuis le début de chaque partie.
+/// La partition jouée par Core Animation : chaque pièce reçoit d'avance ses places, soixante par seconde. La scène reste juste pendant que l'app démarre.
 @MainActor final class IntroStage {
-    /// Le déclic, les étiquettes, puis la dernière pose, comptés depuis la pose de l'appareil photo.
-    static let click = 0.083, glue = 0.417, end = 0.583
-    private static let step = 1.0 / 12, half = 1.0 / 24
-    /// Combien dure la recherche. Tous les jours : le logo et un regard. La première fois : la carte, la loupe, la tasse vide.
-    let rest: Double
-
     let root = CALayer()
-    private let first: Bool, W: CGFloat, H: CGFloat, big: CGFloat
-    private let paper = CALayer(), strips = [CALayer(), CALayer()], grain = CALayer(), behind = CALayer(), diver = CALayer(), proof = CALayer(), slot = CALayer(), riser = CALayer(), small = CALayer()
-    private var cuts: [GrainPose: CGImage] = [:]
-    private var ready: (marks: IntroMarks.Now, cut: CGImage?, little: CGImage?, proof: CGImage)?
+    private let json: IntroScore.Fields, first: Bool, screen: CGSize, top: Double
+    private(set) var score: IntroScore
+    private let paper = CALayer(), ground = CALayer(), strips = [CALayer(), CALayer()], stripShades = [CALayer(), CALayer()], sparks = CALayer(), farSparks = CALayer()
+    private let bean = CALayer(), beanShade = CALayer(), little = CALayer(), sheet = CALayer(), sheetShade = CALayer(), print = CALayer()
+    private let masks = [CAShapeLayer(), CAShapeLayer(), CAShapeLayer()]
+    private struct Art: @unchecked Sendable { let ink: CGImage, shade: CGImage }
+    private var arts: [String: Art] = [:]
+    private var ready: (marks: IntroMarks.Now, little: CGImage?, proof: CGImage)?
+    /// La lecture en cours : d'où elle est partie, et quand.
+    private var began = 0.0, from = 0.0, waiting = false
+    private var ms: Double { from + (CACurrentMediaTime() - began) * 1000 }
 
-    init(first: Bool, screen: CGRect) {
-        self.first = first; W = screen.width; H = screen.height; big = min(250, screen.width * 0.62, screen.height * 0.33)
-        rest = first ? 1.333 : 0.292
-        root.frame = screen
+    init(first: Bool, screen: CGSize, top: Double) {
+        self.first = first; self.screen = screen; self.top = top
+        json = Bundle.main.url(forResource: "poses", withExtension: "json", subdirectory: "intro").flatMap { try? Data(contentsOf: $0) }
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? IntroScore.Fields } ?? [:]
+        // Tant que la page n'est pas là : la place qu'a d'habitude la photo d'une une.
+        let wide = screen.width - 28, usual = IntroScore.Place(photo: CGRect(x: 14, y: screen.height * 0.26, width: wide, height: min(wide, screen.height * 0.42)), tilt: -1.5, little: nil)
+        score = IntroScore(json, first: first, move: "photo", screen: screen, top: top, place: usual)
+        root.frame = CGRect(origin: .zero, size: screen)
         still {
-            for layer in [paper] + strips + [behind, proof, slot, grain, small] { root.addSublayer(layer) }
-            paper.frame = screen
-            behind.frame = screen; behind.addSublayer(diver); slot.frame = screen; slot.addSublayer(riser)
-            for layer in strips + [grain, diver, proof, riser, small] { layer.opacity = 0 }
-            sheet()
+            for layer in [paper, ground, stripShades[0], strips[0], stripShades[1], strips[1], sparks, farSparks, beanShade, bean, little, sheetShade, sheet] { layer.anchorPoint = .zero; root.addSublayer(layer) }
+            for layer in root.sublayers ?? [] where layer !== paper { layer.opacity = 0 }
+            sheetOfPaper()
         }
     }
-
     private func still(_ work: () -> Void) { CATransaction.begin(); CATransaction.setDisableActions(true); work(); CATransaction.commit() }
-    private static let crema = UIColor(hex: DesignTokens.crema), cobalt = UIColor(hex: DesignTokens.cobalt), miel = UIColor(hex: DesignTokens.miel), fibre = UIColor(T.paperHi)
 
     // MARK: Les papiers
 
-    /// Le papier Crema, plus haut que l'écran, et son sol Miel. Son bord haut est déchiré : on ne le voit que lorsqu'il descend.
-    private func sheet() {
-        let over: CGFloat = 24, r = CGRect(x: -8, y: -over, width: W + 16, height: H + 2 * over)
-        func torn(_ r: CGRect, _ color: UIColor, seed: Int, lift: CGFloat = 0) -> CAShapeLayer {
-            let s = CAShapeLayer(); s.path = TornEdge(.top, depth: 10, seed: seed).path(in: r.offsetBy(dx: 0, dy: lift)).cgPath; s.fillColor = color.cgColor; return s
-        }
-        paper.addSublayer(torn(r, Self.fibre, seed: 31, lift: -3)); paper.addSublayer(torn(r, Self.crema, seed: 31))
-        let field = CGRect(x: -8, y: H * 0.72, width: W + 16, height: H * 0.28 + over)
-        let ground = CALayer(); ground.name = "sol"; ground.opacity = 0
-        ground.addSublayer(torn(field, Self.fibre, seed: 57, lift: -3)); ground.addSublayer(torn(field, Self.miel, seed: 57))
-        let dots = CAShapeLayer(), path = CGMutablePath() // la trame du sol : serrée en haut, perdue en bas
-        for row in 0..<16 { for col in 0...Int(W / 7) {
-            let d = 3.6 * (1 - CGFloat(row) / 16), x = CGFloat(col) * 7 + (row % 2 == 0 ? 0 : 3.5)
-            path.addEllipse(in: CGRect(x: x - d / 2, y: field.minY + 15 + CGFloat(row) * 6 - d / 2, width: d, height: d))
-        } }
-        dots.path = path; dots.fillColor = Self.crema.withAlphaComponent(0.75).cgColor; ground.addSublayer(dots)
-        paper.addSublayer(ground)
+    private static let margin: CGFloat = 40
+    private func color(_ name: Any?) -> UIColor {
+        let hex = (json["couleurs"] as? IntroScore.Fields)?[name as? String ?? ""] as? String ?? ""
+        return UInt32(hex.dropFirst(), radix: 16).map { UIColor(hex: $0) } ?? UIColor(hex: DesignTokens.crema)
     }
-    private var ground: CALayer? { paper.sublayers?.first { $0.name == "sol" } }
+    private static let shade = UIColor(red: 27 / 255, green: 23 / 255, blue: 20 / 255, alpha: 0.2)
+    private func offset(_ height: Double) -> CGSize { let o = score.fields("ombre"); return CGSize(width: height * score.number(o, "x"), height: height * score.number(o, "y")) }
+    private nonisolated static func outline(_ a: [CGPoint], _ b: [CGPoint], lift: CGFloat = 0, drop: CGFloat = 0) -> CGPath {
+        let p = CGMutablePath(); p.addLines(between: a.map { CGPoint(x: $0.x, y: $0.y + lift) } + b.reversed().map { CGPoint(x: $0.x, y: $0.y + drop) }); p.closeSubpath(); return p
+    }
 
-    /// Un mot du logo d'origine, sur sa bande déchirée.
-    private func strip(_ n: Int, _ logo: UIImage) {
-        let word = n == 0 ? CGRect(x: 9, y: 17, width: 353, height: 88) : CGRect(x: 375, y: 17, width: 339, height: 88) // les deux moitiés du dessin 720 × 120
-        let k = W * 0.88 / word.width, tall = word.height * k + 34, layer = strips[n], r = CGRect(x: 0, y: 0, width: W + 60, height: tall)
-        layer.bounds = r; layer.position = CGPoint(x: W / 2, y: H * 0.2 + CGFloat(n) * (tall - 3))
-        for (sheet, color) in [(CGFloat(4), Self.fibre), (0, n == 0 ? Self.fibre : Self.cobalt)] {
-            let s = CAShapeLayer(); s.path = TornEdge([.top, .bottom], depth: 9, seed: 11 + n * 8).path(in: r.insetBy(dx: 0, dy: -sheet)).cgPath; s.fillColor = color.cgColor; layer.addSublayer(s)
+    /// Le papier Crema, plein écran, le bord déchiré en bas : son origine est ce bord.
+    private func sheetOfPaper() {
+        let p = score.fields("papiers", "haut"), m = Self.margin, W = screen.width, lid = [CGPoint(x: -m, y: -screen.height - 200), CGPoint(x: W + m, y: -screen.height - 200)]
+        let edge = IntroScore.torn(-m, W + m, seed: Int(score.number(p, "graine")), teeth: score.number(p, "dents"), fibre: score.number(p, "fibre"), down: true), far = offset(score.number(p, "ombre"))
+        for (line, ink, at) in [(edge.fibre, Self.shade, far), (edge.fibre, color("fibreSurClair"), .zero), (edge.ink, color(p["couleur"]), .zero)] {
+            let s = CAShapeLayer(); s.path = Self.outline(lid, line); s.fillColor = ink.cgColor; s.position = CGPoint(x: at.width, y: at.height); paper.addSublayer(s)
         }
-        let format = UIGraphicsImageRendererFormat(); format.scale = 3; format.opaque = false
-        let size = CGSize(width: word.width * k, height: word.height * k), art = n == 0 ? logo : logo.withTintColor(Self.crema, renderingMode: .alwaysOriginal)
-        let mot = CALayer(); mot.contents = UIGraphicsImageRenderer(size: size, format: format).image { _ in art.draw(in: CGRect(x: -word.minX * k, y: -word.minY * k, width: 720 * k, height: 120 * k)) }.cgImage
-        mot.bounds.size = size; mot.position = CGPoint(x: r.midX, y: r.midY); layer.addSublayer(mot)
-        let scotch = CAShapeLayer(), band = CGRect(x: 0, y: 0, width: 70, height: 19); scotch.bounds = band
-        scotch.path = Dents().path(in: band).cgPath; scotch.fillColor = UIColor(hex: 0xF3CB67).cgColor; scotch.position = CGPoint(x: r.midX + W * 0.36, y: n == 0 ? 6 : tall - 4)
-        scotch.transform = CATransform3DMakeRotation(n == 0 ? 0.45 : -0.45, 0, 0, 1); layer.addSublayer(scotch)
+        paper.setAffineTransform(CGAffineTransform(translationX: 0, y: screen.height + 14))
+    }
+
+    private struct Drawn: @unchecked Sendable { let ground: CGImage?, strips: [(ink: CGImage?, shade: CGImage?, size: CGSize)] }
+    /// Le sol et les deux bandes, peints une fois, hors du fil principal.
+    private func papers() async {
+        let score = score, W = screen.width, H = screen.height, m = Self.margin, crema = color("crema"), fibre = color("fibre"), miel = color("miel"), tape = color("scotch")
+        let floor = score.fields("papiers", "sol"), bands = score.fields("papiers")["bandes"] as? [IntroScore.Fields] ?? [], tall = groundHeight, teeth = score.fields("papiers", "haut")
+        let inks = bands.map { (border: color($0["bord"]), paper: color($0["papier"]), ink: color($0["encre"])) }
+        let made = await Task.detached(priority: .userInitiated) { () -> Drawn in
+            let format = UIGraphicsImageRendererFormat(); format.scale = 3; format.opaque = false
+            let ground = UIGraphicsImageRenderer(size: CGSize(width: W + 2 * m, height: tall), format: format).image { r in
+                let c = r.cgContext; c.translateBy(x: m, y: m)
+                let e = IntroScore.torn(-m, W + m, seed: Int(score.number(floor, "graine")), teeth: score.number(floor, "dents"), fibre: score.number(floor, "fibre"), down: false), foot = [CGPoint(x: -m, y: H), CGPoint(x: W + m, y: H)]
+                for (line, ink) in [(e.fibre, fibre), (e.ink, miel)] { c.addPath(Self.outline(line, foot)); c.setFillColor(ink.cgColor); c.fillPath() }
+                let q = floor["trame"] as? IntroScore.Fields ?? [:], step = score.number(q, "pas", 9), rows = Int(score.number(q, "rangs"))
+                c.setFillColor(crema.withAlphaComponent(score.number(q, "opacite", 1)).cgColor)
+                for j in 0..<rows { for x in stride(from: -m + Double(j % 2) * step / 2, to: W + m, by: step) {
+                    let d = 2 * score.number(q, "rayon") * pow(1 - Double(j) / Double(rows), score.number(q, "force", 1))
+                    c.fillEllipse(in: CGRect(x: x - d / 2, y: score.number(q, "depart") + Double(j) * score.number(q, "interligne") - d / 2, width: d, height: d))
+                } }
+            }.cgImage
+            let logo = Bundle.main.url(forResource: "logo", withExtension: "json", subdirectory: "intro").flatMap { try? Data(contentsOf: $0) }
+                .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: [[String: Any]]] } ?? [:]
+            let K = score.v["K"] ?? 0.8
+            let strips = zip(bands, inks).map { p, ink -> (ink: CGImage?, shade: CGImage?, size: CGSize) in
+                let h = score.number(p, "h") * K, size = CGSize(width: W + 2 * m, height: h + 2 * m), seed = Int(score.number(p, "graine"))
+                let image = UIGraphicsImageRenderer(size: size, format: format).image { r in
+                    let c = r.cgContext; c.translateBy(x: m, y: m + h / 2)
+                    let up = IntroScore.torn(-m, W + m, seed: seed, teeth: score.number(teeth, "dents"), fibre: score.number(teeth, "fibre"), down: false), low = IntroScore.torn(-m, W + m, seed: seed + 5, teeth: score.number(teeth, "dents"), fibre: score.number(teeth, "fibre"), down: true)
+                    for (a, b, fill) in [(up.fibre, low.fibre, ink.border), (up.ink, low.ink, ink.paper)] { c.addPath(Self.outline(a, b, lift: -h / 2, drop: h / 2)); c.setFillColor(fill.cgColor); c.fillPath() }
+                    let text = p["texte"] as? IntroScore.Fields ?? [:]
+                    c.saveGState(); c.translateBy(x: W / 2 - score.number(text, "x") * K, y: -score.number(text, "y") * K); c.scaleBy(x: K, y: K); c.setFillColor(ink.ink.cgColor)
+                    for letter in logo[p["mot"] as? String ?? ""] ?? [] { c.saveGState(); if let cut = letter["coupe"] as? String { c.addPath(IntroScore.path(cut)); c.clip() }; c.addPath(IntroScore.path(letter["d"] as? String ?? "")); c.fillPath(using: .evenOdd); c.restoreGState() }
+                    c.restoreGState()
+                    let s = p["scotch"] as? IntroScore.Fields ?? [:], w = score.number(s, "w") * K / 2, e = score.number(s, "h") * K / 2, n = 4
+                    c.translateBy(x: W / 2 + score.number(s, "x") * K, y: score.number(s, "y") * K); c.rotate(by: score.number(s, "angle") * .pi / 180)
+                    let side = (0...2 * n).map { i in (x: -w + Double(i % 2) * 2, y: -e + Double(i) * e / Double(n)) }
+                    c.addLines(between: side.map { CGPoint(x: $0.x, y: $0.y) } + side.reversed().map { CGPoint(x: -$0.x, y: $0.y) }); c.setFillColor(tape.cgColor); c.fillPath()
+                }
+                return (image.cgImage, Self.shadow(image), size)
+            }
+            return Drawn(ground: ground, strips: strips)
+        }.value
+        still {
+            ground.contents = made.ground; ground.bounds.size = CGSize(width: W + 2 * m, height: tall)
+            for (n, strip) in made.strips.prefix(2).enumerated() { for (layer, image) in [(strips[n], strip.ink), (stripShades[n], strip.shade)] { layer.contents = image; layer.bounds.size = strip.size } }
+        }
+    }
+    private var groundHeight: CGFloat { screen.height - (score.v["sol"] ?? 0) + 2 * Self.margin + screen.width * tan(abs(score.number(score.fields("papiers", "sol"), "pente")) * .pi / 180) }
+    /// La même pièce, d'une seule encre pâle : son ombre portée. Une ombre n'a pas besoin de plus d'un point par point.
+    private nonisolated static func shadow(_ image: UIImage) -> CGImage? {
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = false
+        return UIGraphicsImageRenderer(size: image.size, format: format).image { c in image.draw(at: .zero); UIColor(red: 27 / 255, green: 23 / 255, blue: 20 / 255, alpha: 0.2).setFill(); c.fill(CGRect(origin: .zero, size: image.size), blendMode: .sourceIn) }.cgImage
     }
 
     // MARK: Les dessins
 
+    private func fetch(_ names: [String]) async {
+        for name in names where arts[name] == nil {
+            arts[name] = await Task.detached(priority: .userInitiated) { () -> Art? in
+                guard let url = Bundle.main.url(forResource: name, withExtension: "webp", subdirectory: "intro/grain"), let read = UIImage(contentsOfFile: url.path)?.preparingForDisplay(), let ink = read.cgImage else { return nil }
+                let half = UIImage(cgImage: ink, scale: 2, orientation: .up)
+                return Self.shadow(half).map { Art(ink: ink, shade: $0) }
+            }.value
+        }
+    }
+    func load() async { await papers(); await fetch(["lookout", "fete3"]) }
+    /// Les poses de la première recherche arrivent pendant qu'il regarde : rien n'attend.
+    func more() async { if first { await fetch(score.opening); if !waiting, ms < score.hold { run(ms, score.hold) } } else { await fetch(["orient"]) } }
+
+    // MARK: Imprimer la page du jour
+
+    func prepared(for marks: IntroMarks.Now) -> Bool { ready?.marks == marks }
+    /// Le geste suit ce que la page montre : son petit grain dit où l'on est.
+    private static func move(_ pose: GrainPose?) -> String {
+        switch pose { case .latte, .coffeeBreak: "sante"; case .nearby, .discover: "trouve"; case .explore, .orient, .milestone: "drapeau"; case .celebrate, .checkIn: "passeport"; default: "photo" }
+    }
+    /// La feuille telle qu'elle est à l'écran, relevée puis tramée en deux encres. Sans photo encore : Cobalt à pois.
+    func prepare(_ marks: IntroMarks.Now, page: UIWindow) async {
+        guard !prepared(for: marks), marks.sheet.rect.width > 40, marks.sheet.rect.height > 40 else { return }
+        let box = marks.sheet.rect, rule = score.fields("papiers", "feuille"), border = marks.sheet.border, cobalt = color(rule["encre"]), white = color(rule["papier"]), crema = color("crema")
+        var gray: CGImage?
+        if marks.sheet.arrived {
+            let frame = box.insetBy(dx: -24, dy: -24), format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = true
+            let shot = UIGraphicsImageRenderer(size: frame.size, format: format).image { _ in page.drawHierarchy(in: page.bounds.offsetBy(dx: -frame.minX, dy: -frame.minY), afterScreenUpdates: false) }
+            gray = UIGraphicsImageRenderer(size: box.size, format: format).image { c in // la feuille remise droite
+                c.cgContext.translateBy(x: box.width / 2, y: box.height / 2); c.cgContext.rotate(by: -marks.sheet.tilt * .pi / 180)
+                shot.draw(in: CGRect(x: -frame.width / 2, y: -frame.height / 2, width: frame.width, height: frame.height))
+            }.cgImage
+        }
+        let read = gray, score = score
+        let made = await Task.detached(priority: .userInitiated) { () -> CGImage? in
+            let format = UIGraphicsImageRendererFormat(); format.scale = 3; format.opaque = true
+            let inner = CGRect(origin: .zero, size: box.size).insetBy(dx: border, dy: border), dots = read.flatMap { Self.halftone($0, border: border, rule: rule["trame"] as? IntroScore.Fields ?? [:], score: score, ink: cobalt, paper: white) }
+            return UIGraphicsImageRenderer(size: box.size, format: format).image { c in
+                white.setFill(); c.fill(CGRect(origin: .zero, size: box.size))
+                if let dots { UIImage(cgImage: dots).draw(in: inner); return }
+                cobalt.setFill(); c.fill(inner); c.cgContext.clip(to: inner); crema.setFill()
+                let s = rule["sansImage"] as? IntroScore.Fields ?? [:], step = score.number(s, "pas", 15), r = score.number(s, "rayon", 1.5)
+                for (j, y) in stride(from: step / 2, to: box.height, by: step / 2).enumerated() { for x in stride(from: j % 2 == 1 ? step : step / 2, to: box.width, by: step) { c.cgContext.fillEllipse(in: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)) } }
+            }.cgImage
+        }.value
+        guard let made else { return }
+        var small: CGImage?
+        if let grain = marks.grain { small = await Self.cut(grain.pose, side: grain.rect.width) }
+        await fetch(IntroScore(json, first: first, move: Self.move(marks.grain?.pose), screen: screen, top: top, place: .init(photo: box, tilt: 0, little: nil)).gesture)
+        ready = (marks, small, made)
+    }
     private static func cut(_ pose: GrainPose, side: CGFloat) async -> CGImage? {
         guard let art = await UIImage(named: pose.asset)?.byPreparingForDisplay() else { return nil }
         return await Task.detached(priority: .userInitiated) { GrainCut.make(art, side: side)?.cgImage }.value
     }
-    func load() async {
-        if let logo = AmeArt.enseigne.uiImage { still { strip(0, logo); strip(1, logo) } }
-        cuts[.lookout] = await Self.cut(.lookout, side: big)
-        still { for layer in [grain, diver] { layer.bounds.size = CGSize(width: big, height: big) }; grain.position = spot }
-    }
-    /// La suite de la première recherche se découpe pendant qu'il regarde : rien n'attend.
-    func more() async {
-        guard first else { return }
-        for pose in [GrainPose.orient, .discover, .empty] { cuts[pose] = await Self.cut(pose, side: big) }
-        frames(grain, "contents", drawn)
-    }
-    /// La une tarde : il ressort sa carte, sa loupe, puis scrute encore, au lieu de rester figé.
-    func linger() async {
-        guard !lingers else { return }
-        lingers = true
-        for pose in [GrainPose.orient, .discover] where cuts[pose] == nil { cuts[pose] = await Self.cut(pose, side: big) }
-        let now = CACurrentMediaTime() - began
-        frames(grain, "contents", drawn.filter { $0.0 < now } + (0..<12).compactMap { n in cuts[[GrainPose.orient, .discover, .lookout][n % 3]].map { (now + Double(n) * 0.5, $0) } })
-    }
-    private var lingers = false
-    /// Le même départ pour toutes les pièces : à quelques millisecondes près, l'une manquerait à une image.
-    private var began = 0.0
-    private var drawn: [(Double, Any)] { (first ? [(0, .lookout), (0.5, .orient), (0.75, .discover), (1, .empty)] : [(0.0, GrainPose.lookout)]).compactMap { at in cuts[at.1].map { (at.0, $0) } } }
-    private var spot: CGPoint { CGPoint(x: W / 2, y: H * 0.8 - big / 2 + 8) }
-
-    // MARK: Chercher
-
-    func search() {
-        let s = Self.step; began = CACurrentMediaTime()
-        hold(strips[0], [(0, nil), (s, (0, -14, -7, 1.08)), (2 * s, (0, 0, -3, 1))])
-        hold(strips[1], [(0, nil), (2 * s, (0, 16, 7, 1.08)), (3 * s, (0, 0, 1.5, 1))])
-        if let ground { frames(ground, "opacity", [(0, 0), (2 * s, 1)]) }
-        // Un regard, un sursaut ; puis, la première fois, trois recherches tenues chacune trois poses.
-        var beats: [(Double, Pose?)] = [(0, nil), (2 * s, (0, 10, -4, 0.97)), (3 * s, (0, 0, 0, 1))]
-        if first {
-            beats += [(6 * s, (0, 6, 3, 0.98)), (7 * s, (0, 0, 0, 1)), (9 * s, (-10, 4, -3, 1)), (10 * s, (6, 0, 0, 1)), (12 * s, (0, 8, -3, 0.98)), (13 * s, (0, 0, 0, 1))]
+    /// Gris étirés, courbe réglée sur la part d'encre voulue, points à 45°. Un dessin au trait sur papier clair passe en négatif.
+    private nonisolated static func halftone(_ image: CGImage, border: CGFloat, rule: IntroScore.Fields, score: IntroScore, ink: UIColor, paper: UIColor) -> CGImage? {
+        let k = 3, edge = Int(border.rounded()), w = (image.width - 2 * edge) * k, h = (image.height - 2 * edge) * k
+        guard w > 0, h > 0, let cut = image.cropping(to: CGRect(x: edge, y: edge, width: w / k, height: h / k)) else { return nil }
+        var gray = [UInt8](repeating: 255, count: w * h), out = [UInt8](repeating: 255, count: w * h * 4), count = [Int](repeating: 0, count: 256)
+        guard let read = CGContext(data: &gray, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0) else { return nil }
+        read.interpolationQuality = .high; read.draw(cut, in: CGRect(x: 0, y: 0, width: w, height: h))
+        for g in gray { count[Int(g)] += 1 }
+        func level(_ share: Double) -> Int { var seen = 0; for g in 0..<256 { seen += count[g]; if Double(seen) >= share * Double(w * h) { return g } }; return 255 }
+        let lo = level(score.number(rule, "bas")), hi = max(lo + 1, level(score.number(rule, "haut", 1)))
+        func flat(_ g: Int) -> Double { min(1, max(0, Double(g - lo) / Double(hi - lo))) }
+        var mean = (0..<256).reduce(0.0) { $0 + flat($1) * Double(count[$1]) } / Double(w * h)
+        let negative = mean > score.number(rule, "negatif", 1); if negative { mean = 1 - mean }
+        let limits = (rule["gamma"] as? [NSNumber] ?? [0.6, 2.4]).map(\.doubleValue), gamma = min(limits[1], max(limits[0], log(1 - score.number(rule, "couverture", 0.5)) / log(min(0.99, max(0.01, mean)))))
+        let light = (0..<256).map { Float(pow(negative ? 1 - flat($0) : flat($0), gamma)) } // une valeur par gris, une fois
+        let step = score.number(rule, "pas", 3.7) * Double(k), turn = score.number(rule, "angle", 45) * .pi / 180, ca = cos(turn) * 2 * .pi / step, sa = sin(turn) * 2 * .pi / step
+        // cos(a + b) par ses quatre facteurs : deux tables au lieu de deux cosinus par point.
+        let cx = (0..<w).map { Float(cos(Double($0) * ca)) }, sx = (0..<w).map { Float(sin(Double($0) * ca)) }, dx = (0..<w).map { Float(cos(Double($0) * sa)) }, ex = (0..<w).map { Float(sin(Double($0) * sa)) }
+        func rgb(_ c: UIColor) -> [Float] { var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0; c.getRed(&r, green: &g, blue: &b, alpha: &a); return [r, g, b].map { Float($0 * 255) } }
+        let from = rgb(paper), to = rgb(ink), sharp = Float(step / 3)
+        for y in 0..<h {
+            let a = Double(y) * sa, b = Double(y) * ca, ay = Float(cos(a)), by = Float(sin(a)), cy = Float(cos(b)), dy = Float(sin(b))
+            for x in 0..<w {
+                let i = y * w + x, wave = (cx[x] * ay - sx[x] * by + cy * dx[x] + dy * ex[x]) / 4 + 0.5, m = min(1, max(0, (wave - light[Int(gray[i])]) * sharp + 0.5))
+                for j in 0..<3 { out[4 * i + j] = UInt8(from[j] + (to[j] - from[j]) * m) }
+            }
         }
-        hold(grain, beats)
-        frames(grain, "contents", drawn)
+        return CGContext(data: &out, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)?.makeImage()
     }
 
-    // MARK: Imprimer
+    // MARK: Jouer
 
-    func prepared(for marks: IntroMarks.Now) -> Bool { ready?.marks == marks }
-    /// La une telle qu'elle est à l'écran, relevée puis tramée en deux encres. Rien si elle l'est déjà.
-    func prepare(_ marks: IntroMarks.Now, page: UIWindow) async {
-        guard !prepared(for: marks), marks.sheet.rect.width > 40, marks.sheet.rect.height > 40 else { return }
-        let box = marks.sheet.rect, frame = box.insetBy(dx: -24, dy: -24), format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = true
-        let shot = UIGraphicsImageRenderer(size: frame.size, format: format).image { _ in page.drawHierarchy(in: page.bounds.offsetBy(dx: -frame.minX, dy: -frame.minY), afterScreenUpdates: false) }
-        let flat = UIGraphicsImageRenderer(size: box.size, format: format).image { c in // la feuille remise droite
-            c.cgContext.translateBy(x: box.width / 2, y: box.height / 2); c.cgContext.rotate(by: -marks.sheet.tilt * .pi / 180)
-            shot.draw(in: CGRect(x: -frame.width / 2, y: -frame.height / 2, width: frame.width, height: frame.height))
+    var holds: Double { score.hold / 1000 }
+    func search() { run(0, score.hold) }
+    /// La page tarde : il scrute encore, au lieu de rester figé.
+    func linger() { if !waiting { waiting = true; from = score.hold; began = CACurrentMediaTime(); bake(length: score.loop, turns: .infinity) { [score] in score.frame(score.hold, wait: max(1, $0)) } } }
+    /// Du dernier regard à la page découverte. Rend la durée de chaque étape, en secondes.
+    func reveal() -> (contact: Double, clear: Double, end: Double) {
+        if let ready {
+            let sheet = ready.marks.sheet
+            score = IntroScore(json, first: first, move: Self.move(ready.marks.grain?.pose), screen: screen, top: top, place: .init(photo: sheet.rect, tilt: sheet.tilt, little: ready.marks.grain?.rect))
+            still { fit(ready.proof, ready.little) }
         }
-        guard let read = flat.cgImage, let made = await Task.detached(priority: .userInitiated, operation: { Self.halftone(read) }).value else { return }
-        let pose = marks.grain?.pose ?? .photo
-        var little: CGImage?
-        if let grain = marks.grain { little = await Self.cut(grain.pose, side: grain.rect.width) }
-        if cuts[pose] == nil { cuts[pose] = await Self.cut(pose, side: big) }
-        ready = (marks, cuts[pose], little, made)
+        waiting = false; let start = score.hold; run(start, score.length)
+        return ((score.contact - start) / 1000, (score.clear - start) / 1000, (score.length - start) / 1000)
     }
-    /// Des points Cobalt sur le papier du tirage, gros dans l'ombre, en biais comme à l'imprimerie.
-    private nonisolated static func halftone(_ image: CGImage) -> CGImage? {
-        let w = image.width, h = image.height, pitch = 4.4, k = 2
-        var gray = [UInt8](repeating: 255, count: w * h)
-        guard let read = CGContext(data: &gray, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0),
-              let out = CGContext(data: nil, width: w * k, height: h * k, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
-        read.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
-        // Le contraste d'une photo sombre ou pâle, ramené à toute l'échelle.
-        var count = [Int](repeating: 0, count: 256); for g in gray { count[Int(g)] += 1 }
-        func level(_ share: Double) -> Double { var left = Int(Double(w * h) * share); for g in 0..<256 { left -= count[g]; if left <= 0 { return Double(g) } }; return 255 }
-        let dark = level(0.02), light = max(dark + 30, level(0.94)), mid = min(0.85, max(0.35, (level(0.5) - dark) / (light - dark))), curve = log(0.5) / log(mid) // une photo sombre garde ses demi-teintes
-        out.setFillColor(UIColor(T.paperHi).cgColor); out.fill(CGRect(x: 0, y: 0, width: w * k, height: h * k))
-        out.setFillColor(UIColor(hex: DesignTokens.cobalt).cgColor)
-        let a = 22.0 * .pi / 180, reach = Int(Double(max(w, h)) / pitch) + 4
-        for i in -reach...reach { for j in -reach...reach {
-            let u = Double(i) * pitch, v = Double(j) * pitch, x = Double(w) / 2 + u * cos(a) - v * sin(a), y = Double(h) / 2 + u * sin(a) + v * cos(a)
-            guard x > -4, y > -4, x < Double(w) + 4, y < Double(h) + 4 else { continue }
-            let g = Double(gray[min(h - 1, max(0, Int(y))) * w + min(w - 1, max(0, Int(x)))])
-            guard g < 249 else { continue } // la marge du tirage reste nue
-            let r = pitch * 0.68 * sqrt(1 - pow(min(1, max(0, (g - dark) / (light - dark))), curve))
-            if r > 0.35 { out.fillEllipse(in: CGRect(x: (x - r) * Double(k), y: (Double(h) - y - r) * Double(k), width: 2 * r * Double(k), height: 2 * r * Double(k))) }
-        } }
-        return out.makeImage()
-    }
-
-    /// Le déclic, le plongeon derrière la feuille, et la sortie dans le même élan : du dessous vers sa place, sans jamais redescendre.
-    func print() {
-        guard let ready else { return }
+    /// Coupée : tout s'écarte de là où il est, et la page est déjà rendue au doigt.
+    func drop() -> Double {
+        let at = waiting ? score.hold : min(ms, score.length), wait = waiting ? max(1, (CACurrentMediaTime() - began) * 1000) : 0, long = score.quit
         began = CACurrentMediaTime()
-        let s = Self.half, sheet = ready.marks.sheet, box = sheet.rect, mid = CGPoint(x: box.midX, y: box.midY), low = box.maxY, turn = sheet.tilt * .pi / 180
-        let feet = max(spot.y, min(H - big * 0.38, low + big * 0.3)) // il déclenche au pied de la feuille
-        func leaf(_ r: CGRect, _ torn: Bool) -> CGPath {
-            var t = CGAffineTransform(translationX: mid.x, y: mid.y).rotated(by: turn).translatedBy(x: -mid.x, y: -mid.y)
-            return (torn ? TornEdge(.bottom, depth: 5, seed: 71).path(in: r).cgPath : CGPath(rect: r, transform: nil)).copy(using: &t) ?? CGPath(rect: r, transform: nil)
+        bake(length: long) { [score] in score.frame(at, wait: wait, out: max(0.001, min(1, $0 / long))) }
+        return long / 1000
+    }
+    private func run(_ a: Double, _ b: Double) { from = a; began = CACurrentMediaTime(); bake(length: b - a) { [score] in score.frame(a + $0) } }
+
+    /// La feuille, son papier et ses éclats, au cadre exact de la photo.
+    private func fit(_ proof: CGImage, _ small: CGImage?) {
+        let p = score.fields("papiers", "feuille"), box = score.place.photo.size, w = box.width / 2, h = box.height / 2, over = score.number(p, "deborde")
+        let edge = IntroScore.torn(-w - 6, w + 6, seed: Int(score.number(p, "graine")), teeth: score.number(p, "dents"), fibre: score.number(p, "fibre"), down: true)
+        let area = CGRect(x: -w, y: -h, width: box.width, height: box.height + over + 14), lid = [CGPoint(x: -w - 20, y: -4 * h - 60), CGPoint(x: w + 20, y: -4 * h - 60)]
+        func piece(_ ink: UIColor, _ mask: CAShapeLayer, _ line: [CGPoint]) -> CALayer {
+            let l = CALayer(); l.anchorPoint = .zero; l.position = area.origin; l.bounds = CGRect(origin: .zero, size: area.size); l.backgroundColor = ink.cgColor; l.masksToBounds = true
+            mask.anchorPoint = .zero; mask.path = Self.outline(lid, line); mask.position = .zero; l.mask = mask; return l
+        }
+        for layer in [sheet, sheetShade] { layer.sublayers?.forEach { $0.removeFromSuperlayer() } }
+        sheetShade.addSublayer(piece(Self.shade, masks[0], edge.fibre))
+        sheet.addSublayer(piece(color(p["papier"]), masks[1], edge.fibre))
+        let face = piece(color(p["papier"]), masks[2], edge.ink); print.anchorPoint = .zero; print.frame = CGRect(origin: .zero, size: box); print.contents = proof; face.addSublayer(print); sheet.addSublayer(face)
+        little.contents = small; little.bounds.size = score.place.little?.size ?? .zero
+        // Les éclats du déclic, aux quatre coins.
+        let q = score.fields("papiers", "eclats"), corners = q["coins"] as? [[NSNumber]] ?? [], widths = (q["largeur"] as? [NSNumber] ?? [2, 4]).map(\.doubleValue)
+        for (layer, far) in [(sparks, false), (farSparks, true)] {
+            layer.sublayers?.forEach { $0.removeFromSuperlayer() }
+            let path = CGMutablePath()
+            for c in corners { for e in [-1.0, 0, 1] {
+                let sx = c[0].doubleValue, sy = c[1].doubleValue, n = score.number(q, e == 0 ? "long" : "court"), r0 = far ? n + 3 : 0, r1 = far ? n + score.number(q, "loin") : n, k = far ? 0.65 : 1, w0 = widths[0] * k, w1 = widths[1] * k
+                let at = CGAffineTransform(translationX: sx * (w - score.number(q, "rentre")) + e * score.number(q, "ecart"), y: sy * (h + score.number(q, "sort"))).rotated(by: atan2(sy, sx * 0.3 + e * score.number(q, "eventail")))
+                path.addLines(between: [CGPoint(x: r0, y: -w0), CGPoint(x: r1, y: -w1), CGPoint(x: r1 + 2, y: w1), CGPoint(x: r0, y: w0)], transform: at); path.closeSubpath()
+            } }
+            let s = CAShapeLayer(); s.path = path; s.fillColor = color(q["couleur"]).cgColor; layer.addSublayer(s)
+            layer.setAffineTransform(CGAffineTransform(translationX: score.place.photo.midX, y: score.place.photo.midY).rotated(by: score.place.tilt * .pi / 180))
+        }
+    }
+
+    /// Toutes les images d'avance, données d'un bloc à Core Animation.
+    private func bake(length: Double, turns: Float = 1, _ frame: (Double) -> IntroScore.Frame) {
+        let step = 1000.0 / 60, count = max(1, Int((length / step).rounded(.up))), frames = (0...count).map { frame(min(length, Double($0) * step)) }
+        let d = score.fields("dessins"), k = (score.v["S"] ?? 200) / score.number(d, "petitCase", 256), side = score.number(d, "case") * k, inset = score.number(d, "reserve") * k, foot = score.number(d, "pied") * k, m = Self.margin
+        func set(_ layer: CALayer, _ key: String, _ values: [Any]) {
+            let move = CAKeyframeAnimation(keyPath: key); move.values = values; move.keyTimes = (0...values.count).map { NSNumber(value: Double($0) / Double(values.count)) }
+            move.calculationMode = .discrete; move.duration = Double(values.count) * step / 1000; move.beginTime = began; move.repeatCount = turns; move.fillMode = .both; move.isRemovedOnCompletion = false
+            layer.add(move, forKey: key) // la partie suivante remplace la précédente
+        }
+        /// Une pièce posée par `anchor`, compté depuis son coin.
+        func place(_ layer: CALayer, _ poses: [IntroScore.Paper?], anchor: CGPoint, shade: Bool = false) {
+            var last = CGAffineTransform.identity
+            set(layer, "opacity", poses.map { $0 == nil || (shade && $0?.shade == 0) ? 0 : 1 })
+            set(layer, "transform", poses.map { p in
+                if let p { let o = shade ? offset(p.shade) : .zero; last = CGAffineTransform(translationX: p.x + o.width, y: p.y + o.height).rotated(by: p.turn * .pi / 180).scaledBy(x: p.size, y: p.size).translatedBy(x: -anchor.x, y: -anchor.y) }
+                return NSValue(caTransform3D: CATransform3DMakeAffineTransform(last))
+            })
         }
         still {
-            // Hors de la feuille : ce qui passe derrière elle.
-            let out = CGMutablePath(); out.addRect(root.bounds.insetBy(dx: -300, dy: -300)); out.addPath(leaf(box, true))
-            let hole = CAShapeLayer(); hole.path = out; hole.fillRule = .evenOdd; behind.mask = hole
-            // Au-dessus de son bord bas : ce qui en ressort par devant.
-            let above = CAShapeLayer(); above.path = leaf(CGRect(x: box.minX - 300, y: box.minY - 600, width: box.width + 600, height: box.height + 594), true); slot.mask = above
-            proof.bounds.size = box.size; proof.position = mid; proof.contents = ready.proof; proof.setAffineTransform(CGAffineTransform(rotationAngle: turn))
-            let wipe = CAShapeLayer(); wipe.frame = proof.bounds; wipe.path = TornEdge([.top, .bottom], depth: 6, seed: 71).path(in: CGRect(x: 0, y: -8, width: box.width, height: box.height + 8)).cgPath; proof.mask = wipe
-            diver.contents = ready.cut; diver.position = grain.position
-            if let goal = ready.marks.grain?.rect {
-                for layer in [riser, small] { layer.contents = ready.little; layer.bounds.size = goal.size; layer.position = CGPoint(x: goal.midX, y: goal.midY) }
+            set(paper, "transform.translation.y", frames.map(\.top))
+            place(ground, frames.map(\.ground), anchor: CGPoint(x: screen.width / 2 + m, y: m))
+            for n in 0..<2 { for (layer, shade) in [(strips[n], false), (stripShades[n], true)] { place(layer, frames.map { $0.strips[n] }, anchor: CGPoint(x: layer.bounds.width / 2, y: layer.bounds.height / 2), shade: shade) } }
+            set(sparks, "opacity", frames.map { $0.sparks == "longs" ? 1 : 0 }); set(farSparks, "opacity", frames.map { $0.sparks == "loin" ? 1 : 0 })
+            // Le grand grain change de point d'appui : ses pieds, puis son centre.
+            let beans = frames.map { f in f.bean.map { b -> IntroScore.Paper in
+                let up = b.onFeet ? foot - (side - 2 * inset) / 2 : 0, a = b.turn * .pi / 180 // des pieds au centre, dans le sens où il penche
+                return IntroScore.Paper(x: b.x + up * sin(a), y: b.y - up * cos(a), turn: b.turn, shade: b.shade)
+            } }
+            for (layer, shade) in [(bean, false), (beanShade, true)] {
+                layer.bounds.size = CGSize(width: side, height: side)
+                place(layer, beans, anchor: CGPoint(x: side / 2, y: side / 2), shade: shade)
+                let art = frames.map { f in arts[f.bean?.art ?? "lookout"] ?? arts["lookout"] }
+                if let one = arts["lookout"] { set(layer, "contents", art.map { shade ? ($0 ?? one).shade : ($0 ?? one).ink }) }
             }
+            place(little, frames.map(\.little), anchor: CGPoint(x: little.bounds.width / 2, y: little.bounds.height / 2))
+            for (layer, shade) in [(sheet, false), (sheetShade, true)] { place(layer, frames.map { $0.edge >= 1.05 ? nil : $0.sheet }, anchor: .zero, shade: shade) }
+            let box = score.place.photo.size, over = score.number(score.fields("papiers", "feuille"), "deborde")
+            for mask in masks { set(mask, "transform", frames.map { f in NSValue(caTransform3D: CATransform3DMakeTranslation(box.width / 2, box.height + over - f.edge * (box.height + over + 6), 0)) }) }
         }
-        // Les bandes s'envolent d'un coup de casque.
-        hold(strips[0], [(0, (0, -H * 0.2, -9, 1)), (2 * s, nil)]); hold(strips[1], [(0, (0, -H * 0.24, 8, 1)), (2 * s, nil)])
-        if let cut = ready.cut { frames(grain, "contents", [(0, cut)]) }
-        let click = Self.click, dive = click + 4 * s, down = feet - spot.y
-        hold(grain, [(0, (0, down + 6, -3, 1)), (click, (0, down - 6, 3, 1.05)), (click + 2 * s, (0, down, 0, 1)), (dive - s, (0, down + big * 0.12, 0, 0.94)), (dive, nil)])
-        frames(proof, "opacity", [(0, 0), (click, 1), (dive + 4 * s, 0)])
-
-        // Le plongeon. `goal` au-dessus de la feuille : il la longe par derrière et ressort par le haut. Posé sur elle : il ressort par son bord bas.
-        let goal = ready.marks.grain?.rect, over = goal.map { $0.midY > mid.y } ?? true, x = (goal?.midX ?? mid.x) - W / 2
-        hold(diver, [(0, nil), (dive, (x * 0.25, low - spot.y + big * 0.1, 2, 0.86)), (dive + s, (x * 0.5, low - spot.y - big * 0.12, 3, 0.74)), (dive + 2 * s, (x * 0.7, low - spot.y - big * 0.32, 4, 0.62)), (dive + 3 * s, nil)])
-        if let goal {
-            let g = goal.height
-            if over { hold(riser, [(0, nil), (dive + 3 * s, (-6, g * 0.72, 5, 0.96)), (dive + 4 * s, (-3, g * 0.42, 3, 0.98)), (dive + 5 * s, (0, g * 0.14, 1, 1)), (dive + 6 * s, nil)]) }
-            else {
-                still { behind.addSublayer(riser) } // le même masque : il passe derrière la feuille, puis monte au-dessus d'elle
-                hold(riser, [(0, nil), (dive + 3 * s, (0, g * 0.78, 5, 0.96)), (dive + 4 * s, (0, g * 0.46, 3, 0.98)), (dive + 5 * s, (0, g * 0.16, 1, 1)), (dive + 6 * s, nil)])
-            }
-            hold(small, [(0, nil), (dive + 6 * s, (0, -g * 0.05, -2, 1.02)), (dive + 7 * s, (0, 0, 0, 1))])
-        }
-        // Le papier descend d'un seul mouvement et découvre une page qui ne bouge pas ; la couleur suit son bord.
-        let tops: [(Double, CGFloat)] = [(0, 0), (click, mid.y + 24), (dive, low + 10), (dive + s, low + (H - low) * 0.18), (dive + 2 * s, low + (H - low) * 0.42), (dive + 3 * s, low + (H - low) * 0.72), (dive + 4 * s, H + 60)]
-        frames(paper, "transform.translation.y", tops.map { ($0.0, $0.1) })
-        if let ground { let floor = H * 0.72; frames(ground, "transform.translation.y", tops.map { ($0.0, max(0, $0.1 + 20 - floor) - $0.1) }); frames(ground, "opacity", [(0, 1)]) } // le sol ne suit que lorsque le bord l'atteint
-        if let wipe = proof.mask { frames(wipe, "transform.translation.y", [(0, 0), (dive, box.height * 0.16), (dive + s, box.height * 0.4), (dive + 2 * s, box.height * 0.66), (dive + 3 * s, box.height * 0.88)].map { ($0.0, $0.1 as CGFloat) }) }
-    }
-
-    /// Coupée, ou sans une à imprimer : tout descend avec le papier.
-    func drop(_ seconds: Double) {
-        still { for layer in strips + [proof, small] { layer.removeAllAnimations(); layer.opacity = 0 }; behind.isHidden = true; slot.isHidden = true }
-        let down = CABasicAnimation(keyPath: "transform.translation.y")
-        down.toValue = H + 60; down.duration = seconds; down.timingFunction = CAMediaTimingFunction(controlPoints: 0.4, 0, 0.8, 0.6); down.fillMode = .forwards; down.isRemovedOnCompletion = false
-        paper.add(down, forKey: "drop"); grain.add(down, forKey: "drop")
-    }
-
-    // MARK: Pose par pose
-
-    /// De combien une pièce s'écarte de sa place : x, y, degrés, taille. nil : elle n'est pas là.
-    private typealias Pose = (x: CGFloat, y: CGFloat, turn: Double, size: CGFloat)
-    private func hold(_ layer: CALayer, _ poses: [(Double, Pose?)]) {
-        frames(layer, "opacity", poses.map { ($0.0, $0.1 == nil ? 0 : 1) })
-        var last = CATransform3DIdentity
-        frames(layer, "transform", poses.map { at, pose in
-            if let pose { last = CATransform3DScale(CATransform3DRotate(CATransform3DMakeTranslation(pose.x, pose.y, 0), pose.turn * .pi / 180, 0, 0, 1), pose.size, pose.size, 1) }
-            return (at, NSValue(caTransform3D: last))
-        })
-    }
-    private func frames(_ layer: CALayer, _ path: String, _ stops: [(Double, Any)]) {
-        guard let end = stops.last?.0 else { return }
-        let whole = end + 0.01, move = CAKeyframeAnimation(keyPath: path)
-        move.values = stops.map(\.1); move.keyTimes = stops.map { NSNumber(value: $0.0 / whole) } + [1]
-        move.calculationMode = .discrete; move.duration = whole; move.beginTime = began
-        move.fillMode = .both; move.isRemovedOnCompletion = false
-        layer.add(move, forKey: path) // la partie suivante remplace la précédente
     }
 }
 
