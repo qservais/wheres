@@ -128,7 +128,13 @@ Le même kit, en SwiftUI, dans `mobile/ios/App/App/` : `Design/` (couleurs, comm
 
 ## Mascotte
 
-Un grain de café bleu avec bras et jambes. On utilise les 30 poses du kit telles quelles. On ne change ni ses proportions, ni son trait, ni ses couleurs, et on n'invente pas de pose : une pose manquante se demande. Décorative, elle est ignorée des lecteurs d'écran et ne s'anime « en réussite » qu'après un vrai succès.
+Un grain de café explorateur : trait Espresso sur papier Crema, casque, sac, bras et jambes. On utilise les 30 poses du kit telles quelles. On ne change ni ses proportions, ni son trait, ni ses couleurs, et on n'invente pas de pose : une pose manquante se demande. Décorative, elle est ignorée des lecteurs d'écran et ne s'anime « en réussite » qu'après un vrai succès.
+
+**Le faire bouger** : un personnage redessiné à chaque image, jamais des morceaux d'illustration déplacés. Le moteur est dans `src/scripts/grain/` (`gestes.ts` : onze gestes ; `traits.ts` : les tracés repris des dessins d'origine ; `lecteur.ts` : la lecture).
+- Chaque geste finit exactement sur l'illustration d'origine. Il se joue une fois, à l'arrivée ou sur un changement d'état ; rien ne tourne au repos.
+- Un vrai poids : il se tasse, s'étire, amortit. Les pieds posés ne glissent pas, une main ne quitte pas le corps sans bras, le regard part avant la tête.
+- L'encre du tampon n'apparaît qu'au contact, après la confirmation du serveur.
+- L'app lit les mêmes tracés : `design/grain/`, produits par `npx tsx scripts/grain-export.ts`, jamais édités à la main. À relancer après toute retouche d'un geste.
 
 ## Un mot, un objet
 
