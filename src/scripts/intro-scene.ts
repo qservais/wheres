@@ -58,7 +58,7 @@ export function courbe([a, b, c, d]: Courbe, x: number) {
 /** La dernière pose atteinte ; ce qu'elle ne dit pas reste celui de la pose d'avant. `null` : la pièce n'est plus là. */
 export function pose(piste: Piste, t: number): Pose | null {
   let p: Pose | null = null;
-  for (const [q, v] of piste) { if (q > t + 1) break; p = v && { ...p, ...v }; }
+  for (const [q, v] of piste) { if (q > t + 1) break; p = v ? { ...(p ?? {}), ...v } : null; }
   return p;
 }
 const entre = (pts: [number, number][], t: number) => {
@@ -103,7 +103,7 @@ function silhouette(img: Dessin, w: number, h: number, couleur: string, d = 1) {
 const rvb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 export type Scene = ReturnType<typeof creer>;
-export function creer(hote: Element, P: Partition, logo: Logo, m: Mesure, o: { premiere: boolean; geste: Geste; densite: number; haut?: number }) {
+export function creer(hote: HTMLElement, P: Partition, logo: Logo, m: Mesure, o: { premiere: boolean; geste: Geste; densite: number; haut?: number }) {
   const T = P.temps, J = P.pistes, C = P.couleurs, G = P.gestes[o.geste], D = P.dessins, F = m.photo;
   const L = m.largeur, H = m.hauteur, d = o.densite, plus = o.premiere ? T.premiere.insere : 0;
   const V = places(P, m, o.haut), v = (t: Somme = {}) => somme(t, V);
@@ -116,7 +116,7 @@ export function creer(hote: Element, P: Partition, logo: Logo, m: Mesure, o: { p
 
   // ── Les papiers, dessinés une fois ──
   const [vue, c] = toile(L, H, d);
-  vue.className = 'wc-intro'; hote.append(vue);
+  vue.className = 'wc-intro'; hote.appendChild(vue);
   const M = 40, large = L + 2 * M, papierHaut = dechire(-M, L + M, P.papiers.haut.graine, P.papiers.haut, 1);
   const sol = (() => {
     const p = P.papiers.sol, q = p.trame, h = H - V.sol + 2 * M + L * Math.tan(Math.abs(p.pente) * RAD), [t, k] = toile(large, h, d), [a, b] = dechire(-M, L + M, p.graine, p, -1), fond: Points = [[-M, H], [L + M, H]];

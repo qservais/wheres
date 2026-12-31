@@ -101,7 +101,7 @@ export function jouer(ac: HTMLElement, reserve: Awaited<Reserve>, o: { premiere:
   Promise.all([...joue.grains.map((n) => image(`${BASE}grain/${n}.webp`).then((i) => s.donner(n, i, cote))), leSien(petit, vu.m.grain.taille).then((t) => s.donner('petit', t, cote))]).then(pret, () => partir());
   for (const n of FLANERIE) image(`${BASE}grain/${n}.webp`).then((i) => s.donner(n, i, cote), () => {}); // absent, « lookout » tient la pose
 
-  document.body.append(hote);
+  document.body.appendChild(hote);
   petit.style.visibility = 'hidden';
 
   const arrets = new AbortController(), a = { signal: arrets.signal, capture: true, passive: true } as const, heure = horloge(s.tenue);
