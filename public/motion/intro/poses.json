@@ -30,7 +30,7 @@
    { "nom": "x0", "max": [{ "px": 1, "pw": -0.5, "S": -0.383 }] },
    { "nom": "x3", "max": [{ "px": 1, "pw": -0.5, "gs": 0.6 }] }
   ] },
- "ordre": ["page", "haut", "sol", "bande1", "bande2", "feuille", "grand", "puis, dès « passe »", "grand", "petit", "feuille"],
+ "ordre": ["page", "petit (à côté de la photo)", "haut", "sol", "bande1", "bande2", "feuille", "grand", "puis, dès « passe »", "grand", "petit (posé sur la photo)", "feuille"],
 
  "papiers": {
   "haut": { "couleur": "crema", "graine": 23, "dents": 3.4, "fibre": 8, "ombre": 5 },
@@ -64,7 +64,7 @@
    "coin": [[700, 0], [775, 1.06], [840, 0.94], [1000, 1], [1055, 0, 1]], "coupe": [[1390, 0], [1480, 0.14], [1750, 1.06]] },
   "petit": {
    "dessus": [[1450, { "bas": -0.95, "r": 7, "e": 1.04 }], [1690, { "bas": 0, "r": 0, "e": 0.92, "choc": true }], [1770, { "e": 1.02 }], [1840, { "e": 1 }]],
-   "poses": [[1400, { "cache": 1, "sommet": 0, "r": 7, "e": 1.05 }], [1620, { "cache": 0, "sommet": 1, "r": 3, "e": 1.04 }], [1790, { "sommet": 0, "r": 0, "e": 0.94, "choc": true }], [1880, { "e": 1 }]],
+   "poses": [[1450, { "cache": 1, "sommet": 0, "r": 7, "e": 1.05 }], [1665, { "cache": 0, "sommet": 1, "r": 3, "e": 1.04 }], [1810, { "sommet": 0, "r": 0, "e": 0.94, "choc": true }], [1880, { "e": 1 }]],
    "geste": [[0, 0], [0.55, 0.72], [1, 1]] },
   "eclats": [[760, "longs"], [827, "loin"], [893, null]]
  },

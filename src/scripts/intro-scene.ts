@@ -275,6 +275,9 @@ export function creer(hote: HTMLElement, P: Partition, logo: Logo, m: Mesure, { 
   function image(t: number, sortie: number) {
     c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, L, H);
     if (t >= J.duree || sortie >= 1) return;
+    const tardPetit = V.large ? J.haut.biais * 0.6 : 0, sorti = !sortie && t >= Math.max(sort + tardPetit, J.grand.passe);
+    // Dans la page, à côté de la photo : il est sous le papier crème et le logo, qui le découvrent en partant. Il ne passe jamais devant eux.
+    if (sorti && !dessus) petit(t);
     // Le papier Crema, plein écran, part vers le haut ; sur un écran large, son côté gauche part le premier et découvre les titres pendant que le grain saute.
     const h = J.haut, tard = V.large ? h.biais : 0, monte = (x: number) => (courbe(h.courbe, (t - h.de - tard * borne(x / L)) / (h.a - h.de)) + sortie) * v(h.monte), bordH = (x: number) => H + 14 + monte(x);
     if (Math.max(bordH(0), bordH(L)) > -30) {
@@ -299,9 +302,9 @@ export function creer(hote: HTMLElement, P: Partition, logo: Logo, m: Mesure, { 
     // La déchirure ne devance jamais la page qui se découvre : rien de vide sous la photo.
     const libre = (F.cy + F.h / 2 - Math.max(bordH(F.cx - F.w / 2), bordH(F.cx + F.w / 2))) / F.h, coupe = Math.min(Math.max(lirePiste(J.feuille.coupe, t), 0), Math.max(0, libre));
     let decouvre = sortie;
-    if (derriere) { decouvre = grand(t, sortie); if (!sortie && t >= sort + tard * 0.6) { // posé sur la photo, il ne se voit que sous la déchirure : rien de lui ne dépasse à côté de la feuille
+    if (derriere) { decouvre = grand(t, sortie); if (sorti && dessus) { // posé sur la photo, il ne se voit que sous la déchirure : rien de lui ne dépasse à côté de la feuille
         c.save();
-        if (dessus && coupe < 1) { c.translate(F.cx, F.cy); c.rotate(F.angle * RAD); c.beginPath(); c.rect(-2 * L, F.h / 2 + Q.deborde - coupe * (F.h + Q.deborde + 6), 4 * L, 4 * H); c.clip(); c.rotate(-F.angle * RAD); c.translate(-F.cx, -F.cy); }
+        if (coupe < 1) { c.translate(F.cx, F.cy); c.rotate(F.angle * RAD); c.beginPath(); c.rect(-2 * L, F.h / 2 + Q.deborde - coupe * (F.h + Q.deborde + 6), 4 * L, 4 * H); c.clip(); c.rotate(-F.angle * RAD); c.translate(-F.cx, -F.cy); }
         petit(t); c.restore();
       }
     } // si l'on quitte, la page a déjà rendu le sien

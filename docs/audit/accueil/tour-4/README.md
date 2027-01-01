@@ -5,7 +5,7 @@ Demande de Quentin du 01/01/2027, 8 h 54, après la revue à 8,5/10. L'Accueil e
 | | |
 |---|---|
 | Branche et PR | `qs/project-thread-rbpebg`, PR 257 (brouillon) |
-| Commit du site | `bef49c1` |
+| Commit du site | `8614505` |
 | iPhone | même scène, portage en cours sur `claude/accueil-iphone-219`, PR 261 (brouillon) |
 | Avant | site `efd3618`, iPhone `63ea519` (dossier du tour 3), archivés avant d'y toucher |
 
@@ -15,7 +15,7 @@ Demande de Quentin du 01/01/2027, 8 h 54, après la revue à 8,5/10. L'Accueil e
 
 | | Remarque | Maintenant | Voir |
 |---|---|---|---|
-| P1 | Il rattrape puis soulève la photo | Il guette, tend les mains, reçoit, ploie jambes et corps, et la feuille **descend à sa place sans jamais remonter**. Contact à 760 ms : ombre refermée d'un coup, feuille immobile, paumes à plat, 100 ms de maintien. Les deux mains s'écartent, le regard va vers le coin, la main le plaque, il lâche | 01, 02 |
+| P1 | Il rattrape puis soulève la photo | Il guette, tend les mains, reçoit, ploie jambes et corps, et la feuille **descend à sa place sans jamais remonter**. Contact à 760 ms : ombre refermée d'un coup, feuille immobile, paumes à plat. Il reste au plus bas et pèse dessus 100 ms, sans se relever. Les deux mains s'écartent, le regard va vers le coin, la main le plaque, il lâche | 01, 02 |
 | P1 | Corps derrière, mains devant, taille qui change | Un seul personnage, d'un bloc, toujours à la même taille. Il passe derrière la photo accroupi, à un instant où rien de lui ne la touche, puis saute entier. Le petit grain de la page n'apparaît qu'une fois le grand entièrement caché | 03 |
 | P1 | La main qui se détache pendant le guet | Mains attachées à toutes les images. Un outil compte les morceaux détachés, image par image : zéro sur les cinq gestes (`outils/un-seul-morceau.mjs`) | 01 |
 | P1 | La carte de Liège devient un ticket | La feuille est le vrai ticket, lu dans la page (textes, cadre, timbre) et imprimé en deux encres, puis découvert en couleurs. Aucune ville n'est écrite dans le code | 05, 08 |
@@ -75,7 +75,7 @@ Le mouvement est au bout de ce que les dessins actuels permettent. Chaque pose s
 
 ## 6. Relectures indépendantes
 
-Trois relecteurs neufs, l'un après l'autre, sans connaître les notes précédentes : **7, puis 7,5, puis 8/10** (première ouverture 8, quotidienne 8, ordinateur 7). Après la troisième : toujours deux bras visibles sur ordinateur, poings dégagés à l'élan, coin calé sous la main, marge à droite, sol présent dès la première image. Ces derniers réglages n'ont pas été notés. Ce qui reste est dans le tableau des illustrations.
+Trois relecteurs neufs, l'un après l'autre, sans connaître les notes précédentes : **7, puis 7,5, puis 8/10** (première ouverture 8, quotidienne 8, ordinateur 7). Après la troisième : toujours deux bras visibles sur ordinateur, poings dégagés à l'élan, coin calé sous la main, marge à droite, sol présent dès la première image, corps qui pèse sur la feuille au contact sans se relever, petit grain découpé par la déchirure. Ces derniers réglages n'ont pas été notés. Ce qui reste est dans le tableau des illustrations.
 
 ## 7. Pas vérifié
 
