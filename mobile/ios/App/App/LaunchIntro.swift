@@ -309,7 +309,8 @@ private final class IntroViewController: UIViewController {
             for (n, strip) in made.strips.prefix(2).enumerated() { for (layer, image) in [(strips[n], strip.ink), (stripShades[n], strip.shade)] { layer.contents = image; layer.bounds.size = strip.size } }
         }
     }
-    private var groundHeight: CGFloat { screen.height - (score.v["sol"] ?? 0) + 2 * Self.margin + screen.width * tan(abs(score.number(score.fields("papiers", "sol"), "pente")) * .pi / 180) }
+    /// Toute la hauteur de l'écran : il est peint avant qu'on sache où la vraie photo le fait commencer.
+    private var groundHeight: CGFloat { screen.height + 2 * Self.margin + screen.width * tan(abs(score.number(score.fields("papiers", "sol"), "pente")) * .pi / 180) }
     /// La même pièce, d'une seule encre pâle : son ombre portée. Une ombre n'a pas besoin de plus d'un point par point.
     private nonisolated static func shadow(_ image: UIImage) -> CGImage? {
         let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = false
