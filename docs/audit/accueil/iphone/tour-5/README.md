@@ -1,0 +1,75 @@
+# Accueil iPhone, tour 4 de la scène commune : la prise, le saut et la visite (issue 219)
+
+Demande de Quentin du 01/01/2027, après la revue à 8,5/10. Même scène que le site, dessinée par l'app. Ni refonte, ni mascotte redessinée. Rien n'est fusionné, en ligne ou sur TestFlight.
+
+| | |
+|---|---|
+| Branche et PR | `claude/accueil-iphone-219`, PR 261 (brouillon) |
+| Code filmé | `16322465`, app 1.0.0 (build 1), scène commune figée à `bef49c1` |
+| Avant | `63ea5193`, dossier [`../tour-4/`](../tour-4/), laissé tel quel : c'est pourquoi celui-ci s'appelle `tour-5` |
+| Simulateurs | iPhone 17e (390 points) et iPhone SE (375 points) |
+
+**Données de démonstration** : mardi 22/12/2026 à 11 h, membres et visites fictifs, cafés de Namur inventés. « Ton café du mardi », l'absence de photo au Péristyle et la visite chez Grain sont aussi de la démonstration. Les gestes sont joués par des arguments de lancement, pas par un doigt.
+
+## 1. Ce qui a changé
+
+| | Remarque | Maintenant | Voir |
+|---|---|---|---|
+| P1 | Il rattrape puis soulève la photo | Il guette, reçoit, ploie, presse, lisse des deux mains, plaque le coin et lâche. La feuille descend à sa place et ne remonte pas | 01, 03 |
+| P1 | Corps derrière, mains devant, taille qui change | Un seul calque, une seule taille. Il passe entier derrière la feuille ; le petit grain ne sort qu'une fois le grand caché | 03 |
+| P1 | La carte de Liège devient un ticket | La feuille est le ticket de la page, rendu par la même vue en deux encres, puis découvert en couleurs. Aucune ville dans le code : vu à Liège et à Namur | 04 |
+| P1 | Attente | Les attentes de 2,5 s et de 6 s sont supprimées. La feuille a 0,35 s au plus pour être prête ; sinon l'Accueil paraît tout de suite. Avec un serveur muet, l'introduction part aussi tôt | |
+| P1 | « Tamponner » revient après un tampon | **Vrai défaut de l'app**, pas de la démonstration. Voir la partie 2 | 06, 07 |
+| P2 | Rythme | 2 s la première fois, 1 s ensuite, lues dans la partition du site | 01, 02 |
+| P2 | Vide après le logo | Les bandes restent jusqu'à ce que le bord de la page les emporte | 01, 02 |
+
+## 2. Après un tampon
+
+La fiche affichait toujours « Tamponner », sans regarder la visite du jour, alors que le serveur n'accepte qu'un passage par café et par jour, plus un « Rebonjour » après deux heures.
+
+| Situation | Bouton |
+|---|---|
+| Visite confirmée aujourd'hui | « Voir ma visite » |
+| Rebonjour possible : deux heures passées, pas encore obtenu | « Tamponner à nouveau » |
+| Visite seulement notée, ou le lendemain dans la ville du café | « Tamponner » |
+
+La visite du jour est gardée sur l'iPhone jusqu'au soir, pour ce compte seulement : l'état tient sans réseau et après une relance. Une visite tamponnée ailleurs est reconnue quand la fiche se lit en ligne.
+
+**À savoir** : le ticket « Dans ton carnet » est aussi gardé deux heures sur l'iPhone, pour s'afficher sans attendre. Il ne contient ni prénom, ni boisson, ni bon. Avant ce tour, aucune visite n'était écrite.
+
+## 3. Les deux états à confirmer
+
+- **Très grand texte hors ligne** : plus grande taille d'accessibilité, page non défilée. Le nom du café et « Voir le café » sont entiers dès l'ouverture, sur 17e et SE, sur la une et « Comme d'hab ? » (planche 07).
+- **Café sans photo** : affiche à la tasse couronnée sur la une, « Comme d'hab ? » et « À deux pas », grain attablé sur la fiche. Rien de vide, une seule mascotte par écran (planche 07).
+
+## 4. Contrôles
+
+- 27 suites Swift sur 27, dont un test qui échouait avant la règle du tampon.
+- App et site comparés : 11 106 places, 15 gestes, aucune différence.
+- Relecture du code par un agent neuf : aucun point bloquant, sept remarques corrigées sur huit. La huitième : l'enchaînement de l'introduction (délai, toucher, arrière-plan, VoiceOver) n'a pas de test unitaire.
+- Relecture des images : en cours, non notée ici.
+
+## 5. Illustrations à demander à ChatGPT
+
+La même liste que pour le site : huit poses, [partie 5 du dossier du site](https://github.com/qservais/wheres/blob/qs/project-thread-rbpebg/docs/audit/accueil/tour-4/README.md). Rien de plus pour l'iPhone.
+
+## 6. Pas vérifié
+
+- Un vrai iPhone : fluidité, vibration, durée du lancement. Dans le simulateur, l'écran crème de lancement dure plusieurs secondes sur ce Mac chargé.
+- Passer l'introduction d'un vrai doigt, VoiceOver, lien direct, notification, raccourci.
+- 320 et 430 points, paysage, iOS 16.
+- Sur iPhone SE, une fiche au texte long laisse « Voir ma visite » en partie sous la barre, à l'arrivée. C'était déjà le cas de « Tamponner ».
+
+## 7. Fichiers
+
+| Planche | |
+|---|---|
+| [01](01-poses-cles-premiere.jpg) | Poses clés de la première ouverture |
+| [02](02-quotidienne.jpg) | Tous les jours : À la une, Comme d'hab ?, nouvelle ville, après une visite |
+| [03](03-prise-et-saut-avant-apres.jpg) | La prise et le saut, avant et après |
+| [04](04-apres-une-visite.jpg) | Après une visite, avant et après, puis à Namur |
+| [05](05-petit-iphone.jpg) | iPhone SE |
+| [06](06-tampon-avant-apres.jpg) | Le retour sur la fiche, avant et après |
+| [07](07-etats.jpg) | Très grand texte hors ligne, sans photo, visite faite ailleurs |
+
+Films dans [`films/`](films/) : `390` pour le 17e, `petit` pour le SE. `-ralenti` : quatre fois plus lent. Les films d'avant sont dans [`../tour-4/films/`](../tour-4/films/).
