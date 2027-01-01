@@ -270,16 +270,16 @@ private final class MeView: MLNAnnotationView {
     @available(*, unavailable) required init?(coder: NSCoder) { nil }
 }
 
-/// L'épingle du café choisi : elle tombe sur sa coordonnée, sèche, et six rayons Tomate s'ouvrent derrière elle, une fois. Ensuite elle ne bouge plus,
-/// sauf pour dégager le rond « Toi » : le dessin glisse alors de côté, et un filet d'encre le tient à sa vraie place (`lean`).
+/// L'épingle du café choisi : elle tombe sur sa coordonnée, sèche, une fois. Plus grande et en Tomate, sans rayons : c'est la même épingle que les
+/// autres, choisie. Ensuite elle ne bouge plus, sauf pour dégager le rond « Toi » : le dessin glisse alors de côté, et un filet d'encre le tient à sa vraie place (`lean`).
 private final class PinView: MLNAnnotationView {
     /// Du milieu du corps d'une petite épingle à sa pointe.
     static let heart: CGFloat = 23
     private static let side: CGFloat = 114, pin = MeMark.pin
-    /// Du milieu des rayons, qui est celui du corps, à la pointe.
+    /// Du milieu de la vue, qui est celui du corps, à la pointe.
     private static let reach: CGFloat = 44
-    private let rays = UIImageView(image: AmeArt.spark.uiImage), body = UIImageView(image: AmeArt.pinSelected.uiImage)
-    /// Les rayons et le corps : ce qui s'écarte de « Toi ». Le filet et son pied, eux, restent sur la coordonnée.
+    private let body = UIImageView(image: AmeArt.pinSelected.uiImage)
+    /// Le corps : ce qui s'écarte de « Toi ». Le filet et son pied, eux, restent sur la coordonnée.
     private let art = UIView(), thread = CAShapeLayer(), foot = CAShapeLayer()
     private var leans = CGVector.zero
     private var waits: Bool
@@ -297,9 +297,8 @@ private final class PinView: MLNAnnotationView {
         foot.fillColor = ink; foot.path = UIBezierPath(ovalIn: CGRect(x: at.x - 3.5, y: at.y - 3.5, width: 7, height: 7)).cgPath; foot.isHidden = true
         [thread, foot].forEach(layer.addSublayer)
         art.frame = bounds; art.isUserInteractionEnabled = false
-        rays.frame = bounds
         body.frame = CGRect(x: (Self.side - Self.pin.width) / 2, y: Self.side / 2 + Self.reach - Self.pin.height, width: Self.pin.width, height: Self.pin.height)
-        [rays, body].forEach(art.addSubview)
+        art.addSubview(body)
         addSubview(art)
     }
     /// La pointe, là où la carte pose la coordonnée.
@@ -332,21 +331,11 @@ private final class PinView: MLNAnnotationView {
         guard waits, window != nil else { return }
         waits = false; busy = CACurrentMediaTime() + 0.5; fall()
     }
-    /// La chute dure 0,15 s et s'arrête net ; les rayons partent du corps à cet instant, bord net.
+    /// La chute dure 0,15 s et s'arrête net.
     private func fall() {
-        let start = CACurrentMediaTime(), hit = 0.15
         let drop = CABasicAnimation(keyPath: "transform.translation.y")
-        drop.fromValue = -46; drop.toValue = 0; drop.duration = hit; drop.timingFunction = CAMediaTimingFunction(name: .easeIn)
+        drop.fromValue = -46; drop.toValue = 0; drop.duration = 0.15; drop.timingFunction = CAMediaTimingFunction(name: .easeIn)
         body.layer.add(drop, forKey: "chute")
-
-        let mid = CGPoint(x: rays.bounds.midX, y: rays.bounds.midY), out = Self.side * 0.71
-        func disc(_ r: CGFloat) -> CGPath { UIBezierPath(ovalIn: CGRect(x: mid.x - r, y: mid.y - r, width: r * 2, height: r * 2)).cgPath }
-        let hole = CAShapeLayer(); hole.frame = rays.bounds; hole.path = disc(out)
-        rays.layer.mask = hole
-        let c = DesignTokens.easeOut, open = CABasicAnimation(keyPath: "path")
-        open.fromValue = disc(1); open.toValue = disc(out); open.duration = 0.32; open.beginTime = start + hit; open.fillMode = .backwards
-        open.timingFunction = CAMediaTimingFunction(controlPoints: Float(c.x1), Float(c.y1), Float(c.x2), Float(c.y2))
-        hole.add(open, forKey: "rayons")
     }
     @available(*, unavailable) required init?(coder: NSCoder) { nil }
 }
