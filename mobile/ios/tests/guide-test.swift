@@ -134,7 +134,11 @@ import Foundation
         let days = noel.specialDays(from: at("2026-12-21T09:00:00Z"))
         precondition(days.map(\.when) == ["du 25 au 27 décembre", "jeudi 31 décembre", "vendredi 1er janvier"], "\(days)")
         precondition(days.map(\.text) == ["Fermé", "8\u{202F}h–14\u{202F}h\u{00A0}· Réveillon", "Jour férié\u{00A0}: horaires à confirmer"], "\(days)")
-        precondition(noel.comingUp(from: at("2027-01-01T09:00:00Z")) == "Aujourd’hui\u{00A0}: horaires à confirmer", "\(noel.comingUp(from: at("2027-01-01T09:00:00Z")) ?? "")") // un seul deux-points
+        // L'état dit déjà « Horaires à confirmer » : la note ne le répète pas, elle passe au jour d'après. Il dit autre chose : elle reste.
+        precondition(noel.comingUp(from: at("2027-01-01T09:00:00Z")) == nil, "\(noel.comingUp(from: at("2027-01-01T09:00:00Z")) ?? "")")
+        let flou = #"{"date":"2026-12-22","closed":true,"opens":null,"closes":null,"unconfirmed":true}"#
+        precondition(cafe(exceptions: "[\(flou),{\"date\":\"2026-12-24\",\"closed\":true,\"opens\":null,\"closes\":null}]").comingUp(from: at("2026-12-22T09:00:00Z")) == "Jeudi 24 décembre\u{00A0}: fermé")
+        precondition(cafe(hours: #"[{"weekday":0,"opens":"18:00","closes":"02:00"}]"#, exceptions: "[\(flou)]").comingUp(from: at("2026-12-22T00:10:00Z")) == "Aujourd’hui\u{00A0}: horaires à confirmer", "encore ouvert de la veille : un seul deux-points")
 
         precondition(noel.comingUp(from: at("2026-12-30T09:00:00Z")) == "Jeudi 31 décembre\u{00A0}: 8\u{202F}h\u{2060}–\u{2060}14\u{202F}h\u{00A0}· Réveillon", "aucun séparateur ne commence une ligne")
 
