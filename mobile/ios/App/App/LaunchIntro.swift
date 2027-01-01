@@ -66,7 +66,7 @@ import UIKit
             let began = CACurrentMediaTime(); var cue = IntroCue(hold: stage.holds, patience: Self.printing)
             // Elle joue avec ce que le téléphone a déjà, et n'attend jamais le site. Le grain n'entre qu'une fois la place de la feuille connue.
             while !Task.isCancelled {
-                let marks = pageReady && pageSettled ? IntroMarks.shared.now.flatMap { $0.sheet.rect.width > 40 && $0.sheet.rect.height > 40 ? $0 : nil } : nil, now = CACurrentMediaTime() - began
+                let marks = pageReady && pageSettled ? IntroMarks.shared.now.flatMap { $0.sheet.rect.width > 40 && $0.sheet.rect.height > 40 && ($0.sheet.arrived || !$0.sheet.own) ? $0 : nil } : nil, now = CACurrentMediaTime() - began
                 switch cue.step(now, page: marks?.place, fits: marks.map(stage.fits) ?? true, printed: marks.map(stage.prepared) ?? false) {
                 case .enter: if let marks { IntroMarks.shared.held = true; stage.enter(marks) }
                 case .reveal: return await reveal(stage)
@@ -397,7 +397,7 @@ private final class IntroViewController: UIViewController {
 
     var holds: Double { score.hold / 1000 }
     /// Ce qu'il reste du guet, en secondes.
-    var left: Double { holds - ms / 1000 }
+    var left: Double { began == 0 ? holds : holds - ms / 1000 }
     /// Le guet, à sa taille et à sa place définitives.
     func enter(_ marks: IntroMarks.Now) { score = scored(marks); run(0, score.hold) }
     func fits(_ marks: IntroMarks.Now) -> Bool { scored(marks).fits }

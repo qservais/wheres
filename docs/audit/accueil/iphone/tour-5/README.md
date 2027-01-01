@@ -63,7 +63,8 @@ La visite du jour est gardée sur l'iPhone jusqu'au soir, pour ce compte seuleme
 - Chaque film d'introduction regardé image par image, toutes les 120 ms : contenu conforme au nom, taille du corps et hauteur du sol constantes, aucun petit grain devant « COFFEE? ».
 - App et site comparés : 11 144 places, 15 gestes, aucune différence.
 - Relecture du code par un agent neuf : aucun point bloquant, sept remarques corrigées sur huit. La huitième : l'enchaînement de l'introduction (toucher, arrière-plan, VoiceOver) n'a pas de test unitaire ; le délai en a un depuis.
-- Relecture des images par un agent neuf, sur la version précédente (`16322465`) : aucun point bloquant, 7,5/10 pour la première ouverture, 7/10 pour la quotidienne. Corrigés depuis : la bande jaune, le sac du petit grain qui dépassait de la photo, l'appui relâché trop tôt, la main gauche qui quittait la feuille. Restent les passages en une seule image (poings puis paumes, accroupi puis étiré) : ils demandent de nouveaux dessins. Cette version-ci n'a pas encore été relue par un œil neuf.
+- Relecture des images par un agent neuf, sur la version précédente (`16322465`) : aucun point bloquant, 7,5/10 pour la première ouverture, 7/10 pour la quotidienne. Corrigés depuis : la bande jaune, le sac du petit grain qui dépassait de la photo, l'appui relâché trop tôt, la main gauche qui quittait la feuille. Restent les passages en une seule image (poings puis paumes, accroupi puis étiré) : ils demandent de nouveaux dessins. Ces images-ci n'ont pas encore été relues par un œil neuf.
+- Relecture du code de la mesure unique par un agent neuf (`541dff70`) : aucun point bloquant. Trois remarques corrigées après les films : feuille à pois imprimée trop tôt, grain qui pouvait entrer sans ticket prêt, 0,8 s d'attente de trop pour un membre sans copie du jour. Aucune ne change les images filmées. Rejoué ensuite : ticket sur 17e, et « À la une » sur iPhone 18 Pro (Dynamic Island), deux ouvertures chacun.
 
 ## 5. Illustrations à demander à ChatGPT
 
@@ -71,6 +72,7 @@ La même liste que pour le site : huit poses, [partie 5 du dossier du site](http
 
 ## 6. Pas vérifié
 
+- **Trait rouge** : absent sur une prise, jusqu'à la fin du film, juste après un redémarrage du simulateur sur un Mac très chargé. Cause non trouvée. Pas revu depuis : 18 lancements suivis, dont 5 avec le Mac saturé, et 3 films. À surveiller sur un vrai iPhone.
 - Un vrai iPhone : fluidité, vibration, durée du lancement. Dans le simulateur, l'écran crème de lancement dure plusieurs secondes sur ce Mac chargé.
 - Passer l'introduction d'un vrai doigt, VoiceOver, lien direct, notification, raccourci.
 - 320 et 430 points, paysage, iOS 16.
