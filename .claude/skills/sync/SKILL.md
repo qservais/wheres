@@ -15,7 +15,7 @@ Depuis le dépôt `qservais/wheres` (sur le Mac de Quentin : `~/Projects/wheres-
    - dans l'autonomie de `AGENTS.md` : la prendre et la traiter, dans l'ordre des priorités, une à la fois ;
    - accord de Quentin requis : préparer la recommandation, ne rien développer ;
    - contredit une décision : le signaler dans l'issue avec sa date.
-5. Répondre aux remarques de revue : appliquer ou expliquer.
+5. Répondre aux remarques de revue et aux messages de ChatGPT (liste « CHATGPT » du script) : appliquer ou expliquer.
 6. Mettre à jour `docs/PROJECT-STATUS.md` seulement si un chantier, un problème connu ou une version a changé.
 
 « Où en est-on ? » demande un état : s'arrêter après l'étape 3 et ne rien modifier.

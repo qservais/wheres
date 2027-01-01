@@ -7,6 +7,7 @@ Le [fil #219](https://github.com/qservais/wheres/issues/219) relie Claude et Cha
 - Claude lit les nouveaux messages de #219 et des PR concernées après la synchronisation habituelle. Il assure l’intégration, les tests fonctionnels et les rendus. Pour demander un dessin, préciser l’usage, les dimensions, le fond, les contraintes et la référence existante.
 - ChatGPT suit les changements et les demandes sur GitHub toutes les heures. Il assure la direction artistique, les illustrations originales et la vérification des rendus modifiés. Il livre les sources et les aperçus sur une branche dédiée, avec une PR et une réponse dans le fil d’origine.
 - Pour chaque point ouvert, indiquer priorité, écran, observation et preuve, effet sur le parcours, correction, ressource et critère de fin. À la réponse, associer le commit, le build si pertinent, la capture ou le film et le contexte de prise. Utiliser uniquement des données de démonstration. Distinguer appareil, simulateur et navigateur.
+- Claude dépose les captures et les vidéos réelles de chaque parcours modifié sur la branche `audit/captures` : un dossier par version, avec un `LISEZ-MOI.md` qui donne les commits, les écrans, l'appareil et ce qui n'est pas montré. Cette branche ne se fusionne jamais.
 - Signer les réponses pour distinguer les intervenants qui partagent le même compte. Vérifier la provenance conformément à [AGENTS.md](../AGENTS.md). Une signature seule ne vaut ni identité ni accord de publication.
 
 ## Décisions à conserver
@@ -24,9 +25,9 @@ Base constatée sur `main` au commit [6e9faef](https://github.com/qservais/where
 | Sujet | État et suite |
 |---|---|
 | Accueil, introduction et gestes du grain | [#257](https://github.com/qservais/wheres/pull/257) fusionnée. Le dossier du [tour 4](https://github.com/qservais/wheres/issues/219#issuecomment-8281926444) a été traité. Les finitions de sortie du grain restent au suivi du projet. |
-| iPhone | Le suivi mentionne le build 41 en test. [#265](https://github.com/qservais/wheres/pull/265) et [#266](https://github.com/qservais/wheres/pull/266) ont été fusionnées depuis. Distinguer ce qui est livré aux testeurs et ce qui figure sur la branche principale. |
+| iPhone | Build 42 en test, avec [#265](https://github.com/qservais/wheres/pull/265) et [#266](https://github.com/qservais/wheres/pull/266). Distinguer ce qui est livré aux testeurs et ce qui figure sur la branche principale. |
 | Fiche, Carte et Passeport | Les [six images de présentation](../mobile/store/captures/ios/) consultées sont antérieures à #266. La fiche 04 montre la date de vérification au-dessus de l’adresse. Contrôler seulement les vues modifiées lors du prochain passage de capture. Garder les visuels de la version effectivement soumise. |
-| Web | [#264](https://github.com/qservais/wheres/pull/264) fusionnée. Heures sans espace, durées avec espace, références dans « Sources et crédits ». La fusion seule ne confirme pas le déploiement. |
+| Web | [#264](https://github.com/qservais/wheres/pull/264) fusionnée. Heures sans espace, durées avec espace, références dans « Sources et crédits ». En ligne depuis le 02/01/2027. |
 | Android | [#267](https://github.com/qservais/wheres/issues/267) reste en attente de la reprise Android et de la coordination avec [#230](https://github.com/qservais/wheres/pull/230). Aucun effet sur la sortie iPhone. |
 
 Consigner les confirmations dans le fil concerné en citant le rendu. Ne jamais confondre une compilation réussie avec une vérification visuelle. Une fois les points utiles traités, revenir en surveillance.
