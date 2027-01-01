@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Captures pour l'App Store et Google Play, prises en mode app (même suffixe d'User-Agent que la coque Capacitor).
+// Captures pour Google Play, prises en mode app (même suffixe d'User-Agent que la coque Capacitor).
 // Usage, depuis la racine du dépôt : node mobile/store/captures.mjs
 //   BASE_URL         site à capturer (défaut http://localhost:4321 : lancer `npm run dev` avant)
 //   PASSPORT_COOKIE  valeur du cookie de session d'un compte de test, la même variable que tests/e2e ;
@@ -15,13 +15,9 @@ const CAFE_PATH = process.env.CAFE_PATH ?? '/fr/belgique/liege/utamu-coffee-n-pa
 const OUT = fileURLToPath(new URL('./captures/', import.meta.url));
 
 // Tailles finales = viewport × deviceScaleFactor.
-// iOS : 1320 × 2868, le format iPhone 6,9" demandé par App Store Connect.
+// L'iPhone n'est plus ici : son app est native, ses captures se prennent au simulateur (README.md).
 // Android : 1080 × 1920 (9:16). Google Play refuse un côté long de plus de 2 fois le côté court : 412 × 915 ne passerait pas.
 const DEVICES = {
-  ios: {
-    viewport: { width: 440, height: 956 }, deviceScaleFactor: 3,
-    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 WheresCoffeeApp/1.0 (ios)',
-  },
   android: {
     viewport: { width: 360, height: 640 }, deviceScaleFactor: 3,
     userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 9 Build/AP3A.241005.015; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 WheresCoffeeApp/1.0 (android)',
