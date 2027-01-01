@@ -56,7 +56,8 @@ import Foundation
             // Celui qui colle la une lève les bras bien au-dessus de sa case, et finit hors de vue : pas de dessin fixe.
             let paste = name.hasPrefix("paste"), room = paste ? CGRect(x: -270, y: -270, width: 560, height: 546) : CGRect(x: -20, y: -20, width: 296, height: 296)
             for t in stride(from: 0, through: gesture.length, by: 7) { precondition(room.contains(book.drawing(name, at: t).whole.boundingBoxOfPath), "échec : \(name) sort de sa case à \(t) ms") }
-            if paste { continue }
+            // Il saute : sans ses dessins en l'air, ses pieds resteraient collés au sol et ses jambes s'étireraient.
+            if paste { precondition(gesture.air != nil, "échec : \(name) saute sans quitter le sol"); continue }
             let svg = try String(contentsOf: stills.appendingPathComponent("\(name).svg"), encoding: .utf8), drawn = book.drawing(name, at: gesture.length).shapes
             let site = svg.components(separatedBy: "<path d=\"").dropFirst().map { IntroScore.path($0.components(separatedBy: "\"")[0]).boundingBoxOfPath }
             precondition(site.count == drawn.count, "échec : \(name), \(drawn.count) formes, \(site.count) sur le site")

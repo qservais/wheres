@@ -69,6 +69,7 @@ import UIKit
             while !Task.isCancelled {
                 let left = max(stage.holds, Self.printing) - (CACurrentMediaTime() - began)
                 if pageReady, let page = pageWindow, let marks = IntroMarks.shared.now {
+                    guard stage.fits(marks) else { return leave() }
                     stage.aim(marks)
                     // La photo n'est pas sur le téléphone : la feuille part sans elle, à pois. Un ticket, lui, ne se devine pas.
                     if marks.sheet.arrived || (!marks.sheet.own && left < 0.1) { await stage.prepare(marks, page: page) }
@@ -395,10 +396,13 @@ private final class IntroViewController: UIViewController {
         guard was == nil, began > 0, ms < score.hold - 110, marks.sheet.rect.width > 40, marks.sheet.rect.height > 40 else { return }
         let at = ms; place(marks, at); run(at, score.hold)
     }
+    func fits(_ marks: IntroMarks.Now) -> Bool { marks.sheet.rect.width < 40 || scored(marks).fits }
+    private func scored(_ marks: IntroMarks.Now) -> IntroScore {
+        IntroScore(json, first: first, move: marks.grain?.move.rawValue ?? "photo", screen: screen, top: top, place: .init(photo: marks.sheet.rect, tilt: marks.sheet.tilt, little: marks.grain?.rect))
+    }
     private func place(_ marks: IntroMarks.Now, _ at: Double) {
         was = score; since = at
-        score = IntroScore(json, first: first, move: marks.grain?.move.rawValue ?? "photo", screen: screen, top: top, place: .init(photo: marks.sheet.rect, tilt: marks.sheet.tilt, little: marks.grain?.rect))
-        score.pixel = UIScreen.main.scale; score.lengths = lengths
+        score = scored(marks); score.pixel = UIScreen.main.scale; score.lengths = lengths
     }
     /// Du dernier regard à la page découverte. Rend la durée de chaque étape, en secondes.
     func reveal() -> (contact: Double, clear: Double, end: Double) {
@@ -432,7 +436,7 @@ private final class IntroViewController: UIViewController {
         sheetShade.addSublayer(piece(Self.shade, masks[0]))
         sheet.addSublayer(piece(color(p["papier"]), masks[1]))
         let face = piece(color(p["papier"]), masks[2]); print.anchorPoint = .zero; print.frame = CGRect(origin: .zero, size: box); print.contents = proof; face.addSublayer(print); sheet.addSublayer(face)
-        cornerShade.fillColor = Self.shade.cgColor; corner.fillColor = color("fibreSurClair").cgColor; sheet.addSublayer(cornerShade); sheet.addSublayer(corner)
+        cornerShade.fillColor = Self.shade.cgColor; corner.fillColor = color("clair").cgColor; corner.strokeColor = color(p["encre"]).cgColor; corner.lineWidth = 1.4; corner.lineJoin = .round; sheet.addSublayer(cornerShade); sheet.addSublayer(corner)
         // Les éclats du déclic, aux quatre coins.
         let q = score.fields("papiers", "eclats"), corners = q["coins"] as? [[NSNumber]] ?? [], widths = (q["largeur"] as? [NSNumber] ?? [2, 4]).map(\.doubleValue)
         for (layer, far) in [(sparks, false), (farSparks, true)] {

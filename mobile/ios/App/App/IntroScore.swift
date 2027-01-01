@@ -116,6 +116,8 @@ struct IntroScore {
     var contact: Double { number(game, "contact") }
     /// L'instant où la feuille entre : jusque-là, on joue sans la page.
     var hold: Double { number(game, "tenue") }
+    /// Très grand texte : la photo descend trop bas pour que le grain la colle, debout et entier. Pas d'introduction, plutôt qu'un grain minuscule.
+    var fits: Bool { (v["S"] ?? 0) >= 120 }
     var quit: Double { number(fields("temps"), "quitter", 150) }
     /// Le papier a quitté la barre d'état.
     var clear: Double { stride(from: contact, to: length, by: 8).first { frame($0).top < (v["haut"] ?? 0) } ?? length }
@@ -191,15 +193,15 @@ struct IntroScore {
         let w = place.photo.width / 2, h = place.photo.height / 2, over = number(fields("papiers", "feuille"), "deborde"), at = h + over - cut * (2 * h + over + 6), fold = fold(curl)
         return [CGPoint(x: w, y: -h), CGPoint(x: -w, y: -h)] + line.map { p in
             let x = max(-w, min(w, p.x)), y = max(-h, p.y + at)
-            return CGPoint(x: x, y: fold > 0.5 ? min(y, h + over - max(0, fold - (w - x))) : y)
+            return CGPoint(x: x, y: fold > 0.5 && w - x < fold ? min(y, h + over - fold + w - x) : y) // seuls les points sous le pli bougent
         }
     }
-    private func fold(_ curl: Double) -> Double { curl * min(46, 0.14 * place.photo.width) }
+    private func fold(_ curl: Double) -> Double { curl * min(60, 0.17 * place.photo.width) }
     /// Le dos du coin, replié, et son ombre. nil : il est à plat.
     func corner(_ curl: Double) -> (back: [CGPoint], shade: [CGPoint])? {
         let fold = fold(curl), w = place.photo.width / 2, low = place.photo.height / 2 + number(fields("papiers", "feuille"), "deborde"); guard fold > 0.5 else { return nil }
-        let tip = CGPoint(x: w - fold * 0.86, y: low - fold * 0.86)
-        return ([CGPoint(x: w - fold, y: low), CGPoint(x: w, y: low - fold), tip], [CGPoint(x: w - fold - 3, y: low), CGPoint(x: w, y: low - fold - 3), CGPoint(x: tip.x - 5, y: tip.y - 3)])
+        let tip = CGPoint(x: w - fold * 0.8, y: low - fold * 0.8)
+        return ([CGPoint(x: w - fold, y: low), CGPoint(x: w, y: low - fold), tip], [CGPoint(x: w - fold - 4, y: low), CGPoint(x: w, y: low - fold - 4), CGPoint(x: tip.x - 11, y: tip.y - 9)])
     }
 
     // MARK: Le papier

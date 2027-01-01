@@ -18,7 +18,7 @@ function fausseToile() {
     translate: (x: number, y: number) => { m = fois(m, [1, 0, 0, 1, x, y]); }, scale: (x: number, y: number) => { m = fois(m, [x, 0, 0, y, 0, 0]); }, rotate: (a: number) => { m = fois(m, [Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), 0, 0]); },
     beginPath: () => { trait = []; }, lineTo: (x: number, y: number) => { trait.push([x, y]); },
     clip: () => { if (vue && o) o.contour = trait.flat(); },
-    fill: () => { if (!vue || !o) return; if (e.fillStyle === P.couleurs.crema) o.haut = [trait[2][1]]; else if (e.fillStyle === P.couleurs.fibreSurClair && trait.length === 3) o.coin = trait.flat(); },
+    fill: () => { if (!vue || !o) return; if (e.fillStyle === P.couleurs.crema) o.haut = [trait[2][1]]; else if (e.fillStyle === P.couleurs.clair && trait.length === 3) o.coin = trait.flat(); },
     drawImage: (image: any, x: number, y: number) => {
       if (!vue || !o) return;
       if (peint && image === peint.toile) { grain(peint, x, y, e.shadowOffsetY / D / P.ombre.y); return; }

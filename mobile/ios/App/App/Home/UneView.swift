@@ -335,7 +335,13 @@ struct UneView: View {
             UneTitle(spoken: "Escale à \(model.name)", lines: [.init(text: "Escale à\n\(model.name)", cap: 48)], kicker: model.ville?.countryName, kickerSmall: true, underline: true, lit: lit) { UneGrain(.walk, side: 96) }.padding(.horizontal, T.s4).padding(.top, T.s4) // un nom long rapetisse, il ne se coupe pas
             // Une ville sans timbre porte le visa de la maison, comme sur le site : jamais un papier vide.
             Retrait(least: big ? 1 : model.ville?.stamp == nil ? 0.68 : 0.88) { // un timbre large garde sa taille : c'est « Mes villes » qui passe dessous
-                TirageUne(tilt: -2, border: 12, perforated: true) { if let stamp = model.ville?.stamp { Timbre(path: stamp).frame(maxWidth: .infinity) } else { Image(decorative: "Visa-city-generic").resizable().scaledToFit() } }.introSheet(tilt: big ? 0 : -2)
+                TirageUne(tilt: -2, border: 12, perforated: true) { if let stamp = model.ville?.stamp { Timbre(path: stamp).frame(maxWidth: .infinity) } else { Image(decorative: "Visa-city-generic").resizable().scaledToFit() } }.introSheet(tilt: big ? 0 : -2, arrived: printed)
+                    .task { // la carte de la ville est là : l'intro imprime celle-ci, jamais un papier vide
+                        guard IntroMarks.shared.bare else { return }
+                        _ = await Timbre.image(model.ville?.stamp)
+                        try? await Task.sleep(nanoseconds: 34_000_000) // dessinée
+                        printed = true
+                    }
                     .overlay(alignment: .top) { Scotch(width: 96, tilt: 1).offset(y: -12).introGlue() }
             }
             .frame(maxWidth: (screen.room + screen.below) * 0.46 * (model.ville?.stamp == nil ? 1 : 1.34)).frame(maxWidth: .infinity) // les mesures du site
