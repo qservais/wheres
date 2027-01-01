@@ -166,6 +166,8 @@ Tout est sous `public/brand/`, sauf mention contraire. La correspondance entre u
 - Café partenaire : un seul SVG signature, tiré d'un élément réel du lieu, pour l'offre, le bon et la planche. Le déposer tel quel dans `public/brand/stickers/partenaires/` et ajouter une ligne à `PARTNER_STICKERS` (`src/lib/stickers.ts`) ; sans ligne, l'offre ne promet pas de sticker. Le sticker s'acquiert au premier échange et ne se perd jamais. Pourcentages affichés via `offerText` : « −5% », sans espace.
 ## Recevoir un asset de ChatGPT
 
+**Demander et répondre** : sur GitHub, `AGENTS.md`, « ChatGPT et Claude, sans passer par Quentin ».
+
 **Livrer** : une branche `assets/<nom>` avec une PR, ou le fichier donné à Quentin, qui le dépose dans une conversation avec Claude. Un lien de téléchargement ChatGPT expire : il ne compte pas comme livraison.
 
 **Format** : SVG autonome (ni script, ni image ou police externe), sticker sur 512 × 512, fond transparent, couleurs de la palette, texte vectorisé. PNG seulement si le SVG est impossible.
@@ -177,4 +179,4 @@ Tout est sous `public/brand/`, sauf mention contraire. La correspondance entre u
 5. **Relier** l'identifiant dans le fichier de correspondance. Dessin remplacé : augmenter son `?v=`, sinon l'ancien reste 24 h.
 6. **Vérifier** la planche, le ticket, le partage et, si concernés, iMessage et les widgets. Ces deux derniers demandent un nouveau build de l'app.
 
-Un dessin déjà validé par Quentin s'intègre sans redemander. Un nouveau style, une nouvelle pose ou un changement du logo demande son accord. On ne redessine jamais sans demande.
+Un dessin que ChatGPT livre comme prêt, ou déjà validé par Quentin, s'intègre sans redemander, pose de la mascotte comprise. Un nouveau style ou un changement du logo demande l'accord de Quentin. On ne redessine jamais sans demande.
