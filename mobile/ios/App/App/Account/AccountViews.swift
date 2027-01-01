@@ -192,8 +192,8 @@ struct RemindersView: View {
         MePage(screen: .reminders, title: "Rappels et alertes", pose: .message) {
             if reminders.on == nil { Text("Le service ne répond pas encore. Les interrupteurs s’allument dès qu’il est là.").font(.subheadline).foregroundStyle(T.muted).fixedSize(horizontal: false, vertical: true) }
             MeGroup(title: "Le café, à l’heure") {
-                row(.weekend, "Rappel du week-end", "Le samedi à 10\u{202F}h, pour te donner envie d’un nouveau café. Rien d’autre.")
-                row(.daily, "La pause café du jour", "Chaque jour à 10\u{202F}h, une petite phrase drôle pour ne pas oublier ton café. Si tu n’ouvres plus l’app pendant deux semaines, elle se tait.")
+                row(.weekend, "Rappel du week-end", "Le samedi à 10h, pour te donner envie d’un nouveau café. Rien d’autre.")
+                row(.daily, "La pause café du jour", "Chaque jour à 10h, une petite phrase drôle pour ne pas oublier ton café. Si tu n’ouvres plus l’app pendant deux semaines, elle se tait.")
                 if router.signedIn == true { row(.bons, "Fin de mes bons", "Trois jours avant la fin d’un bon à utiliser. Une seule fois par bon.") }
             }
             MeGroup(title: "Tout près") {

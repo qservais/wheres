@@ -26,7 +26,7 @@ struct ProposalView: View {
                 if let photo = c.photo { ProofPhoto(path: photo, label: "Photo jointe à la proposition") }
                 CaseAround(c: c)
                 CaseHistory(c: c)
-                if c.decision.confirm, !c.decision.actions.isEmpty { Text("Ta connexion date de plus de 24 h. Confirme que c’est toi avant de décider.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
+                if c.decision.confirm, !c.decision.actions.isEmpty { Text("Ta connexion date de plus de 24h. Confirme que c’est toi avant de décider.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
             }
         }
         .actionFooter(actions)

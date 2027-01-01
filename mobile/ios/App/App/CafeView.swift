@@ -70,7 +70,7 @@ struct CafeView: View {
         .onReceive(router.dock.$online.removeDuplicates().dropFirst()) { _ in if onScreen { Task { await reload(force: true) } } }
         .onChange(of: phase) { now in
             guard now == .active, failed || detail?.isStale(at: Date()) != false else { return }
-            checked = false // pas d'« Ouvert jusqu’à 18 h » périmé pendant la relecture
+            checked = false // pas d'« Ouvert jusqu’à 18h » périmé pendant la relecture
             Task { await reload() }
         }
     }
@@ -325,14 +325,14 @@ struct CafeView: View {
             VStack(alignment: .leading, spacing: 2) {
                 TimelineView(.everyMinute) { tick in
                     let now = Clock.now(tick.date)
-                    StatusLine(status: status(at: now), closed: closed, notes: under(cafe, d, now: now)) { showHours(proxy) }
+                    StatusLine(status: status(at: now), closed: closed, notes: under(cafe, now: now)) { showHours(proxy) }
                 }
-                if !huge { place(cafe, d) }
+                if !huge { place(cafe) }
             }
             if closed { ClosedNote(kept: member.journal?.passages.isEmpty == false).padding(.top, Self.gap) } else { act(cafe) } // fermé pour de bon : ni itinéraire, ni tampon, ni bon
             if huge {
                 VStack(alignment: .leading, spacing: Self.gap) {
-                    place(cafe, d)
+                    place(cafe)
                     PlaceLine(branch: d?.cafe.branch ?? cafe.branch, quartier: cafe.quartier, ink: T.cobalt)
                     let marks = d?.cafe.distinctions?.map(\.label) ?? []
                     if !marks.isEmpty { DistinctionLine(labels: marks, ink: T.cobalt, spoken: "Distinctions : \(marks.joined(separator: ", "))") }
@@ -358,18 +358,18 @@ struct CafeView: View {
         }
     }
     /// Les notes précisent l'état : elles se lisent avant l'adresse.
-    private func place(_ cafe: Cafe, _ d: CafeDetail?) -> some View {
+    private func place(_ cafe: Cafe) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            TimelineView(.everyMinute) { tick in StatusNotes(notes: under(cafe, d, now: Clock.now(tick.date))) }
+            TimelineView(.everyMinute) { tick in StatusNotes(notes: under(cafe, now: Clock.now(tick.date))) }
             AddressLine(cafe: cafe, far: store.distance(to: cafe))
         }
     }
 
-    /// Sous l'état : ce qui vient bientôt le contredire, puis d'où il sort et de quand.
-    private func under(_ cafe: Cafe, _ d: CafeDetail?, now: Date) -> [String] {
+    /// Sous l'état : ce qui vient bientôt le contredire. D'où il sort se lit dans « Sources et crédits » ; seule une panne se date ici.
+    private func under(_ cafe: Cafe, now: Date) -> [String] {
         guard cafe.status != "closed" else { return [] }
         if failed { return [cafe.comingUp(from: now), store.lastSuccess.map { "Dernière lecture le \(ExploreView.stamp($0))" }].compactMap { $0 } } // la cause est dans le panneau, juste dessous
-        return [cafe.comingUp(from: now), cafe.week.isEmpty ? nil : FicheInfos.verified(d?.cafe, now: now).map { "Horaires vérifiés le \($0)" }].compactMap { $0 }
+        return [cafe.comingUp(from: now)].compactMap { $0 }
     }
 
     /// Un seul bon : le talon ouvre l'écran du comptoir. Plusieurs : on choisit d'abord.

@@ -208,7 +208,7 @@ struct FicheLine: View {
         .font(.body.monospacedDigit()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .ignore).accessibilityLabel("\(left) : \(Self.spoken(right))")
     }
-    static func spoken(_ s: String) -> String { s.replacingOccurrences(of: "–", with: " à ") }
+    static func spoken(_ s: String) -> String { Heure.spoken(s).replacingOccurrences(of: "–", with: " à ") }
 }
 
 /// Un pointillé d'imprimeur, entre deux lignes de la carte ou au talon d'un ticket.

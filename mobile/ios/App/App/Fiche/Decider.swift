@@ -7,7 +7,7 @@ struct StatusLine: View {
     /// nil : on ne le sait pas encore ; la ligne garde sa place.
     let status: OpenStatus?
     let closed: Bool
-    /// Ce qui se dit après l'état : un férié qui vient, d'où sortent les horaires.
+    /// Ce qui se dit après l'état : un férié qui vient, la date d'une copie.
     let notes: [String]
     let open: () -> Void
     @Environment(\.dynamicTypeSize) private var size
@@ -20,7 +20,7 @@ struct StatusLine: View {
         }
         .buttonStyle(PressStyle()).allowsHitTesting(!closed) // fermé pour de bon : une ligne à lire, sans la griser
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(([status?.spoken ?? "Horaires"] + notes).joined(separator: ". ")).accessibilityHint(closed ? "" : "Affiche les horaires")
+        .accessibilityLabel(([status?.spoken ?? "Horaires"] + notes.map(Heure.spoken)).joined(separator: ". ")).accessibilityHint(closed ? "" : "Affiche les horaires")
         .accessibilityAddTraits(closed ? [] : .isButton)
     }
     /// Très grand texte : le signe et la flèche tiennent au mot de l'état, l'heure prend toute la ligne d'après.
@@ -90,7 +90,7 @@ private struct StatusSign: View {
     }
 }
 
-/// Ce qui vient bientôt contredire l'état, puis d'où il sort et de quand. Déjà dit par la ligne de l'état.
+/// Ce qui vient bientôt contredire l'état. Déjà dit par la ligne de l'état.
 struct StatusNotes: View {
     let notes: [String]
     @Environment(\.dynamicTypeSize) private var size

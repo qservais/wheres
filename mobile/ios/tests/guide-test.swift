@@ -14,15 +14,15 @@ import Foundation
     /// L'heure est celle de la ville du café, quelle que soit celle du téléphone.
     static func fuseaux() {
         NSTimeZone.default = TimeZone(identifier: "Europe/Brussels")!
-        let ny = #""America/New_York""#, tokyo = #""Asia/Tokyo""#, h = "\u{202F}h"
+        let ny = #""America/New_York""#, tokyo = #""Asia/Tokyo""#, h = "h"
         let a = cafe(timezone: ny), t = cafe(timezone: tokyo)
         // Lundi 21 décembre, 15 h à Bruxelles : 9 h à New York, 23 h à Tokyo.
         let now = at("2026-12-21T14:00:00Z")
         eq(a.status(at: now), "Ouvert", "jusqu’à 18\(h)", "New York, le matin")
-        eq(t.status(at: now), "Fermé", "Rouvre demain à 8\(h)\u{202F}30", "Tokyo, le soir")
+        eq(t.status(at: now), "Fermé", "Rouvre demain à 8\(h)30", "Tokyo, le soir")
         precondition(a.isOpen(at: now) && !t.isOpen(at: now) && a.closesIn(at: now) == 540 && t.closesIn(at: now) == nil && t.status(at: now).next == 570)
-        eq(a.status(at: at("2026-12-21T09:00:00Z")), "Fermé", "Rouvre à 8\(h)\u{202F}30", "New York dort encore, Bruxelles est ouvert")
-        eq(a.status(at: at("2026-12-22T03:00:00Z")), "Fermé", "Rouvre demain à 8\(h)\u{202F}30", "mardi à Bruxelles, encore lundi soir à New York")
+        eq(a.status(at: at("2026-12-21T09:00:00Z")), "Fermé", "Rouvre à 8\(h)30", "New York dort encore, Bruxelles est ouvert")
+        eq(a.status(at: at("2026-12-22T03:00:00Z")), "Fermé", "Rouvre demain à 8\(h)30", "mardi à Bruxelles, encore lundi soir à New York")
         eq(t.status(at: at("2026-12-20T23:45:00Z")), "Ouvert", "jusqu’à 18\(h)", "dimanche à Bruxelles, déjà lundi à Tokyo")
         eq(a.status(at: at("2026-12-21T22:45:00Z")), "Ouvert", "Ferme dans 15 min", "New York, bientôt fermé")
         // La nuit qui passe minuit : lundi 18 h à mardi 2 h.
@@ -78,30 +78,30 @@ import Foundation
     static func main() throws {
         // Lundi 21 décembre 2026, heure d'hiver : 09:00Z = 10 h à Bruxelles.
         let c = cafe()
-        eq(c.status(at: at("2026-12-21T09:00:00Z")), "Ouvert", "jusqu’à 18\u{202F}h", "ouvert")
+        eq(c.status(at: at("2026-12-21T09:00:00Z")), "Ouvert", "jusqu’à 18h", "ouvert")
         eq(c.status(at: at("2026-12-21T16:45:00Z")), "Ouvert", "Ferme dans 15 min", "bientôt fermé")
         precondition(c.status(at: at("2026-12-21T16:45:00Z")).state == .soon)
-        eq(c.status(at: at("2026-12-21T06:00:00Z")), "Fermé", "Rouvre à 8\u{202F}h\u{202F}30", "avant l'ouverture")
-        eq(c.status(at: at("2026-12-21T18:00:00Z")), "Fermé", "Rouvre demain à 8\u{202F}h\u{202F}30", "le soir")
+        eq(c.status(at: at("2026-12-21T06:00:00Z")), "Fermé", "Rouvre à 8h30", "avant l'ouverture")
+        eq(c.status(at: at("2026-12-21T18:00:00Z")), "Fermé", "Rouvre demain à 8h30", "le soir")
         // Copie du téléphone, site injoignable : l'horaire se dit, le présent ne s'affirme pas, et rien ne décompte.
         var copie = c; copie.stale = true
-        eq(copie.status(at: at("2026-12-21T16:45:00Z")), "Horaire enregistré\u{00A0}:", "jusqu’à 18\u{202F}h", "bientôt fermé, hors ligne")
-        eq(copie.status(at: at("2026-12-21T18:00:00Z")), "Horaire enregistré\u{00A0}:", "fermé, rouvre demain à 8\u{202F}h\u{202F}30", "le soir, hors ligne")
+        eq(copie.status(at: at("2026-12-21T16:45:00Z")), "Horaire enregistré\u{00A0}:", "jusqu’à 18h", "bientôt fermé, hors ligne")
+        eq(copie.status(at: at("2026-12-21T18:00:00Z")), "Horaire enregistré\u{00A0}:", "fermé, rouvre demain à 8h30", "le soir, hors ligne")
         precondition(copie.status(at: at("2026-12-21T09:00:00Z")).saved && !c.status(at: at("2026-12-21T09:00:00Z")).saved)
         eq(c.status(at: at("2026-12-22T18:00:00Z")), "Fermé", "Rouvre lundi", "mardi soir, fermé jusqu'à lundi")
         precondition(c.status(at: at("2026-12-22T18:00:00Z")).next == (6 * 1440 + 510 - 19 * 60))
         // Heure d'été : 06:45Z = 8 h 45 à Bruxelles en juillet.
-        eq(c.status(at: at("2026-07-06T06:45:00Z")), "Ouvert", "jusqu’à 18\u{202F}h", "fuseau de Bruxelles en été")
+        eq(c.status(at: at("2026-07-06T06:45:00Z")), "Ouvert", "jusqu’à 18h", "fuseau de Bruxelles en été")
         eq(cafe(hours: "[]").status(at: at("2026-12-21T09:00:00Z")), "Horaires à confirmer", nil, "sans horaires")
         // Exceptions : fermeture, horaires du jour, férié non confirmé, annonce sans heures.
-        eq(cafe(exceptions: #"[{"date":"2026-12-21","closed":true,"opens":null,"closes":null}]"#).status(at: at("2026-12-21T09:00:00Z")), "Fermé", "Rouvre demain à 8\u{202F}h\u{202F}30", "fermeture exceptionnelle")
-        eq(cafe(exceptions: #"[{"date":"2026-12-21","closed":false,"opens":"10:00","closes":"12:00"}]"#).status(at: at("2026-12-21T12:00:00Z")), "Fermé", "Rouvre demain à 8\u{202F}h\u{202F}30", "horaires particuliers passés")
+        eq(cafe(exceptions: #"[{"date":"2026-12-21","closed":true,"opens":null,"closes":null}]"#).status(at: at("2026-12-21T09:00:00Z")), "Fermé", "Rouvre demain à 8h30", "fermeture exceptionnelle")
+        eq(cafe(exceptions: #"[{"date":"2026-12-21","closed":false,"opens":"10:00","closes":"12:00"}]"#).status(at: at("2026-12-21T12:00:00Z")), "Fermé", "Rouvre demain à 8h30", "horaires particuliers passés")
         eq(cafe(exceptions: #"[{"date":"2026-12-21","closed":true,"opens":null,"closes":null,"unconfirmed":true}]"#).status(at: at("2026-12-21T09:00:00Z")), "Horaires à confirmer", nil, "férié non confirmé")
         eq(cafe(exceptions: #"[{"date":"2026-12-21","closed":false,"opens":null,"closes":null}]"#).status(at: at("2026-12-21T09:00:00Z")), "Horaires à confirmer", nil, "annonce sans heures")
         eq(cafe(exceptions: #"[{"date":"2026-12-22","closed":true,"opens":null,"closes":null,"unconfirmed":true}]"#).status(at: at("2026-12-21T18:00:00Z")), "Fermé", nil, "veille d'un jour incertain : pas de reprise annoncée")
         // Après minuit : le créneau de la veille court encore.
         let bar = cafe(hours: #"[{"weekday":0,"opens":"18:00","closes":"02:00"}]"#)
-        eq(bar.status(at: at("2026-12-22T00:10:00Z")), "Ouvert", "jusqu’à 2\u{202F}h", "bar après minuit")
+        eq(bar.status(at: at("2026-12-22T00:10:00Z")), "Ouvert", "jusqu’à 2h", "bar après minuit")
         // Le temps qu'il reste avant la fermeture : la même lecture que l'état. Rien quand il n'est pas ouvert, ou qu'on ne sait pas.
         precondition(c.closesIn(at: at("2026-12-21T16:45:00Z")) == 15 && c.closesIn(at: at("2026-12-21T09:00:00Z")) == 480 && copie.closesIn(at: at("2026-12-21T16:54:00Z")) == 6)
         precondition(c.closesIn(at: at("2026-12-21T06:00:00Z")) == nil && c.closesIn(at: at("2026-12-21T17:00:00Z")) == nil && cafe(hours: "[]").closesIn(at: at("2026-12-21T09:00:00Z")) == nil)
@@ -129,18 +129,28 @@ import Foundation
         precondition(c.isOpen(at: at("2026-12-21T09:00:00Z")) && !c.isOpen(at: at("2026-12-21T18:00:00Z")))
 
         // Semaine et jours particuliers.
-        precondition(c.week.count == 7 && c.week[0].text == "8\u{202F}h\u{202F}30–18\u{202F}h" && c.week[6].text == "Fermé" && cafe(hours: "[]").week.isEmpty)
+        precondition(c.week.count == 7 && c.week[0].text == "8h30–18h" && c.week[6].text == "Fermé" && cafe(hours: "[]").week.isEmpty)
         let noel = cafe(exceptions: #"[{"date":"2026-12-20","closed":true,"opens":null,"closes":null},{"date":"2026-12-25","closed":true,"opens":null,"closes":null},{"date":"2026-12-26","closed":true,"opens":null,"closes":null},{"date":"2026-12-27","closed":true,"opens":null,"closes":null},{"date":"2026-12-31","closed":false,"opens":"08:00","closes":"14:00","note":"Réveillon"},{"date":"2027-01-01","closed":true,"opens":null,"closes":null,"unconfirmed":true}]"#)
         let days = noel.specialDays(from: at("2026-12-21T09:00:00Z"))
         precondition(days.map(\.when) == ["du 25 au 27 décembre", "jeudi 31 décembre", "vendredi 1er janvier"], "\(days)")
-        precondition(days.map(\.text) == ["Fermé", "8\u{202F}h–14\u{202F}h\u{00A0}· Réveillon", "Jour férié\u{00A0}: horaires à confirmer"], "\(days)")
+        precondition(days.map(\.text) == ["Fermé", "8h–14h\u{00A0}· Réveillon", "Jour férié\u{00A0}: horaires à confirmer"], "\(days)")
         // L'état dit déjà « Horaires à confirmer » : la note ne le répète pas, elle passe au jour d'après. Il dit autre chose : elle reste.
         precondition(noel.comingUp(from: at("2027-01-01T09:00:00Z")) == nil, "\(noel.comingUp(from: at("2027-01-01T09:00:00Z")) ?? "")")
         let flou = #"{"date":"2026-12-22","closed":true,"opens":null,"closes":null,"unconfirmed":true}"#
         precondition(cafe(exceptions: "[\(flou),{\"date\":\"2026-12-24\",\"closed\":true,\"opens\":null,\"closes\":null}]").comingUp(from: at("2026-12-22T09:00:00Z")) == "Jeudi 24 décembre\u{00A0}: fermé")
         precondition(cafe(hours: #"[{"weekday":0,"opens":"18:00","closes":"02:00"}]"#, exceptions: "[\(flou)]").comingUp(from: at("2026-12-22T00:10:00Z")) == "Aujourd’hui\u{00A0}: horaires à confirmer", "encore ouvert de la veille : un seul deux-points")
 
-        precondition(noel.comingUp(from: at("2026-12-30T09:00:00Z")) == "Jeudi 31 décembre\u{00A0}: 8\u{202F}h\u{2060}–\u{2060}14\u{202F}h\u{00A0}· Réveillon", "aucun séparateur ne commence une ligne")
+        precondition(noel.comingUp(from: at("2026-12-30T09:00:00Z")) == "Jeudi 31 décembre\u{00A0}: 8h\u{2060}–\u{2060}14h\u{00A0}· Réveillon", "aucun séparateur ne commence une ligne")
+
+        // Une information, pas trois : la plage du jour se tait quand « Ouvert jusqu’à 2h » la dit, et revient quand elle apprend quelque chose.
+        let feast = { (slots: String) in cafe(exceptions: "[\(slots)]") }, tard = #"{"date":"2026-12-21","closed":false,"opens":"18:00","closes":"02:00"}"#
+        precondition(feast(tard).comingUp(from: at("2026-12-21T19:00:00Z")) == nil && feast(tard).status(at: at("2026-12-21T19:00:00Z")).line == "Ouvert jusqu’à 2h")
+        precondition(feast(tard).comingUp(from: at("2026-12-21T12:00:00Z")) == "Aujourd’hui\u{00A0}: 18h\u{2060}–\u{2060}2h", "il ouvre plus tard")
+        let deux = feast(#"{"date":"2026-12-21","closed":false,"opens":"10:00","closes":"14:00","note":"Réveillon"},{"date":"2026-12-21","closed":false,"opens":"18:00","closes":"22:00","note":"Réveillon"}"#)
+        precondition(deux.comingUp(from: at("2026-12-21T10:00:00Z")) == "Aujourd’hui\u{00A0}: 10h\u{2060}–\u{2060}14h, 18h\u{2060}–\u{2060}22h\u{00A0}· Réveillon", deux.comingUp(from: at("2026-12-21T10:00:00Z")) ?? "rien")
+        // Les heures du site perdent leurs espaces ; VoiceOver lit les mots.
+        precondition(Heure.tight("jusqu’à 18\u{202F}h\u{202F}30, puis 2 h et 24 h/24, 8 hommes") == "jusqu’à 18h30, puis 2h et 24h/24, 8 hommes")
+        precondition(Heure.spoken("8h30–18h, 1h, 01h15, 2h") == "8 heures 30–18 heures, 1 heure, 01 heure 15, 2 heures", Heure.spoken("8h30–18h, 1h, 01h15, 2h"))
 
         // Filtres : rien de coché garde tout ; envies cumulées ; recherche sans accents ; ouvert maintenant.
         let list = [c, cafe("b", name: "Matcha Bar", tags: #"["matcha","chiens"]"#, hours: "[]"), cafe("c", name: "Torréfacteur Élan", tags: #"["matcha"]"#)]
@@ -498,12 +508,12 @@ import Foundation
         precondition(gone.serverStatus.state == .closedForGood && gone.serverStatus.rest == nil && gone.isStale(at: Date()))
         precondition(Site.media(d.cafe.photos?.first?.thumb)?.absoluteString == "https://wheres.coffee/media/cafes/01MA9N5CG0D4TBRYV3KJF0Y3E6/5.w320.webp")
         precondition(OpenStatus(state: .open, lead: "Ouvert", rest: "jusqu’à 18 h").line == "Ouvert jusqu’à 18 h" && OpenStatus(state: .closed, lead: "Fermé", rest: "Rouvre à 8 h").line == "Fermé\u{00A0}· Rouvre à 8 h" && OpenStatus.tempClosed.line == "Temporairement fermé", "un trait, ou deux phrases")
-        precondition(d.serverStatus == OpenStatus(state: .open, lead: "Ouvert", rest: "jusqu’à 18\u{202F}h"), "l'état du serveur, tel quel")
+        precondition(d.serverStatus == OpenStatus(state: .open, lead: "Ouvert", rest: "jusqu’à 18h"), "l'état du serveur, tel quel")
         precondition(!d.isStale(at: at("2026-12-28T09:01:59Z")) && d.isStale(at: at("2026-12-28T09:02:01Z")), "au-delà de deux minutes, la fiche recharge")
         precondition(d.cafe.menu?.delivery == true && d.cafe.menu?.sections?.first?.items?[1].note == "230 ml" && d.cafe.menu?.sections?.first?.items?[0].note == nil)
         precondition(Phone.label(d.cafe.links?.phone ?? "") == "+32 4 223 02 32" && Phone.label("+32470123456") == "+32 470 12 34 56" && Phone.label("04 223 02 32") == "04 223 02 32")
         let merged = c.merged(with: d.cafe)
-        precondition(merged.exceptions?.first?.note == "Réveillon" && merged.week[5].text == "9\u{202F}h–18\u{202F}h" && merged.id == c.id)
+        precondition(merged.exceptions?.first?.note == "Réveillon" && merged.week[5].text == "9h–18h" && merged.id == c.id)
         let broken = #"{"cafe":{"id":"x","slug":"x","name":"X","lat":"nord","tags":"aucun","hours":null,"menu":{"sections":[{"items":[{"name":"Espresso","price":{"eur":2}}]}]},"open":7}}"#
         let b = try JSONDecoder().decode(CafeDetail.self, from: Data(broken.utf8))
         precondition(b.cafe.lat == nil && b.cafe.tags == nil && b.cafe.open == nil && b.cafe.menu?.sections?.first?.items?.first?.name == "Espresso" && b.serverStatus == .unsure)

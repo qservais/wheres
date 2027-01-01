@@ -83,11 +83,7 @@ struct FicheInfos: View {
                 VStack(spacing: 0) {
                     ForEach(cafe.week, id: \.day) { day in WeekLine(day: Self.capital(day.day), text: day.text, today: day.day == today) }
                 }
-                VStack(alignment: .leading, spacing: 0) {
-                    if let on = Self.verified(d, now: now) { Text("Horaires vérifiés le \(on).").font(.footnote).foregroundStyle(T.muted) }
-                    if let url = OutRow.web(d?.hoursSource?.url) { source("Voir la source", url) }
-                }
-                .padding(.horizontal, T.s4)
+                if let url = OutRow.web(d?.hoursSource?.url) { source("Voir la source", url).padding(.horizontal, T.s4) }
             }
         }
         .background(alignment: .top) { Color.clear.frame(height: 1).id("horaires") }
@@ -320,6 +316,7 @@ struct FicheInfos: View {
             if sources {
                 VStack(alignment: .leading, spacing: T.s2) {
                     ForEach(d?.photoCredits ?? [], id: \.self) { Text($0) }
+                    if !cafe.week.isEmpty, let on = Self.verified(d, now: Clock.now()) { Text("Horaires vérifiés le \(on).") }
                     Text("Emplacement\u{00A0}: © les contributeurs d’OpenStreetMap (ODbL).")
                     Button { router.visit(Site.base.appendingPathComponent("fr/methode/horaires/")) } label: { MoreText(text: "Comment on vérifie les horaires", font: .footnote.bold()) }
                         .buttonStyle(PressStyle())
