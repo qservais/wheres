@@ -598,6 +598,7 @@ extension AppRouter {
             var day: Stamp.Day?
             if (Self.nativeStamp || Self.isV3) && !closed { day = cut ? await reachDay(cafeId: cafe.id, within: 2.5) : await visitDay(cafeId: cafe.id) }
             guard answered(mine), at == place else { return }
+            passport.keep(Stamp.Trace(day, now: Date(), in: cafe.calendar), cafe.id) // tamponné ailleurs : la fiche le sait aussi
             switch Self.isV3 ? Stamp.shell(closed: closed, day: day) : Stamp.path(native: Self.nativeStamp, closed: closed, day: day) {
             case .back: if let day { show(.stamp(cafe, day, mine)) }
             case .closed: sheet = nil; say("Ce café est fermé pour de bon\u{00A0}: il ne se tamponne plus.")

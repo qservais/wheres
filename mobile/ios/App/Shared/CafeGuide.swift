@@ -1030,7 +1030,7 @@ enum Stamp {
     }
 
     /// Ce que le site a dit d'aujourd'hui dans un café, pour la fiche. Il ne vaut que ce jour-là.
-    struct Trace: Equatable {
+    struct Trace: Codable, Equatable {
         let id: String, day: String, confirmed: Bool, at: Date?
         /// Le jour et l'heure de la ville du café.
         let calendar: Calendar
@@ -1050,6 +1050,13 @@ enum Stamp {
             let c = at.map { calendar.dateComponents([.hour, .minute], from: $0) }
             return "Passage confirmé aujourd’hui" + (c.map { " à \(Heure.label(($0.hour ?? 0) * 60 + ($0.minute ?? 0)))" } ?? "")
         }
+    }
+
+    /// Le bouton de la fiche. Visite confirmée et aucun autre tampon à prendre (`Back`) : on la revoit, avec ou sans réseau. Seulement notée, elle se confirme encore.
+    enum Act: Equatable { case stamp, again, review }
+    static func act(_ trace: Trace?, held: Bool, now: Date) -> Act {
+        guard let trace, trace.confirmed, trace.holds(now) else { return .stamp }
+        return Back(first: trace.at, held: held, now: now, in: trace.calendar) == .ready ? .again : .review
     }
 
     /// Par où passe « Tamponner ». `confirmOnly` : la visite du jour est déjà notée, il ne reste qu'à la confirmer sur place.

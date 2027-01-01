@@ -374,6 +374,12 @@ import Foundation
         let stale = Stamp.Ticket(answer(#"{"visit":{"id":"01JVISIT","confirmedAt":1798440000000},"back":false,"newBadges":[],"woffees":0,"confirmed":true,"ticket":{"status":"confirmed","from":1798450000000,"to":1798450002000,"lines":[],"back":false,"context":[]}}"#))!
         precondition(!stale.fresh && stale.title == "Déjà tamponné" && stale.text.contains("déjà confirmée"), "ni cachet ni « Tamponné ! »")
         // Retour le même jour : « Rebonjour ! », sticker gagné ou déjà gagné, jamais le cachet.
+        // Le bouton de la fiche : confirmée et rien d'autre à prendre, on la revoit ; il ne redit jamais « Tamponner ».
+        let prise = Date(timeIntervalSince1970: 1_798_450_000), dayAt = { (c: String) in Stamp.Trace(Stamp.Day(["signedIn": true, "today": ["id": "V", "confirmation": c, "confirmedAt": prise.timeIntervalSince1970 * 1000]]), now: prise) }
+        let later = prise.addingTimeInterval(Stamp.Back.gap)
+        precondition(Stamp.act(nil, held: false, now: prise) == .stamp && Stamp.act(dayAt("declared"), held: false, now: prise) == .stamp, "pas de visite, ou seulement notée : elle se tamponne")
+        precondition(Stamp.act(dayAt("confirmed"), held: false, now: prise.addingTimeInterval(60)) == .review && Stamp.act(dayAt("confirmed"), held: true, now: later) == .review, "déjà confirmée")
+        precondition(Stamp.act(dayAt("confirmed"), held: false, now: later) == .again && Stamp.act(dayAt("confirmed"), held: false, now: prise.addingTimeInterval(86400)) == .stamp, "« Rebonjour ! » deux heures après ; le lendemain, un nouveau tampon")
         // La trace du jour, sur la fiche : elle ne vaut que ce jour-là, à Bruxelles, et seulement si le site a donné de quoi la dater.
         let noon = Date(timeIntervalSince1970: 1_798_450_000), mark = Stamp.Trace(stamped, now: noon)!
         precondition(stamped.visitedOn == "2026-12-28" && mark.confirmed && mark.id == "01JVISIT" && mark.text.hasPrefix("Passage confirmé aujourd’hui à 10") && mark.holds(noon) && !mark.holds(noon.addingTimeInterval(86400)), mark.text)

@@ -9,8 +9,35 @@ final class PassportModel: ObservableObject {
     @Published private(set) var life = 0
     /// Quelque chose a changé sur le site : le journal et les bilans ouverts se relisent.
     @Published private(set) var round = 0
-    /// Ce que le site a dit d'aujourd'hui, par café : la trace du jour sur sa fiche. En mémoire, pour ce membre.
-    @Published private var traces: [String: Stamp.Trace] = [:]
+    /// Ce que le site a dit d'aujourd'hui, par café : la trace du jour sur sa fiche. Gardée jusqu'au soir, pour ce membre : l'app relancée sans réseau sait
+    /// encore qu'il est passé. Ni note, ni boisson, ni position, ni nom du compte.
+    @Published private var traces: [String: Stamp.Trace] = [:] { didSet { if traces != oldValue { save() } } }
+    private struct Kept: Codable { let compte: String, traces: [String: Stamp.Trace] }
+    static let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("visites-du-jour.json")
+    /// Le compte de ces traces, en empreinte. nil : pas encore dit, rien ne s'écrit.
+    private var owner: String?
+    private func save() {
+        let today = traces.filter { $0.value.holds(Clock.now()) }
+        guard let owner, !today.isEmpty, let data = try? JSONEncoder().encode(Kept(compte: owner, traces: today)),
+              (try? data.write(to: Self.file, options: [.atomic, .completeFileProtection])) != nil else { try? FileManager.default.removeItem(at: Self.file); return }
+    }
+    /// Illisible (téléphone verrouillé) : elle reste, sans se montrer.
+    private func recall() {
+        guard let data = try? Data(contentsOf: Self.file) else { return }
+        guard let kept = try? JSONDecoder().decode(Kept.self, from: data) else { return save() }
+        owner = kept.compte; traces = kept.traces.filter { $0.value.holds(Clock.now()) }
+        if traces.isEmpty { save() }
+    }
+    /// Le site dit qui est là (« » : un invité). Un autre que celui des traces : elles s'effacent.
+    func heard(_ who: String?) {
+        guard let who else { return }
+        let mark = who.isEmpty ? nil : Account.mark(who)
+        guard mark == nil || mark != owner else { return }
+        let others = mark == nil || owner != nil
+        owner = mark
+        if others, !traces.isEmpty { traces = [:] }
+        save()
+    }
     func trace(_ cafe: String, now: Date) -> Stamp.Trace? { traces[cafe].flatMap { $0.holds(now) ? $0 : nil } }
     /// nil : la visite est d'un autre jour, elle ne dit rien d'aujourd'hui.
     func keep(_ trace: Stamp.Trace?, _ cafe: String) { if let trace { traces[cafe] = trace } }
@@ -33,7 +60,7 @@ final class PassportModel: ObservableObject {
     private let images: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 60; return c }()
     private unowned let router: AppRouter
 
-    init(router: AppRouter) { self.router = router }
+    init(router: AppRouter) { self.router = router; recall() }
 
     /// Un écran du Passeport est devant : sa racine, ou l'un des siens posé sur un autre onglet (la planche depuis Moi).
     private var onScreen: Bool {
@@ -60,7 +87,7 @@ final class PassportModel: ObservableObject {
     func forget() {
         life += 1; round += 1
         reading?.cancel(); again?.cancel(); reading = nil; again = nil
-        heard = Heard(); reveal = Reveal(); revealing = false; claim = Claim(); stale = true; asking = false; wanted = false; turn += 1; lost = nil; pocket = nil; telling = false; traces = [:]
+        heard = Heard(); reveal = Reveal(); revealing = false; claim = Claim(); stale = true; asking = false; wanted = false; turn += 1; lost = nil; pocket = nil; telling = false; traces = [:]; owner = nil
         images.removeAllObjects()
         Task { shown() } // l'écran affiché se relit : invité, ou le nouveau membre
     }

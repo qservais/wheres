@@ -1,5 +1,4 @@
 import CoreLocation
-import CryptoKit
 import SwiftUI
 
 /// L'Accueil côté app : la ville consultée, son édition (gardée sur le disque, avec sa date) et ce que le site dit au membre (sa une seule, gardée pour la
@@ -79,7 +78,6 @@ import SwiftUI
     private var keptOver: ((Date) -> Bool)?
     /// La dernière réponse, tant que son compte n'est pas connu pour la garder.
     private var unkept: [String: Any]?
-    private static func mark(_ who: String) -> String { SHA256.hash(data: Data(who.utf8)).map { String(format: "%02x", $0) }.joined() }
 
     init() {
         cities = (try? Data(contentsOf: Self.villes)).flatMap { try? JSONDecoder().decode(Ville.Page.self, from: $0).cities } ?? []
@@ -107,9 +105,9 @@ import SwiftUI
     private func keepMine(_ body: [String: Any]) {
         if var read = Accueil.Mine(body) { read.timezone = timezone; keptOver = { [read] in !read.isToday($0) } }
         guard let who = AppRouter.shared.who, !who.isEmpty else { unkept = body; return }
-        if let keptFor, keptFor != Self.mark(who) { maskedOn = nil; masked = nil; owed = false } // le masquage d'un autre ne part pas au nom de celui-ci
-        unkept = nil; keptFor = Self.mark(who)
-        var kept: [String: Any] = ["compte": Self.mark(who)]
+        if let keptFor, keptFor != Account.mark(who) { maskedOn = nil; masked = nil; owed = false } // le masquage d'un autre ne part pas au nom de celui-ci
+        unkept = nil; keptFor = Account.mark(who)
+        var kept: [String: Any] = ["compte": Account.mark(who)]
         kept["une"] = Accueil.Mine.kept(body); kept["fuseau"] = timezone
         if kept["une"] == nil { kept["jour"] = body["day"] as? String }
         guard let data = try? JSONSerialization.data(withJSONObject: kept), (try? data.write(to: Self.mineFile, options: [.atomic, .completeFileProtection])) != nil else { return eraseMine() }
@@ -119,7 +117,7 @@ import SwiftUI
     func heard(_ who: String?) {
         guard let who else { return }
         if who.isEmpty { if mine != nil || keptFor != nil || waiting { forget() } else { eraseMine() } } // un fichier illisible, téléphone verrouillé, part aussi
-        else if let keptFor, keptFor != Self.mark(who) { forget(); Task { await readMine() } }
+        else if let keptFor, keptFor != Account.mark(who) { forget(); Task { await readMine() } }
         else if let unkept { keepMine(unkept); sure = true; settle() }
     }
     /// Personne n'a répondu à temps : le magazine.
