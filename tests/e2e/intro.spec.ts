@@ -33,7 +33,7 @@ const noter = (p: Page) => p.addInitScript(() => {
 type Note = { jouees: { mode: string; duree: number }[]; voile: boolean; bouge: number; grainCache: boolean };
 const note = (p: Page) => p.evaluate(() => (window as any).__note as Note);
 const ouvrir = (p: Page, u = '/fr/', referer = '') => p.goto(u, { referer, waitUntil: 'domcontentloaded' });
-const lent = (p: Page, ms: number) => p.route('**/*lecteur*', async (r) => { await new Promise((ok) => setTimeout(ok, ms)); await r.continue(); });
+const lent = (p: Page, ms: number) => p.route('**/*lecteur*', async (r) => { await new Promise((ok) => setTimeout(ok, ms)); await r.continue().catch(() => {}); }); // la page a pu partir entre-temps : sa requête est déjà close
 /** Le moteur du grain déjà en cache, comme à la deuxième page vue : un lien direct ne joue pas l'intro, mais charge le grain de la une. */
 const chaud = async (p: Page) => {
   await p.goto('/fr/?ville=liege');

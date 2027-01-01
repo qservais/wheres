@@ -5,8 +5,8 @@ Demande de Quentin du 01/01/2027, 8 h 54, après la revue à 8,5/10. L'Accueil e
 | | |
 |---|---|
 | Branche et PR | `qs/project-thread-rbpebg`, PR 257 (brouillon) |
-| Commit du site | `8614505` |
-| iPhone | même scène, portage en cours sur `claude/accueil-iphone-219`, PR 261 (brouillon) |
+| Commit du site | `695b9cc` |
+| iPhone | `541dff7`, version 1.0.0 (build 1), même scène, `claude/accueil-iphone-219`, PR 261 (brouillon) |
 | Avant | site `efd3618`, iPhone `63ea519` (dossier du tour 3), archivés avant d'y toucher |
 
 **Mêmes données partout** : serveur local, mardi 22/12/2026 à 11 h (`scripts/demo-accueil.ts`). Membres et visites fictifs, cafés inventés hors de Liège. Chaque film passe à la vitesse réelle, puis quatre fois plus lentement ; les planches viennent de ces films, à 60 images par seconde.
@@ -20,10 +20,10 @@ Demande de Quentin du 01/01/2027, 8 h 54, après la revue à 8,5/10. L'Accueil e
 | P1 | La main qui se détache pendant le guet | Mains attachées à toutes les images. Un outil compte les morceaux détachés, image par image : zéro sur les cinq gestes (`outils/un-seul-morceau.mjs`) | 01 |
 | P1 | La carte de Liège devient un ticket | La feuille est le vrai ticket, lu dans la page (textes, cadre, timbre) et imprimé en deux encres, puis découvert en couleurs. Aucune ville n'est écrite dans le code | 05, 08 |
 | P1 | Données absentes, attente | Plus aucune attente. Feuille pas prête à l'instant d'entrer : la page paraît tout de suite. L'introduction ne se joue pas non plus si le grain n'a pas la place (très grand texte sur petit écran) | `intro.spec.ts` |
-| P1 | « Tamponner » revient après un tampon | Site : déjà juste, la fiche affiche « Tamponné » et rouvre la visite ; un nouveau tampon revient après deux heures. iPhone : en cours | `rebonjour.spec.ts` |
+| P1 | « Tamponner » revient après un tampon | Site : déjà juste, la fiche affiche « Tamponné » et rouvre la visite ; un nouveau tampon revient après deux heures. iPhone : **vrai défaut de l'app**, pas de la démonstration ; la fiche affiche « Voir ma visite » | `rebonjour.spec.ts` |
 | P2 | Vide après le départ du logo | Le logo part avec le papier, d'un bloc, pendant que la page se découvre dessous. La déchirure de la photo ne devance jamais la page. Il reste environ 50 ms calmes juste après le saut | 01, 07 |
 | P2 | Ordinateur : révéler la gauche | Les titres se découvrent de gauche à droite dès la fin du saut | 07 |
-| P2 | Le grain change de place d'un coup | Il ressort de derrière la photo et se pose à sa place exacte dans la page | 04, 07 |
+| P2 | Le grain change de place d'un coup | Il ressort de derrière la photo et se pose à sa place exacte dans la page. À côté de la photo, il est sous le papier et le logo : il ne passe jamais devant eux | 04, 07 |
 
 **Rythme, première ouverture (2 s)**
 
@@ -56,7 +56,11 @@ Une soixantaine de millisecondes d'avance à chaque temps : le contact plus tôt
 
 ## 4. iPhone
 
-En cours : dossier à venir sur la branche de l'app.
+[Dossier complet](https://github.com/qservais/wheres/blob/a1fc816af635adf678da2cdf16e24b363c37293a/docs/audit/accueil/iphone/tour-5/README.md) : 7 planches, 34 films, iPhone 17e et iPhone SE. Il s'appelle `tour-5` parce que `tour-4` garde les images d'avant.
+
+- Même scène que le site, dessinée par l'app : 11 144 places comparées, aucune différence. 27 suites de tests sur 27.
+- La scène se mesure une seule fois, avant que le grain n'entre : sa taille et le sol ne bougent plus.
+- Le ticket de la visite reste deux heures sur l'iPhone, sans prénom, boisson ni bon, et la visite du jour jusqu'au soir.
 
 ## 5. Illustrations à demander à ChatGPT
 
@@ -75,7 +79,19 @@ Le mouvement est au bout de ce que les dessins actuels permettent. Chaque pose s
 
 ## 6. Relectures indépendantes
 
-Trois relecteurs neufs, l'un après l'autre, sans connaître les notes précédentes : **7, puis 7,5, puis 8/10** (première ouverture 8, quotidienne 8, ordinateur 7). Après la troisième : toujours deux bras visibles sur ordinateur, poings dégagés à l'élan, coin calé sous la main, marge à droite, sol présent dès la première image, corps qui pèse sur la feuille au contact sans se relever, petit grain découpé par la déchirure. Ces derniers réglages n'ont pas été notés. Ce qui reste est dans le tableau des illustrations.
+Trois relecteurs neufs, l'un après l'autre, sans connaître les notes précédentes : **7, puis 7,5, puis 8/10** (première ouverture 8, quotidienne 8, ordinateur 7). Après la troisième : toujours deux bras visibles sur ordinateur, poings dégagés à l'élan, coin calé sous la main, marge à droite, sol présent dès la première image, corps qui pèse sur la feuille au contact sans se relever, petit grain découpé par la déchirure. Un quatrième relecteur neuf, sur le site et l'iPhone ensemble : site **8** (première) et **7** (quotidienne), iPhone **7,5** et **7**, ordinateur **6,5**. Il lit bien un collage à la première ouverture ; au quotidien, sans lissage, le geste se lit plutôt « il rattrape et cale ».
+
+| Sa remarque | Suite |
+|---|---|
+| Le petit grain sort devant « COFFEE? » (nouvelle ville, après une visite) | corrigé, `695b9cc` |
+| Poings puis mains ouvertes en une image ; prise de côté peu crédible sur ordinateur | demande des dessins, tableau ci-dessus |
+| iPhone SE : le personnage changeait de taille en plein geste | corrigé, `541dff7`, avec un test |
+| Lissage timide | les deux mains restent sur la feuille ; une main à plat, de dos, le rendrait lisible |
+
+Un cinquième relecteur neuf, sur les derniers films de l'iPhone : **8** (première) et **7** (quotidienne). Taille du personnage et sol mesurés constants, aucun membre détaché, raccord exact sur les tickets. Ce qu'il reproche encore :
+
+- **Au quotidien, ni lissage ni logo posé longtemps** : c'est le choix de simplifier plutôt que de compresser tous les gestes dans une seconde.
+- **Élan bref et bras qui redescendent en une image au relâcher** : léger à vitesse réelle, il manque les poses intermédiaires du tableau ci-dessus.
 
 ## 7. Pas vérifié
 
