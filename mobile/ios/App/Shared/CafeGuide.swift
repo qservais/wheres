@@ -206,10 +206,11 @@ extension Cafe {
     }
 
     /// Le prochain jour qui change vraiment quelque chose, s'il tombe dans les deux semaines : « Jeudi 1er janvier : fermé ». Il accompagne la ligne
-    /// d'ouverture. Un jour relevé aux heures habituelles cacherait la fermeture d'après.
+    /// d'ouverture. Un jour relevé aux heures habituelles cacherait la fermeture d'après. Aujourd'hui « à confirmer » ne se redit pas sous le même état.
     func comingUp(from now: Date) -> String? {
-        guard let next = specialDays(from: now, changed: true).first, let limit = calendar.date(byAdding: .day, value: 14, to: now), next.first <= Heure.key(limit, in: calendar) else { return nil }
-        let when = next.first == Heure.key(now, in: calendar) && !next.when.hasPrefix("du ") ? "aujourd’hui" : next.when
+        let today = Heure.key(now, in: calendar), unsure = status(at: now).state == .unsure
+        guard let next = specialDays(from: now, changed: true).first(where: { !(unsure && $0.first == today && !$0.when.hasPrefix("du ") && $0.text.hasSuffix("à confirmer")) }), let limit = calendar.date(byAdding: .day, value: 14, to: now), next.first <= Heure.key(limit, in: calendar) else { return nil }
+        let when = next.first == today && !next.when.hasPrefix("du ") ? "aujourd’hui" : next.when
         let text = next.text.replacingOccurrences(of: "Jour férié\u{00A0}: ", with: "")
         return "\(when.prefix(1).uppercased())\(when.dropFirst())\u{00A0}: \(text.prefix(1).lowercased())\(text.dropFirst().replacingOccurrences(of: "–", with: "\u{2060}–\u{2060}"))" // ni « : » ni « · » en tête de ligne, et l'horaire d'un seul tenant
     }
