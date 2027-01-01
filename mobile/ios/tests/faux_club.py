@@ -91,7 +91,7 @@ def member(handle, s, world):
     kind, id = ("self", None) if handle == "essai-fictif" else ("friends", None) if has(world["friends"]) else ("in", has(world["incoming"])) if has(world["incoming"]) else ("out", None) if has(world["outgoing"]) else ("none", None)
     place = {"name": CAFE["name"], "url": CAFE["url"]}
     return 200, {"signedIn": s != "invite", "handle": handle, "rank": {"lou-fictive": 1, "noe-fictif": 2}.get(handle), "cafes": known[handle], "stickerCount": 1, "friend": None if s == "invite" else {"state": kind, "id": id},
-                 "sees": SEES, "crowns": [{**place, "address": CAFE["address"], "cityName": "Liège", "art": None}] if handle == "lou-fictive" else [],
+                 "sees": SEES, "crowns": [{**place, "address": CAFE["address"], "cityName": "Liège", "art": None}] if handle in ("lou-fictive", "essai-fictif") else [],
                  "visas": [{"slug": "liege", "name": "Liège", "countryName": "Belgique", "cafes": known[handle], "complete": False, "stamp": None}],
                  "stickers": [{"id": "bronze:liege", "name": "Liège · Bronze", "description": "5 cafés de Liège.", "family": "ville", "art": "/brand/stickers/png/02-bronze-5.png"}],
                  "stamps": [place], "reviews": [{"id": "01AVISA", "body": "Un filtre très doux, et de la place pour lire.", "month": ago(20)[:7], "cafe": place}] if handle == "noe-fictif" else []}, {}

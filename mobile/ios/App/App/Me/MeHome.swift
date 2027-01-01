@@ -106,6 +106,7 @@ struct MeHome: View {
         VStack(spacing: 0) {
             if router.signedIn == false { MeLink(title: "À visiter", to: .screen(.toVisit)) }
             else {
+                MeLink(title: "Mes couronnes", detail: "Les cafés où tu as le plus de visites", to: .screen(.crowns))
                 if let page = model.me?.profileUrl { MeLink(title: "Ma page publique", detail: "Ce que les autres membres voient de toi", to: .site(page)) }
                 if model.me != nil { MeLink(title: "Mes contributions", detail: model.contributions?.detail, to: .screen(.contributions)) }
                 MeLink(title: "Mon portefeuille", detail: "Woffees, bons et relevé", value: router.woffees.map(Releve.figure), to: .screen(.woffees))

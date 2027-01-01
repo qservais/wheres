@@ -225,7 +225,7 @@ extension Cafe {
     }
 
     /// Le prochain jour qui change vraiment quelque chose, s'il tombe dans les deux semaines : « Jeudi 1er janvier : fermé ». Il accompagne la ligne
-    /// d'ouverture. Un jour relevé aux heures habituelles cacherait la fermeture d'après. Aujourd'hui « à confirmer » ne se redit pas sous le même état,
+    /// d'ouverture. Un jour relevé aux heures habituelles cacherait la fermeture d'après. Aujourd'hui « à confirmer » ou « fermé » ne se redit pas sous le même état,
     /// ni « 18h–2h » sous « Ouvert jusqu’à 2h ».
     func comingUp(from now: Date) -> String? {
         let today = Heure.key(now, in: calendar), live = status(at: now), slots = slots(on: now) ?? [], min = clock(at: now)
@@ -233,7 +233,7 @@ extension Cafe {
         let days = specialDays(from: now, changed: true)
         guard let next = days.first(where: { day in
             guard day.first == today, !day.when.hasPrefix("du ") else { return true }
-            return !(live.state == .unsure && day.text.hasSuffix("à confirmer")) && !(said && !day.text.contains("·"))
+            return !(live.state == .unsure && day.text.hasSuffix("à confirmer")) && !(live.state == .closed && day.text.hasSuffix("ermé")) && !(said && !day.text.contains("·"))
         }), let limit = calendar.date(byAdding: .day, value: 14, to: now), next.first <= Heure.key(limit, in: calendar) else { return nil }
         let when = next.first == today && !next.when.hasPrefix("du ") ? "aujourd’hui" : next.when
         let sep = "\u{00A0}· ", same = days.filter { $0.first == next.first && $0.when == next.when }.map { $0.text.components(separatedBy: sep) } // deux services : une ligne
@@ -305,7 +305,7 @@ enum Screen: Hashable, Codable {
 enum MeScreen: String, Hashable, Codable, CaseIterable {
     case me = "/fr/profil/", friends = "/fr/profil/amis/", contributions = "/fr/profil/contributions/", settings = "/fr/profil/parametres/"
     case toVisit = "/fr/favorites/", woffees = "/fr/passport/portefeuille/#releve", help = "aide"
-    case identity = "identite", blocked = "bloques", reminders = "rappels", erase = "supprimer"
+    case identity = "identite", crowns = "couronnes", blocked = "bloques", reminders = "rappels", erase = "supprimer"
 }
 
 /// Les écrans natifs du Passeport, et l'adresse du site qu'ils remplacent. Une autre ville n'en a pas. Le portefeuille est à Moi et à la Boutique ;

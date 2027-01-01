@@ -31,7 +31,7 @@ import Foundation
             try! JSONDecoder().decode(Cafe.self, from: Data(#"{"id":"a","status":"published","slug":"a","name":"A","address":"Rue","lat":50,"lon":5,"citySlug":"liege","countrySlug":"belgique","exceptions":[\#(exceptions)]}"#.utf8))
         }
         let c = cafe(#"{"date":"2026-12-28","closed":true,"opens":null,"closes":null,"source":"https://s.example"},{"date":"2027-01-01","closed":true,"opens":null,"closes":null,"note":"Nouvel An"}"#)
-        precondition(c.comingUp(from: now) == "Aujourd’hui\u{00A0}: fermé" && c.specialDays(from: now).first?.source == "https://s.example")
+        precondition(c.comingUp(from: now) == "Vendredi 1er janvier\u{00A0}: fermé\u{00A0}· Nouvel An" /* « Fermé » dit déjà aujourd’hui */ && c.specialDays(from: now).first?.source == "https://s.example")
         precondition(c.comingUp(from: at("2026-12-29T09:00:00Z")) == "Vendredi 1er janvier\u{00A0}: fermé\u{00A0}· Nouvel An")
         // Un jour relevé aux heures de la semaine ne change rien : il ne cache pas la fermeture d'après.
         let feasts = Cafe(id: "a", status: "published", slug: "a", name: "A", address: "Rue", lat: 50, lon: 5, citySlug: "liege", countrySlug: "belgique",

@@ -32,7 +32,7 @@ import Foundation
         }
         // Un jour particulier tient au jour de la ville, « ouverts aujourd'hui » aussi.
         let shut = #"[{"date":"2026-12-22","closed":true,"opens":null,"closes":null}]"#, soir = at("2026-12-22T03:00:00Z")
-        precondition(cafe(exceptions: shut).comingUp(from: soir) == "Aujourd’hui\u{00A0}: fermé" && cafe(exceptions: shut, timezone: ny).comingUp(from: soir) == "Mardi 22 décembre\u{00A0}: fermé")
+        precondition(cafe(exceptions: shut).comingUp(from: soir) == nil /* « Fermé » le dit déjà */ && cafe(exceptions: shut, timezone: ny).comingUp(from: soir) == "Mardi 22 décembre\u{00A0}: fermé")
         precondition(cafe(exceptions: shut, timezone: tokyo).specialDays(from: at("2026-12-22T15:00:00Z")).isEmpty && cafe(exceptions: shut).specialDays(from: at("2026-12-22T15:00:00Z")).count == 1, "à Tokyo, ce jour est passé")
         precondition(ExploreFilter(tags: ["ouvert"]).apply(to: [cafe(exceptions: shut), cafe(exceptions: shut, timezone: ny)], now: soir).map(\.timezone) == ["America/New_York"])
         precondition(Heure.key(soir) == "2026-12-22" && Heure.key(soir, in: a.calendar) == "2026-12-21" && Heure.weekday(soir, in: a.calendar) == 0 && Heure.long(soir, in: a.calendar) == "lundi 21 décembre")

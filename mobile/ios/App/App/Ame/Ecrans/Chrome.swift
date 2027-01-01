@@ -341,6 +341,7 @@ private extension MeScreen {
         case .woffees: "Portefeuille"
         case .help: "Aide et infos"
         case .identity: "Pseudo et nom"
+        case .crowns: "Couronnes"
         case .blocked: "Bloqués"
         case .reminders: "Rappels"
         case .erase: ""
