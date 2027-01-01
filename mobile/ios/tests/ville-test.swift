@@ -153,10 +153,8 @@ typealias ExploreStore = AppRouter.Store
         m.forget(); d.set("liege", forKey: API.cityKey); d.set(true, forKey: "wc.accueil.membre")
         router.who = nil; router.signedIn = nil
         let cold = AccueilModel()
-        precondition(cold.waiting && cold.mine == nil && !cold.sure, "un membre était là, rien de gardé : on attend")
-        cold.late(); precondition(!cold.waiting, "au bout du délai, le magazine")
-        let quiet = AccueilModel(); quiet.heard("")
-        precondition(!quiet.waiting, "un invité n'attend pas")
+        precondition(cold.expected && cold.mine == nil && !cold.sure, "un membre était là, rien de gardé : le magazine, et sa une dès que le site répond")
+        d.set(false, forKey: "wc.accueil.membre"); precondition(!AccueilModel().expected, "un invité n'attend rien"); d.set(true, forKey: "wc.accueil.membre")
         router.signedIn = true
         await m.refresh(); await until("Liège relue") { m.mine?.firstName == "liege" }
         precondition(!there(), "compte pas encore dit : rien ne s'écrit")
@@ -168,10 +166,11 @@ typealias ExploreStore = AppRouter.Store
         precondition(Set(une.keys) == ["city", "day", "front", "hidden", "suggestion"], "la une, rien d'autre : \(une.keys)")
         precondition(ideas.allSatisfy { Set($0.value.keys) == ["cafe", "reason"] } && ideas["usual"]!["reason"] as? String == "Ton café du mardi", "un café et sa phrase")
         precondition(Set(Accueil.Mine.kept(["city": "liege", "day": "x", "front": "magazine", "firstName": "a", "cover": ["cafe": "c", "angle": "b"], "suggestion": ["usual": ["cafe": "c", "reason": "r"]]])!.keys) == ["city", "day", "front", "cover"], "le magazine ne dit pas qui")
-        precondition(Accueil.Mine.kept(["city": "liege", "day": "x", "front": "carnet"]) == nil, "une visite ne s'écrit pas")
+        let gardee = Accueil.Mine.kept(["city": "liege", "day": "x", "front": "carnet", "firstName": "a", "reminder": ["kind": "bon"], "stamp": ["visit": "V", "time": "10:36", "drink": "latte"]])!
+        precondition(Set(gardee.keys) == ["city", "day", "front", "stamp"] && Set((gardee["stamp"] as! [String: Any]).keys) == ["visit", "time"], "le ticket seul : ni prénom, ni bon, ni boisson")
         router.signedIn = nil; router.who = nil
         let again = AccueilModel()
-        precondition(again.mine?.city == "liege" && again.mine?.firstName == nil && !again.waiting && !again.sure && again.mine?.reminder == nil && again.mine?.nearby.isEmpty == true)
+        precondition(again.mine?.city == "liege" && again.mine?.firstName == nil && !again.sure && again.mine?.reminder == nil && again.mine?.nearby.isEmpty == true)
         again.tell("touche"); await settle()
         precondition(router.sent.isEmpty, "rien ne part avant que le site ait reconnu le membre")
         again.heard("camille1"); precondition(again.mine != nil && there(), "le même compte : elle reste")
@@ -185,10 +184,14 @@ typealias ExploreStore = AppRouter.Store
         precondition(router.sent.count == 2 && router.sent[1].form.isEmpty, "renvoyée une fois")
         router.up = false; router.hidden = false; router.sent = []
 
-        // « Dans ton carnet » ne se garde pas, et le compte reste connu.
+        // « Dans ton carnet » garde son ticket pour la relance, et rien d'autre ; deux heures après le tampon, il s'efface.
         router.front = "carnet"; await m.readMine()
-        let seul = (try! JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any])
-        precondition(m.mine?.front == .carnet && Set(seul.keys).isSubset(of: ["compte", "fuseau", "jour"]) && seul["jour"] != nil && AccueilModel().mine == nil && there(), "une visite ne reste pas sur le téléphone")
+        let ticket = String(decoding: try! Data(contentsOf: file), as: UTF8.self)
+        precondition(AccueilModel().mine?.stamp?.visit == "visite1" && !ticket.contains("firstName") && !ticket.contains("b1") && !ticket.contains("flat white") && !ticket.contains("camille1"), "le ticket revient sans attendre le site")
+        var fini = try! JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any], cafe = fini["une"] as! [String: Any], visite = cafe["stamp"] as! [String: Any]
+        visite["until"] = "2020-01-01T00:00:00.000Z"; cafe["stamp"] = visite; fini["une"] = cafe
+        try! JSONSerialization.data(withJSONObject: fini).write(to: file)
+        precondition(AccueilModel().mine == nil && !there(), "les deux heures passées, plus de ticket")
         // Masquée sans réseau par l'un, relue par l'autre : rien ne part au nom du second.
         router.front = "dhab"; await m.readMine(); m.hide(); await settle(); router.sent = []; router.up = true
         let autre = AccueilModel(); router.who = "autre123"; await autre.readMine(); await settle()

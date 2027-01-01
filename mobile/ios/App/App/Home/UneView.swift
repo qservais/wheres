@@ -72,7 +72,7 @@ struct UneView: View {
     @Environment(\.dockApart) private var apart
     /// VoiceOver : le bouton touché s'efface avec l'idée, la lecture reprend au titre de la nouvelle une.
     @AccessibilityFocusState private var titled: Bool
-    /// L'image du ticket est prête pour l'intro.
+    /// Le ticket est entier à l'écran : l'intro peut le relever.
     @State private var printed = false
     /// Une autre envie a été choisie ici : le nouveau grain joue son geste tout de suite.
     @State private var changed = false
@@ -91,7 +91,6 @@ struct UneView: View {
             case .carnet(let stamp): carnet(stamp).background(T.crema).transition(turn).zIndex(-Double(turns))
             case .idea(let idea): dhab(idea).background(T.crema).transition(turn).zIndex(-Double(turns))
             case .close(let cafe, let near): close(cafe, near).background(T.crema).transition(turn).zIndex(-Double(turns))
-            case .waiting: column { EmptySlot(.rect).aspectRatio(short ? 1.42 : 1.04, contentMode: .fit).introSlot().padding(.horizontal, 14).padding(.top, T.s5).accessibilityElement(children: .ignore).accessibilityLabel("Chargement de ta page") }.frame(minHeight: screen.room - from, alignment: .top).background(T.crema).transition(turn).zIndex(-Double(turns))
             case .empty: waiting.background(T.crema).transition(turn).zIndex(-Double(turns))
             }
         }
@@ -357,6 +356,7 @@ struct UneView: View {
 
     // MARK: Dans ton carnet
 
+    private var wonSide: CGFloat { short && !big ? 100 : 116 }
     private func carnet(_ stamp: Accueil.Stamp) -> some View {
         let route = CafeRoute(city: model.city, slug: stamp.cafe.slug)
         return column {
@@ -382,14 +382,15 @@ struct UneView: View {
                         if !short || big { Text(stamp.first ? "Premier passage chez \(stamp.cafe.name)." : "\(stamp.count)e passage chez \(stamp.cafe.name).").font(.subheadline).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true).padding(.top, T.s3) } // petit écran : le bouton du passeport tient au premier regard
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    if let won = stamp.stickers.first { StickerView(art: won.art, id: won.name, side: short && !big ? 100 : 116, label: "Sticker gagné : \(won.name)") } else if let stamp = model.ville?.stamp { TirageUne(tilt: 4, border: 6, perforated: true) { Timbre(path: stamp) }.frame(width: 124) } // jamais un sticker qu'on n'a pas
+                    if let won = stamp.stickers.first { StickerView(art: won.art, id: won.name, side: wonSide, label: "Sticker gagné : \(won.name)") } else if let stamp = model.ville?.stamp { TirageUne(tilt: 4, border: 6, perforated: true) { Timbre(path: stamp) }.frame(width: 124) } // jamais un sticker qu'on n'a pas
                 }
                 .padding(.horizontal, 6).padding(.top, short ? 0 : T.s3)
             }
             .padding(12).padding(.vertical, short ? 0 : T.s1).background(T.paperHi).rotationEffect(.degrees(big ? 0 : -1)).introSheet(tilt: big ? 0 : -1, arrived: printed, own: true).padding(.horizontal, 14)
-            .task { // ce que l'intro imprime sur ce ticket : le sticker gagné, sinon le timbre de la ville
+            .task { // le ticket est entier, son image comprise : l'intro peut relever cette page, telle quelle
                 guard IntroMarks.shared.bare else { return }
-                if let won = stamp.stickers.first { IntroMarks.shared.picture = await StickerPress.cut(won.art, side: 180)?.image } else { IntroMarks.shared.picture = await Timbre.image(model.ville?.stamp) }
+                if let won = stamp.stickers.first { _ = await StickerPress.cut(won.art, side: StickerGauge(won.art, wonSide).side) } else { _ = await Timbre.image(model.ville?.stamp) }
+                try? await Task.sleep(nanoseconds: 34_000_000) // dessinée
                 printed = true
             }
             }
@@ -405,7 +406,7 @@ struct UneView: View {
                 StateMessage(title: "La liste n’a pas pu être chargée", text: Trouble.now.text, pose: Trouble.now.pose) { RetryButton { Task { await store.refresh(); await model.refresh() } } }
             } else if store.phase == .ready {
                 StateMessage(title: "Rien à la une pour le moment", text: "Les cafés de \(model.name) sont dans Explorer.", pose: .lookout) { Button("Explorer") { HomeDoor.catalogue() }.buttonStyle(ActStyle(main: true)) }
-            } else { EmptySlot(.rect).aspectRatio(1.04, contentMode: .fit).introSlot().padding(.horizontal, 14).accessibilityElement(children: .ignore).accessibilityLabel("Chargement des cafés") }
+            } else { EmptySlot(.rect).aspectRatio(1.04, contentMode: .fit).padding(.horizontal, 14).accessibilityElement(children: .ignore).accessibilityLabel("Chargement des cafés") }
         }
         .padding(.top, T.s5)
     }
@@ -437,10 +438,8 @@ struct Timbre: View {
 @MainActor enum Une {
     struct Idea { let mood: AccueilModel.Mood, cafe: Cafe, line: String, lines: [String], others: [AccueilModel.Mood], photos: [URL] }
     case magazine(Accueil.Cover), escale, carnet(Accueil.Stamp), idea(Idea), close(Cafe, AccueilModel.Close), empty
-    /// Un membre était là : sa une arrive, le magazine ne passe pas devant.
-    case waiting
 
-    var kind: Int { switch self { case .magazine: 0; case .escale: 1; case .carnet: 2; case .idea: 3; case .close: 4; case .empty: 5; case .waiting: 6 } }
+    var kind: Int { switch self { case .magazine: 0; case .escale: 1; case .carnet: 2; case .idea: 3; case .close: 4; case .empty: 5 } }
     /// « À deux pas » s'y montre : en une, ou à la ligne de l'escale.
     var nearby: Bool { switch self { case .close, .escale: true; default: false } }
     var tone: Tone { switch self { case .idea, .close: .cobalt; default: .crema } }
@@ -449,7 +448,6 @@ struct Timbre: View {
         let mine = model.mine(on: now) // hier : ses habitudes ne disent rien d'aujourd'hui
         let near = model.near(store, now: now)
         let by = { (id: String?) in id.flatMap { id in store.cafes.first { $0.id == id } } }
-        if model.waiting, !model.escale, near == nil { return .waiting }
         switch Accueil.front(escale: model.escale, near: near != nil, mine: mine, now: now, known: { by($0) != nil }) {
         case .escale: return .escale
         case nil: if let near { return .close(near.cafe, near.close) }

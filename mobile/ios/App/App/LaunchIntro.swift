@@ -8,7 +8,6 @@ import UIKit
 /// Avec « Réduire les animations » ou VoiceOver, l'Accueil est là tout de suite. Le site voit le plugin « Intro » et ne joue pas la sienne.
 @MainActor final class LaunchIntro {
     static let shared = LaunchIntro()
-    private static let patience: TimeInterval = 6 // réseau trop lent : on laisse voir la page, où qu'elle en soit
 
     private var window: UIWindow?
     /// L'animation est à l'écran : rien de lourd sur le fil principal avant sa fin.
@@ -67,22 +66,20 @@ import UIKit
             Perf.mark("intro-play")
             let began = CACurrentMediaTime()
             stage.search()
-            var last: Double? // quand la une, ou son cadre d'attente, était encore là
+            // Elle joue avec ce que le téléphone a déjà, et n'attend jamais le site : au bout de sa tenue, la feuille est prête ou le papier s'en va.
             while !Task.isCancelled {
-                let now = CACurrentMediaTime()
-                if pageReady, last == nil || IntroMarks.shared.coming || IntroMarks.shared.now != nil { last = now }
-                // La photo du jour n'est pas encore là : un instant de plus, puis la feuille part sans elle.
-                let bare = now - began > stage.holds + 0.8
-                if pageReady, let marks = IntroMarks.shared.now { stage.aim(marks) }
-                if pageReady, now - began > 0.12, let marks = IntroMarks.shared.now, marks.sheet.arrived || bare, let page = pageWindow { await stage.prepare(marks, page: page) }
-                guard !Task.isCancelled else { return }
                 let played = CACurrentMediaTime() - began
-                if played >= stage.holds - 0.01 {
+                if pageReady, let marks = IntroMarks.shared.now {
+                    stage.aim(marks)
+                    // La photo du jour n'est pas là : la feuille part sans elle, à pois. Un ticket, lui, ne se devine pas.
+                    if played > 0.12, marks.sheet.arrived || (!marks.sheet.own && played > stage.holds - 0.1), let page = pageWindow { await stage.prepare(marks, page: page) }
+                }
+                guard !Task.isCancelled else { return }
+                let now = CACurrentMediaTime() - began - stage.holds
+                if now >= -0.01 {
                     if let marks = IntroMarks.shared.now, stage.prepared(for: marks) { return await reveal(stage) }
-                    // Prête, mais ailleurs que sur l'Accueil, ou sans rien à la une : le papier s'en va sans attendre.
-                    if let last, now - last > 0.4 { return leave() }
-                    if played > Self.patience { return leave() }
-                    stage.linger()
+                    // L'image est arrivée au dernier instant : le temps de l'imprimer, pas plus.
+                    if now > 0.3 || IntroMarks.shared.now?.sheet.arrived != true { return leave() }
                 }
                 try? await Task.sleep(nanoseconds: 16_000_000)
             }
@@ -138,10 +135,8 @@ import UIKit
 /// Ce que l'Accueil montre à cet instant : la feuille où la photo s'imprime (photo, plan, timbre, ticket), et la place de son grain.
 @MainActor final class IntroMarks: ObservableObject {
     static let shared = IntroMarks()
-    /// `key` : ce qu'elle montre. Un autre café au même endroit est une autre feuille.
+    /// `own` : une feuille d'écriture, le ticket d'une visite ; elle s'imprime telle quelle, au trait. `key` : ce qu'elle montre. Un autre café au même endroit est une autre feuille.
     struct Sheet: Equatable { let rect: CGRect, tilt: Double, border: CGFloat, arrived: Bool, own: Bool, key: String }
-    /// Une feuille d'écriture (`own`) imprime son image à elle, entière : le timbre ou le sticker du ticket.
-    var picture: UIImage?
     struct Grain: Equatable { let rect: CGRect, move: GrainMove }
     struct Now: Equatable { let sheet: Sheet, grain: Grain? }
     /// Le grain de la page attend que celui de l'intro arrive.
@@ -152,14 +147,10 @@ import UIKit
     @Published fileprivate(set) var bare = false
     /// Le papier découvre la page : la une ne change plus sous lui.
     var opening: Bool { away && !bare }
-    fileprivate func settle() { if away { away = false }; if bare { bare = false }; if !tagged { tagged = true }; picture = nil }
-    /// La une est en route : son cadre d'attente est à l'écran.
-    fileprivate var slots: Set<UUID> = []
-    fileprivate var coming: Bool { !slots.isEmpty }
+    fileprivate func settle() { if away { away = false }; if bare { bare = false }; if !tagged { tagged = true } }
     fileprivate var sheets: [(id: UUID, mark: Sheet)] = [], grains: [(id: UUID, mark: Grain)] = []
     /// La dernière posée : d'une une à l'autre, l'ancienne est encore là un instant.
-    /// Rien tant qu'un cadre d'attente est là : la feuille d'avant peut encore glisser hors de l'écran.
-    fileprivate var now: Now? { coming ? nil : sheets.last.flatMap { s in UIScreen.main.bounds.contains(CGPoint(x: s.mark.rect.midX, y: s.mark.rect.midY)) ? Now(sheet: s.mark, grain: grains.last?.mark) : nil } }
+    fileprivate var now: Now? { sheets.last.flatMap { s in UIScreen.main.bounds.contains(CGPoint(x: s.mark.rect.midX, y: s.mark.rect.midY)) ? Now(sheet: s.mark, grain: grains.last?.mark) : nil } }
     fileprivate func put(_ id: UUID, sheet: Sheet?) {
         if let n = sheets.firstIndex(where: { $0.id == id }) { if let sheet { sheets[n].mark = sheet } else { sheets.remove(at: n) } } else if let sheet { sheets.append((id, sheet)) }
     }
@@ -174,8 +165,6 @@ extension View {
     func introGlue() -> some View { modifier(IntroGlue()) }
     /// L'étiquette de la une se colle la dernière, la photo découverte : jamais une tranche rouge au-dessus de la feuille.
     func introLast() -> some View { modifier(IntroLast()) }
-    /// Le cadre où la une va venir.
-    func introSlot() -> some View { modifier(IntroPlace { rect, _, id in if rect == nil { IntroMarks.shared.slots.remove(id) } else { IntroMarks.shared.slots.insert(id) } }) }
     /// Le grain de la page, où celui de l'intro finit.
     func introGrain(_ move: GrainMove) -> some View { modifier(IntroPlace { rect, _, id in IntroMarks.shared.put(id, grain: rect.map { .init(rect: $0, move: move) }) }).modifier(IntroAway()) }
 }
@@ -227,7 +216,7 @@ private final class IntroViewController: UIViewController {
     private var shapes: [CAShapeLayer] = [], gloveShapes: [CAShapeLayer] = []
     private var ready: (marks: IntroMarks.Now, proof: CGImage)?
     /// La lecture en cours : d'où elle est partie, et quand.
-    private var began = 0.0, from = 0.0, waiting = false
+    private var began = 0.0, from = 0.0, until = 0.0
     /// Sa partition d'avant, le temps d'aller à la nouvelle place, et l'instant du changement.
     private var was: IntroScore?, since = 0.0
     private var ms: Double { from + (CACurrentMediaTime() - began) * 1000 }
@@ -337,16 +326,11 @@ private final class IntroViewController: UIViewController {
     /// La feuille telle qu'elle est à l'écran, relevée puis tramée en deux encres. Sans photo encore : Cobalt à pois.
     func prepare(_ marks: IntroMarks.Now, page: UIWindow) async {
         guard !prepared(for: marks), marks.sheet.rect.width > 40, marks.sheet.rect.height > 40 else { return }
-        let box = marks.sheet.rect, rule = score.fields("papiers", "feuille"), border = max(marks.sheet.border, score.number(rule, "marge")), cobalt = color(rule["encre"]), white = color(rule["papier"]), crema = color("crema")
+        let box = marks.sheet.rect, rule = score.fields("papiers", "feuille"), border = marks.sheet.own ? 0 : max(marks.sheet.border, score.number(rule, "marge")), cobalt = color(rule["encre"]), white = color(rule["papier"]), crema = color("crema")
         var gray: CGImage?
-        if marks.sheet.own {
-            if let picture = IntroMarks.shared.picture {
-                let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = true
-                let k = 0.94 * min((box.width - 2 * border) / picture.size.width, (box.height - 2 * border) / picture.size.height), w = picture.size.width * k, h = picture.size.height * k
-                gray = UIGraphicsImageRenderer(size: box.size, format: format).image { c in white.setFill(); c.fill(CGRect(origin: .zero, size: box.size)); picture.draw(in: CGRect(x: (box.width - w) / 2, y: (box.height - h) / 2, width: w, height: h)) }.cgImage
-            }
-        } else if marks.sheet.arrived {
-            let frame = box.insetBy(dx: -24, dy: -24), format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = true
+        let own = marks.sheet.own, fine: CGFloat = own ? 3 : 1 // un texte se relève à la finesse de l'écran
+        if marks.sheet.arrived {
+            let frame = box.insetBy(dx: -24, dy: -24), format = UIGraphicsImageRendererFormat(); format.scale = fine; format.opaque = true
             let shot = UIGraphicsImageRenderer(size: frame.size, format: format).image { _ in page.drawHierarchy(in: page.bounds.offsetBy(dx: -frame.minX, dy: -frame.minY), afterScreenUpdates: false) }
             gray = UIGraphicsImageRenderer(size: box.size, format: format).image { c in // la feuille remise droite
                 c.cgContext.translateBy(x: box.width / 2, y: box.height / 2); c.cgContext.rotate(by: -marks.sheet.tilt * .pi / 180)
@@ -356,7 +340,7 @@ private final class IntroViewController: UIViewController {
         let read = gray, score = score
         let made = await Task.detached(priority: .userInitiated) { () -> CGImage? in
             let format = UIGraphicsImageRendererFormat(); format.scale = 3; format.opaque = true
-            let inner = CGRect(origin: .zero, size: box.size).insetBy(dx: border, dy: border), dots = read.flatMap { Self.halftone($0, border: border, rule: rule["trame"] as? IntroScore.Fields ?? [:], score: score, ink: cobalt, paper: white) }
+            let inner = CGRect(origin: .zero, size: box.size).insetBy(dx: border, dy: border), dots = read.flatMap { Self.halftone($0, border: border, fine: own ? 3 : nil, rule: rule["trame"] as? IntroScore.Fields ?? [:], score: score, ink: cobalt, paper: white) }
             return UIGraphicsImageRenderer(size: box.size, format: format).image { c in
                 white.setFill(); c.fill(CGRect(origin: .zero, size: box.size))
                 if let dots { UIImage(cgImage: dots).draw(in: inner); return }
@@ -369,8 +353,9 @@ private final class IntroViewController: UIViewController {
         ready = (marks, made)
     }
     /// Gris étirés, courbe réglée sur la part d'encre voulue, points à 45°. Un dessin au trait sur papier clair passe en négatif.
-    private nonisolated static func halftone(_ image: CGImage, border: CGFloat, rule: IntroScore.Fields, score: IntroScore, ink: UIColor, paper: UIColor) -> CGImage? {
-        let k = 3, edge = Int(border.rounded()), w = (image.width - 2 * edge) * k, h = (image.height - 2 * edge) * k
+    /// `fine` : un ticket, relevé à tant de pixels par point. Ni étiré ni inversé : l'encre foncée est pleine, le papier nu, et seuls les tons moyens prennent des points.
+    private nonisolated static func halftone(_ image: CGImage, border: CGFloat, fine: Int? = nil, rule: IntroScore.Fields, score: IntroScore, ink: UIColor, paper: UIColor) -> CGImage? {
+        let k = 3 / (fine ?? 1), edge = Int(border.rounded()) * (fine ?? 1), w = (image.width - 2 * edge) * k, h = (image.height - 2 * edge) * k
         guard w > 0, h > 0, let cut = image.cropping(to: CGRect(x: edge, y: edge, width: w / k, height: h / k)) else { return nil }
         var gray = [UInt8](repeating: 255, count: w * h), out = [UInt8](repeating: 255, count: w * h * 4), count = [Int](repeating: 0, count: 256)
         guard let read = CGContext(data: &gray, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0) else { return nil }
@@ -382,8 +367,8 @@ private final class IntroViewController: UIViewController {
         var mean = (0..<256).reduce(0.0) { $0 + flat($1) * Double(count[$1]) } / Double(w * h)
         let negative = mean > score.number(rule, "negatif", 1); if negative { mean = 1 - mean }
         let limits = (rule["gamma"] as? [NSNumber] ?? [0.6, 2.4]).map(\.doubleValue), gamma = min(limits[1], max(limits[0], log(1 - score.number(rule, "couverture", 0.5)) / log(min(0.99, max(0.01, mean)))))
-        let light = (0..<256).map { Float(pow(negative ? 1 - flat($0) : flat($0), gamma)) } // une valeur par gris, une fois
-        let step = score.number(rule, "pas", 3.7) * Double(k), turn = score.number(rule, "angle", 45) * .pi / 180, ca = cos(turn) * 2 * .pi / step, sa = sin(turn) * 2 * .pi / step
+        let light = (0..<256).map { fine != nil ? Float(min(1.15, max(-0.15, (Double($0) / 255 - 0.35) * 2.17 - 0.15))) : Float(pow(negative ? 1 - flat($0) : flat($0), gamma)) } // une valeur par gris, une fois
+        let step = score.number(rule, "pas", 3.7) * 3, turn = score.number(rule, "angle", 45) * .pi / 180, ca = cos(turn) * 2 * .pi / step, sa = sin(turn) * 2 * .pi / step
         // cos(a + b) par ses quatre facteurs : deux tables au lieu de deux cosinus par point.
         let cx = (0..<w).map { Float(cos(Double($0) * ca)) }, sx = (0..<w).map { Float(sin(Double($0) * ca)) }, dx = (0..<w).map { Float(cos(Double($0) * sa)) }, ex = (0..<w).map { Float(sin(Double($0) * sa)) }
         func rgb(_ c: UIColor) -> [Float] { var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0; c.getRed(&r, green: &g, blue: &b, alpha: &a); return [r, g, b].map { Float($0 * 255) } }
@@ -404,7 +389,7 @@ private final class IntroViewController: UIViewController {
     func search() { run(0, score.hold) }
     /// La page est dessinée, sa photo pas encore là : il prend sa taille dès l'entrée, pas devant la photo.
     func aim(_ marks: IntroMarks.Now) {
-        guard was == nil, !waiting, began > 0, ms < score.hold - 110, marks.sheet.rect.width > 40, marks.sheet.rect.height > 40 else { return }
+        guard was == nil, began > 0, ms < score.hold - 110, marks.sheet.rect.width > 40, marks.sheet.rect.height > 40 else { return }
         let at = ms; place(marks, at); run(at, score.hold)
     }
     private func place(_ marks: IntroMarks.Now, _ at: Double) {
@@ -412,22 +397,20 @@ private final class IntroViewController: UIViewController {
         score = IntroScore(json, first: first, move: marks.grain?.move.rawValue ?? "photo", screen: screen, top: top, place: .init(photo: marks.sheet.rect, tilt: marks.sheet.tilt, little: marks.grain?.rect))
         score.pixel = UIScreen.main.scale
     }
-    /// La page tarde : il scrute encore, au lieu de rester figé.
-    func linger() { if !waiting { waiting = true; from = score.hold; began = CACurrentMediaTime(); bake(length: score.loop, turns: .infinity) { [score, was, since] in score.frame(score.hold, wait: max(1, $0), from: was, since: since) } } }
     /// Du dernier regard à la page découverte. Rend la durée de chaque étape, en secondes.
     func reveal() -> (contact: Double, clear: Double, end: Double) {
         if let ready { place(ready.marks, score.hold); still { fit(ready.proof) } }
-        waiting = false; let start = score.hold; run(start, score.length)
+        let start = score.hold; run(start, score.length)
         return ((score.contact - start) / 1000, (score.clear - start) / 1000, (score.length - start) / 1000)
     }
     /// Coupée : tout s'écarte de là où il est, et la page est déjà rendue au doigt.
     func drop() -> Double {
-        let at = waiting ? score.hold : began == 0 ? 0 : min(ms, score.length), wait = waiting ? max(1, (CACurrentMediaTime() - began) * 1000) : 0, long = score.quit
+        let at = began == 0 ? 0 : min(ms, until), long = score.quit
         began = CACurrentMediaTime()
-        bake(length: long) { [score, was, since] in score.frame(at, wait: wait, out: max(0.001, min(1, $0 / long)), from: was, since: since) }
+        bake(length: long) { [score, was, since] in score.frame(at, out: max(0.001, min(1, $0 / long)), from: was, since: since) }
         return long / 1000
     }
-    private func run(_ a: Double, _ b: Double) { from = a; began = CACurrentMediaTime(); bake(length: b - a) { [score, was, since] in score.frame(a + $0, from: was, since: since) } }
+    private func run(_ a: Double, _ b: Double) { from = a; until = b; began = CACurrentMediaTime(); bake(length: b - a) { [score, was, since] in score.frame(a + $0, from: was, since: since) } }
 
     /// La feuille, son papier et ses éclats, au cadre exact de la photo.
     private func fit(_ proof: CGImage) {

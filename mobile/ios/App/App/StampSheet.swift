@@ -287,7 +287,7 @@ struct StampSheet: View {
             router.map.visited.insert(cafe.id) // son rond passe en Tomate sur la Carte
             if !got.back { router.visitRecorded(confirmed: got.status == .confirmed) }
             router.passport.won(got.won, given: Passport.gains(body))
-            router.passport.keep(Stamp.Trace(got, now: Date(), in: cafe.calendar), cafe.id)
+            router.passport.keep(Stamp.Trace(got, now: Clock.now(), in: cafe.calendar), cafe.id)
             router.accueil.stamped()
             ticket = got // la suite est à StampMoment : le cachet, les stickers, les woffees
             UIAccessibility.post(notification: .screenChanged, argument: "\(got.title) \(got.text)") // un nouvel écran : VoiceOver s'y pose
@@ -324,7 +324,7 @@ struct StampSheet: View {
         if AppRouter.isV3, !otherDate, !later, day?.signedIn == false { flow.failed(); dismiss(); return router.signIn(for: cafe, stamp: true) } // au retour, la feuille se rouvre sur ce que le site sait
         let found = Stamp.afterLost(day: day, otherDate: otherDate, dayChanged: later)
         flow.checked(found)
-        if case .recorded = found, life == router.passport.life { router.store.visited([cafe.id]); router.webStale = true; router.passport.keep(Stamp.Trace(day, now: Date(), in: cafe.calendar), cafe.id); router.accueil.stamped() }
+        if case .recorded = found, life == router.passport.life { router.store.visited([cafe.id]); router.webStale = true; router.passport.keep(Stamp.Trace(day, now: Clock.now(), in: cafe.calendar), cafe.id); router.accueil.stamped() }
         switch found {
         case .site: lostOtherDay = otherDate || later; say(lostOtherDay ? Stamp.Failure.otherDay : Stamp.Failure.unknown)
         case .retry: say(Stamp.Failure.nothing)
@@ -598,7 +598,7 @@ extension AppRouter {
             var day: Stamp.Day?
             if (Self.nativeStamp || Self.isV3) && !closed { day = cut ? await reachDay(cafeId: cafe.id, within: 2.5) : await visitDay(cafeId: cafe.id) }
             guard answered(mine), at == place else { return }
-            passport.keep(Stamp.Trace(day, now: Date(), in: cafe.calendar), cafe.id) // tamponné ailleurs : la fiche le sait aussi
+            passport.keep(Stamp.Trace(day, now: Clock.now(), in: cafe.calendar), cafe.id) // tamponné ailleurs : la fiche le sait aussi
             switch Self.isV3 ? Stamp.shell(closed: closed, day: day) : Stamp.path(native: Self.nativeStamp, closed: closed, day: day) {
             case .back: if let day { show(.stamp(cafe, day, mine)) }
             case .closed: sheet = nil; say("Ce café est fermé pour de bon\u{00A0}: il ne se tamponne plus.")

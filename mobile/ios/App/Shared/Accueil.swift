@@ -129,13 +129,14 @@ enum Accueil {
             guard let data = try? JSONSerialization.data(withJSONObject: body), let read = try? JSONDecoder().decode(Mine.self, from: data) else { return nil }
             self = read
         }
-        /// Ce que le téléphone garde pour la prochaine ouverture : les mots et les cafés de la une, rien d'autre (ni prénom, ni boisson, ni visite, ni sticker, ni
-        /// progression, ni bon, ni adresses proches). nil : rien à garder, « Dans ton carnet » dirait une visite.
+        /// Ce que le téléphone garde pour la prochaine ouverture : les mots et les cafés de la une, rien d'autre (ni prénom, ni boisson, ni bon, ni
+        /// adresses proches). « Dans ton carnet » garde son ticket, deux heures au plus : sans lui, l'intro d'après une visite devrait attendre le site.
         static func kept(_ body: [String: Any]) -> [String: Any]? {
-            guard let front = body["front"] as? String, front != Front.carnet.rawValue else { return nil }
+            guard let front = body["front"] as? String else { return nil }
             func only(_ any: Any?, _ keys: [String]) -> [String: Any]? { (any as? [String: Any])?.filter { keys.contains($0.key) && !($0.value is NSNull) } }
             var une = only(body, ["city", "day", "front", "hidden", "until"])!
             une["cover"] = only(body["cover"], ["cafe", "angle"])
+            if front == Front.carnet.rawValue { une["stamp"] = only(body["stamp"], ["visit", "cafe", "time", "first", "count", "progress", "stickers", "until"]) }
             guard front == Front.dhab.rawValue, let ideas = body["suggestion"] as? [String: Any], var usual = only(ideas["usual"], ["cafe", "reason", "line"]) else { return une }
             if let line = usual.removeValue(forKey: "line") { usual["reason"] = line } // la phrase affichée, une seule
             var said: [String: Any] = ["usual": usual]

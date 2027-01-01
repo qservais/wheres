@@ -13,9 +13,8 @@ import SwiftUI
     /// L'édition montrée vient du téléphone et le site n'a pas répondu : quand elle est arrivée.
     @Published private(set) var since: Date?
     @Published private(set) var mine: Accueil.Mine?
-    /// Un membre était là, et sa une n'est pas gardée : l'en-tête et la place de la une attendent sa réponse, au plus `patience`.
-    @Published private(set) var waiting = false
-    static let patience: UInt64 = 2_500_000_000
+    /// Un membre était là, et sa une n'est pas gardée : le magazine se montre tout de suite, la sienne le remplace quand le site répond.
+    var expected: Bool { mine == nil && UserDefaults.standard.bool(forKey: "wc.accueil.membre") }
     /// Le site a confirmé la une de ce membre : ce qui vient du téléphone n'engage rien en son nom.
     @Published private(set) var sure = false
     /// Première arrivée dans cette ville : l'escale, jusqu'à la prochaine relecture.
@@ -86,16 +85,12 @@ import SwiftUI
         escale = many && UserDefaults.standard.string(forKey: "wc.escale") == escaleMark
         hearCities()
         recallMine()
-        waiting = mine == nil && UserDefaults.standard.bool(forKey: "wc.accueil.membre")
     }
     /// Celle d'aujourd'hui, dans cette ville ; d'hier, ou finie, elle s'efface. Illisible (téléphone verrouillé) : elle reste, sans se montrer.
     private func recallMine() {
         guard let data = try? Data(contentsOf: Self.mineFile) else { return }
         guard let kept = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let account = kept["compte"] as? String else { return eraseMine() }
-        guard let une = kept["une"] as? [String: Any] else { // après un tampon : le compte seul, jusqu'au soir
-            guard let day = kept["jour"] as? String, day == Parution.key(Clock.now(), in: Cafe.calendar(in: kept["fuseau"] as? String)) else { return eraseMine() }
-            keptFor = account; return
-        }
+        guard let une = kept["une"] as? [String: Any] else { return eraseMine() }
         guard une["firstName"] == nil, var read = Accueil.Mine(une) else { return eraseMine() } // une copie d'avant le 31/12/2026 disait le prénom
         read.timezone = kept["fuseau"] as? String
         guard !read.isOld(at: Clock.now()) else { return eraseMine() }
@@ -109,19 +104,16 @@ import SwiftUI
         unkept = nil; keptFor = Account.mark(who)
         var kept: [String: Any] = ["compte": Account.mark(who)]
         kept["une"] = Accueil.Mine.kept(body); kept["fuseau"] = timezone
-        if kept["une"] == nil { kept["jour"] = body["day"] as? String }
         guard let data = try? JSONSerialization.data(withJSONObject: kept), (try? data.write(to: Self.mineFile, options: [.atomic, .completeFileProtection])) != nil else { return eraseMine() }
     }
     private func eraseMine() { unkept = nil; keptFor = nil; keptOver = nil; try? FileManager.default.removeItem(at: Self.mineFile) }
     /// Le site dit qui est là (« » : un invité). Un autre que celui du fichier : rien du précédent ne reste.
     func heard(_ who: String?) {
         guard let who else { return }
-        if who.isEmpty { if mine != nil || keptFor != nil || waiting { forget() } else { eraseMine() } } // un fichier illisible, téléphone verrouillé, part aussi
+        if who.isEmpty { if mine != nil || keptFor != nil { forget() } else { eraseMine() } } // un fichier illisible, téléphone verrouillé, part aussi
         else if let keptFor, keptFor != Account.mark(who) { forget(); Task { await readMine() } }
         else if let unkept { keepMine(unkept); sure = true; settle() }
     }
-    /// Personne n'a répondu à temps : le magazine.
-    func late() { if waiting { glide { waiting = false } } }
     private func recall() {
         let kept = (try? Data(contentsOf: Self.file("accueil-\(city).json"))).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) }
         edition = kept?.edition; readAt = .distantPast; since = nil
@@ -190,14 +182,14 @@ import SwiftUI
         asked += 1; let turn = asked
         let answer = await router.relay("/api/me/accueil/?ville=\(city)" + (escale ? "&escale" : ""))
         guard turn == asked, city == self.city, life == router.passport.life, router.signedIn == true, !Task.isCancelled else { return }
-        guard let answer else { return late() }
+        guard let answer else { return }
         if answer.status == 200, answer.body["signedIn"] as? Bool == false { return router.learned(signedIn: false) }
-        if answer.status == 404 { eraseMine(); mine = nil; waiting = false; mineAt = Date(); return }
-        guard answer.status == 200, var new = Accueil.Mine(answer.body), new.city == city else { return late() }
+        if answer.status == 404 { eraseMine(); mine = nil; mineAt = Date(); return }
+        guard answer.status == 200, var new = Accueil.Mine(answer.body), new.city == city else { return }
         new.timezone = timezone
         mineAt = Date()
         keepMine(answer.body)
-        if new != mine || waiting { glide { if !new.suggests(like: mine) { mood = .usual }; mine = new; waiting = false } }
+        if new != mine { glide { if !new.suggests(like: mine) { mood = .usual }; mine = new } }
         if !sure, unkept == nil { sure = true } // son compte est dit : un geste peut partir en son nom
         settle()
     }
@@ -212,7 +204,7 @@ import SwiftUI
     func stamped() { escale = false; close = nil; Task { await readMine() } }
     /// Une page d'une autre ville que celle choisie : la ville la suit, sinon ses cafés seraient ceux d'ailleurs.
     func follow(_ slug: String?) { if let slug, slug != city, cities.contains(where: { $0.slug == slug }) { go(slug) } }
-    func forget() { maskedOn = nil; owed = false; masked = nil; mine = nil; mineAt = .distantPast; mood = .usual; close = nil; told = ""; waiting = false; sure = false; era += 1; eraseMine() }
+    func forget() { maskedOn = nil; owed = false; masked = nil; mine = nil; mineAt = .distantPast; mood = .usual; close = nil; told = ""; sure = false; era += 1; eraseMine() }
 
     // MARK: Changer de ville
 
@@ -225,7 +217,7 @@ import SwiftUI
     private func go(_ slug: String, first: Bool = false) {
         let old = city, router = AppRouter.shared
         UserDefaults.standard.set(slug, forKey: API.cityKey)
-        city = slug; lost = false; masked = nil; mine = nil; mineAt = .distantPast; mood = .usual; close = nil; waiting = false
+        city = slug; lost = false; masked = nil; mine = nil; mineAt = .distantPast; mood = .usual; close = nil
         escale = first && many
         seen.insert(slug)
         recall()
