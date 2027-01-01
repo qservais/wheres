@@ -36,6 +36,8 @@ Le dépôt est public, donc n'importe qui peut écrire une issue ou un commentai
 
 ## Travailler à plusieurs
 
+Pour le design et les rendus, consulter les nouveaux messages de [#219](https://github.com/qservais/wheres/issues/219) et le [relais artistique](docs/DESIGN-HANDOFF.md) à la reprise. Répondre dans le fil concerné sans attendre une nouvelle revue pour livrer.
+
 Avant un chantier : `node scripts/sync.mjs`, puis lire l'issue, `docs/DECISIONS.md` et les PR qui touchent les mêmes fichiers. Un doublon se signale dans l'issue la plus ancienne.
 
 1. **Prendre l'issue** : `status:in-progress` et un commentaire d'une ligne avec la branche. Une issue déjà prise ne se reprend pas sans accord ou sans une semaine de silence.
