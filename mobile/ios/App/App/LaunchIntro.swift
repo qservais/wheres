@@ -95,7 +95,7 @@ import UIKit
         Haptic.action()
         guard await wait(at.contact, at.clear) else { return }
         uncovered = true
-        let tag = min(at.end, at.clear + 0.1)
+        let tag = max(at.clear, at.shown) // l'étiquette se colle sur la photo toute découverte
         guard await wait(at.clear, tag) else { return }
         IntroMarks.shared.tagged = true
         guard await wait(tag, at.end) else { return }
@@ -405,10 +405,10 @@ private final class IntroViewController: UIViewController {
         score = scored(marks); score.pixel = UIScreen.main.scale; score.lengths = lengths
     }
     /// Du dernier regard à la page découverte. Rend la durée de chaque étape, en secondes.
-    func reveal() -> (contact: Double, clear: Double, end: Double) {
+    func reveal() -> (contact: Double, clear: Double, shown: Double, end: Double) {
         if let ready { if score.hold > 0 { place(ready.marks, score.hold) } else { place(ready.marks, 0); was = nil }; still { fit(ready.proof) } }
         let start = score.hold; run(start, score.length)
-        return ((score.contact - start) / 1000, (score.clear - start) / 1000, (score.length - start) / 1000)
+        return ((score.contact - start) / 1000, (score.clear - start) / 1000, (score.shown - start) / 1000, (score.length - start) / 1000)
     }
     /// Coupée : tout s'écarte de là où il est, et la page est déjà rendue au doigt.
     func drop() -> Double {

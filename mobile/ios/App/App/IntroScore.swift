@@ -119,6 +119,8 @@ struct IntroScore {
     /// Très grand texte : la photo descend trop bas pour que le grain la colle, debout et entier. Pas d'introduction, plutôt qu'un grain minuscule.
     var fits: Bool { (v["S"] ?? 0) >= 120 }
     var quit: Double { number(fields("temps"), "quitter", 150) }
+    /// La photo est toute découverte.
+    var shown: Double { Self.keys(play("feuille")["coupe"]).last?.at ?? length }
     /// Le papier a quitté la barre d'état.
     var clear: Double { stride(from: contact, to: length, by: 8).first { frame($0).top < (v["haut"] ?? 0) } ?? length }
 
@@ -133,11 +135,11 @@ struct IntroScore {
         if let p = pose(track(floor["poses"]), t) {
             f.ground = Paper(x: size.width / 2, y: sol + sum(p["y"]) + climb(slide) * (size.height - sol + tan(abs(slope) * .pi / 180) * size.width + 24), turn: slope + number(p, "r"))
         }
-        for (n, band) in (fields("papiers")["bandes"] as? [Fields] ?? []).prefix(2).enumerated() {
+        // Le logo reste tant que son papier est là : le bord qui monte emporte les deux bandes d'un bloc.
+        let bands = (fields("papiers")["bandes"] as? [Fields] ?? []).prefix(2), lifted = bands.last.map { min(0, f.top - (sum($0["y"]) + number($0, "h") * (v["K"] ?? 0) / 2 + 12)) } ?? 0
+        for (n, band) in bands.enumerated() {
             guard let p = pose(track(game["bande\(n + 1)"]), t) else { continue }
-            // Le logo reste tant que son papier est là : le bord qui monte l'emporte.
-            let y = sum(band["y"]), lifted = min(0, f.top - (y + number(band, "h") * (v["K"] ?? 0) / 2 + 12))
-            f.strips[n] = Paper(x: size.width / 2 + sum(p["x"]), y: y + sum(p["y"]) + lifted, turn: number(band, "pente") * (v["pente"] ?? 1) + number(p, "r"), size: number(p, "e", 1), shade: number(p, "ombre"))
+            f.strips[n] = Paper(x: size.width / 2 + sum(p["x"]), y: sum(band["y"]) + sum(p["y"]) + lifted, turn: number(band, "pente") * (v["pente"] ?? 1) + number(p, "r"), size: number(p, "e", 1), shade: number(p, "ombre"))
         }
         if out == 0 { for step in game["eclats"] as? [[Any]] ?? [] where (step[0] as? NSNumber)?.doubleValue ?? 0 <= t + 1 { f.sparks = step[1] as? String } }
 
@@ -147,7 +149,9 @@ struct IntroScore {
             func p(_ key: String, _ other: Double = 0) -> Double { leaf[key].map { GrainCurve.read($0, t) } ?? other }
             f.sheet = Paper(x: place.photo.midX + p("x"), y: place.photo.midY + p("y"), turn: place.tilt + p("r"), size: p("e", 1), shade: p("ombre"))
         }
-        f.cut = max(0, read(play("feuille")["coupe"], t)) + uncovered * 1.06; f.curl = read(play("feuille")["coin"], t)
+        // La déchirure ne devance jamais la page qui se découvre : rien de vide sous la photo.
+        let free = (place.photo.maxY - f.top) / place.photo.height
+        f.cut = min(max(0, read(play("feuille")["coupe"], t)), max(0, free)) + uncovered * 1.06; f.curl = read(play("feuille")["coin"], t)
         return f
     }
 

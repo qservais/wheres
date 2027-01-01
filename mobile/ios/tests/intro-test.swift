@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 // L'intro native lit la partition comme le site : les mêmes places, image par image, que src/scripts/intro-scene.ts (fixtures/intro-places.json, faite par intro-places.ts).
@@ -63,6 +64,14 @@ import Foundation
             precondition(site.count == drawn.count, "échec : \(name), \(drawn.count) formes, \(site.count) sur le site")
             for (a, b) in zip(drawn.map(\.path.boundingBoxOfPath), site) { precondition(abs(a.minX - b.minX) + abs(a.minY - b.minY) + abs(a.maxX - b.maxX) + abs(a.maxY - b.maxY) < 0.5, "échec : \(name), \(a) \(b)") }
         }
+        // Entre deux instants qui n'ont pas les mêmes formes (ses pieds quittent le sol), le dessin est l'un des deux : jamais un mélange, qui le noircit.
+        for (name, g) in book.gestures { for (list, flies) in [(g.frames, false), (g.air ?? g.frames, true)] { for n in g.times.indices.dropLast() {
+            func kinds(_ f: [Int]) -> [Int] { f.enumerated().filter { $0.offset % 2 == 0 }.map(\.element) }
+            let a = kinds(list[n]), b = kinds(list[n + 1]), from = g.times[n], long = g.times[n + 1] - from
+            if a == b { continue }
+            func at(_ share: Double) -> CGPath { book.drawing(name, at: from + long * share, flies: flies).whole }
+            precondition(at(0.3) == at(0) && at(0.7) == at(1), "échec : \(name) mélange deux dessins à \(g.times[n]) ms")
+        } } }
         // Il change de place sans saut, et une coupure part de là où il est.
         func score(_ h: Double) -> IntroScore { IntroScore(json, first: false, move: "photo", screen: CGSize(width: 375, height: 667), top: 20, place: .init(photo: CGRect(x: 14, y: 190, width: 347, height: h), tilt: -1.5, little: nil)) }
         let old = score(220), new = score(330), start = 300.0

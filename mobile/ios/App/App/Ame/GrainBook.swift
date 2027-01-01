@@ -8,13 +8,13 @@ struct GrainBook: Sendable {
     struct Gesture: Sendable { let length: Double, times: [Double], frames: [[Int]]
         /// Les mêmes instants quand il ne touche plus le sol : sans son trait de sol. nil : ce geste reste posé.
         let air: [[Int]]?
-        /// De cet instant au suivant, chaque forme reste la même.
-        func slides(_ n: Int) -> Bool { let a = frames[n], b = frames[n + 1]; return a.count == b.count && stride(from: 0, to: a.count, by: 2).allSatisfy { a[$0] == b[$0] } }
     }
     struct Drawing { var shapes: [(path: CGPath, ink: Int)] = [], whole = CGMutablePath() }
 
     static let shared = Bundle.main.url(forResource: "gestes", withExtension: "json", subdirectory: "grain").flatMap { try? GrainBook(folder: $0.deletingLastPathComponent()) }
     static let side = 256.0
+    /// D'un instant à l'autre, chaque forme reste la même.
+    private static func same(_ a: [Int], _ b: [Int]) -> Bool { a.count == b.count && stride(from: 0, to: a.count, by: 2).allSatisfy { a[$0] == b[$0] } }
 
     /// Les couleurs des formes ; le papier découpé et la largeur de son bord.
     let inks: [UInt32], paper: UInt32, border: Double
@@ -51,7 +51,7 @@ struct GrainBook: Sendable {
         guard let g = gestures[name], let last = g.times.indices.last else { return out }
         let t = min(g.length, max(0, ms)), frames = flies ? g.air ?? g.frames : g.frames
         var n = g.times.lastIndex { $0 <= t } ?? 0, share = n < last ? (t - g.times[n]) / (g.times[n + 1] - g.times[n]) : 0
-        if n < last, !g.slides(n) { if share >= 0.5 { n += 1 }; share = 0 }
+        if n < last, !Self.same(frames[n], frames[n + 1]) { if share >= 0.5 { n += 1 }; share = 0 }
         let a = frames[n], b = n < last ? frames[n + 1] : a
         for k in stride(from: 0, to: a.count - 1, by: 2) {
             let trace = traces[a[k]], path = CGMutablePath()
