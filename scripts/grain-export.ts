@@ -17,7 +17,7 @@ const svg = (f: Forme[], papier: boolean) => {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">${fond}${f.map(([d, c]) => `<path d="${court(d)}" fill="${c}"/>`).join('')}</svg>\n`;
 };
 
-const AVEC_SOL = ['photo', 'lookout', 'hat-tip', 'celebrate', 'orient', 'walk', 'paste']; // ceux dont le trait de sol disparaît quand le grain quitte le sol
+const AVEC_SOL = ['photo', 'lookout', 'hat-tip', 'celebrate', 'orient', 'walk', 'paste', 'paste-side', 'paste-day', 'paste-side-day']; // ceux dont le trait de sol disparaît quand le grain quitte le sol
 const OPS = 'MLCZ', PAS = 1000 / 30;
 const tracés: { ops: string; couleur: number }[] = [], cles = new Map<string, number>(), couleurs: string[] = [], gestes: Record<string, unknown> = {};
 const points: number[] = [], places = new Map<string, number>();

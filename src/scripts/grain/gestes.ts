@@ -401,18 +401,18 @@ const COLLE_FACE: Ligne[] = [
   ['760!', 0, 0, .99, -6, -6, 48, 45, 0, 210, 45, 0, -.03, -3, 0, 0],
   [800, 0, 1, .945, -8, -8, 47, 44, 5, 211, 44, -5, 0, -2, 0, 0],
   [860, 0, 1, .94, -8, -8, 47, 44, 5, 211, 44, -5, .1, -2, 0, 0],
-  [935, 1, 1, .97, 2, 2, 30, 50, -16, 222, 46, 8, .75, -1, 0, 0],
-  [1045, 3, 2, .955, 14, 10, 40, 54, -8, 231, 66, 20, 1, 3, 0, 0],
-  [1125, 2, 1, .985, 5, 2, 38, 104, -20, 236, 98, 18, .5, 0, 0, 0],
-  [1200, 0, 9, .82, 0, 0, 40, 142, 0, 234, 134, 0, 0, 0, 0, 0],
-  [1258, 0, -38, 1.11, 0, 0, 34, 82, 0, 232, 78, 0, 0, -3, -14, .1],
+  [935, 1, 1, .97, 2, 2, 20, 56, -18, 222, 46, 8, .75, -1, 0, 0],
+  [1045, 3, 2, .955, 14, 10, 16, 74, -24, 231, 68, 20, 1, 3, 0, 0],
+  [1125, 2, 1, .985, 5, 2, 30, 106, -20, 229, 102, 18, .5, 0, 0, 0],
+  [1200, 0, 9, .82, 0, 0, 40, 142, 0, 225, 138, 0, 0, 0, 0, 0],
+  [1258, 0, -38, 1.11, 0, 0, 34, 82, 0, 219, 82, 0, 0, -3, -14, .1],
   [1318, 0, -122, 1.04, 0, 0, 42, -14, 0, 214, -16, 0, 0, -2, -124, .8],
   [1380, 0, -184, .9, 0, 0, 48, -50, 0, 208, -52, 0, 0, 0, -188, 1]];
 const COLLE_COTE: Ligne[] = [
   [0, 0, 0, 1, 0, 0, 63, 72, 0, 199, 148, 0, 0, 0, 0, 0],
   [170, 1, 1, .975, 7, 3, 65, 74, 0, 201, 150, 0, .04, -1, 0, 0],
   [330, 0, 0, 1.025, -3, -2, 62, 69, 0, 199, 147, 0, -.06, -4.5, 0, 0],
-  [425, 1, 2, .965, 4, 2, 44, 104, 0, 120, 176, 0, -.08, -4, 0, 0],
+  [425, 1, 2, .965, 4, 2, 44, 104, 0, 66, 166, 0, -.08, -4, 0, 0],
   [515, 0, 0, 1.03, -3, -2, 39, 58, 10, 39, 118, 6, -.14, -4, 0, 0],
   ['560!', -1, 0, 1.02, -5, -3, 42, 64, 4, 42, 124, 0, -.16, -3, 0, 0],
   [690, 2, 8, .88, 2, 2, 42, 98, 0, 42, 158, 0, -.16, 0, 0, 0],
@@ -451,10 +451,11 @@ function coller(ici: number, cote = false, jour = false) {
   // un bras garde sa longueur : plié quand la main est près, tendu quand elle est loin
   const bras = (e: P, h: P, sens: number, w: [number, number, number]) => { const l = Math.hypot(e[0] - h[0], e[1] - h[1]); ruban(e, coude(e, h, Math.max(l * 1.01, Math.min(84, l + 16)), sens), h, w); };
   const eg = pli(69.5, 122), ed = pli(196.5, 128), vol = borne(-q.p / 34), air = t >= SAUTE && vole;
-  const droite = () => { if (cote) bras(pli(118, 150), d, -1, [6, 6, 6.4]); else bras(ed, d, 1, [6, 6, 6]); gant(false); };
+  const devant = cote && t < 428; // de la hanche à l'autre bord, sa main passe devant lui : jamais un bras de moins
+  const droite = () => { if (cote && devant) { ruban(ed, [(ed[0] + d[0]) / 2, Math.max(ed[1], d[1]) + 10], d, [6, 5.6, 6.2]); } else if (cote) bras(pli(118, 150), d, -1, [6, 6, 6.4]); else bras(ed, d, 1, [6, 6, 6]); gant(false); };
   grain(c, { m, entre: () => {
     const a = pli(95, 194), b = pli(165, 193), z = 1.6 * (a[1] - 194);
-    if (ouvert && cote) droite(); // son autre bras passe derrière lui
+    if (ouvert && cote && !devant) droite(); // son autre bras passe derrière lui
     if (air) { // les jambes finissent de pousser, puis se replient
       const x = cote ? q.x * .82 : 0, f: P = [97 + x + 4 * vol, 234 + q.p - 20 * q.repli], h: P = [182 + x - 14 * vol, 232 + q.p - 26 * q.repli];
       membre(a, f, 45, 1, [8, 7.4, 8.6]); membre(b, h, 45, -1, [8, 7.4, 8.6]);
@@ -462,7 +463,7 @@ function coller(ici: number, cote = false, jour = false) {
     } else { ruban(a, [68 + a[0] - 95 - z, 213], [97, 234], [8, 7.4, 8.6]); membre(b, [188, 232], 46, -1, [8.6, 8.4, 9.2]); }
   } });
   if (!air) pieds(O.pieds, [[94, 235], [185, 234]]);
-  if (ouvert) { bras(eg, g, -1, [7, 6.2, 6.4]); gant(true); if (!cote) droite(); } else { // il part du dessin 17, au trait près
+  if (ouvert) { bras(eg, g, -1, [7, 6.2, 6.4]); gant(true); if (!cote || devant) droite(); } else { // il part du dessin 17, au trait près
     const k = borne((t - 345) / 27); ruban(eg, [15 + vg.x * .6 + 8 * k, 92 + vg.y * .6 + 10 * k], g, [7, 6.2, 6.4]); auPoignet(paume, V, g, q.ga);
     ruban(ed, pli(202, 140), d, [6, 6, 6]); auPoignet(() => main(O.poing), H, d, q.da);
   }

@@ -97,7 +97,7 @@ button.vb-ville { cursor: pointer; }
 .mag-photo .tirage { rotate: -1.2deg; }
 .mag-photo .cadre { height: calc(var(--col-l) + 12px - var(--retrait, 0px)); }
 .mag-photo .etiq.tomate { left: 4%; top: -.35em; rotate: -5deg; font-size: 1.4rem; transform-origin: 6% 50%; transition: scale .22s var(--bond); }
-:root[data-intro] .mag-photo .etiq.tomate { scale: 0 1; transition: none; } /* l'étiquette se colle la dernière, l'introduction finie : jamais une tranche rouge au-dessus de la feuille */
+:root[data-intro]:not([data-intro-rendue]) .mag-photo .etiq.tomate { scale: 0 1; transition: none; } /* l'étiquette se colle la dernière, la photo toute découverte : jamais une tranche rouge au-dessus de la feuille */
 /* Bord gauche droit : il se fond dans le cadre blanc ; dentelé, la photo passait entre les dents. */
 .mag-photo .etiq.papier { --dents: polygon(100% 0%, calc(100% - var(--d)) 10%, 100% 20%, calc(100% - var(--d)) 30%, 100% 40%, calc(100% - var(--d)) 50%, 100% 60%, calc(100% - var(--d)) 70%, 100% 80%, calc(100% - var(--d)) 90%, 100% 100%, 0 100%, 0 0); left: 0; bottom: 1.5%; rotate: -2.5deg; max-width: 66%; padding: .3em .85em .3em max(.5em, .95rem); font-size: clamp(1.15rem, var(--col-l) * .65 / (var(--n) * .76 + 1.4), 2.6rem); white-space: normal; line-height: 1.05; }
 .mag-photo .etiq .nom, .mag-photo .etiq .nom > span { display: block; }

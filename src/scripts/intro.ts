@@ -103,6 +103,7 @@ export function jouer(ac: HTMLElement, reserve: Awaited<Reserve>, o: { premiere:
   petit.dataset.wcVu = ''; // son geste vient d'être joué ici : il ne recommence pas dans la page (page-motion.ts)
 
   const arrets = new AbortController(), a = { signal: arrets.signal, capture: true, passive: true } as const;
+  const racine = document.documentElement;
   let t0 = 0, raf = 0, sortie = 0, frappe = false, vue = true;
   function rendre() { // la page reprend tout : son grain, ses touchers
     petit.style.visibility = '';
@@ -112,7 +113,7 @@ export function jouer(ac: HTMLElement, reserve: Awaited<Reserve>, o: { premiere:
     if (fini) return;
     fini = true;
     cancelAnimationFrame(raf); clearTimeout(garde); arrets.abort(); rendre(); s.retirer(); hote.remove();
-    o.onFin(vue);
+    o.onFin(vue); delete racine.dataset.introRendue;
   }
   function partir() { if (!sortie && !fini) { sortie = performance.now(); rendre(); } }
   const tick = (now: number) => {
@@ -123,6 +124,7 @@ export function jouer(ac: HTMLElement, reserve: Awaited<Reserve>, o: { premiere:
     const ms = now - t0;
     if (ms >= s.tenue && !prete) { vue = false; return partir(); }
     if (ms >= s.contact && !frappe) { frappe = true; o.onContact?.(); }
+    if (ms >= s.rendue) racine.dataset.introRendue = ''; // la photo est toute découverte : l'étiquette se colle, avant la fin
     if (ms >= s.duree) finir(); else s.dessiner(ms);
   };
   // Un doigt, une touche ou un défilement : la une est là en 150 ms. Le premier toucher ferme, il n'active rien dessous.

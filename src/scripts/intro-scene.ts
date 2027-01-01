@@ -23,7 +23,7 @@ type Jeu = {
   sol: { poses: Piste; sort: { de: number; a: number; courbe: Courbe } };
   bande1: Piste; bande2: Piste;
   grand: { geste: NomGeste; cote: NomGeste; depart: number; touche: number; passe: number; saute: number; fin: number; poses: Fluide };
-  feuille: { poses: Fluide; coin: Temps; coupe: Temps };
+  feuille: { poses: Fluide; coin: Temps; coupe: Temps; penche: Temps };
   petit: { dessus: Fluide; poses: Fluide; geste: Temps };
   eclats: Piste<string>;
 };
@@ -229,14 +229,14 @@ export function creer(hote: HTMLElement, P: Partition, logo: Logo, m: Mesure, { 
     return decouvre;
   }
   function petit(t: number) {
-    const e = globalThis.devicePixelRatio || 1, pose = saut(t), [x, y] = sur(recul * (pose.cache ?? 0)), duree = GESTE[o.geste].duree;
+    const e = globalThis.devicePixelRatio || 1, tp = t - (V.large ? J.haut.biais * 0.6 : 0), pose = saut(tp), [x, y] = sur(recul * (pose.cache ?? 0)), duree = GESTE[o.geste].duree;
     if (t >= J.duree - 20) { // la dernière image tombe sur la même grille que celle de la page, qui prend sa place
       const n = (z: number) => Math.round(z * e) / e, X = n(m.grain.x), Y = n(m.grain.y), L0 = n(m.grain.x + V.gs) - X;
       c.save(); c.translate(X, Y); c.scale(L0 / D.case, L0 / D.case); surToile(c, instant(o.geste, duree)); c.restore();
       return;
     }
-    const bas = (D.pied / D.case - 0.5) * V.gs, tg = G.de + (duree - G.de) * lirePiste(J.petit.geste, (t - sort) / (J.duree - 20 - sort));
-    poser(o.geste, tg, x, y + bas + (dessus ? pose.bas : -pose.sommet * G.sommet) * V.gs, V.gs, D.pied, { r: pose.r, e: pose.e, vole: t < choc });
+    const bas = (D.pied / D.case - 0.5) * V.gs, tg = G.de + (duree - G.de) * lirePiste(J.petit.geste, (tp - sort) / (J.duree - 20 - sort));
+    poser(o.geste, tg, x, y + bas + (dessus ? pose.bas : -pose.sommet * G.sommet) * V.gs, V.gs, D.pied, { r: pose.r, e: pose.e, vole: tp < choc });
   }
   // ── Une image ──
   const avecOmbre = (ombre: Dessin, dy: number | undefined, dessin: (i: Dessin) => void) => { if (dy) { c.save(); c.translate(dy * P.ombre.x, dy * P.ombre.y); dessin(ombre); c.restore(); } };
@@ -287,24 +287,27 @@ export function creer(hote: HTMLElement, P: Partition, logo: Logo, m: Mesure, { 
       const q = J.sol.sort, y = V.sol + v(s.y) + (courbe(q.courbe, (t - q.de) / (q.a - q.de)) + sortie) * (H - V.sol + pente);
       if (y < H + M) { c.save(); c.translate(L / 2, y); c.rotate((P.papiers.sol.pente + (s.r ?? 0)) * RAD); c.drawImage(sol.t, -L / 2 - M, -M, large, sol.h); c.restore(); }
     }
-    // Le logo reste tant que son papier est là : le bord qui monte l'emporte. Jamais de papier vide au-dessus de la photo.
+    // Le logo reste tant que son papier est là : le bord qui monte l'emporte, les deux bandes d'un bloc. Jamais de papier vide au-dessus de la photo.
     bandes.forEach((b, i) => {
       const p = pose(i ? J.bande2 : J.bande1, t);
       if (!p) return;
-      const pied = b.y + b.h / 2 - M + 12, [g, r] = [0, L].map((x) => Math.min(0, bordH(x) - pied)), x = L / 2 + v(p.x), y = b.y + v(p.y) + (g + r) / 2;
+      const bas = bandes[1], pied = bas.y + bas.h / 2 - M + 12, [g, r] = [0, L].map((x) => Math.min(0, bordH(x) - pied)), x = L / 2 + v(p.x), y = b.y + v(p.y) + (g + r) / 2;
       const f = (u: Dessin) => { c.save(); c.translate(x, y); c.rotate((b.pente * V.pente + (p.r ?? 0)) * RAD + Math.atan2(r - g, L)); c.scale(p.e ?? 1, p.e ?? 1); c.drawImage(u, -L / 2 - M, -b.h / 2, large, b.h); c.restore(); };
       avecOmbre(b.o, p.ombre, f); f(b.t);
     });
     const derriere = t >= J.grand.passe, visible = t >= J.feuille.poses[0][0];
     let decouvre = sortie;
-    if (derriere) { decouvre = grand(t, sortie); if (!sortie && t >= sort) petit(t); } // si l'on quitte, la page a déjà rendu le sien
+    if (derriere) { decouvre = grand(t, sortie); if (!sortie && t >= sort + tard * 0.6) petit(t); } // si l'on quitte, la page a déjà rendu le sien
     if (!sortie) { let e: string | null = null; for (const [q, z] of J.eclats) if (q <= t + 1) e = z; if (e) eclats(e); }
-    if (visible) laFeuille(choit(t), Math.max(lirePiste(J.feuille.coupe, t), 0) + decouvre * 1.06, lirePiste(J.feuille.coin, t));
+    if (visible) { // la déchirure ne devance jamais la page qui se découvre : rien de vide sous la photo
+      const q = choit(t), pris = V.large ? lirePiste(J.feuille.penche, t) : 0, libre = (F.cy + F.h / 2 - Math.max(bordH(F.cx - F.w / 2), bordH(F.cx + F.w / 2))) / F.h;
+      laFeuille({ ...q, r: q.r + pris, y: q.y + (Math.sin(pris * RAD) * F.w) / 2 }, Math.min(Math.max(lirePiste(J.feuille.coupe, t), 0), Math.max(0, libre)) + decouvre * 1.06, lirePiste(J.feuille.coin, t)); // `penche` : tenue par un bord, elle pique de l'autre, et se redresse au contact
+    }
     if (!derriere) grand(t, sortie);
   }
   let ici = 0;
   return {
-    duree: J.duree, contact: J.contact, tenue: J.tenue, sortie: P.temps.quitter,
+    duree: J.duree, rendue: J.feuille.coupe[J.feuille.coupe.length - 1][0] as number, contact: J.contact, tenue: J.tenue, sortie: P.temps.quitter,
     imprimer, imprimerTicket,
     dessiner(ms: number) { ici = ms; image(ms, 0); },
     /** La sortie, d'où qu'on en soit : `ms` de 0 à `sortie`. */

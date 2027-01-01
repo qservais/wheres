@@ -113,3 +113,8 @@ it('deux encres : à peu près la même part d’encre pour une photo sombre ou 
   const sombre = part((i) => (i * 7919) % 110), pale = part((i) => 120 + ((i * 7919) % 135));
   for (const x of [sombre, pale]) { expect(x).toBeGreaterThan(0.3); expect(x).toBeLessThan(0.72); }
 });
+
+it('l’export pour l’iPhone : chaque geste de la feuille sait quitter le sol', async () => {
+  const { gestes } = (await import('../../design/grain/gestes.json')).default as unknown as { gestes: Record<string, { images: unknown[]; enLAir?: unknown[] }> };
+  for (const [nom, g] of Object.entries(gestes)) if (nom.startsWith('paste')) expect(g.enLAir?.length, nom).toBe(g.images.length);
+});
