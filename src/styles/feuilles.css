@@ -1,0 +1,25 @@
+/* Feuilles des villes (Accueil, Explorer, Carte) et de la recherche (Accueil) ; montée et sortie : [popover].sheet (tokens.css). */
+.ac-feuille :is(h2, h3, p) { margin: 0; }
+.ac-feuille { position: fixed; inset: auto 0 0 0; margin: 0 auto; width: min(100%, 34rem); max-height: 88dvh; overflow: auto; overscroll-behavior: contain; border: var(--rule); border-bottom: 0; padding: var(--s-4) var(--gutter) calc(var(--s-5) + var(--safe-bottom)); background: var(--paper); color: var(--ink); }
+.f-tete { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.f-tete h2 { margin: 0; font-size: var(--fs-lg); outline: 0; }
+.f-tete button { flex: none; display: grid; place-items: center; width: var(--tap); height: var(--tap); margin-right: -10px; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
+.ac-feuille h3 { margin: var(--s-4) 0 0; font: 800 .8125rem/1.2 var(--font-ui); letter-spacing: .11em; }
+.ac-feuille ul:not(.sbox-list) { list-style: none; margin: var(--s-2) 0 0; padding: 0; border-top: var(--rule); }
+.ac-feuille li > a { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--s-4); min-height: 88px; padding: var(--s-2) 0; border-bottom: var(--hairline); color: var(--ink); text-decoration: none; }
+.ac-feuille li img { width: 100%; max-height: 72px; height: auto; object-fit: contain; rotate: -3deg; }
+.ac-feuille li strong { display: block; font: var(--display-weight) 1.4rem/1.15 var(--font-display); text-transform: uppercase; }
+.ac-feuille li a > span > span { font-size: var(--fs-sm); }
+.ac-feuille.haut { inset: 0 0 auto 0; width: min(100%, 44rem); max-height: none; overflow: visible; border-top: 0; border-bottom: var(--rule); padding: calc(var(--s-3) + env(safe-area-inset-top)) var(--gutter) var(--s-5); }
+.ac-feuille .search { display: flex; min-height: 52px; margin-top: var(--s-2); }
+.ac-feuille .hero-box { flex: 1; min-height: 52px; }
+.search-go { align-self: stretch; min-width: var(--tap); padding: 0 var(--s-4); border: var(--rule); border-left: 0; background: var(--ink); color: var(--paper); font: 700 var(--fs-sm) var(--font-ui); cursor: pointer; }
+@media (max-width: 22.49rem) { .search-go { padding-inline: var(--s-3); } .ac-feuille .hero-box input::placeholder { font-size: var(--fs-sm); } }
+@media (min-width: 64rem) {
+  .ac-feuille:not(.haut) { inset: 0; margin: auto; height: fit-content; border: 2px solid var(--ink); }
+}
+/* La liste des propositions descend une fois la feuille posée, jamais avant elle. */
+@media (prefers-reduced-motion: no-preference) {
+  .ac-feuille.haut .sbox-list { animation: feuille-liste .24s .3s var(--ease-out) backwards; }
+}
+@keyframes feuille-liste { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }

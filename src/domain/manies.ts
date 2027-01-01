@@ -3,15 +3,15 @@
 // Aucune position, aucune comparaison avec d'autres membres, rien dans la mesure d'audience. Détail : docs/comme-dhab.md.
 import { eq } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { cafes, visits } from '../db/schema';
+import { cafes, cities, visits } from '../db/schema';
 import { local } from '../lib/open-status';
 import { DRINKS } from './collection';
 import type { YearVisit } from './year';
 
-export type MonthVisit = Omit<YearVisit, 'createdAt'>;
+export type MonthVisit = Omit<YearVisit, 'createdAt'> & { /** Fuseau de la ville du café. Absent : Bruxelles. */ timezone?: string };
 /** En dessous de trois données, une part ne veut rien dire : la manie n'est pas annoncée. */
 export const MIN = 3;
-/** Créneaux d'un tampon, à l'heure de Bruxelles : [début en minutes, phrase]. */
+/** Créneaux d'un tampon, à l'heure de la ville du café : [début en minutes, phrase]. */
 export const CRENEAUX: [number, string][] = [[0, 'Le matin'], [12 * 60, 'Le midi'], [14 * 60, 'L’après-midi'], [18 * 60, 'Le soir']];
 
 /** `n` sur `sur` : la part et son dénominateur, toujours ensemble. */
@@ -32,7 +32,7 @@ export function manies(month: string, all: MonthVisit[]) {
   const before = new Set(dated.filter((v) => v.visitedOn < month).map((v) => v.cafeId)), ids = new Set(mine.map((v) => v.cafeId));
   // Quartier : seulement un passage daté au jour. Heure : seulement un tampon confirmé sur place le jour même.
   const days = mine.filter((v) => v.retro !== 'month');
-  const hours = days.flatMap((v) => { const l = v.confirmation === 'confirmed' && v.confirmedAt ? local(v.confirmedAt) : null; return l && l.day === v.visitedOn ? [l.min] : []; });
+  const hours = days.flatMap((v) => { const l = v.confirmation === 'confirmed' && v.confirmedAt ? local(v.confirmedAt, v.timezone) : null; return l && l.day === v.visitedOn ? [l.min] : []; });
   const boisson = part(mine.flatMap((v) => v.drink ?? []));
   const quartier = part(days.map((v) => v.quartier ?? ''));
   return {
@@ -86,6 +86,6 @@ export function monthStory(journal: MonthVisit[], asked: string | null, now: Dat
 export async function loadJournal(db: Db, userId: string): Promise<MonthVisit[]> {
   return db.select({
     cafeId: visits.cafeId, cafe: cafes.name, quartier: cafes.quartier, visitedOn: visits.visitedOn, confirmation: visits.confirmation,
-    retro: visits.retro, drink: visits.drink, confirmedAt: visits.confirmedAt,
-  }).from(visits).innerJoin(cafes, eq(cafes.id, visits.cafeId)).where(eq(visits.userId, userId));
+    retro: visits.retro, drink: visits.drink, confirmedAt: visits.confirmedAt, timezone: cities.timezone,
+  }).from(visits).innerJoin(cafes, eq(cafes.id, visits.cafeId)).innerJoin(cities, eq(cities.id, cafes.cityId)).where(eq(visits.userId, userId));
 }

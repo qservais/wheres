@@ -7,7 +7,7 @@ Tout ce qu'il faut coller dans App Store Connect et la Google Play Console pour 
 - `fr/`, `en/` : textes des fiches, un fichier par champ, aux noms fastlane. iOS : `name`, `subtitle`, `promotional_text`, `description`, `keywords`, `release_notes`, `support_url`, `marketing_url`, `privacy_url`. Android : `title`, `short_description`, `full_description`. Le français est la langue principale (`fr-FR`), l'anglais sert de repli (`en-US` sur Google Play, `en-GB` ou `en-US` sur l'App Store).
 - `confidentialite.md` : réponses aux questionnaires « App Privacy » et « Sécurité des données », avec le fichier du code qui justifie chacune.
 - `revue-apple.md` : notes pour la revue Apple (en anglais), compte de démonstration, classification d'âge, catégories, pays, risques de refus.
-- `captures.mjs` : prend les captures en mode app, dans `captures/ios/` (1320 × 2868) et `captures/android/` (1080 × 1920).
+- `captures.mjs` : prend les captures Android en mode app, dans `captures/android/` (1080 × 1920). Celles de l'iPhone, dans `captures/ios/` (1320 × 2868, sans transparence), viennent de l'app native au simulateur iPhone 18 Pro Max, sur le site de démonstration (`mobile/ios/tests/README.md`).
 - `verifier.mjs` : contrôle les longueurs, les mots-clés et les URL.
 
 ## Publier, dans l'ordre

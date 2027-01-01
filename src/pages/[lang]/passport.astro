@@ -54,11 +54,14 @@ const latest = [
 
 // Mes villes : publiées (sélection) ou déjà découvertes (timbres acquis conservés).
 const villes = carnet.filter((c) => c.ref || c.discovered);
-// Tous les quartiers de Liège qui font un timbre (badges réels), en ligne compacte : badge, nom, x/y, lien vers leurs cafés.
-const quartiers = Object.keys(info).filter((id) => id.startsWith('quartier:liege:'))
-  .map((id) => ({ id, name: info[id].name, held: heldIds.has(id), p: progress[id], href: reachHref(id, info[id], lang, pp.countryOf).href }))
-  .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-const liegeDone = carnet.find((c) => c.slug === 'liege')?.complete ? stickerById(CITY_COMPLETE_STICKERS.liege) : undefined;
+// Les quartiers qui font un sticker (badges réels), ville par ville, en ligne compacte : badge, nom, x/y, lien vers leurs cafés.
+const quartiersDe = villes.map((v) => ({
+  slug: v.slug, name: v.name,
+  liste: Object.keys(info).filter((id) => id.startsWith(`quartier:${v.slug}:`))
+    .map((id) => ({ id, name: info[id].name, held: heldIds.has(id), p: progress[id], href: reachHref(id, info[id], lang, pp.countryOf).href }))
+    .sort((x, y) => x.name.localeCompare(y.name, 'fr')),
+  complete: v.complete && CITY_COMPLETE_STICKERS[v.slug] ? stickerById(CITY_COMPLETE_STICKERS[v.slug]) : undefined,
+})).filter((v) => v.liste.length > 0);
 const civil = (v: { visitedOn: string; retro: string | null }) => ({
   datetime: v.retro === 'month' ? v.visitedOn.slice(0, 7) : v.visitedOn,
   text: new Date(`${v.visitedOn}T12:00:00Z`).toLocaleDateString('fr-BE', { ...(v.retro === 'month' ? {} : { day: 'numeric' }), month: 'long', year: 'numeric', timeZone: 'UTC' }),
@@ -105,6 +108,8 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
           <ActionRow icon="explore" title="Explorer les cafés" desc="Trouve ta première adresse" href={u('explore/')} />
         )}
 
+        {/* Tablette couchée : pas de barre du bas, donc pas de tampon. Au téléphone il y est, et une souris n'en a pas l'usage (Base.astro). */}
+        {latest.length > 0 && <button type="button" class="act sur-place" data-scan-open><Icon name={SCANNER ? 'qr' : 'visit-onsite'} size={20} />{SCANNER ? 'Scanner un tampon' : 'Je suis sur place'}</button>}
         <PassportStats items={[{ n: cafeCount, one: 'café' }, { n: cityCount, one: 'ville' }, { n: ownedCount, one: 'sticker' }]} />
         {asks > 0 && <ActionRow icon="heart" title="Mes amis" desc={plural(asks, 'demande en attente', 'demandes en attente')} href={u('profil/amis/')} data-friends-link />}
         {yearStarted && <ActionRow icon="calendar" title="Mon année en cafés" desc={`${year} racontée avec tes vrais chiffres`} href={u('passport/annee/')} data-year-link />}
@@ -201,11 +206,11 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
               );
             })}
           </ul>
-          {quartiers.length > 0 && (
-            <section class="quartiers" aria-labelledby="quartiers-t">
-              <h3 id="quartiers-t" class="sub-h">Les quartiers de Liège</h3>
+          {quartiersDe.map((v) => (
+            <section class="quartiers" aria-labelledby={`quartiers-${v.slug}`}>
+              <h3 id={`quartiers-${v.slug}`} class="sub-h">Les quartiers de {v.name}</h3>
               <ul class="q-list" role="list">
-                {quartiers.map((q) => (
+                {v.liste.map((q) => (
                   <li>
                     <span class="q-art"><BadgeStamp id={q.id} title={q.name} family="quartier" held={q.held} size={56} tilt={0} />{!q.held && <span class="q-pad"><Icon name="lock" size={14} /></span>}</span>
                     <span class="q-txt">
@@ -215,10 +220,10 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
                     <a class="q-go" href={q.href}>Voir les cafés<span class="visually-hidden"> de {q.name}</span><Icon name="arrow-right" size={16} /></a>
                   </li>
                 ))}
-                {liegeDone && <li><span class="q-art"><img src={stickerSrc(liegeDone)} alt="" width="56" height="56" loading="lazy" /></span><span class="q-txt"><span class="q-name">{liegeDone.name}</span><span class="q-state">Obtenu</span></span></li>}
+                {v.complete && <li><span class="q-art"><img src={stickerSrc(v.complete)} alt="" width="56" height="56" loading="lazy" /></span><span class="q-txt"><span class="q-name">{v.complete.name}</span><span class="q-state">Obtenu</span></span></li>}
               </ul>
             </section>
-          )}
+          ))}
         </section>
 
         <nav class="rows" aria-label="Mon passeport">
@@ -303,6 +308,8 @@ const yearStarted = pp.history.some((v) => v.retro !== 'unknown' && v.visitedOn.
   .done-state p { margin: 0; }
 
   .stuck-grid { list-style: none; margin: 0; padding: 0 4px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4) 0; }
+  .sur-place { justify-self: start; }
+  @media (max-width: 63.99rem) { .sur-place { display: none; } }
   .empty { display: grid; gap: var(--s-3); justify-items: start; padding: var(--s-4); border: 1px solid var(--ink); background: var(--paper-hi); }
   .empty p { margin: 0; }
   .empty .mascot { width: 112px; height: auto; }

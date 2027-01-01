@@ -61,6 +61,7 @@ test('hors de l’app : le bandeau du site est là sur chaque page de la liste',
   for (const [name, path] of PAGES) {
     await web.goto(path);
     await expect(web.locator('html'), name).not.toHaveAttribute('data-app');
+    if (name === 'accueil') { await expect(web.locator('.ville-bar'), name).toBeVisible(); continue; } // au téléphone, la ville, la loupe et le signet tiennent lieu de bandeau
     await expect(web.getByRole('link', { name: "Accueil Where's Coffee?" }), name).toBeVisible();
     expect(await web.locator('.site-header').evaluate((h) => h.getBoundingClientRect().height), name).toBeGreaterThanOrEqual(40);
   }
@@ -133,17 +134,16 @@ test.describe('connecté', () => {
     await page.waitForTimeout(400);
     await page.screenshot({ path: 'test-results/ticket-ouvert.png' });
   });
-  // Géométrie de la carte, à 320 et 390 px, dans Chromium et WebKit : cartes-centrees.spec.ts. Ici, le mode app : posée, puis retirée, sans débordement.
-  test('« Tamponné ! » : une carte centrée, puis retirée', async ({ page }) => {
+  // Géométrie de la page tamponnée, à 320 et 390 px, dans Chromium et WebKit : cartes-centrees.spec.ts. Ici, le mode app : posée, vibration au coup, puis retirée.
+  test('le grand tampon : la page couvre l’écran, vibre une fois au coup, puis se retire', async ({ page }) => {
+    await page.addInitScript(() => { const w = window as unknown as { coups: number }; w.coups = 0; document.addEventListener('wc:haptic', (e) => { if ((e as CustomEvent).detail === 'checkin') w.coups++; }); });
     await page.goto('/fr/belgique/liege/8grams-store/?visite=confirmed&ticket=5000-5000', { waitUntil: 'commit' });
-    const moment = page.locator('[data-moment]'), img = moment.locator('img');
-    await img.waitFor();
-    await page.waitForTimeout(900);
-    await page.screenshot({ path: 'test-results/tamponne.png' });
-    expect(await moment.evaluate((el) => getComputedStyle(el, '::before').backgroundColor)).not.toBe('rgb(245, 194, 50)'); // plus d'aplat Miel
-    expect((await img.boundingBox())!.width).toBeGreaterThanOrEqual(200);
+    const scene = page.locator('.grand-tampon');
+    await scene.locator('[data-gt="nom"]').first().waitFor();
+    expect(await scene.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize()! });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    await expect(moment).toHaveCount(0);
+    await expect(scene).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { coups: number }).coups)).toBe(1);
   });
   test('mes petites manies : la feuille du mois dans l’app, barre du bas gardée, rien ne déborde', async ({ page }) => {
     await page.goto('/fr/passport/mois/');

@@ -1,31 +1,28 @@
 ---
-// Historique des décisions, tel que le journal l'a gardé. Aucun membre nommé.
+// Historique des décisions et des sélections, tel que le journal l'a gardé. Aucun membre nommé.
 import { env } from 'cloudflare:workers';
 import Gestion from '../../../../layouts/Gestion.astro';
 import { requireAdmin } from '../../../../auth/guards';
 import { getDb } from '../../../../db/client';
-import { decisions } from '../../../../domain/contribution-review';
-import { HISTORY_PAGE } from '../../../../domain/gestion-view';
-import { CONTRIBUTIONS_PATH, GESTION, when } from '../../../../lib/gestion';
-import { ACTION, actorName } from '../../../../lib/gestion-contributions';
-import { t } from '../../../../lib/i18n';
+import { historiquePage } from '../../../../domain/gestion-view';
+import { GESTION, when } from '../../../../lib/gestion';
+import { actorName } from '../../../../lib/gestion-contributions';
 
 if (Astro.params.lang !== 'fr') return new Response(null, { status: 404 });
 const me = requireAdmin(Astro);
-const before = Number(Astro.url.searchParams.get('avant')) || undefined;
-const rows = await decisions(getDb(env), { before: before ? new Date(before) : undefined, limit: HISTORY_PAGE });
+const { rows, next } = await historiquePage(getDb(env), Number(Astro.url.searchParams.get('avant')) || undefined);
 ---
 <Gestion title="Historique" current="historique">
   <h1>Historique</h1>
   {rows.length ? (
     <ol class="gst-log" role="list">
       {rows.map((r) => (
-        <li><a href={`${CONTRIBUTIONS_PATH}${r.id}/`}>
-          <span><strong>{ACTION[r.action] ?? r.action}</strong> {r.cafe ?? String(r.payload.name ?? 'Nouveau café')}</span>
-          <small>{t('fr', `contrib.kind.${r.kind}`)} · {actorName(r.actor, me.id)} · <time datetime={r.at.toISOString()}>{when(r.at)}</time></small>
+        <li><a href={r.href}>
+          <span><strong>{r.action}</strong> {r.name}</span>
+          <small>{r.kind} · {actorName(r.actor, me.id)} · <time datetime={r.at.toISOString()}>{when(r.at)}</time></small>
         </a></li>
       ))}
     </ol>
   ) : <p class="lede">Aucune décision pour l’instant.</p>}
-  {rows.length === HISTORY_PAGE && <a class="act" href={`${GESTION}historique/?avant=${+rows[HISTORY_PAGE - 1].at}`}>Plus anciennes</a>}
+  {next && <a class="act" href={`${GESTION}historique/?avant=${next}`}>Plus anciennes</a>}
 </Gestion>

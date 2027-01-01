@@ -20,7 +20,7 @@ test('un invité passe par la connexion, un membre ne voit rien', async ({ brows
   expect([guest.status(), guest.headers().location]).toEqual([303, expect.stringContaining('/fr/connexion/')]);
   test.skip(!member, 'PASSPORT_COOKIE absent');
   const ctx = await as(browser, baseURL!, member!);
-  for (const p of ['/fr/profil/gestion/', LIST, `${LIST}abc/`, '/fr/profil/gestion/historique/', '/api/gestion/photo/abc/']) expect((await ctx.request.get(p, { maxRedirects: 0 })).status(), p).toBe(404);
+  for (const p of ['/fr/profil/gestion/', LIST, `${LIST}abc/`, '/fr/profil/gestion/selections/', '/fr/profil/gestion/selections/nouvelle/', '/fr/profil/gestion/historique/', '/api/gestion/photo/abc/']) expect((await ctx.request.get(p, { maxRedirects: 0 })).status(), p).toBe(404);
   const page = await ctx.newPage();
   await page.goto('/fr/profil/?onglet=club');
   await expect(page.getByRole('link', { name: /Mes contributions/ })).toBeVisible();
@@ -40,6 +40,9 @@ test('de Moi à la décision : comparer, corriger, annuler, retrouver l’histor
     await page.goto('/fr/profil/');
     await page.getByRole('link', { name: /^Club/ }).click();
     await page.locator('a[href="/fr/profil/gestion/"]').click();
+    await expect(page).toHaveURL(/\/profil\/gestion\/$/);
+    await expect(page.locator('.gst-home a')).toHaveCount(3);
+    await page.locator(`.gst-home a[href="${LIST}"]`).click();
     await expect(page).toHaveURL(new RegExp(LIST));
     await shot(page, '1-liste');
     await page.locator('select[name=type]').selectOption('hours');
@@ -61,7 +64,7 @@ test('de Moi à la décision : comparer, corriger, annuler, retrouver l’histor
     await page.getByRole('button', { name: 'Annuler la validation' }).click();
     await expect(page.locator('.msg.ok')).toContainText('Annulé');
     await page.getByRole('link', { name: 'Historique' }).click();
-    await expect(page.locator('.gst-log li').first()).toContainText('Annulée');
+    await expect(page.locator(`.gst-log a[href="${LIST}${id}/"]`).first()).toContainText('Annulée'); // les sélections y sont aussi
     await shot(page, '5-historique');
     // La décision se lit dès l'ouverture de Moi, sans passer par Club.
     await page.goto('/fr/profil/');

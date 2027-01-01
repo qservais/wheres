@@ -85,7 +85,6 @@ import coffee.wheres.app.guide.OpenStatus
 import coffee.wheres.app.guide.Perf
 import coffee.wheres.app.guide.Phone
 import coffee.wheres.app.guide.Site
-import coffee.wheres.app.guide.ZONE
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
@@ -314,7 +313,7 @@ private fun String.cap() = replaceFirstChar { it.titlecase(Locale.FRENCH) }
 @Composable
 private fun Hours(cafe: Cafe, d: CafeDetail?, modifier: Modifier) {
     val now = Instant.now()
-    val today = Heure.weekday(now.atZone(ZONE).toLocalDate())
+    val today = Heure.weekday(now.atZone(cafe.zone).toLocalDate())
     val week = cafe.week
     val days = cafe.specialDays(now)
     Block("Horaires", modifier) {

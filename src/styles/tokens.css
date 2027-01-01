@@ -40,6 +40,8 @@
   font-display: swap;
 }
 
+/* L'encre qui gagne la barre quand elle se referme en grain (TabBar.astro) : déclarée pour pouvoir s'animer. */
+@property --encre-barre { syntax: '<length>'; inherits: true; initial-value: 0px; }
 :root {
   /* Palette riso du kit de marque (référence : brand kit ui/tokens.css). */
   --crema: #F5EDDA;
@@ -48,6 +50,7 @@
   --cobalt: #2044B8;
   --miel: #F5C232;
   --praline: #F3A5BC;
+  --encre-praline: #183893; /* petits textes, surtitres et liens sur Praline : 5,4:1 ; les grands titres restent Cobalt */
   /* Rôles sémantiques. */
   --paper: var(--crema);
   /* Direction « Encre bleue » : le trait riso est Cobalt (Crema dessus ≈ 7:1). L'Espresso ne reste que là où il faut un noir (voiles sur photo, stickers). */
@@ -303,6 +306,11 @@ a[href^='mailto:'] { hyphens: manual; } /* un trait d'union ajouté dans une adr
 .shop-sheet .act[aria-busy='true'] { opacity: .7; }
 /* Sortie dans WebKit (src/scripts/sheet-exit.ts) : une copie de la feuille redescend, le fond s'éclaircit avec elle. */
 .sheet.leaving { position: fixed; margin: 0; z-index: 100; animation: sheet-out .2s cubic-bezier(0.2, 0, 0, 1) both; }
+/* Feuille du haut (recherche de l'Accueil) : le même geste, depuis l'autre bord. */
+[popover].sheet.haut:not(:popover-open) { translate: 0 -100%; }
+@starting-style { [popover].sheet.haut:popover-open { translate: 0 -100%; } }
+.sheet.haut.leaving { animation-name: sheet-out-haut; }
+@keyframes sheet-out-haut { from { box-shadow: 0 0 0 100vmax rgb(27 23 20 / 0.42); } to { translate: 0 -100%; box-shadow: 0 0 0 100vmax rgb(27 23 20 / 0); } }
 @keyframes sheet-out { from { box-shadow: 0 0 0 100vmax rgb(27 23 20 / 0.42); } to { translate: 0 100%; box-shadow: 0 0 0 100vmax rgb(27 23 20 / 0); } }
 
 /* Fenêtres <dialog class="sheet"> : la feuille du bas monte, la carte centrée (.pop) grandit à peine ; sortie plus courte (src/scripts/sheet-exit.ts). */

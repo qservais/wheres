@@ -58,7 +58,7 @@ struct ServiceRow: View {
         }
         .foregroundStyle(T.cobalt).frame(maxWidth: .infinity, minHeight: big ? 72 : 46, alignment: .leading).contentShape(Rectangle())
     }
-    private static func icon(_ tag: String?) -> KitIcon.Name {
+    static func icon(_ tag: String?) -> KitIcon.Name {
         switch tag {
         case "specialty": .bean
         case "torrefaction": .roaster

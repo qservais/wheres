@@ -98,7 +98,12 @@ final class CafeMember: ObservableObject {
         if b?.status == 200, let body = b?.body { bon = Bon(body, cafeId: id, today: Heure.key(Clock.now())) }
         said.heard(reviews: r, others: b != nil && j != nil)
         if let body = r?.body, readable != nil { reviewed = !(body["mine"] is NSNull) && body["mine"] != nil }
-        if await keep(first: j, id, mine), let journal { router.passport.settle(id, before: trace, by: journal, now: Clock.now()) }
+        guard await keep(first: j, id, mine), let journal else { return }
+        router.passport.settle(id, before: trace, by: journal, now: Clock.now())
+        // Tamponné ailleurs : le journal n'a pas l'heure, et sans elle « Tamponner à nouveau » ne reviendrait jamais.
+        guard let zone = router.cafe(route)?.calendar, router.passport.trace(id, now: Clock.now()) == nil, Stamp.Trace(journal, now: Clock.now(), in: zone)?.confirmed == true else { return }
+        let day = await router.visitDay(cafeId: id)
+        if mine == life { router.passport.keep(Stamp.Trace(day, now: Clock.now(), in: zone), id) }
     }
 
     private static func journalPath(_ id: String, after: String?) -> String {

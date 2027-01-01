@@ -130,3 +130,23 @@ test('invité : rien n’est rendu, la page reste la même pour tous', async ({ 
   expect(res!.headers()['cache-control']).toBe('public, s-maxage=300');
   await expect(line(page)).toHaveCount(0);
 });
+
+test('Accueil : « À deux pas » tient sa promesse tant qu’elle est affichée ; le bon expire sous les yeux, la une revient', async ({ page, baseURL }) => {
+  await membre(page, baseURL!);
+  await page.goto('/fr/');
+  const pres = page.locator('[data-une="pres"]'), bon = (JSON.parse((await pres.getAttribute('data-pres'))!) as (Pres & { ends: number | null })[]).find((p) => p.bon)!;
+  // Le même bon, qui finit dans deux minutes. Rien d'autre à deux pas.
+  await pres.evaluate((el, p) => { (el as HTMLElement).dataset.pres = JSON.stringify([p]); }, { ...bon, ends: +MARDI + 120_000 });
+  await page.context().setGeolocation({ latitude: bon.lat + 60 / 111_195, longitude: bon.lon });
+  await page.locator('[data-nearby]:visible').click();
+  await expect(page.getByRole('heading', { level: 1, name: /À deux\s*pas/ })).toBeFocused();
+  await expect(page.locator('.ac-volet')).toHaveCount(0); // la page d'avant s'est déchirée, sa copie n'est plus là
+  await expect(pres.locator('[data-p-motif]')).toHaveText(/Tu as un bon à y utiliser/);
+  await expect(pres.getByRole('link', { name: 'Voir le café', exact: true }).first()).toBeVisible();
+  const relire = async (at: number) => { await page.clock.setFixedTime(new Date(+MARDI + at)); await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); };
+  await relire(119_000);
+  await expect(pres).toBeVisible();
+  await relire(120_000); // sans aucun toucher : la position, elle, vaut encore trois minutes
+  await expect(pres).toBeHidden();
+  await expect(page.locator('[data-une]:not([data-une="pres"])')).toBeVisible();
+});

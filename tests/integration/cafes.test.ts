@@ -73,7 +73,7 @@ describe('openingTimes', () => {
 describe('openings', () => {
   const at = (d: string) => new Date(`${d}T09:00:00Z`);
   it('suit les horaires du jour de Bruxelles ; une exception approuvée l’emporte', async () => {
-    const tags = async (now: Date) => (await openings(db, now)).tags({ id: 'a', status: 'published', tags: ['brunch'] });
+    const tags = async (now: Date) => (await openings(db, now)).tags({ id: 'a', status: 'published', tags: ['brunch'], timezone: 'Europe/Brussels', countrySlug: 'belgique' });
     const ids = async (d: string) => ((await tags(at(d))).includes('ouvert') ? ['a'] : []);
     expect(await ids('2026-12-21')).toContain('a'); // lundi
     expect(await ids('2026-12-22')).not.toContain('a');
@@ -93,7 +93,7 @@ describe('openings', () => {
     expect(await tags(at('2026-12-20'))).toEqual(['brunch', 'demain']); // dimanche : il ouvre demain, ce que « Voir demain » filtre
   });
   it('un café fermé temporairement ne passe jamais pour ouvert', async () => {
-    const o = await openings(db, at('2026-12-21')), c = { id: 'a', status: 'temp_closed' as const, tags: ['brunch'] };
+    const o = await openings(db, at('2026-12-21')), c = { id: 'a', status: 'temp_closed' as const, tags: ['brunch'], timezone: 'Europe/Brussels', countrySlug: 'belgique' };
     expect(o.tags(c)).toEqual(['brunch']);
     expect(o.times(c)).toBeNull();
     expect(o.status(c)).toEqual({ state: 'closed', text: 'Temporairement fermé' });

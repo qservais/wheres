@@ -88,6 +88,15 @@ final class MapModel: ObservableObject {
         if back, backdrop.lost || !backdrop.loaded || backdrop.misses > 0 { reload() }
         return back
     }
+    /// Une autre ville : chacune garde son cadrage et son café choisi, le temps du lancement.
+    private var places: [String: MapContext] = [:]
+    func move(from old: String, to new: String, start: MapContext.Camera) {
+        places[old] = context; framing = nil; wanted = nil; refit = false
+        context = places[new] ?? MapContext(step: context.step)
+        let known = context.camera
+        go(known ?? start, animated: false, fromHere: context.cameraFromHere)
+        if known == nil { context.camera = nil } // jamais ouverte : le premier cadrage viendra de sa liste
+    }
     func restore(_ saved: MapContext?) {
         guard let saved else { return }
         context = saved
@@ -241,7 +250,7 @@ struct MapList {
     /// « Autour de moi » : le café trouvé le plus proche. `frame` faux : trop loin des villes du guide pour bouger la carte.
     static func nearest(_ cafes: [Cafe], to here: CLLocation) -> (cafe: Cafe, said: String, frame: Bool)? {
         guard let (cafe, m) = cafes.map({ ($0, $0.meters(from: here)) }).min(by: { $0.1 < $1.1 }) else { return nil }
-        return (cafe, "Le plus proche : \([cafe.shortName, cafe.branch].compactMap { $0 }.joined(separator: ", ")), à \(Cafes.label(meters: m)).", m <= Cafes.reach)
+        return (cafe, "Le plus proche : \([cafe.shortName, cafe.branch].compactMap { $0 }.joined(separator: ", ")), \(Cafes.at(meters: m)).", m <= Cafes.reach)
     }
 }
 

@@ -13,11 +13,15 @@ import { DRINKS, isDrink, listFavorites, listVisits } from '../../domain/collect
 import { cafeTallies } from '../../domain/likes';
 import { groupByBrand, groupsOf, visitedCount } from '../../domain/cafe-groups';
 import { groupStatus, lateText, local, nextOpening, tomorrowSearch } from '../../lib/open-status';
-import { clock, DHAB_COOKIE, presOff, quiet, readState } from '../../lib/comme-dhab';
+import { clock, masquee, presOff, quiet, readState } from '../../lib/comme-dhab';
 import { bonState } from '../../lib/offers';
 import type { Pres } from '../../lib/pres';
 import { myRedemptions } from '../../domain/shop';
 import { intentions } from '../../lib/habitudes';
+import { lireVille } from '../../domain/accueil';
+import { avecVille } from '../../lib/ville';
+import VilleInvite from '../../components/VilleInvite.astro';
+import Villes from '../../components/Villes.astro';
 import { countLabel } from '../../scripts/cafe-filter';
 import { cafeStatuses, isVisited, type CafeStatus } from '../../lib/cafe-status';
 import { envieUrl, readFilters, sortOf, suggestEnvies, toggledUrl } from '../../lib/explore-filters';
@@ -44,7 +48,8 @@ if (sp.get('vue') === 'carte') {
 const user = Astro.locals.user, now = clock(Astro.cookies);
 let journal: Awaited<ReturnType<typeof listVisits>> = [], bons: Awaited<ReturnType<typeof myRedemptions>> = [];
 // Une seule lecture de la liste, lancée avec les villes, les groupes et les statuts du membre.
-const [cities, all, groups, tallies, open, statuses] = await Promise.all([
+const [choix, cities, guide, groups, tallies, open, statuses] = await Promise.all([
+  lireVille(db, Astro),
   listCities(db),
   listPublishedCafes(db),
   groupsOf(db),
@@ -57,6 +62,10 @@ const [cities, all, groups, tallies, open, statuses] = await Promise.all([
 // Une recherche qui nomme une ville mène à son guide.
 const cityHit = q && cities.find((c) => fold(c.nameFr) === fold(q) || c.slug === fold(q));
 if (cityHit) return Astro.redirect(`/${lang}/${cityHit.countrySlug}/${cityHit.slug}/`, 302);
+// Une ville à la fois : la liste, ses filtres et ses comptes sont les siens. La recherche propose tout le guide, « À deux pas » aussi.
+const { ville = null, plusieurs = false, liste = [], param = null, asked = null } = choix ?? {};
+const all = ville ? guide.filter((c) => c.citySlug === ville.slug) : guide;
+const ici = (path: string) => (ville ? avecVille(path, ville.slug, plusieurs) : path);
 const available = new Set(all.flatMap((c) => open.tags(c)));
 // Une recherche qui nomme un filtre (« matcha ») mène à ce filtre : la même liste que la pastille.
 const envie = envieUrl(Astro.url, available);
@@ -85,23 +94,21 @@ const waiting = tags.includes(NOW_TAG) && shown === 0
 const late = waiting.length ? nextOpening(waiting.map((c) => ({ item: c, times: open.times(c) })), now) : null;
 const lateTxt = late && lateText(late);
 const lateRow = late?.first && brands.find((b) => b.members.includes(late.first!.item));
-// Une seule ville à la fois : celle que le membre fréquente le plus, sinon la plus fournie. Ses 8 quartiers les plus fournis ; le reste vit sur la page de la ville.
+// Ses 8 quartiers les plus fournis ; le reste vit sur la page de la ville.
 const tally = <T,>(list: T[]) => [...Map.groupBy(list, (x) => x)].map(([k, l]) => [k, l.length] as const).sort((a, b) => b[1] - a[1]);
-const homeSlug = (tally(all.filter((c) => visited.has(c.id)).map((c) => c.citySlug))[0] ?? tally(all.map((c) => c.citySlug))[0])?.[0];
-const home = cities.find((c) => c.slug === homeSlug);
-const homePath = home && `/${lang}/${home.countrySlug}/${home.slug}/`;
-const quartiers = tally(all.flatMap((c) => (c.citySlug === homeSlug && c.quartier) || [])).flatMap(([name, n]) => {
-  const src = badgeArtSrc(`quartier:${homeSlug}:${quartierSlug(name)}`);
+const homePath = ville && `/${lang}/${ville.countrySlug}/${ville.slug}/`;
+const quartiers = tally(all.flatMap((c) => c.quartier || [])).flatMap(([name, n]) => {
+  const src = badgeArtSrc(`quartier:${ville?.slug}:${quartierSlug(name)}`);
   // Pas encore de page (moins de 3 cafés) : la liste filtrée sur le quartier.
-  return src ? [{ name, n, src, href: n >= MIN_ENVIE ? `${homePath}quartier/${quartierSlug(name)}/` : `/${lang}/explore/?${new URLSearchParams({ q: name })}` }] : [];
+  return src ? [{ name, n, src, href: n >= MIN_ENVIE ? `${homePath}quartier/${quartierSlug(name)}/` : ici(`/${lang}/explore/?${new URLSearchParams({ q: name })}`) }] : [];
 });
 const QUARTIERS_MAX = 8;
 // « Comme d’hab ? » (issue 190) : une adresse au plus, pour un membre, sur la liste sans filtre, dans sa ville. Le journal ne sort pas d'ici : ni mesure, ni journal.
 // Jamais pour un invité : sa réponse est la seule qu'un cache partagé peut garder, et elle ne lit ni compte ni cookie.
 // Phase 4 (issue 192) : coupée dans Paramètres, remise à zéro, ou ignorée trois jours (silence de sept), elle ne se calcule pas.
 const dhabPrefs = user && readState(Astro.cookies, user.id);
-const envies = user && dhabPrefs && !q && !tags.length && !unvisited && Astro.cookies.get(DHAB_COOKIE)?.value !== local(now).day && !quiet(dhabPrefs, local(now).day)
-  ? intentions(journal, all.filter((c) => c.citySlug === homeSlug).map((c) => ({ id: c.id, quartier: c.quartier, status: c.status, times: open.times(c), tags: c.tags })), now, { off: dhabPrefs.off, since: dhabPrefs.since || undefined }) : null;
+const envies = user && dhabPrefs && !q && !tags.length && !unvisited && !masquee(Astro.cookies, now, ville?.timezone) && !quiet(dhabPrefs, local(now).day)
+  ? intentions(journal, all.map((c) => ({ id: c.id, quartier: c.quartier, status: c.status, times: open.times(c), tags: c.tags })), now, { off: dhabPrefs.off, since: dhabPrefs.since || undefined }) : null;
 const dhab = envies?.dhab, dhabCafe = dhab && all.find((c) => c.id === dhab.cafeId), dhabShut = dhab?.ferme && all.find((c) => c.id === dhab.ferme);
 // L'habituel écarté peut être ouvert sans que ce soit sûr : il ferme bientôt, ou c'est un jour particulier. On ne dit pas « fermé » à sa place.
 const dhabShutOpen = dhabShut && ['open', 'soon'].includes(open.status(dhabShut).state);
@@ -115,13 +122,13 @@ const panels = envies && dhabCafe ? ENVIES.map(([id]) => {
 }) : [];
 // Phase 6 (issue 194) : « À deux pas ». Ses adresses « À visiter » et celles où il a un bon à utiliser, parmi les cafés publiés. Le téléphone choisit seul,
 // après « Autour de moi » : la position ne vient jamais ici. Réglage coupé : liste vide. Jamais pour un invité.
-const presAt = (c: (typeof all)[number], bon: boolean, ends: number | null): Pres => ({ name: c.name, href: `/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`, lat: c.lat, lon: c.lon, hours: open.times(c) ?? null, bon, ends });
+const presAt = (c: (typeof guide)[number], bon: boolean, ends: number | null): Pres => ({ name: c.name, href: `/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`, lat: c.lat, lon: c.lon, hours: open.times(c) ?? null, bon, ends });
 const pres = user && !presOff(Astro.cookies, user.id) ? [
-  ...bons.flatMap((r) => { const c = bonState(r, now) === 'active' && all.find((x) => x.id === r.cafeId); return c ? [presAt(c, true, r.endsAt ? +r.endsAt : null)] : []; }),
-  ...all.filter((c) => statuses.get(c.id) === 'saved').map((c) => presAt(c, false, null)),
+  ...bons.flatMap((r) => { const c = bonState(r, now) === 'active' && guide.find((x) => x.id === r.cafeId); return c ? [presAt(c, true, r.endsAt ? +r.endsAt : null)] : []; }),
+  ...guide.filter((c) => statuses.get(c.id) === 'saved').map((c) => presAt(c, false, null)),
 ] : [];
 const canonical = new URL(`/${lang}/explore/`, Astro.site).href;
-const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) u.append('tag', t); if (unvisited) u.set('nonvisites', '1'); return `/${lang}/carte/${u.size ? `?${u}` : ''}`; })();
+const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) u.append('tag', t); if (unvisited) u.set('nonvisites', '1'); return ici(`/${lang}/carte/${u.size ? `?${u}` : ''}`); })();
 ---
 <Base
   lang={lang}
@@ -131,10 +138,14 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   noindex={Astro.url.search.length > 0}
   jsonLd={[jsonLdBreadcrumb([{ name: 'Accueil', path: `/${lang}/` }, { name: 'Explorer', path: `/${lang}/explore/` }])]}
 >
-  <div class="explore wrap" data-explore data-keep data-lang={lang}>
+  {!user && plusieurs && !asked && <VilleInvite villes={liste} ici={ville!.slug} />}
+  <div class="explore wrap" data-explore data-keep data-lang={lang} data-ville-param={param}>
     <header class="ex-head">
-      <Filters action={`/${lang}/explore/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} quickOpen suggest={toSuggestData(all, cities, lang, suggestEnvies(all))}>
-        <h1 slot="lead">Explorer</h1>
+      <Filters action={`/${lang}/explore/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} quickOpen ville={param} lieu={ville} suggest={toSuggestData(guide, cities, lang, suggestEnvies(all), param)}>
+        <div slot="lead" class:list={['tete', { villes: param }]}>
+          <h1>Explorer</h1>
+          {param && <button type="button" class="ville" popovertarget="villes" aria-haspopup="dialog"><span class="visually-hidden">Ville : </span>{ville!.name}<span class="visually-hidden">. Changer de ville</span><Icon name="chevron-down" size={22} /></button>}
+        </div>
         <div slot="actions" class="actions">
           <a class="act act-sm" href={mapHref} data-to-map><Icon name="map" size={20} />Voir sur la carte</a>
           <button type="button" class="act act-main act-sm" data-near><Icon name="locate" size={20} /><span data-near-label>Autour de moi</span></button>
@@ -151,15 +162,18 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     {/* Toujours là, vide sans suggestion : le routeur y reporte celle du moment au retour sur la liste (router.ts, sync). */}
     <div class="dhab-slot" data-dhab-slot>
       {dhab && dhabCafe && (
-        <section class="dhab" data-dhab data-vue={dhabPrefs && dhabPrefs.last === local(now).day ? now.toDateString() : undefined} aria-labelledby="ex-dhab" data-none={DHAB_NONE} data-key={JSON.stringify([panels.map((p) => [p.cafe?.id, p.why, p.cafe && open.times(p.cafe)]), dhab.ferme])}>
+        <section class="dhab" data-dhab data-ville={ville?.slug} data-vue={dhabPrefs && dhabPrefs.last === local(now).day ? now.toDateString() : undefined} aria-labelledby="ex-dhab" data-none={DHAB_NONE} data-key={JSON.stringify([panels.map((p) => [p.cafe?.id, p.why, p.cafe && open.times(p.cafe)]), dhab.ferme])}>
           <h2 id="ex-dhab">Comme d’hab ?</h2>
+          {/* Venu de l'Accueil, qui la montrait déjà : une ligne, et la liste tout de suite. Le café garde son rang dans le tri. */}
+          <button type="button" class="dhab-retour" data-dhab-retour aria-expanded="false" hidden><Icon name="history" size={20} /><span>Retrouver mon idée</span><b data-dhab-nom></b><Icon name="chevron-down" size={20} /></button>
           <form class="dhab-picks" method="get" action={`/${lang}/explore/`} role="group" aria-label="Ton envie du moment">
+            {param && <input type="hidden" name="ville" value={param} />}
             {triUrl && <input type="hidden" name="tri" value={triUrl} />}
             {ENVIES.map(([id, label]) => <button type="submit" name="dhab" value={id} class="dhab-pick" aria-pressed={id === choisie ? 'true' : 'false'} data-dhab-pick={id}>{label}</button>)}
           </form>
           <div class="dhab-panels" aria-live="polite">
             {panels.map(({ id, cafe, why }) => (
-              <div class="dhab-panel" data-dhab-panel={id} hidden={id !== choisie} data-hours={cafe && JSON.stringify(open.times(cafe))} data-lat={cafe?.lat} data-lon={cafe?.lon}>
+              <div class="dhab-panel" data-dhab-panel={id} data-cafe={cafe?.id} data-nom={cafe?.name} hidden={id !== choisie} data-hours={cafe && JSON.stringify(open.times(cafe))} data-lat={cafe?.lat} data-lon={cafe?.lon}>
                 {cafe ? (
                   <>
                     {id === 'dhab' && dhabShut && <p class="dhab-shut">{dhabShutOpen ? `${dhabShut.name} ferme bientôt ou a des horaires particuliers aujourd’hui.` : `Pas d’ouverture confirmée chez ${dhabShut.name} en ce moment.`} À la place :</p>}
@@ -169,7 +183,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
                 ) : <p class="dhab-none">{DHAB_NONE}</p>}
                 <div class="dhab-acts">
                   {cafe && <GoThere lat={cafe.lat} lon={cafe.lon} name={cafe.name} id={`go-${id}`} btnClass="act act-sm" />}
-                  <form method="post" action="/api/comme-dhab/" data-dhab-hide><input type="hidden" name="next" value={`/${lang}/explore/`} /><button type="submit" class="dhab-hide">Masquer pour aujourd’hui</button></form>
+                  <form method="post" action="/api/comme-dhab/" data-dhab-hide><input type="hidden" name="next" value={ici(`/${lang}/explore/`)} /><button type="submit" class="dhab-hide">Masquer pour aujourd’hui</button></form>
                 </div>
               </div>
             ))}
@@ -178,9 +192,9 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
       )}
     </div>
 
-    {home && quartiers.length > 0 && !q && (
+    {ville && quartiers.length > 0 && !q && (
       <section class="quartiers" aria-labelledby="ex-quartiers">
-        <h2 id="ex-quartiers">Quartiers de {home.nameFr}</h2>
+        <h2 id="ex-quartiers">Quartiers de {ville.name}</h2>
         {quartiers.length > QUARTIERS_MAX && <a class="q-all" href={`${homePath}#quartiers-title`}>Tous les quartiers<Icon name="chevron-right" size={16} /></a>}
         <ul role="list" data-elastic>
           {quartiers.slice(0, QUARTIERS_MAX).map((x) => (
@@ -203,6 +217,8 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
         </select>
         <noscript><button type="submit" class="act act-sm" form="ex-form">Trier</button></noscript>
       </p>
+      {/* Une adresse de la ville, inédite d'abord pour un membre : la page ville tire au sort et redirige. */}
+      {homePath && <a class="hasard" href={`${homePath}?hasard`} rel="nofollow"><Icon name="dice" size={20} />Un café au hasard</a>}
     </div>
 
     <ol class="results" role="list" data-results>
@@ -226,16 +242,18 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
         <strong>Aucune ouverture confirmée en ce moment dans ta sélection.</strong>{' '}<span data-late-lead>{lateTxt?.lead}</span><a data-late-cafe href={lateRow ? `/${lang}/${lateRow.members[0].countrySlug}/${lateRow.members[0].citySlug}/${lateRow.members[0].slug}/` : undefined} hidden={!lateRow}>{lateRow && rowName(lateRow)}</a><span data-late-when>{lateTxt?.when}</span>
       </p>
       <a class="act" href={`/${lang}/explore/${tomorrowSearch(sp)}`} data-tomorrow hidden={!lateTxt?.tomorrow}>{lateTxt?.tomorrow}</a>
-      <a class="act" href={`/${lang}/explore/`} data-clear-all>Effacer les filtres</a>
+      <a class="act" href={ici(`/${lang}/explore/`)} data-clear-all>Effacer les filtres</a>
     </div>
-    {ECLAIREURS && <ContribEntry lang={lang} href={`/${lang}/contribuer/?${new URLSearchParams({ type: 'new_place', ...(q ? { q } : {}), ...(home ? { ville: home.nameFr } : {}) })}`} ask={tr(lang, 'contrib.missed')} label={tr(lang, 'contrib.propose')} pose="17-lookout" />}
+    {ECLAIREURS && <ContribEntry lang={lang} href={`/${lang}/contribuer/?${new URLSearchParams({ type: 'new_place', ...(q ? { q } : {}), ...(ville ? { ville: ville.name } : {}) })}`} ask={tr(lang, 'contrib.missed')} label={tr(lang, 'contrib.propose')} pose="17-lookout" />}
   </div>
+  {plusieurs && <Villes lang={lang} villes={liste} ici={ville!.slug} ecran="explore/" />}
 </Base>
 
 <style>
   .explore { padding-top: var(--s-4); padding-bottom: var(--s-6); }
   .ex-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); }
-  .ex-head h1 { flex: 1 0 100%; margin: 0; font-size: var(--fs-xl); line-height: 1; }
+  .tete { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-3); }
+  .ex-head h1 { margin: 0; font-size: var(--fs-xl); line-height: 1; }
   .actions { flex: 1 0 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
   .near-hint { padding: var(--s-3); border: var(--rule); background: var(--paper-hi); font-size: var(--fs-sm); }
   .near-hint[hidden] { display: none; }
@@ -269,6 +287,19 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   @keyframes dhab-out { from { clip-path: inset(0); } to { clip-path: inset(0 0 100% 0); } }
   .dhab h2 { margin: 0; font: var(--display-weight) var(--fs-md)/1 var(--font-display); text-transform: uppercase; }
   .dhab p { margin: 0; font-size: var(--fs-sm); }
+  .dhab-retour { display: flex; align-items: center; gap: var(--s-2); min-height: 52px; padding: 0 var(--s-3); border: var(--rule); background: var(--paper-hi); color: var(--ink); font: 700 var(--fs-sm)/1.2 var(--font-ui); text-align: left; cursor: pointer; }
+  .dhab-retour[hidden] { display: none; }
+  .dhab-retour > span { flex: none; }
+  .dhab-retour b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .dhab-retour :global(.icon) { flex: none; }
+  .dhab-retour:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .dhab-retour :global(.icon:last-child) { transition: rotate .2s var(--ease-out); }
+  .dhab-retour[aria-expanded='true'] :global(.icon:last-child) { rotate: 180deg; }
+  .dhab:has(> .dhab-retour:not([hidden])) h2 { display: none; }
+  .dhab.replie > :not(.dhab-retour) { display: none; }
+  .dhab.replie { margin-top: var(--s-4); }
+  .dhab.replie { animation: none; } /* il est là dès que l'écran arrive */
+  .dhab.ouvre > :not(.dhab-retour) { animation: dhab-in .2s var(--ease-out) backwards; }
   .dhab-card { display: grid; min-width: 0; border: var(--rule); background: var(--paper-hi); }
   .dhab-card :global(.like) { display: none; } /* le cœur est sur la fiche : ici, une adresse et deux gestes */
   /* Trois pastilles sur une seule ligne, même à 320 px : le libellé passe sur deux lignes plutôt que la rangée. */
@@ -290,6 +321,10 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   .sort label { display: inline-flex; align-items: center; gap: 6px; }
   /* Téléphone : le picto suffit à l'œil, le nombre de cafés et le tri tiennent sur une ligne. */
   @media (max-width: 47.99rem) { .sort label span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+  .hasard { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); font-size: var(--fs-sm); font-weight: 700; }
+  /* La ville : le même mot que sur l'Accueil, dès que le guide en compte deux. */
+  .ville { display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--ink); font: var(--display-weight) var(--fs-lg)/1 var(--font-display); text-transform: uppercase; cursor: pointer; }
+  .ville:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   /* Même habillage que les filtres du journal ; 1rem au moins, sinon Safari zoome à l'ouverture. */
   .sort select {
     -webkit-appearance: none; appearance: none; min-height: var(--tap); padding: 0 32px 0 var(--s-2); border: var(--rule); border-radius: 0; color: var(--ink); font: 700 1rem/1.2 var(--font-ui); cursor: pointer;
@@ -308,14 +343,13 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
 
   /* Tablette et desktop : vraie grille de cartes, chacune possède son contour, l'écart sépare. */
   @media (min-width: 48rem) {
-    .ex-head h1 { flex: 1 0 100%; }
     .actions { flex: 0 0 auto; display: flex; }
     .results { margin-inline: 0; background: none; border: 0; gap: var(--s-4); grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .results li > :global(.card) { border: var(--rule); }
   }
   @media (min-width: 64rem) {
     .explore { padding-top: var(--s-6); }
-    .ex-head h1 { flex: 0 0 auto; margin-right: var(--s-4); align-self: center; }
+    .tete:not(.villes) { flex: 0 0 auto; margin-right: var(--s-4); align-self: center; }
     /* 3 colonnes, 2 si une carte passerait sous 280 px. */
     .results { gap: var(--s-5); grid-template-columns: repeat(auto-fill, minmax(max(280px, calc((100% - 2 * var(--s-5)) / 3)), 1fr)); }
   }
@@ -329,6 +363,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   import { addrMatches, addrsOf, initCafeFilter } from '../../scripts/cafe-filter';
   import { lateText, nextOpening, statusAt, tomorrowSearch, type Times } from '../../lib/open-status';
   import { keepOpenStatus } from '../../scripts/open-status';
+  import { tell } from '../../scripts/dhab-signal';
   mount('[data-explore]', (root, gone) => {
     const list = root.querySelector<HTMLOListElement>('[data-results]')!;
   const items = [...list.querySelectorAll<HTMLLIElement>(':scope > li')];
@@ -399,20 +434,29 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     const show = () => { if (from) from.hidden = true; to.hidden = false; if (animated) enter(to); };
     if (from && animated) leave(from, show); else show();
   }
-  // Espacement (issue 192) : vue un jour, touchée ou non. Deux signaux, gardés dans un cookie de l'appareil ; hors ligne, rien ne part et rien ne casse.
-  // Un envoi à la fois, dans l'ordre : chacun relit le cookie que le précédent a posé. Un par jour et par signal suffit.
-  let queue: Promise<unknown> = Promise.resolve();
-  const told: Record<string, string> = {};
-  function tell(action: 'vue' | 'touche') {
-    const today = new Date().toDateString();
-    if (told[action] === today) return;
-    told[action] = today;
-    queue = queue.then(() => fetch('/api/comme-dhab/', { method: 'POST', body: new URLSearchParams({ action }), keepalive: true })).catch(() => null);
+  // Venu de sa une, « Comme d'hab ? » a déjà été lue : elle tient en une ligne qui rouvre l'idée choisie là-bas (scripts/accueil.ts, `wc:une`).
+  function replier() {
+    const el = dhab(), b = el?.querySelector<HTMLButtonElement>('[data-dhab-retour]');
+    let lue: { idee: string; cafe: string; ville: string; jour: string } | null = null;
+    try { lue = JSON.parse(sessionStorage.getItem('wc:une') ?? 'null'); } catch { /* sans mémoire : la suggestion en entier */ }
+    // Lue un autre jour, dans une autre ville, ou pour un autre café (l'heure a tourné, un autre membre s'est connecté) : ce n'est plus la même suggestion.
+    if (!el || !b || !lue || el.dataset.lue !== undefined || lue.jour !== new Date().toDateString() || lue.ville !== el.dataset.ville || el.querySelector<HTMLElement>(`[data-dhab-panel="${CSS.escape(lue.idee)}"]`)?.dataset.cafe !== lue.cafe) return;
+    el.dataset.lue = '';
+    pick(lue.idee, false);
+    b.querySelector('[data-dhab-nom]')!.textContent = el.querySelector<HTMLElement>('[data-dhab-panel]:not([hidden])')?.dataset.nom ?? '';
+    b.hidden = false; el.classList.add('replie');
+    // La ligne ouvre et referme ; sur place, le foyer ne la quitte pas.
+    b.addEventListener('click', () => {
+      const ouvre = el.classList.toggle('replie') === false;
+      el.classList.toggle('ouvre', ouvre); b.setAttribute('aria-expanded', String(ouvre));
+      if (ouvre) dhabSeen();
+    });
   }
+  // Espacement (issue 192) : vue un jour, touchée ou non (scripts/dhab-signal.ts, partagé avec l'Accueil).
   function dhabSeen() {
     const el = dhab();
     // Onglet en arrière-plan, écran gardé en mémoire par le routeur, ou jour déjà compté par le serveur (data-vue) : rien à dire.
-    if (document.hidden || !el?.getClientRects().length || el.dataset.vue === new Date().toDateString()) return;
+    if (document.hidden || !el?.getClientRects().length || el.classList.contains('replie') || el.dataset.vue === new Date().toDateString()) return;
     tell('vue');
   }
   root.addEventListener('click', (e) => {
@@ -425,9 +469,10 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   }, true);
   const filter = initCafeFilter(root, items, (s) => { late(); dhabKeep(s); });
   root.addEventListener('wc:tick', () => { late(); dhabKeep(); dhabSeen(); });
-  dhabSeen();
+  replier(); dhabSeen(); // repliée, elle n'est pas « vue » : l'Accueil l'a déjà dit
   // Le routeur a pu reposer le bloc rendu par le serveur : l'envie choisie reste la sienne.
-  root.addEventListener('wc:sync', () => { if (envie) pick(envie, false); dhabKeep(); dhabSeen(); });
+  root.addEventListener('wc:sync', () => { if (envie) pick(envie, false); replier(); dhabKeep(); dhabSeen(); });
+  document.addEventListener('astro:after-swap', () => { if (root.isConnected) replier(); }, { signal: gone });
   // « Masquer pour aujourd'hui » : la route pose le cookie, la suggestion repart par son masque. Sans JS, le formulaire recharge la liste.
   root.addEventListener('submit', async (e) => {
     const form = (e.target as Element).closest<HTMLFormElement>('[data-dhab-hide]'), el = dhab();
@@ -440,6 +485,18 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
     leave(el, () => { slot.replaceChildren(); if (inside) { count.tabIndex = -1; count.focus({ preventScroll: true }); } }); // le bouton s'en va : le focus passe au titre de la liste
   }, true);
   keepOpenStatus(root, items, gone);
+
+  // La loupe de l'en-tête mène ici (`#chercher`) : le champ est prêt à écrire.
+  // L'ancre s'en va aussitôt : au retour d'une fiche, la liste reprend sa place sans remonter au champ. Déjà ici, la loupe garde les filtres.
+  const champ = () => root.querySelector<HTMLInputElement>('input[type=search]')?.focus();
+  const chercher = () => { if (root.isConnected && location.hash === '#chercher') { history.replaceState(history.state, '', location.pathname + location.search); champ(); } };
+  chercher();
+  document.addEventListener('astro:page-load', chercher, { signal: gone });
+  document.addEventListener('click', (e) => {
+    if (!root.isConnected || e.metaKey || e.ctrlKey || e.shiftKey || !(e.target as Element).closest('a[data-chercher]')) return;
+    e.preventDefault();
+    champ();
+  }, { capture: true, signal: gone });
 
   // « À deux pas » (issue 194) : avec la position lue par « Autour de moi », une adresse « À visiter » ou un bon à utiliser à moins de 300 m, ouverte pour sûr.
   // Revérifié chaque minute et au retour sur la liste (heure, bon, liste relue par le routeur) ; cinq minutes après la lecture, la position ne vaut plus.
@@ -500,6 +557,7 @@ const mapHref = (() => { const u = new URLSearchParams(); for (const t of tags) 
   function keepSort(tri: string) {
     if (!root.isConnected) return;
     const u = new URL(location.href);
+    if (tri && root.dataset.villeParam) u.searchParams.set('ville', root.dataset.villeParam);
     if (tri) u.searchParams.set('tri', tri); else u.searchParams.delete('tri');
     history.replaceState(history.state, '', u.pathname + u.search + u.hash);
   }

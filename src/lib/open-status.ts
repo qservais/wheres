@@ -1,25 +1,26 @@
-// Ouvert, bientôt fermé, fermé ou à confirmer : la même règle au rendu et sur le téléphone, à l'heure de Bruxelles.
+// Ouvert, bientôt fermé, fermé ou à confirmer : la même règle au rendu et sur le téléphone, à l'heure de la ville du café, où que soit le téléphone.
+import { BRUXELLES, heureLocale } from './heure-ville';
 import { slot } from './hours';
-import { feries } from './jours-feries';
+import { BELGIQUE, feries } from './jours-feries';
 
-/** h : [jour (0 = lundi), ouvre, ferme]. x : jours particuliers validés [date, ouvre, ferme] ; '' = fermé ce jour, null = horaires non précisés. */
-export type Times = { h: [number, string, string][]; x: [string, string | null, string | null][] };
+/** h : [jour (0 = lundi), ouvre, ferme]. x : jours particuliers validés [date, ouvre, ferme] ; '' = fermé ce jour, null = horaires non précisés.
+ *  tz : fuseau de sa ville, pays : celui de ses fériés (slug). Absents : Bruxelles et la Belgique, la charge utile de Liège n'en porte rien. */
+export type Times = { h: [number, string, string][]; x: [string, string | null, string | null][]; tz?: string; pays?: string };
+/** Ce qu'une ville ajoute aux horaires de ses cafés : rien en Belgique. */
+export const lieuDe = (l?: { timezone: string; countrySlug: string } | null): Pick<Times, 'tz' | 'pays'> => ({ ...(l && l.timezone !== BRUXELLES && { tz: l.timezone }), ...(l && l.countrySlug !== BELGIQUE && { pays: l.countrySlug }) });
 export type OpenStatus = { state: 'open' | 'soon' | 'closed' | 'unsure'; text: string; /** Fermé : minutes avant la réouverture, pour choisir entre plusieurs adresses. */ next?: number };
 export const SOON_MIN = 30;
 const UNSURE: OpenStatus = { state: 'unsure', text: 'Horaires à confirmer' };
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 
-const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-export function local(now: Date) {
-  const p = Object.fromEntries(parts.formatToParts(now).map((x) => [x.type, x.value]));
-  return { day: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute };
-}
+/** Le jour civil et les minutes depuis minuit, dans un fuseau. */
+export function local(now: Date, tz = BRUXELLES) { const t = heureLocale(now, tz); return { day: t.slice(0, 10), min: mins(t.slice(11)) }; }
 export const plus = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 export const weekday = (day: string) => (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
 export const mins = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3);
-export const holiday = (day: string) => feries(Number(day.slice(0, 4))).find(([d]) => d === day)?.[1] ?? null;
+export const holiday = (day: string, pays?: string) => feries(Number(day.slice(0, 4)), pays).find(([d]) => d === day)?.[1] ?? null;
 /** La seule réserve affichée un jour férié ; vide les autres jours. */
-export const holidayNote = (day: string) => { const h = holiday(day); return h ? `${h[0].toUpperCase()}${h.slice(1)} : les horaires habituels sont à vérifier auprès du café.` : ''; };
+export const holidayNote = (day: string, pays?: string) => { const h = holiday(day, pays); return h ? `${h[0].toUpperCase()}${h.slice(1)} : les horaires habituels sont à vérifier auprès du café.` : ''; };
 
 /** « 18 h », « 18 h 30 » : la ligne d'une carte est courte. */
 export const heure = (m: number) => { const h = Math.floor(m / 60) % 24, r = m % 60; return !h && !r ? 'minuit' : `${h}\u202Fh${r ? `\u202F${String(r).padStart(2, '0')}` : ''}`; };
@@ -32,7 +33,7 @@ export function slots(t: Times, day: string): [number, number][] | null {
   if (special.some(([, o]) => o === '')) return [];
   if (special.some(([, o, c]) => !o || !c)) return null;
   const usual = t.h.filter(([w]) => w === weekday(day));
-  if (!special.length && (!t.h.length || (usual.length && holiday(day)))) return null;
+  if (!special.length && (!t.h.length || (usual.length && holiday(day, t.pays)))) return null;
   return (special.length ? special : usual).map(([, o, c]) => { const a = mins(o!), b = mins(c!); return [a, b <= a ? b + 1440 : b] as [number, number]; }).sort((a, b) => a[0] - b[0]);
 }
 
@@ -40,7 +41,7 @@ export function slots(t: Times, day: string): [number, number][] | null {
 export const opensOn = (t: Times, day: string) => !!slots(t, day)?.length;
 
 export function statusAt(t: Times, now: Date): OpenStatus {
-  const { day, min } = local(now), today = slots(t, day);
+  const { day, min } = local(now, t.tz), today = slots(t, day);
   // La veille compte encore : un bar ouvert jusqu'à 2 h.
   const near = [...(slots(t, plus(day, -1)) ?? []).map(([a, b]) => [a - 1440, b - 1440]), ...(today ?? []), ...(slots(t, plus(day, 1)) ?? []).map(([a, b]) => [a + 1440, b + 1440])];
   let end = near.find(([a, b]) => a <= min && min < b)?.[1];
@@ -61,13 +62,15 @@ export function statusAt(t: Times, now: Date): OpenStatus {
   }
   return { state: 'closed', text: 'Fermé' };
 }
+/** À l'écran : « Fermé · » ne reste pas seul en bout de ligne. */
+export const insecable = (text: string) => text.replace(' · ', '\u00A0·\u00A0');
 /** « dimanche 27 décembre » */
 export const longDate = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 /** Fiche café : ce que ce jour a d'inhabituel, à lire avant de partir. `detail` : la date. `more` : les créneaux annoncés ou la reprise quand elle est connue, sur sa propre ligne. */
 export interface TodayNotice { day: string; kind: 'closed' | 'unsure' | 'special'; text: string; detail: string; more: string }
 /** Null un jour comme les autres : ni annonce du café pour ce jour, ni férié resté sans confirmation. Une reprise inconnue n'est pas devinée. */
 export function todayNotice(t: Times, now: Date): TodayNotice | null {
-  const { day } = local(now), s = slots(t, day);
+  const { day } = local(now, t.tz), s = slots(t, day);
   if (!t.x.some(([d]) => d === day) && !(s === null && t.h.length)) return null;
   const date = longDate(day);
   const say = (kind: TodayNotice['kind'], text: string, more = ''): TodayNotice => ({ day, kind, text, detail: date, more });
@@ -116,9 +119,9 @@ export function tomorrowSearch(search: string | URLSearchParams) {
 }
 
 /** « Ouvert maintenant » ne garde personne alors que la sélection existe : la première réouverture établie parmi `list`, les adresses à confirmer,
- *  et combien ouvrent demain pour sûr. Une adresse incertaine ne donne jamais d'heure : `first` peut manquer sans que tout soit fermé. */
+ *  et combien ouvrent demain pour sûr, au jour de leur ville (`list` : une seule ville). Une adresse incertaine ne donne jamais d'heure : `first` peut manquer sans que tout soit fermé. */
 export function nextOpening<T>(list: { item: T; times: Times | null }[], now: Date) {
-  const { day } = local(now), tomorrow = plus(day, 1);
+  const { day } = local(now, list.find((x) => x.times)?.times?.tz), tomorrow = plus(day, 1);
   let first: { item: T; text: string; next: number } | undefined, unsure = 0, demain = 0;
   for (const { item, times } of list) {
     if (!times) continue; // fermé pour un temps
@@ -152,8 +155,9 @@ export function dayLine(t: Times | null, day: string, now?: Date): DayLine {
   if (!t) return { group: 'closed', text: TEMP_CLOSED.text, slots: [], announced: false };
   const s = slots(t, day), announced = t.x.some(([d]) => d === day);
   const line = (group: DayGroup, text: string): DayLine => ({ group, text, slots: (s ?? []).map(([a, b]) => ({ opens: hhmm(a), closes: hhmm(b) })), announced });
-  if (now && local(now).day === day) {
-    const st = statusAt(t, now), later = s?.find(([a]) => a > local(now).min);
+  const at = now && local(now, t.tz);
+  if (at?.day === day) {
+    const st = statusAt(t, now!), later = s?.find(([a]) => a > at.min);
     if (isOpen(st)) return line('now', st.text);
     // Nuit qui suit un férié non confirmé : seul le créneau de la veille est incertain, ceux du jour sont connus.
     if (st.state === 'unsure' && !later) return line('unsure', st.text);
@@ -165,8 +169,8 @@ export function dayLine(t: Times | null, day: string, now?: Date): DayLine {
 /** Coffee Tour : parmi les adresses pas encore au passeport, combien n'ouvriront plus aujourd'hui. Même lecture que dayLine : une adresse qui ouvre
  *  plus tard, ou aux horaires à confirmer, n'alerte pas. `times` null : fermé pour un temps. */
 export function tourClosed(list: { seen: boolean; times: Times | null }[], now: Date) {
-  const left = list.filter((c) => !c.seen), { day } = local(now);
-  return { left: left.length, closed: left.filter((c) => dayLine(c.times, day, now).group === 'closed').length };
+  const left = list.filter((c) => !c.seen);
+  return { left: left.length, closed: left.filter((c) => dayLine(c.times, local(now, c.times?.tz).day, now).group === 'closed').length };
 }
 /** Ce que « Commencer » dit avant de partir ; vide si rien n'empêche de finir le tour aujourd'hui. */
 export function tourWarning({ left, closed }: { left: number; closed: number }) {
@@ -175,9 +179,9 @@ export function tourWarning({ left, closed }: { left: number; closed: number }) 
   return closed > 1 ? 'Toutes les adresses qui te restent sont fermées pour aujourd’hui. Tu peux commencer et les visiter une autre fois.' : 'L’adresse qui te reste est fermée pour aujourd’hui. Tu peux commencer et la visiter une autre fois.';
 }
 
-/** Les jours qu'on propose : aujourd'hui, les six suivants, puis les fériés des `ahead` jours à venir. Un jour passé n'y est plus. */
-export function dayChoices(today: string, ahead = 60): { day: string; holiday: string | null }[] {
+/** Les jours qu'on propose : aujourd'hui, les six suivants, puis les fériés du pays dans les `ahead` jours à venir. Un jour passé n'y est plus. */
+export function dayChoices(today: string, ahead = 60, pays?: string): { day: string; holiday: string | null }[] {
   const week = Array.from({ length: 7 }, (_, n) => plus(today, n)), y = Number(today.slice(0, 4));
-  const next = [...feries(y), ...feries(y + 1)].map(([d]) => d).filter((d) => d > week[6] && d <= plus(today, ahead));
-  return [...week, ...next].map((day) => ({ day, holiday: holiday(day) }));
+  const next = [...feries(y, pays), ...feries(y + 1, pays)].map(([d]) => d).filter((d) => d > week[6] && d <= plus(today, ahead));
+  return [...week, ...next].map((day) => ({ day, holiday: holiday(day, pays) }));
 }

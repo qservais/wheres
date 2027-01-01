@@ -204,7 +204,7 @@ struct JournalScreen: View {
 private extension Passport.Place { var route: CafeRoute { CafeRoute(city: city, slug: slug) } }
 
 /// Une ligne de menu : iOS coche lui-même celle qui est prise, et VoiceOver le dit.
-private struct MenuPick: View {
+struct MenuPick: View {
     let title: String, on: Bool, act: () -> Void
     var body: some View { Toggle(title, isOn: Binding(get: { on }, set: { _ in Haptic.choice(); act() })) }
 }

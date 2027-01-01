@@ -7,6 +7,7 @@ import { bonState } from '../../lib/offers';
 import { partnerStickerOf, stickerSrc } from '../../lib/stickers';
 import { balance, WOFFEE_RULES } from '../../domain/woffees';
 import { GAIN_NOTE, gainRules } from '../../domain/releve';
+import { lireVille } from '../../domain/accueil';
 import { isPublishedLang, t } from '../../lib/i18n';
 import { OG_ALT, ogImage } from '../../lib/og';
 import Bon from '../../components/Bon.astro';
@@ -19,7 +20,7 @@ if (!isPublishedLang(lang)) return new Response(null, { status: 404 });
 Astro.response.headers.set('cache-control', 'private, no-store');
 const db = getDb(env);
 const user = Astro.locals.user;
-const [offers, solde, mine, owned] = await Promise.all([activeOffers(db, new Date(), { soldOut: true }), user ? balance(db, user.id) : null, user ? myRedemptions(db, user.id) : [], user ? myStickers(db, user.id) : []]);
+const [choix, offers, solde, mine, owned] = await Promise.all([lireVille(db, Astro), activeOffers(db, new Date(), { soldOut: true }), user ? balance(db, user.id) : null, user ? myRedemptions(db, user.id) : [], user ? myStickers(db, user.id) : []]);
 const sections = stickerSections();
 const ownedIds = new Set(owned.map((o) => o.stickerId));
 const bought = sections.flatMap((x) => x.items).find((x) => x.id === Astro.url.searchParams.get('sticker') && ownedIds.has(x.id));
@@ -74,7 +75,7 @@ const rules = gainRules();
       <section class="wrap block soon" aria-labelledby="soon">
         <h2 id="soon">Aucune offre en cours</h2>
         <p>Tes woffees t’attendent sur ton compte : une visite notée en rapporte {R.declaredVisit} (une fois par café), {R.firstConfirmedVisit} si ta présence est confirmée sur place.</p>
-        <a class="act act-main" href={`/${lang}/belgique/liege/`}><Icon name="explore" size={20} />Gagner des woffees à Liège</a>
+        {choix && <a class="act act-main" href={`/${lang}/${choix.ville.countrySlug}/${choix.ville.slug}/`}><Icon name="explore" size={20} />Gagner des woffees à {choix.ville.name}</a>}
       </section>
     )}
 

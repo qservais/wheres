@@ -53,8 +53,11 @@ for (const s of [...premiumStickers(), ...shopStickers()]) meta[`shop:${s.id}`] 
 <script>
   import { mount } from '../scripts/screen';
   import { revealFromUrl } from '../scripts/sticker-reveal';
-  // Sur la fiche café, le moment « Tamponné ! » (2,4 s) passe d'abord.
-  mount('main', (main) => revealFromUrl(main.querySelector('[data-moment]') ? 2400 : 0));
+  // Sur la fiche café, le grand tampon passe d'abord : CafeActions.astro garde [data-moment] tant qu'il joue, puis le dit.
+  mount('main', (main, gone) => {
+    if (main.querySelector('[data-moment]')) document.addEventListener('wc:tampon-fin', () => revealFromUrl(0), { once: true, signal: gone });
+    else revealFromUrl(0);
+  });
 </script>
 
 <style>

@@ -1,20 +1,46 @@
 import SwiftUI
 
 /// « Journal » : ce que ce café est pour le membre, comme une page de passeport tamponnée. Privé : rien n'est écrit sur l'appareil, tout s'efface à la déconnexion.
+/// Seule la visite du jour se garde jusqu'au soir (PassportModel) : sans réseau, on la revoit ici.
 struct FicheJournal: View {
     let cafe: Cafe
     @ObservedObject var member: CafeMember
+    @ObservedObject var passport: PassportModel
     @EnvironmentObject private var router: AppRouter
     @State private var loading = false
 
     var body: some View {
-        if let journal = member.journal {
-            if journal.passages.isEmpty { empty } else { full(journal) }
+        if let journal = member.journal, !journal.passages.isEmpty {
+            full(journal)
+        } else if let today = passport.trace(cafe.id, now: Clock.now()) { // un journal vide lu avant ce tampon ne le contredit pas
+            kept(today)
+        } else if member.journal != nil {
+            empty
         } else if member.journalFailed {
             SceneState(tone: .praline, title: "Ton journal n’a pas pu être chargé", text: "Rien n’est perdu. \(Trouble.now.text)", pose: Trouble.now.pose, top: T.s5) {
                 Button("Réessayer") { Task { await member.retry() } }.buttonStyle(ActStyle())
             }
         } else { TabWait(label: "Chargement de ton journal", ground: T.praline) }
+    }
+
+    /// Le journal n'est pas là : la visite du jour, que le téléphone connaît, puis ce qui manque.
+    private func kept(_ trace: Stamp.Trace) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SideBySide(alignment: .center, gap: T.s4, stacked: T.s3) {
+                CachetView(id: trace.id, day: trace.day, side: 128, pale: !trace.confirmed)
+                PosterText(text: trace.text, font: .fiche(20, .title3)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .accessibilityElement(children: .ignore).accessibilityLabel(trace.text)
+            .padding(.horizontal, T.s4).padding(.vertical, T.s5)
+            if member.journalFailed {
+                VStack(alignment: .leading, spacing: T.s3) {
+                    Text("\(Trouble.now.title). Le reste de ton journal n’a pas pu être chargé.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+                    Button("Réessayer") { Task { await member.retry() } }.buttonStyle(ActStyle())
+                }
+                .padding(.horizontal, T.s4)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var empty: some View {

@@ -14,6 +14,7 @@ enum UIAccessibility { enum Notification { case screenChanged }; static func pos
     struct Asked { let route: CafeRoute, what: CafeAsk }
     struct Answer { let status: Int, body: [String: Any] }
     final class Dock { func open() {} }
+    final class Accueil { var mine: Int?; var city: String?; func follow(_ c: String?) { city = c ?? city } }
     final class Store { func learn(_ h: Any) {} }
     final class Stage { var owner: WebPage?, turn = 0, following = false, ys: [Int: Double] = [:] }
     final class PassportModel { var life = 0; func outdated() {}; func shown() {}; var aheads = 0; func ahead() { aheads += 1 } }
@@ -22,7 +23,7 @@ enum UIAccessibility { enum Notification { case screenChanged }; static func pos
     var nav = Nav(), sheet: Sheet?, wish: Wish?, filter = ExploreFilter(), toTop = 0, asked: Asked?, origin: [CafeRoute: URL] = [:], opened: Set<AppTab> = []
     var signedIn: Bool? = true, woffees: Int?, initial: String?, activeAt = Date.distantPast, routed = false
     var primed: Int?
-    let dock = Dock(), store = Store(), stage = Stage(), passport = PassportModel(), shop = ShopModel(), web = Web(), map = MapModel()
+    let accueil = Accueil(), dock = Dock(), store = Store(), stage = Stage(), passport = PassportModel(), shop = ShopModel(), web = Web(), map = MapModel()
     var path: [Screen] { nav.path }
     var said: [String] = [], written: [Writing] = [], logins = 0
     /// Ce que la page répond, et ce qui arrive pendant qu'elle répond.
@@ -98,6 +99,10 @@ enum UIAccessibility { enum Notification { case screenChanged }; static func pos
             t.sheet = nil; t.uncovered(Covers.sheet); t.uncovered(Covers.sheet)
             precondition(t.written.count + t.logins + t.nearby + t.path.count == 1, "puis la demande s'ouvre, une fois : \(href)")
         } }
+
+        // Un lien vers une autre ville emmène la ville avec lui ; sans ville, elle ne bouge pas.
+        let v = AppRouter(); v.shellRoute(SitePath.url("/fr/explore/?ville=namur"), fromWeb: false); precondition(v.accueil.city == "namur")
+        v.shellRoute(SitePath.url("/fr/explore/"), fromWeb: false); precondition(v.accueil.city == "namur")
 
         // Les cafés visités ne sont rendus qu'au membre qui les a demandés.
         r.reply = ["ids": ["A"]]

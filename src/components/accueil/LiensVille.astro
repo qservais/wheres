@@ -1,0 +1,13 @@
+---
+// « Autour de moi | Explorer Liège » : la position n'est demandée qu'au toucher, et ne quitte pas l'appareil (scripts/accueil.ts).
+// Une ville au nom long ne casse pas la ligne : son nom s'efface à l'écran, le lien garde son intitulé entier.
+import Icon from '../Icon.astro';
+import { keepHyphens } from '../../lib/names';
+interface Props { ville: string; explorer: string }
+const { ville, explorer } = Astro.props;
+---
+<div class="liens" data-nearby-zone data-pousse>
+  <a href={explorer} data-nearby><Icon name="locate" size={22} /><span data-nearby-label>Autour de moi</span></a>
+  <a href={explorer}><span class="ou"><span>Explorer</span> <span>{keepHyphens(ville)}</span></span><Icon name="arrow-right" size={20} /></a>
+  <p class="indice" data-nearby-hint role="status"></p>
+</div>

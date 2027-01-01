@@ -3,13 +3,14 @@
 // « compact » : passeport et profil, une ligne de liens utiles sans polluer le passeport.
 // Pas de lien « Proposer un café », « Contact », « À propos » : ces pages n'existent pas.
 import type { Lang } from '../lib/i18n';
+import { villesDuGuide } from '../lib/once';
 import Mascot from './Mascot.astro';
 interface Props { lang: Lang; compact?: boolean }
 const { lang, compact = false } = Astro.props;
 const u = (p: string) => `/${lang}/${p}`;
-// shortcut: une seule ville publiée, son guide est lié en dur ; à l'ouverture d'une deuxième ville, lister les villes publiées.
+const guides = compact ? [] : (await villesDuGuide()).map((v) => [`Cafés à ${v.name}`, u(`${v.countrySlug}/${v.slug}/`)]);
 const cols = [
-  { title: 'Explorer', links: [['Cafés à Liège', u('belgique/liege/')], ['Les cafés', u('explore/')], ['La carte', u('carte/')], ['Le classement', u('classement/')]] },
+  { title: 'Explorer', links: [...guides, ['Les cafés', u('explore/')], ['La carte', u('carte/')], ['Le classement', u('classement/')]] },
   { title: 'Mon passeport', links: [['Mes tampons', u('passport/')], ['Mes stickers', u('passport/planche/')], ['Boutique', u('boutique/')]] },
   { title: "Where's Coffee?", links: [['Notre méthode', u('methode/')]] },
 ];
@@ -25,7 +26,7 @@ const legal: [string, string, string?][] = [
       <>
         <div class="lead">
           <span class="lead-wave"><Mascot name="wave" class="lead-mascot" /><span class="wave-msg">À bientôt !</span></span>
-          <p><strong>Le prochain café est peut-être tout près.</strong></p>
+          <p><strong>Le prochain café est <span class="nowrap">peut-être</span> tout près.</strong></p>
         </div>
         <nav class="cols" aria-label="Pied de page">
           {cols.map((c) => (
@@ -68,7 +69,8 @@ const legal: [string, string, string?][] = [
   /* Grain qui fait coucou derrière son panneau (kit V8.1, « wave », une fois à l'apparition) : le message est du texte HTML posé dans le panneau. */
   .lead-wave { position: relative; flex: none; width: 128px; aspect-ratio: 1; border-radius: 6px; background: var(--paper); }
   .lead-mascot { --wc-size: 128px; }
-  .wave-msg { position: absolute; left: 12%; top: 60%; width: 78%; height: 30%; display: grid; place-items: center; font: var(--display-weight) var(--fs-2xs)/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: var(--ink); white-space: nowrap; pointer-events: none; }
+  .nowrap { white-space: nowrap; }
+  .wave-msg { position: absolute; left: 12%; top: 60%; width: 78%; height: 30%; display: grid; place-items: center; font: var(--display-weight) min(var(--fs-2xs), 14px)/1 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; color: var(--ink); white-space: nowrap; pointer-events: none; }
   /* Sous 15rem de large (téléphones jusqu'à 414 px), le texte passe sous la mascotte : à côté d'elle il ne tenait que 14 caractères par ligne. */
   .lead p { flex: 1 1 15rem; margin: 0; max-width: 48ch; font-size: var(--fs-sm); }
   .lead strong { display: block; font: var(--display-weight) var(--fs-lg)/1.05 var(--font-display); letter-spacing: var(--display-tracking); text-transform: uppercase; margin-bottom: var(--s-1); }

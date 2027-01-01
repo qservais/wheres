@@ -162,7 +162,7 @@ extension View {
     }
 }
 /// La photo d'une carte est à l'écran, ou son dessin de repli. Dit par `PrintedPhoto`, lu par `photoTag`.
-private struct PhotoArrived: PreferenceKey {
+struct PhotoArrived: PreferenceKey {
     static let defaultValue = false
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
@@ -184,6 +184,8 @@ struct PrintedPhoto: View {
     private let handed: Handed?
     private struct Handed: Equatable { let image: UIImage? }
     fileprivate var tape: Tape?
+    /// Sans photo, la tasse couronnée : la page a déjà son grain, un deuxième ferait double.
+    var cup = false
 
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var image: UIImage?
@@ -221,6 +223,8 @@ struct PrintedPhoto: View {
     /// `when` : faux, sa place reste vide ; il se pose quand il devient vrai. Déjà vrai à l'ouverture, il est posé.
     func taped(_ tilt: Double = 5, when: Bool = true) -> PrintedPhoto { var copy = self; copy.tape = Tape(tilt: tilt, when: when); return copy }
 
+    func withCup() -> PrintedPhoto { var copy = self; copy.cup = true; return copy }
+
     var body: some View {
         sheet.task(id: Wanted(urls: urls, handed: handed)) { await load() }.task(id: Wanted(urls: urls, handed: handed)) { await tire() }.accessibilityHidden(true)
             .preference(key: PhotoArrived.self, value: image != nil || missing || urls.isEmpty && handed == nil)
@@ -241,7 +245,9 @@ struct PrintedPhoto: View {
     @ViewBuilder private var plate: some View { if let ratio = shape { Color.clear.aspectRatio(ratio, contentMode: .fit) } else { Color.clear } }
 
     @ViewBuilder private var picture: some View {
-        if missing || urls.isEmpty && handed == nil { PhotoFallback(key: key).transition(.identity) } else {
+        if missing || urls.isEmpty && handed == nil {
+            Group { if cup { Color.clear.overlay { Image(decorative: "RepliTasse").resizable().scaledToFill() }.clipped() } else { PhotoFallback(key: key) } }.transition(.identity)
+        } else {
             ZStack {
                 if !dry { T.paperLo; Hatch().stroke(T.cobalt.opacity(0.07), lineWidth: 1) }
                 // Le masque est posé avant l'image : arrivée avec lui, elle n'aurait pas de départ d'où monter.
@@ -267,7 +273,7 @@ struct PrintedPhoto: View {
     }
     private func show(_ arrived: UIImage) async {
         image = arrived; missing = false
-        if shown == 0 { withAnimation(still ? nil : Motion.print) { shown = 1 } } // une vignette devenue grande photo ne se réimprime pas
+        if shown == 0 { withAnimation(still || LaunchIntro.shared.isUp ? nil : Motion.print) { shown = 1 } } // une vignette devenue grande photo ne se réimprime pas
         if !dry {
             try? await Task.sleep(nanoseconds: 400_000_000)
             if !Task.isCancelled { dry = true } // interrompue en pleine impression, elle garde son papier : la lecture suivante l'ôtera

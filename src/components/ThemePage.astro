@@ -15,13 +15,14 @@ import { getDb } from '../db/client';
 import { fold, frTypo, openings, photoUrl, visitedCafeIds, type CafeSummary } from '../domain/cafes';
 import type { Lang } from '../lib/i18n';
 import { factLine, loadSources, type loadCityPages } from '../lib/linking';
+import { versVille } from '../lib/once';
 import { OG_ALT, ogImage } from '../lib/og';
 import { jsonLdBreadcrumb, jsonLdItemList } from '../lib/seo';
 import { badgeArtSrc } from '../lib/stickers';
 import { counts, jsonLdFaq, meters, type ThemePage } from '../lib/themes';
 
-interface Props { lang: Lang; data: NonNullable<Awaited<ReturnType<typeof loadCityPages>>>; page: ThemePage<CafeSummary> }
-const { lang, data, page } = Astro.props;
+interface Props { lang: Lang; data: NonNullable<Awaited<ReturnType<typeof loadCityPages>>>; page: ThemePage<CafeSummary>; /** Sélection de la rédaction : passagère, donc hors des moteurs. */ noindex?: boolean }
+const { lang, data, page, noindex } = Astro.props;
 const { city, pages, facts } = data;
 const cityPath = `/${lang}/${city.countrySlug}/${city.slug}/`;
 const path = `${cityPath}${page.path}`;
@@ -46,11 +47,12 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
   title={page.title}
   description={page.intro}
   canonical={new URL(path, Astro.site).href}
+  noindex={noindex}
   ogImage={ogImage(`${city.slug}-${page.kind}-${page.slug}`, OG_ALT.page(page.h1)) ?? (cover ? { src: photoUrl(cover), alt: cover.alt } : undefined)}
   jsonLd={[
     jsonLdBreadcrumb([{ name: 'Accueil', path: `/${lang}/` }, { name: cityTitle, path: cityPath }, { name: page.h1, path }]),
     jsonLdItemList(page.h1, path, cafes.map((c) => ({ name: c.name, path: `${cityPath}${c.slug}/` }))),
-    jsonLdFaq(page.faq),
+    ...(page.faq.length ? [jsonLdFaq(page.faq)] : []),
   ]}
 >
   <div class="checker" aria-hidden="true"></div>
@@ -67,14 +69,14 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
     )}
   </header>
 
-  <section class="all wrap" aria-labelledby="list-title">
+  <section class="all wrap" data-liste aria-labelledby="list-title">
     <SectionLabel id="list-title" text={page.tour === undefined ? `Les ${cafes.length} adresses` : `Le tour des ${cafes.length} adresses`} />
     {page.tour !== undefined && (
       <div class="tour">
         <p>{frTypo(`Dans l’ordre de marche, environ ${meters(page.tour)} à vol d’oiseau.`)}</p>
         {visited && <Progress label="Ton tour du quartier" value={cafes.filter((c) => visited.has(c.id)).length} max={cafes.length} />}
         <div class="acts">
-        <a class="act" href={`/${lang}/carte/?${new URLSearchParams({ q: page.label })}`}><Icon name="map" size={20} />Carte<span class="visually-hidden"> du tour</span></a>
+        <a class="act" href={await versVille(`/${lang}/carte/?${new URLSearchParams({ q: page.label })}`, city.slug)}><Icon name="map" size={20} />Carte<span class="visually-hidden"> du tour</span></a>
         {visited && cafes.some((c) => !visited.has(c.id)) && (
           <div class="live" data-coffee-tour data-path={path} data-label={page.label} data-ids={cafes.map((c) => c.id).join(' ')} hidden>
             <button type="button" class="act act-main">Commencer</button>
@@ -104,7 +106,7 @@ const visited = user && page.tour !== undefined ? await visitedCafeIds(getDb(env
     </ol>
   </section>
 
-  <FaqList items={page.faq} base={cityPath} />
+  {page.faq.length > 0 && <FaqList items={page.faq} base={cityPath} />}
 
   <section class="sources wrap" aria-labelledby="sources-title" data-web-only>
     <SectionLabel id="sources-title" text="D’où viennent ces infos" />

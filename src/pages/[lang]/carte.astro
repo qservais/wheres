@@ -11,6 +11,10 @@ import { getDb } from '../../db/client';
 import { focus, fold, listCities, listPublishedCafes, openings, photoUrl, visitedCafeIds } from '../../domain/cafes';
 import { toSuggestData } from '../../lib/search-suggest';
 import { envieUrl, readFilters, suggestEnvies, toggledUrl } from '../../lib/explore-filters';
+import { lireVille } from '../../domain/accueil';
+import VilleInvite from '../../components/VilleInvite.astro';
+import Villes from '../../components/Villes.astro';
+import { avecVille } from '../../lib/ville';
 import { isPublishedLang } from '../../lib/i18n';
 import { jsonLdBreadcrumb } from '../../lib/seo';
 
@@ -22,12 +26,16 @@ if (toggled) return Astro.redirect(toggled, 303);
 const { q, tags, unvisited: wantsUnvisited } = readFilters(Astro.url.searchParams);
 const user = Astro.locals.user;
 const unvisited = Boolean(user) && wantsUnvisited;
-const [all, visited, cities, open] = await Promise.all([
+const [choix, guide, visited, cities, open] = await Promise.all([
+  lireVille(db, Astro),
   listPublishedCafes(db),
   user ? visitedCafeIds(db, user.id) : Promise.resolve(new Set<string>()),
   listCities(db),
   openings(db),
 ]);
+// Une ville à la fois, comme Explorer ; la recherche propose tout le guide.
+const { ville = null, plusieurs = false, liste = [], param = null, asked = null } = choix ?? {};
+const all = ville ? guide.filter((c) => c.citySlug === ville.slug) : guide;
 const available = new Set(all.flatMap((c) => open.tags(c)));
 // Une recherche qui nomme un filtre (« matcha ») mène à ce filtre : la même liste que la pastille.
 const envie = envieUrl(Astro.url, available);
@@ -45,13 +53,14 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   noindex={Astro.url.search.length > 0}
   jsonLd={[jsonLdBreadcrumb([{ name: 'Accueil', path: `/${lang}/` }, { name: 'Carte', path: `/${lang}/carte/` }])]}
 >
-  <div class="carte" data-carte data-keep>
+  {!user && plusieurs && !asked && <VilleInvite villes={liste} ici={ville!.slug} />}
+  <div class="carte" data-carte data-keep data-ville-param={param} data-centre={ville ? JSON.stringify([ville.lon, ville.lat]) : undefined}>
     <div class="panel">
       <div class="panel-head">
         <h1>La carte des cafés</h1>
         <p class="count" data-count aria-live="polite">{shownN} café{shownN > 1 ? 's' : ''}</p>
       </div>
-      <Filters action={`/${lang}/carte/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} idPrefix="carte" suggest={toSuggestData(all, cities, lang, suggestEnvies(all))} />
+      <Filters action={`/${lang}/carte/`} q={q} tags={tags} unvisited={unvisited} showUnvisited={Boolean(user)} available={available} idPrefix="carte" ville={param} lieu={ville} suggest={toSuggestData(guide, cities, lang, suggestEnvies(all), param)} />
 
       <ol class="ribbon" role="list" data-ribbon aria-label="Cafés">
         {all.map((c) => (
@@ -79,7 +88,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
       </ol>
       <div class="empty" data-empty hidden={shownN > 0}>
         <p>Aucun café avec ces filtres.</p>
-        <a class="act act-sm" href={`/${lang}/carte/`} data-clear-all>Effacer les filtres</a>
+        <a class="act act-sm" href={ville ? avecVille(`/${lang}/carte/`, ville.slug, plusieurs) : `/${lang}/carte/`} data-clear-all>Effacer les filtres</a>
       </div>
     </div>
 
@@ -88,6 +97,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
         <p class="status" data-status>Chargement de la carte…</p>
       </div>
       <button type="button" class="act act-sm fit" data-fit hidden>Voir tous les résultats</button>
+      {param && <button type="button" class="act act-sm ville" popovertarget="villes" aria-haspopup="dialog"><span class="visually-hidden">Ville : </span>{ville!.name}<span class="visually-hidden">. Changer de ville</span><Icon name="chevron-down" size={20} /></button>}
       <button type="button" class="act-round near" data-near aria-label="Autour de moi"><Icon name="locate" size={22} /></button>
       <p class="hint" data-hint role="status"></p>
     </div>
@@ -99,6 +109,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
       })();
     </script>
   </div>
+  {plusieurs && <Villes lang={lang} villes={liste} ici={ville!.slug} ecran="carte/" />}
 </Base>
 
 <style>
@@ -123,7 +134,10 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   .near { position: absolute; z-index: 2; top: calc(var(--s-2) + var(--ui-h)); right: var(--s-3); border: var(--rule); background: var(--paper-hi); }
   .near[aria-busy='true'] { background: var(--miel); }
   .near:active { scale: .94; }
-  .hint { position: absolute; z-index: 2; top: calc(var(--s-2) + var(--ui-h)); left: var(--s-3); right: calc(var(--s-3) + 60px); margin: 0; padding: var(--s-2) var(--s-3); border: var(--rule); background: var(--paper-hi); font-size: var(--fs-sm); }
+  /* La ville, à gauche de la même rangée ; les crédits et le message passent dessous. */
+  .ville { position: absolute; z-index: 2; top: calc(var(--s-2) + var(--ui-h)); left: var(--s-3); background: var(--paper-hi); }
+  .carte:has(.ville) { --sous: 56px; }
+  .hint { position: absolute; z-index: 2; top: calc(var(--s-2) + var(--ui-h) + var(--sous, 0px)); left: var(--s-3); right: calc(var(--s-3) + 60px); margin: 0; padding: var(--s-2) var(--s-3); border: var(--rule); background: var(--paper-hi); font-size: var(--fs-sm); }
   .hint:empty { display: none; }
   .fit { position: absolute; z-index: 2; top: calc(var(--s-2) + var(--ui-h) + 56px); right: var(--s-3); white-space: nowrap; }
   /* Mobile : message en haut, au-dessus du ruban qui couvre le bas. */
@@ -147,7 +161,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   .ph img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .ph.none { display: grid; place-items: center; background: var(--praline); font: var(--display-weight) 2.5rem/1 var(--font-display); }
   .bd { display: grid; align-content: space-between; min-width: 0; }
-  .nm { margin: 0; font: var(--display-weight) 1rem/1.1 var(--font-display); text-transform: uppercase; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .nm { margin: -.2em 0 0; padding-top: .2em; /* l'accent d'une capitale dépasse la ligne */ font: var(--display-weight) 1rem/1.1 var(--font-display); text-transform: uppercase; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .nm a { color: inherit; text-decoration: none; }
   .nm a::after { content: ' →'; }
   .qt, .ad { margin: 2px 0 0; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -155,7 +169,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   .carte:is([data-ready='error'], [data-fond='absent']) .qt:has(+ .ad) { display: none; }
   .carte:is([data-ready='error'], [data-fond='absent']) .ad { display: block; }
   /* Pastille et bouton tiennent chacun sur une ligne ; sur une carte trop étroite pour les deux (320 px, connecté), ils s'empilent. */
-  .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-2); }
+  .row { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-2); }
   .st { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border: var(--rule); font: 700 var(--fs-2xs)/1 var(--font-ui); white-space: nowrap; }
   .st.done { border-color: var(--tomate); background: var(--tomate); color: var(--paper-hi); }
   .empty { position: absolute; z-index: 2; left: var(--s-3); right: var(--s-3); bottom: calc(var(--tabbar-h) + 24px + var(--safe-bottom)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); margin: 0; padding: var(--s-2) var(--s-3); border: var(--rule); background: var(--paper-hi); }
@@ -163,7 +177,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   .empty p { margin: 0; }
 
   .map :global(.maplibregl-canvas) { outline: none; }
-  .map :global(.maplibregl-ctrl-top-left) { top: var(--ui-h); }
+  .map :global(.maplibregl-ctrl-top-left) { top: calc(var(--ui-h) + var(--sous, 0px)); }
   .map :global(.maplibregl-ctrl-attrib) { font: var(--fs-2xs)/1.4 var(--font-ui); background: color-mix(in oklab, var(--paper) 90%, transparent); }
   .map :global(.maplibregl-ctrl-attrib a) { color: var(--cobalt); }
   /* Crédits : le bouton ⓘ de MapLibre fait 24 px et il est rond ; ici une cible de 44 px, carrée. */
@@ -192,11 +206,11 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
     .cc[aria-current='true'] { box-shadow: inset 4px 0 0 var(--tomate); background: var(--paper-hi); }
     .ph { width: 72px; height: 72px; }
     .empty { position: static; margin: var(--s-4); }
-    .near { top: var(--s-3); }
-    .hint { top: var(--s-3); }
+    :is(.near, .ville) { top: var(--s-3); }
+    .hint { top: calc(var(--s-3) + var(--sous, 0px)); }
     .fit { top: calc(var(--s-3) + 56px); }
     .status { align-content: center; padding-top: var(--s-4); }
-    .map :global(.maplibregl-ctrl-top-left) { top: 0; }
+    .map :global(.maplibregl-ctrl-top-left) { top: var(--sous, 0px); }
   }
 </style>
 
@@ -211,6 +225,8 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
 
   // La carte survit aux changements d'écran : construite une fois, elle revient telle quelle. `gone` : elle ne reviendra pas.
   mount('[data-carte]', (root, gone) => {
+    // Le bandeau « Hors ligne » (router.ts) reste lisible : la carte commence dessous.
+    document.addEventListener('wc:hors', () => { const b = document.querySelector('[data-hors]'); if (root.isConnected && b) root.style.setProperty('--hdr', `${Math.round(b.getBoundingClientRect().bottom)}px`); }, { signal: gone });
 
   const mapEl = root.querySelector<HTMLElement>('[data-map]')!;
   const ribbon = root.querySelector<HTMLOListElement>('[data-ribbon]')!;
@@ -223,16 +239,18 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const desktop = matchMedia('(min-width: 64rem)');
   // Cadrage gardé dans l'entrée d'historique (centre, zoom, café choisi), jamais la position du visiteur.
+  // Un cadrage par ville : celui de Liège ne s'ouvre pas sur Namur.
+  const CLE = `wc:carte${root.dataset.villeParam ? `:${root.dataset.villeParam}` : ''}`;
   type View = { c: [number, number]; z: number; s: string | null };
   // Copie en sessionStorage : un changement de langue (nouvelle entrée d'historique) garde le même cadrage.
-  const fromSession = (): View | null => { try { return JSON.parse(sessionStorage.getItem('wc:carte') ?? 'null'); } catch { return null; } };
+  const fromSession = (): View | null => { try { return JSON.parse(sessionStorage.getItem(CLE) ?? 'null'); } catch { return null; } };
   const saved = (history.state as { carte?: View } | null)?.carte ?? fromSession();
   const save = () => {
     if (!map || !root.isConnected) return; // rangée en mémoire : l'adresse est celle d'un autre écran
     const c = map.getCenter();
     const v: View = { c: [c.lng, c.lat], z: map.getZoom(), s: current };
     history.replaceState({ ...(history.state ?? {}), carte: v }, '', location.href);
-    try { sessionStorage.setItem('wc:carte', JSON.stringify(v)); } catch { /* navigation privée pleine : l'historique suffit */ }
+    try { sessionStorage.setItem(CLE, JSON.stringify(v)); } catch { /* navigation privée pleine : l'historique suffit */ }
   };
 
   let map: MlMap | null = null;
@@ -341,7 +359,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
     try {
       const [{ default: maplibregl }] = await Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')]);
       map = new maplibregl.Map({
-        container: mapEl, style: paperStyle(), center: [5.5797, 50.6326], zoom: 13,
+        container: mapEl, style: paperStyle(), center: JSON.parse(root.dataset.centre ?? '[5.5797, 50.6326]'), zoom: 13,
         attributionControl: false, dragRotate: false, trackResize: false, pitchWithRotate: false, touchPitch: false,
       });
       map.touchZoomRotate.disableRotation();

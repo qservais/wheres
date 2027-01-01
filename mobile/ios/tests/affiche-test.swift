@@ -26,6 +26,10 @@ import Foundation
     }
 
     static func tenue() {
+        for ville in ["Namur", "Maastricht", "Port-Exemple", "Villefranche-sur-Saône"] { // la ville reste plus grande que « Escale à »
+            let l = PosterCut.lines("Escale à\n\(ville)", width: 240, budget: nil, cap: 48, measure: measure)
+            precondition(l.count == 2 && l[0].size <= l[1].size * 0.86 + 0.01, "escale : \(ville)")
+        }
         for nom in noms { for width: CGFloat in [120, 288, 343, 361, 408] { for budget: CGFloat? in [nil, 92, 126] { for count in [1...1, 1...2, 1...3, 2...3] {
             let lines = PosterCut.lines(nom, width: width, budget: budget, cap: 104, lines: count, measure: measure)
             precondition(entiers(lines, nom), "un mot est coupé ou perdu : \(nom)")
@@ -72,6 +76,8 @@ import Foundation
             // L'étiquette : un accent à la deuxième ligne tient sans l'écarter de plus de 1,2.
             let n = PosterCut.baselines([("CONSTANTIN", size, false), ("CATHÉDRALE", size, false)], gap: 0.36 * size, roof: false)
             precondition(abs(n[1] - n[0] - 1.2 * size) < 0.01, "l'étiquette s'ouvre trop")
+            let nom = PosterCut.baselines([("LE CONFLUENT", size, false), ("INVENTÉ", size, false)], roof: false, tight: false)
+            precondition(nom[0] == PosterCut.cap * size && nom[1] - 1.102 * size - nom[0] >= PosterCut.gap - 0.01, "l'accent d'un nom touche la ligne du dessus")
             // Très grand texte, une seule taille sur trois lignes : le même pas partout, celui de la ligne accentuée. Deux lignes, ou des tailles
             // différentes : rien ne change.
             let trois: [PosterCut.Line] = [("CAFÉS", size, false), ("VISITÉS", size, false), ("SUR 38", size, false)]

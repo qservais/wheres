@@ -10,7 +10,7 @@ import { GESTION, type Flash } from '../lib/gestion';
 import '../styles/account.css';
 import '../styles/gestion.css';
 
-interface Props { title: string; current: string; flash?: Flash | null; back?: { href: string; label: string } }
+interface Props { title: string; /** Module ouvert ; vide sur l'accueil de la Gestion, qui les liste lui-même. */ current?: string; flash?: Flash | null; back?: { href: string; label: string } }
 const { title, current, flash, back } = Astro.props;
 Astro.response.headers.set('cache-control', 'private, no-store');
 const db = getDb(env);
@@ -19,8 +19,8 @@ const tabs = [...await Promise.all(MODULES.map(async (m) => ({ ...m, href: `${GE
 <Base lang="fr" title={title} description="Espace de gestion." canonical={new URL(GESTION, Astro.site).href} noindex>
   <div class="acct wrap gst">
     <header class="gst-top">
-      <a class="back" href={back?.href ?? '/fr/profil/'}><Icon name="arrow-left" size={20} />{back?.label ?? 'Moi'}</a>
-      <Seg label="Gestion" items={tabs.map((m) => ({ label: m.label, href: m.href, on: m.id === current, count: m.n }))} />
+      <a class="back" href={back?.href ?? (current ? GESTION : '/fr/profil/')}><Icon name="arrow-left" size={20} />{back?.label ?? (current ? 'Gestion' : 'Moi')}</a>
+      {current && <Seg label="Gestion" items={tabs.map((m) => ({ label: m.label, href: m.href, on: m.id === current, count: m.n }))} />}
     </header>
     {flash && <p class:list={['msg', flash.ok ? 'ok' : 'err']} role={flash.ok ? 'status' : 'alert'}><Icon name={flash.ok ? 'check-circle' : 'close'} size={20} />{flash.text}</p>}
     <slot />

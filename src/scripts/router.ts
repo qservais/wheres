@@ -212,7 +212,7 @@ function swap(next: Screen) {
     after(dock, next.foot ?? next.main);
   } else dock?.remove();
   for (const a of document.querySelectorAll<HTMLAnchorElement>(':is(.site-header, body > .dock) a[href]:not(.back-tab)')) {
-    const on = next.current.includes(a.pathname);
+    const on = !a.hash && next.current.includes(a.pathname); // la loupe mène à une ancre d'Explorer : une action, pas une rubrique
     on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
     if (a.matches('.tab, .mtab')) a.classList.toggle('is-active', on);
   }
@@ -245,11 +245,11 @@ function swap(next: Screen) {
   shown = next;
 }
 
-/** L'entrée du nouvel écran, déjà utilisable pendant qu'elle se joue : il monte (onglet), arrive de côté (sous-page), de l'autre au retour. */
+/** L'entrée du nouvel écran, déjà utilisable pendant qu'elle se joue : il monte (onglet), arrive de côté (sous-page), de l'autre au retour. Une feuille opaque qui se cale, jamais un fondu. */
 function enter(s: Screen, back: boolean) {
-  if (still() || s.main.querySelector(FIXED)) return;
+  if (still() || s.main.querySelector(FIXED) || 'dechire' in root.dataset) return;
   const from = back ? '-24px 0' : s.back.length ? '24px 0' : '0 10px';
-  s.main.animate([{ opacity: .4, translate: from }, { opacity: 1, translate: '0 0' }], { duration: 160, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+  s.main.animate([{ translate: from }, { translate: '0 0' }], { duration: 160, easing: 'cubic-bezier(.22, 1, .36, 1)' });
 }
 
 // ── Branchement ──
@@ -282,7 +282,39 @@ const rest = () => {
   document.querySelectorAll<HTMLElement>('[data-going]').forEach((el) => delete el.dataset.going); // lien resté « appuyé » (native.ts)
   busy = false;
 };
-const say = (text: string) => { const n = document.querySelector('[data-net]'); if (n) n.textContent = text; };
+let dit = 0;
+const HORS = 'Hors ligne : page gardée.';
+/** L'avis repart de lui-même : il laisse la page à celui qui veut réessayer. */
+const say = (text: string) => {
+  const n = document.querySelector<HTMLElement>('[data-net]');
+  clearTimeout(dit);
+  if (!n) return;
+  // Hors ligne, bandeau à l'écran : c'est lui qui répond. Deux messages l'un sur l'autre couvriraient la ville.
+  const b = document.querySelector<HTMLElement>('[data-hors]');
+  if (b && 'refus' in b.dataset) { delete b.dataset.refus; if ('on' in b.dataset) b.firstElementChild!.textContent = HORS; }
+  // Lisible en entier (8 px de marge au-dessus des mots) : ni passé sous l'en-tête, ni couvert par un plein écran, ni à moitié sorti par le défilement.
+  const r = b?.firstElementChild!.getBoundingClientRect(), vu = !!b && 'on' in b.dataset && r!.top >= -8 && b.contains(document.elementFromPoint(innerWidth / 2, r!.top + r!.height / 2));
+  if (text && b && vu) {
+    b.dataset.refus = ''; b.firstElementChild!.textContent = text; n.textContent = '';
+    dit = window.setTimeout(() => say(''), 7000);
+    return;
+  }
+  delete n.dataset.part; n.textContent = text;
+  if (text) dit = window.setTimeout(() => { n.dataset.part = ''; dit = window.setTimeout(() => { n.textContent = ''; delete n.dataset.part; }, 300); }, 7000);
+};
+
+// Le bandeau « Hors ligne » : dans la page, il pousse l'écran gardé au lieu de le couvrir, et repart au retour du réseau.
+const hors = () => {
+  const b = document.querySelector<HTMLElement>('[data-hors]'), on = !navigator.onLine;
+  if (!b || on === 'on' in b.dataset) return;
+  if (on) b.firstElementChild!.textContent = HORS;
+  b.toggleAttribute('data-on', on); delete b.dataset.refus;
+  window.setTimeout(() => { if (!('on' in b.dataset)) b.firstElementChild!.textContent = ''; document.dispatchEvent(new Event('wc:hors')); }, 300);
+};
+addEventListener('online', hors);
+addEventListener('offline', hors);
+document.addEventListener('astro:after-swap', hors);
+hors();
 
 document.addEventListener('astro:before-preparation', (e) => {
   acted();
@@ -459,7 +491,7 @@ const peek = async (href: string) => { const s = await readOnce(href, true).catc
 
 async function prepare() {
   if (embedded || thrifty() || !matchMedia('(max-width: 63.99rem)').matches) return; // la barre du bas ; sur ordinateur, le survol suffit
-  for (const href of new Set([...document.querySelectorAll<HTMLAnchorElement>('.mtab')].map((a) => a.href))) {
+  for (const href of new Set([...document.querySelectorAll<HTMLAnchorElement>('body > .dock .tab:not(.back-tab)')].map((a) => a.href))) {
     if (document.hidden || busy) return;
     if (skip(keyOf(href))) continue;
     const s = await peek(href);
@@ -485,6 +517,7 @@ new PerformanceObserver((list) => {
   later(800);
   if (list.getEntries().some((r) => r.name.includes('/api/') && r.startTime < since)) refresh(shown);
 }).observe({ type: 'resource' });
+document.addEventListener('wc:relire', () => { reading.delete(keyOf(shown.url)); refresh(shown); }); // l'écran sait que ce qu'il dit vient de finir (scripts/accueil.ts)
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }

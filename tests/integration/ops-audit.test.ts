@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '../../src/db/client';
 import * as s from '../../src/db/schema';
 import { actions, anomalies, controler, ignorer } from '../../src/domain/ops/controle';
+import { heureLocale } from '../../src/lib/heure-ville';
 import { feries } from '../../src/lib/jours-feries';
 import { annuler, execute, history } from '../../src/domain/ops/engine';
 import { LIEGE, NOW, seedUser, seedWorld } from '../helpers/fixtures';
@@ -40,6 +41,17 @@ describe('contrôle qualité', () => {
     await db.insert(s.cafeGroups).values({ id: 'g', cityId: 'lg', slug: 'g', name: 'G', createdAt: NOW });
     await db.insert(s.cafeGroupMembers).values([{ cafeId: 'k1', groupId: 'g' }, { cafeId: 'k2', groupId: 'g' }]);
     expect(await cles('doublon')).toEqual([]);
+  });
+  it('fuseau oublié hors de Belgique, ou mal écrit : signalé, et la page tient debout', async () => {
+    expect(await cles('fuseau')).toEqual([]);
+    await db.insert(s.countries).values({ id: 'gb', slug: 'angleterre', nameFr: 'Angleterre', currency: 'GBP' });
+    await db.insert(s.cities).values({ id: 'ldn', countryId: 'gb', slug: 'londres', nameFr: 'Londres', lat: 51.5, lon: -0.12, status: 'draft', updatedAt: T } as typeof s.cities.$inferInsert);
+    expect(await cles('fuseau')).toEqual(['fuseau:londres']);
+    await db.update(s.cities).set({ timezone: 'Europe/London' }).where(eq(s.cities.id, 'ldn'));
+    expect(await cles('fuseau')).toEqual([]);
+    await db.update(s.cities).set({ timezone: 'Europe/Londres' }).where(eq(s.cities.id, 'ldn'));
+    expect(await cles('fuseau')).toEqual(['fuseau:londres']);
+    expect(heureLocale(T, 'Europe/Londres')).toBe(heureLocale(T));
   });
   it('aucun membre ne sort, et un signalement attend une réponse', async () => {
     await seedUser(db, 'secret-id');

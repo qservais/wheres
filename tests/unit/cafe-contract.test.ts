@@ -13,7 +13,7 @@ const week = [0, 1, 2, 3, 4].map((weekday) => ({ weekday, opens: '08:30', closes
 const cafe = (over: Partial<CafeDetail> = {}): CafeDetail => ({
   id: '01TEST', slug: 'balio-hors-chateau', name: 'Baliô Café (rue Hors-Château)', address: 'Rue Hors-Château 5', postalCode: '4000',
   lat: 50.647, lon: 5.578, quartier: 'Hors-Château', tags: ['specialty', 'inconnu'], specialties: ['specialty coffee', 'Wi-Fi', 'cookies'],
-  status: 'published', toConfirm: false, citySlug: 'liege', cityName: 'Liège', countrySlug: 'belgique',
+  status: 'published', toConfirm: false, citySlug: 'liege', cityName: 'Liège', countrySlug: 'belgique', timezone: 'Europe/Brussels',
   photo, photos: [photo], badges: ['new'] as CafeDetail['badges'],
   website: 'https://balio.example', instagram: 'https://instagram.com/balio', facebook: null, phone: '+3242230232',
   priceNote: 'Espresso à 2,80 €', editorialFr: 'Un comptoir : du bon café !', editorialAuthor: 'La rédaction',
@@ -47,7 +47,7 @@ describe('contrat du détail d’un café (v1)', () => {
       v: 'number', generatedAt: 'string', timezone: 'string',
       cafe: {
         id: 'string', slug: 'string', name: 'string', shortName: 'string', branch: 'string',
-        address: 'string', postalCode: 'string', cityName: 'string', citySlug: 'string', countrySlug: 'string', quartier: 'string', lat: 'number', lon: 'number',
+        address: 'string', postalCode: 'string', cityName: 'string', citySlug: 'string', countrySlug: 'string', timezone: 'string', quartier: 'string', lat: 'number', lon: 'number',
         status: 'string', toConfirm: 'boolean',
         tags: [{ tag: 'string', label: 'string' }], specialties: ['string'],
         description: 'string', priceNote: 'string',

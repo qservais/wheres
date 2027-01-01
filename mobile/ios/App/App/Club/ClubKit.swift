@@ -10,9 +10,10 @@ struct ClubDestination: View {
         case .member(let handle): MemberView(handle: handle, active: active)
         case .ranking(let filter): RankingView(filter: filter, active: active)
         case .text(let page, let anchor): TextPageView(page: page, anchor: anchor, active: active)
-        case .city(let city): CityView(city: city, active: active)
-        case .theme(let city, let path): ThemeView(city: city, path: path, active: active, store: store)
-        case .openDay(_, let day): OpenDayView(day: day, active: active, store: store)
+        case .city(let city): CityView(city: city, active: active).onAppear { AppRouter.shared.accueil.follow(city) }
+        case .theme(let city, let path, _) where path.hasPrefix("selections/"): SelectionView(city: city, id: String(path.dropFirst(11)), active: active, store: store).onAppear { AppRouter.shared.accueil.follow(city) }
+        case .theme(let city, let path, let first): ThemeView(city: city, path: path, first: first ?? [], active: active, store: store).onAppear { AppRouter.shared.accueil.follow(city) }
+        case .openDay(let city, let day): OpenDayView(day: day, active: active, store: store).onAppear { AppRouter.shared.accueil.follow(city) }
         case .owner: OwnerHomeView(active: active)
         case .managed(let id): OwnerCafeView(id: id, active: active)
         case .claim(let route): ClaimView(route: route, active: active, store: store)
@@ -149,18 +150,24 @@ private struct GateScene: ViewModifier { func body(content: Content) -> some Vie
     @Published private(set) var state = State.waiting
     /// Le site ne répond pas : ce qu'on montre est la copie.
     @Published private(set) var old = false
+    /// Le site a répondu depuis l'ouverture : ce qu'on montre n'est plus la copie.
+    @Published private(set) var fresh = false
 
+    private var wanted = ""
+    func clear() { value = nil; state = .waiting; old = false; fresh = false }
     /// `path` : « api/pages/methode.json ».
     func load(_ path: String) async {
+        wanted = path
         let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(path.replacingOccurrences(of: "/", with: "-"))
         if value == nil, let data = try? Data(contentsOf: file), let copy = try? JSONDecoder().decode(Value.self, from: data) { value = copy; state = .ready }
         do {
             let data = try await API.get(API.base.appendingPathComponent(path)), new = try JSONDecoder().decode(Value.self, from: data)
+            guard wanted == path else { return } // une autre page a été demandée depuis
             if value != new { value = new }
-            state = .ready; old = false
+            state = .ready; old = false; fresh = true
             try? data.write(to: file, options: .atomic)
         } catch {
-            if Task.isCancelled { return }
+            if Task.isCancelled || wanted != path { return }
             if (error as? URLError)?.code == .fileDoesNotExist { value = nil; state = .absent } else if value == nil { state = .failed } else { old = true }
         }
     }

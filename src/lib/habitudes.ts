@@ -3,7 +3,7 @@
 // Seuils, raisons et limites : docs/comme-dhab.md.
 import { local, plus, statusAt, weekday, type Times } from './open-status';
 
-export interface Visit { cafeId: string; visitedOn: string; confirmation: 'declared' | 'confirmed'; retro: 'day' | 'month' | 'unknown' | null; drink: string | null; confirmedAt: Date | null; /** Moment de la saisie : sert seulement à se taire juste après un passage. */ createdAt?: Date | null }
+export interface Visit { cafeId: string; visitedOn: string; confirmation: 'declared' | 'confirmed'; retro: 'day' | 'month' | 'unknown' | null; drink: string | null; confirmedAt: Date | null; /** Fuseau de la ville du café : l'heure et le jour du passage s'y lisent. Absent : Bruxelles. */ timezone?: string; /** Moment de la saisie : sert seulement à se taire juste après un passage. */ createdAt?: Date | null }
 /** Dans l'ordre du guide : c'est lui qui départage une découverte. `times` null : fermé pour un temps. */
 export interface Cafe { id: string; quartier: string | null; status: string; times: Times | null; /** Étiquettes sourcées du guide : la seule preuve qu'une boisson est à la carte. */ tags?: string[] }
 /** `off` : le membre refuse les suggestions. `since` (AAAA-MM-JJ) : remise à zéro, seules les visites d'après comptent. Le journal n'est jamais touché. */
@@ -23,8 +23,10 @@ export interface Habit { cafeId: string; score: number; kind: Kind; /** Visites 
 const age = (day: string, on: string) => Math.round((Date.parse(`${day}T12:00:00Z`) - Date.parse(`${on}T12:00:00Z`)) / 864e5);
 const weight = (day: string, on: string) => 0.5 ** (age(day, on) / HALF_LIFE);
 const jour = (day: string) => new Intl.DateTimeFormat('fr-BE', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
-/** L'heure vraie d'un passage : seulement un tampon confirmé le jour même, à l'heure de Bruxelles. Une visite notée ou confirmée un autre jour n'en a pas. */
-const minute = (v: Visit) => { if (v.confirmation !== 'confirmed' || !v.confirmedAt) return null; const l = local(v.confirmedAt); return l.day === v.visitedOn ? l.min : null; };
+/** L'heure vraie d'un passage : seulement un tampon confirmé le jour même, à l'heure de la ville du café. Une visite notée ou confirmée un autre jour n'en a pas. */
+const minute = (v: Visit) => { if (v.confirmation !== 'confirmed' || !v.confirmedAt) return null; const l = local(v.confirmedAt, v.timezone); return l.day === v.visitedOn ? l.min : null; };
+/** L'heure qu'il est dans la ville proposée. `cafes` est la liste d'une seule ville, chaque café porte son fuseau ; tous fermés pour un temps : rien à proposer de toute façon. */
+const ici = (cafes: Cafe[], now: Date) => local(now, cafes.find((c) => c.times)?.times?.tz);
 
 /** Les visites dont la date est vraie, dans la fenêtre, une par café et par jour. Un souvenir au mois ou sans date ne dit ni le jour ni l'heure. */
 function dated(visits: Visit[], day: string, prefs: Prefs) {
@@ -43,7 +45,7 @@ const sure = (c: Cafe, day: string, now: Date) => c.status === 'published' && !!
 /** Les habitudes qui collent à ce jour ou à cette heure, la plus forte d'abord, ouvertes ou non. */
 export function habitudes(visits: Visit[], cafes: Cafe[], now: Date, prefs: Prefs = {}): Habit[] {
   if (prefs.off) return [];
-  const { day, min } = local(now), wd = weekday(day), byId = new Map(cafes.map((c) => [c.id, c])), byCafe = new Map<string, Visit[]>();
+  const { day, min } = ici(cafes, now), wd = weekday(day), byId = new Map(cafes.map((c) => [c.id, c])), byCafe = new Map<string, Visit[]>();
   for (const v of dated(visits, day, prefs)) byCafe.set(v.cafeId, [...(byCafe.get(v.cafeId) ?? []), v]);
   const out: Habit[] = [];
   for (const [cafeId, list] of byCafe) {
@@ -87,7 +89,7 @@ function quartiers(visits: Visit[], cafes: Cafe[], day: string, prefs: Prefs) {
  *  shortcut: `cafes` est la liste d'une seule ville (deux villes peuvent avoir un « Centre »), à regrouper par ville dès qu'il y en a une deuxième. */
 export function decouverte(visits: Visit[], cafes: Cafe[], now: Date, prefs: Prefs = {}) {
   if (prefs.off) return null;
-  const { day } = local(now), seen = new Set(visits.map((v) => v.cafeId));
+  const { day } = ici(cafes, now), seen = new Set(visits.map((v) => v.cafeId));
   for (const quartier of quartiers(visits, cafes, day, prefs)) {
     const c = cafes.find((x) => x.quartier === quartier && !seen.has(x.id) && sure(x, day, now));
     if (c) return { cafeId: c.id, quartier, raison: 'Pas encore dans ton passeport, dans ton quartier habituel' };
@@ -123,7 +125,7 @@ const A_LA_CARTE: Record<string, [tag: string, texte: string]> = { matcha: ['mat
 export function intentions(visits: Visit[], cafes: Cafe[], now: Date, prefs: Prefs = {}): Intentions | null {
   const dhab = suggestion(visits, cafes, now, prefs);
   if (!dhab) return null;
-  const { day } = local(now), seen = new Set(visits.map((v) => v.cafeId)), home = quartiers(visits, cafes, day, prefs), recent = dated(visits, day, prefs);
+  const { day } = ici(cafes, now), seen = new Set(visits.map((v) => v.cafeId)), home = quartiers(visits, cafes, day, prefs), recent = dated(visits, day, prefs);
   // Écartés : la suggestion, tout café où il passe déjà souvent (3 jours en trois mois, quel que soit le jour ou l'heure) et ceux d'aujourd'hui.
   const jours = new Map<string, number>();
   for (const v of recent) jours.set(v.cafeId, (jours.get(v.cafeId) ?? 0) + 1);

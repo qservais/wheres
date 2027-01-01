@@ -3,7 +3,6 @@ import Icon from '../../components/Icon.astro';
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import CafeCard from '../../components/CafeCard.astro';
-import Mascot from '../../components/Mascot.astro';
 import { requireUser } from '../../auth/guards';
 import { getDb } from '../../db/client';
 import { listPublishedCafes, openings, type CafeSummary } from '../../domain/cafes';
@@ -24,7 +23,7 @@ const byId = new Map(published.map((c) => [c.id, c]));
 const summary = (f: (typeof favs)[number]): CafeSummary => byId.get(f.cafeId) ?? {
   id: f.cafeId, slug: f.cafeSlug, name: f.cafeName, address: `${f.cafeAddress}, ${f.cityName}`, postalCode: null,
   lat: 0, lon: 0, quartier: null, tags: [], specialties: [], status: f.cafeStatus, toConfirm: false,
-  citySlug: f.citySlug, cityName: f.cityName, countrySlug: f.countrySlug, photo: null,
+  citySlug: f.citySlug, cityName: f.cityName, countrySlug: f.countrySlug, timezone: f.timezone, photo: null,
 };
 ---
 <Base lang={lang} title="À visiter" description="Tes cafés à visiter." canonical={new URL(self, Astro.site).href} noindex>
@@ -37,7 +36,7 @@ const summary = (f: (typeof favs)[number]): CafeSummary => byId.get(f.cafeId) ??
 
     {favs.length === 0 ? (
       <div class="empty">
-        <Mascot name="favorite" class="empty-mascot" />
+        <img class="empty-mascot" src="/brand/mascots/06-favorite.svg" alt="" width="256" height="256" />
         <p><strong>Aucune adresse enregistrée</strong></p>
         <a class="act act-main" href={`/${lang}/explore/`}><Icon name="explore" size={20} />Explorer les cafés</a>
       </div>

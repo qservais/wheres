@@ -49,6 +49,10 @@ struct CafePicker: View {
     }
     @ViewBuilder private var list: some View {
         let found = shown
+        if router.accueil.many {
+            Button { router.show(.cities) } label: { HStack(spacing: T.s2) { Text("Cafés de \(router.accueil.name)").font(.body.bold()); KitIcon(.chevronDown, size: 18) }.foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle()) }
+                .buttonStyle(PressStyle()).accessibilityHint("Change de ville").padding(.horizontal, T.s4)
+        }
         if store.cafes.isEmpty { unread.padding(.top, T.s5) }
         else if found.isEmpty { StateMessage(title: "Aucun café ne correspond", text: "Essaie un autre mot.", pose: .lookout) { EmptyView() }.padding(.top, T.s5) }
         ForEach(found, id: \.id) { cafe in

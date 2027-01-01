@@ -51,7 +51,7 @@ export async function loadMe(db: Db, me: SessionUser) {
 export async function meView(db: Db, me: SessionUser) {
   const [m, woffees] = await Promise.all([loadMe(db, me), balance(db, me.id)]);
   return {
-    name: m.displayName, initial: m.initial, image: me.image ?? null, woffees,
+    name: m.displayName, initial: m.initial, headerInitial: (me.publicName || me.name || '').trim()[0]?.toUpperCase() ?? null, image: me.image ?? null, woffees,
     profileUrl: m.pub?.profilePublic && m.pub.handle ? `/fr/membres/${m.pub.handle}/` : null,
     manager: m.manages, admin: m.admin,
     counts: { passages: m.pp.history.length, cafes: m.pp.cafeCount, stickers: m.pp.ownedCount, toVisit: m.toVisit, friendRequests: m.asks, gestion: m.waiting },

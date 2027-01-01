@@ -123,10 +123,10 @@ enum OpenDay {
     static func row(_ cafe: Cafe, on day: Date, now: Date) -> Row {
         let status = cafe.status(at: now)
         if status.state == .tempClosed { return Row(cafe: cafe, group: .closed, text: status.lead) }
-        let key = Heure.key(day), silent = Feries.name(day) != nil && (cafe.exceptions ?? []).allSatisfy { $0.date != key } && (cafe.hours ?? []).contains { $0.weekday == Heure.weekday(day) }
+        let cal = cafe.calendar, key = Heure.key(day, in: cal), silent = Feries.name(day, country: cafe.countrySlug, in: cal) != nil && (cafe.exceptions ?? []).allSatisfy { $0.date != key } && (cafe.hours ?? []).contains { $0.weekday == Heure.weekday(day, in: cal) }
         let slots = silent ? nil : cafe.slots(on: day), hours = (slots ?? []).map { "\(Heure.label($0.0))–\(Heure.label($0.1))" }.joined(separator: ", ")
-        if Heure.key(day) == Heure.key(now) {
-            let minutes = Cafe.calendar.dateComponents([.hour, .minute], from: now), min = minutes.hour! * 60 + minutes.minute!
+        if key == Heure.key(now, in: cal) {
+            let min = cafe.clock(at: now)
             if status.isOpen { return Row(cafe: cafe, group: .now, text: [status.state == .soon ? nil : status.lead, status.rest].compactMap { $0 }.joined(separator: " ")) }
             if let next = slots?.first(where: { $0.0 > min }) { return Row(cafe: cafe, group: .later, text: "Ouvre à \(Heure.label(next.0))") }
             if slots == nil || status.state == .unsure { return Row(cafe: cafe, group: .unsure, text: "") } // la nuit qui suit un férié non confirmé aussi
@@ -139,15 +139,27 @@ enum OpenDay {
         return Group.allCases.compactMap { g in let r = rows.filter { $0.group == g }; return r.isEmpty ? nil : (g, r) }
     }
     /// Aujourd'hui, les six jours suivants, puis les jours fériés des soixante jours à venir (dayChoices, src/lib/open-status.ts).
-    static func days(from now: Date) -> [Date] {
-        (0...60).compactMap { n in Cafe.calendar.date(byAdding: .day, value: n, to: now).flatMap { n < 7 || Feries.name($0) != nil ? $0 : nil } }
+    static func days(from now: Date, country: String = "belgique", in calendar: Calendar = Cafe.calendar) -> [Date] {
+        (0...60).compactMap { n in calendar.date(byAdding: .day, value: n, to: now).flatMap { n < 7 || Feries.name($0, country: country, in: calendar) != nil ? $0 : nil } }
     }
 }
 
-/// Les jours fériés légaux belges, comme src/lib/jours-feries.ts : la liste du site ne les annonce qu'à trente jours.
+/// Les jours fériés légaux, comme src/lib/jours-feries.ts : la liste du site ne les annonce qu'à trente jours. Un pays sans liste
+/// n'en a aucun : on n'en invente pas.
 enum Feries {
-    static func name(_ date: Date) -> String? {
-        let c = Cafe.calendar.dateComponents([.year, .month, .day], from: date), year = c.year!
+    static func name(_ date: Date, country: String, in calendar: Calendar = Cafe.calendar) -> String? {
+        let c = calendar.dateComponents([.year, .month, .day], from: date), year = c.year!, dutch = country == "pays-bas"
+        guard dutch || country == "belgique" else { return nil }
+        if dutch {
+            switch (c.month!, c.day!) {
+            case (1, 1): return "Nouvel An"
+            case (4, 26) where calendar.component(.weekday, from: date) == 7, (4, 27) where calendar.component(.weekday, from: date) != 1: return "Fête du Roi" // avancée au samedi quand le 27 est un dimanche
+            case (5, 5): return "Fête de la Libération"
+            case (12, 25): return "Noël"
+            case (12, 26): return "Lendemain de Noël"
+            default: break
+            }
+        } else {
         switch (c.month!, c.day!) {
         case (1, 1): return "Nouvel An"
         case (5, 1): return "Fête du Travail"
@@ -158,10 +170,11 @@ enum Feries {
         case (12, 25): return "Noël"
         default: break
         }
+        }
         // Pâques par l'algorithme de Meeus.
         let a = year % 19, b = year / 100, d = year % 100, h = (19 * a + b - b / 4 - (b - (b + 8) / 25 + 1) / 3 + 15) % 30
         let l = (32 + 2 * (b % 4) + 2 * (d / 4) - h - d % 4) % 7, m = (a + 11 * h + 22 * l) / 451, n = h + l - 7 * m + 114
-        let easter = Heure.date("\(year)-\(n / 31)-\(n % 31 + 1)")!, key = Heure.key(date)
+        let easter = Heure.date("\(year)-\(n / 31)-\(n % 31 + 1)")!, key = Heure.key(date, in: calendar)
         return [1: "Lundi de Pâques", 39: "Ascension", 50: "Lundi de Pentecôte"].first { Heure.key(Cafe.calendar.date(byAdding: .day, value: $0.key, to: easter)!) == key }?.value
     }
 }

@@ -1,0 +1,24 @@
+---
+// Nouvelle sélection : le même écran, sans ligne en base tant que rien n'est enregistré.
+import { env } from 'cloudflare:workers';
+import Gestion from '../../../../../layouts/Gestion.astro';
+import SelectionEdit from '../../../../../components/gestion/SelectionEdit.astro';
+import { recentLogin, requireAdmin } from '../../../../../auth/guards';
+import { getDb } from '../../../../../db/client';
+import { villes } from '../../../../../domain/accueil';
+import { ecranSelection } from '../../../../../domain/selections-gestion';
+import { clock } from '../../../../../lib/comme-dhab';
+import { FLASH, SELECTIONS_PATH, type Flash } from '../../../../../lib/gestion';
+import { villeConsultee } from '../../../../../lib/ville';
+
+if (Astro.params.lang !== 'fr') return new Response(null, { status: 404 });
+const me = requireAdmin(Astro), db = getDb(env), now = clock(Astro.cookies), all = await villes(db);
+const ville = villeConsultee(all, { asked: Astro.url.searchParams.get('ville') })?.ville;
+if (!ville) return Astro.redirect(SELECTIONS_PATH, 303);
+const x = await ecranSelection(db, ville, null, Astro.url.searchParams, now);
+const flash = Astro.cookies.has(FLASH) ? (Astro.cookies.get(FLASH)!.json() as Flash) : null;
+if (flash) Astro.cookies.delete(FLASH, { path: SELECTIONS_PATH });
+---
+<Gestion title="Nouvelle sélection" current="selections" flash={flash} back={{ href: `${SELECTIONS_PATH}?ville=${ville.slug}`, label: 'Sélections' }}>
+  <SelectionEdit x={x} ville={ville} villes={all} row={null} me={me.id} fresh={recentLogin(Astro.locals)} now={now} />
+</Gestion>
