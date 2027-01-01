@@ -21,8 +21,8 @@ struct ExchangeSheet: View {
         GeometryReader { g in ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if let shop = model.shop, let item = shop.item(id) ?? last {
-                    if let got { VStack(alignment: .leading, spacing: 0) { done(item, got) }.transition(still ? .identity : .asymmetric(insertion: .unveil(.leading), removal: .identity)) }
-                    else { VStack(alignment: .leading, spacing: 0) { offer(item, why: why) }.transition(.identity) }
+                    if let got { VStack(alignment: .leading, spacing: 0) { done(item, got, room: g.size.height) }.transition(still ? .identity : .asymmetric(insertion: .unveil(.leading), removal: .identity)) }
+                    else { VStack(alignment: .leading, spacing: 0) { offer(item, why: why, room: g.size.height) }.transition(.identity) }
                 } else if model.shop != nil {
                     StateMessage(title: "Plus en vente", text: "Elle vient de quitter la Boutique.", pose: .empty) { EmptyView() }.padding(.top, 44)
                     Spacer(minLength: 0)
@@ -58,25 +58,29 @@ struct ExchangeSheet: View {
     /// La poignée se lit sur l'aplat du dessus.
     private var handle: Color { if case .sticker? = model.shop?.item(id) ?? last { T.crema } else { T.cobalt } }
 
-    /// Le même côté avant et après : il se colle à sa place. En très grand texte, la place va aux mots et à l'action.
-    private var art: CGFloat { size.isAccessibilitySize ? 120 : 188 }
+    /// Le même côté avant et après : il se colle à sa place, et c'est lui qu'on regarde. En très grand texte, la place va aux mots et à l'action.
+    private func art(_ room: CGFloat) -> CGFloat { size.isAccessibilitySize ? 120 : min(290, max(150, room * 0.37)) }
 
     // MARK: Avant
 
-    @ViewBuilder private func offer(_ item: Shop.Item, why: String?) -> some View {
+    @ViewBuilder private func offer(_ item: Shop.Item, why: String?, room: CGFloat) -> some View {
         let now = Clock.now(), balance = before ?? model.shop?.woffees
         switch item {
-        case .sticker(let s): stickerHead(s)
+        case .sticker(let s): stickerHead(s, art(room))
         case .offer(let o): offerHead(o)
         }
         VStack(alignment: .leading, spacing: T.s4) {
-            if item.state != .owned { Ledger(lines: lines(item.price, balance, possible: why == nil)) }
+            if size.isAccessibilitySize { count(item, balance) }
             if case .offer(let o) = item { terms(o, now: now) }
             if let said = problem ?? why { Text(said).font(.body.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).accessibilityFocused($spoken).id(said).transition(.asymmetric(insertion: .unveil(.top), removal: .identity)) }
         }
-        .padding(.horizontal, T.s4).padding(.top, T.s4)
-        Spacer(minLength: T.s4)
-        if !size.isAccessibilitySize { VStack(spacing: T.s3) { actions(item, blocked: why != nil) }.padding(.horizontal, T.s4) }
+        .padding(.horizontal, T.s4).padding(.top, item.isSticker && !size.isAccessibilitySize && problem == nil && why == nil ? 0 : T.s4)
+        if !item.isSticker || size.isAccessibilitySize { Spacer(minLength: T.s4) } // un sticker : son aplat prend la place, rien ne reste vide
+        if !size.isAccessibilitySize { VStack(spacing: T.s3) { count(item, balance); actions(item, blocked: why != nil) }.padding(.horizontal, T.s4).padding(.top, item.isSticker ? T.s4 : 0) }
+    }
+    /// Le compte, au ras du bouton qui l'engage.
+    @ViewBuilder private func count(_ item: Shop.Item, _ balance: Int?) -> some View {
+        if item.state != .owned { Ledger(lines: lines(item.price, balance, possible: why == nil)) }
     }
     /// Très grand texte : l'action, son prix compris, reste en bas ; ce qu'elle engage défile au-dessus, et la question du système le redit.
     @ViewBuilder private var held: some View {
@@ -91,9 +95,9 @@ struct ExchangeSheet: View {
     }
 
     /// Le sticker, seul et entier sur le Cobalt de sa série, tel qu'il sera dans la planche.
-    private func stickerHead(_ s: Shop.Sticker) -> some View {
-        SheetHead(tone: .cobalt, seed: s.id) {
-            ShopSticker(sticker: s, side: art, guest: s.state == .guest, leans: true).frame(maxWidth: .infinity)
+    private func stickerHead(_ s: Shop.Sticker, _ side: CGFloat) -> some View {
+        SheetHead(tone: .cobalt, seed: s.id, fills: true) {
+            ShopSticker(sticker: s, side: side, guest: s.state == .guest, leans: true).frame(maxWidth: .infinity)
             PosterFit(s.name, tone: .cobalt, cap: 52, lines: 1...2, slams: false)
             if let line = s.line { Text(line).font(.body).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true) }
         }
@@ -165,9 +169,9 @@ struct ExchangeSheet: View {
 
     // MARK: Après
 
-    @ViewBuilder private func done(_ item: Shop.Item, _ got: ShopModel.Got) -> some View {
+    @ViewBuilder private func done(_ item: Shop.Item, _ got: ShopModel.Got, room: CGFloat) -> some View {
         switch item {
-        case .sticker(let s): stuck(s, got)
+        case .sticker(let s): stuck(s, got, art(room))
         case .offer(let o): ticket(o, got)
         }
         VStack(alignment: .leading, spacing: T.s4) {
@@ -180,7 +184,7 @@ struct ExchangeSheet: View {
             if let left = router.woffees { Ledger(lines: [.init(label: "Solde restant", woffees: left, from: before, strong: true)]) } // il descend sous les yeux, de ce qu'on avait à ce qu'il reste
         }
         .padding(.horizontal, T.s4).padding(.top, T.s4)
-        Spacer(minLength: T.s4)
+        if item.isSticker, !size.isAccessibilitySize { Color.clear.frame(height: T.s3) } else { Spacer(minLength: T.s4) }
         VStack(alignment: .leading, spacing: T.s1) {
             if let bon = got.bon {
                 Button("Voir mon bon") { dismiss(); router.nav.push(.shop(.bon(bon))) }.buttonStyle(ActStyle(main: true))
@@ -193,9 +197,9 @@ struct ExchangeSheet: View {
         .padding(.horizontal, T.s4)
     }
     /// Au même endroit que tout à l'heure, il se colle pour de bon.
-    private func stuck(_ s: Shop.Sticker, _ got: ShopModel.Got) -> some View {
-        SheetHead(tone: .cobalt, seed: s.id) {
-            StickDown(id: got.sticker?.id ?? s.id, art: got.sticker?.art ?? s.art, side: art).frame(maxWidth: .infinity)
+    private func stuck(_ s: Shop.Sticker, _ got: ShopModel.Got, _ side: CGFloat) -> some View {
+        SheetHead(tone: .cobalt, seed: s.id, fills: true) {
+            StickDown(id: got.sticker?.id ?? s.id, art: got.sticker?.art ?? s.art, side: side).frame(maxWidth: .infinity)
             PosterFit("Il est à toi", tone: .cobalt, cap: 60, lines: 1...2, slams: false)
             Text("\(s.name) a rejoint ta collection.").font(.body).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true)
         }
@@ -257,11 +261,14 @@ private struct HeldActions<Actions: View>: ViewModifier {
 private struct SheetHead<Content: View>: View {
     let tone: Tone
     let seed: String
+    /// Il prend toute la place libre, sur le papier à grain : la scène d'un sticker.
+    var fills = false
     @ViewBuilder let content: Content
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         VStack(alignment: .leading, spacing: T.s3) { content }
-            .foregroundStyle(tone.ink).padding(.horizontal, T.s4).padding(.top, 40).padding(.bottom, T.s5).frame(maxWidth: .infinity, alignment: .leading)
-            .background { tone.ground.clipShape(TornEdge(.bottom, depth: 10, seed: TornEdge.seed(seed))) }
+            .foregroundStyle(tone.ink).padding(.horizontal, T.s4).padding(.top, 40).padding(.bottom, T.s5).frame(maxWidth: .infinity, maxHeight: fills && !size.isAccessibilitySize ? .infinity : nil, alignment: .leading)
+            .background { ZStack { tone.ground; if fills { Trame(.grain, tone: tone) } }.clipShape(TornEdge(.bottom, depth: 10, seed: TornEdge.seed(seed))) }
             .background(alignment: .top) { tone.ground.frame(height: 600).offset(y: -600).accessibilityHidden(true) }
     }
 }
