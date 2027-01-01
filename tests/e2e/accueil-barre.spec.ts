@@ -123,6 +123,21 @@ const dessins = (page: Page) => page.evaluate(() => {
   }
   return out;
 });
+// À 0 h 11, le premier arrêt avait un long nom et « Fermé · Rouvre à 9h » : plus haute que 130 px, sa ligne n'était plus comptée et passait sous la barre.
+test('escale : un premier arrêt au long nom, fermé, ne passe pas sous la barre', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route((u) => u.searchParams.has('escale'), async (r) => {
+    const rep = await r.fetch(), html = await rep.text();
+    await r.fulfill({ response: rep, body: html.replace(/(<strong data-ligne-nom[^>]*>)[^<]*/, '$1Un café au très long nom (rue des Mineurs)').replace(/(class="ligne[\s\S]*?data-open-text[^>]*>)[^<]*/, '$1Fermé · Rouvre demain à 9h30') });
+  });
+  for (const [width, height] of [[360, 740], [360, 800], [375, 812], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/fr/?ville=liege&escale');
+    await expect(page.locator('.esc-ligne')).toContainText('très long nom');
+    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(() => sousLaBarre(page), { message: `${width} × ${height}` }).toEqual([]);
+  }
+});
 for (const ville of ['liege', 'namur', 'maastricht']) test(`escale à ${ville} : aucun dessin hors de l’écran ni sur le titre, rien sous la barre`, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const [width, height] of [[320, 568], [360, 800], [375, 812], [390, 664], [390, 844], [430, 932], [768, 1024], [1024, 768], [1100, 800], [1280, 800]]) {

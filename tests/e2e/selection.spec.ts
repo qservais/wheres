@@ -70,7 +70,7 @@ test('partager, ouvrir sans compte, horaire qui change, fermeture, révocation, 
   await shared.locator('[data-as-guest]').click();
   await expect(page.getByRole('heading', { level: 1 }).last()).toHaveText('Trois cafés choisis pour toi');
   expect((await page.context().cookies()).filter((c) => /session/i.test(c.name))).toEqual([]);
-  await expect(card(page).locator('[data-open-text]')).toHaveText(Array(3).fill(/^Ouvert jusqu’à 18\sh$/));
+  await expect(card(page).locator('[data-open-text]')).toHaveText(Array(3).fill(/^Ouvert jusqu’à 18h$/));
   for (const slug of ['constantin-cafe-cathedrale', 'torrefactory-mediacite', 'utamu-coffee-n-pastries'])
     await expect(card(page).locator(`li[data-slug=${slug}] a`)).toHaveAttribute('href', `/fr/belgique/liege/${slug}/`);
   // Le nom est la seule cible qui ouvre la fiche : 44 px au moins.
@@ -83,7 +83,7 @@ test('partager, ouvrir sans compte, horaire qui change, fermeture, révocation, 
 
   // Le guide change après la création du lien : la même adresse de page dit autre chose.
   await page.locator('[data-apres=horaires]').last().click();
-  await expect(card(page).locator('[data-open-text]').first()).toHaveText(/^Fermé · Rouvre demain à 9\sh$/);
+  await expect(card(page).locator('[data-open-text]').first()).toHaveText(/^Fermé · Rouvre demain à 9h$/);
   await page.locator('[data-apres=fermeture]').last().click();
   const closed = card(page).locator('li').nth(1);
   await expect(closed).toHaveAttribute('data-gone', 'closed');

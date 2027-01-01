@@ -65,10 +65,10 @@ describe('suggestions', () => {
 describe('textes et paramètres', () => {
   const plain = (s: string) => s.replace(/\s/g, ' ');
   it('intervalle complet et raison concrète', () => {
-    expect(plain(interval(14 * 60, 60))).toBe('de 14 h à 15 h');
-    expect(plain(interval(23 * 60 + 30, 60))).toBe('de 23 h 30 à 0 h 30');
-    expect(plain(reason({ from: 600, to: 1020 }))).toBe('Ouvert de 10 h à 17 h · Pour toute ta pause');
-    expect(plain(reason({ from: -360, to: 60 }))).toBe('Ouvert de 18 h à 1 h · Pour toute ta pause'); // service commencé la veille
+    expect(plain(interval(14 * 60, 60))).toBe('de 14h à 15h');
+    expect(plain(interval(23 * 60 + 30, 60))).toBe('de 23h30 à 0h30');
+    expect(plain(reason({ from: 600, to: 1020 }))).toBe('Ouvert de 10h à 17h · Pour toute ta pause');
+    expect(plain(reason({ from: -360, to: 60 }))).toBe('Ouvert de 18h à 1h · Pour toute ta pause'); // service commencé la veille
   });
   it('un créneau incomplet ou inventé ne donne rien', () => {
     const read = (q: string) => readAsk(new URLSearchParams(q), [JEU]);

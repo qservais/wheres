@@ -16,7 +16,7 @@ test('trop tard : prochaine ouverture, « Voir demain » garde les critères, le
   await expect(late).toBeVisible();
   await expect(none).toBeHidden();
   await expect(late).toContainText('Aucune ouverture confirmée en ce moment');
-  await expect(late).toContainText(/Prochaine ouverture connue : .+, rouvre à \d+\sh/);
+  await expect(late).toContainText(/Prochaine ouverture connue : .+, rouvre à \d+h/);
   // Le café nommé est de la sélection (matcha) et sa fiche le dit fermé, avec la même reprise.
   const cafe = late.locator('[data-late-cafe]');
   const row = page.locator(`[data-results] > li[data-name="${await cafe.textContent()}"]`);

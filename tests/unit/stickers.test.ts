@@ -33,8 +33,8 @@ describe('« Rebonjour ! » : état de la feuille du second passage', () => {
   });
   it('dit l’heure du premier tampon et celle du retour, au format de la maison', () => {
     const { text } = backCopy('early', first);
-    expect(text).toContain('09\u202Fh\u202F10');
-    expect(text).toContain('11\u202Fh\u202F10');
+    expect(text).toContain('9h10');
+    expect(text).toContain('11h10');
   });
   it('premier tampon à 22 h ou après : les 2 h tombent demain, et minuit remet tout à zéro', () => {
     const late = +new Date('2026-12-21T21:00:00Z'); // 22 h pile : 2 h plus tard, c'est minuit

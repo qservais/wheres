@@ -30,34 +30,34 @@ describe('ce que porte la charge utile', () => {
 
 describe('statut à l’heure de la ville', () => {
   it('ouvert ici, fermé là, au même instant et aux mêmes horaires', () => {
-    expect(dit(tous('08:00', '18:00'), SOIR)).toBe('Fermé · Rouvre à 8\u202Fh');
-    expect(dit(tous('08:00', '18:00', { tz: NY }), SOIR)).toBe('Fermé · Rouvre demain à 8\u202Fh');
-    expect(dit(tous('08:00', '18:00', { tz: TOKYO }), SOIR)).toBe('Ouvert jusqu’à 18\u202Fh');
+    expect(dit(tous('08:00', '18:00'), SOIR)).toBe('Fermé · Rouvre à 8h');
+    expect(dit(tous('08:00', '18:00', { tz: NY }), SOIR)).toBe('Fermé · Rouvre demain à 8h');
+    expect(dit(tous('08:00', '18:00', { tz: TOKYO }), SOIR)).toBe('Ouvert jusqu’à 18h');
     expect(dit(tous('08:00', '19:00', { tz: NY }), SOIR)).toBe('Ferme dans 30 min');
   });
   it('bar après minuit : la veille est celle de la ville', () => {
     const bar = { h: [[1, '18:00', '02:00']], x: [], tz: NY } as Times; // le mardi seulement
     expect(dit(bar, '2026-12-16T06:30:00Z')).toBe('Ferme dans 30 min'); // mercredi 1 h 30 à New York
     expect(dit(bar, '2026-12-16T07:30:00Z')).toBe('Fermé · Rouvre mardi');
-    expect(dit({ ...bar, tz: TOKYO }, '2026-12-15T16:00:00Z')).toBe('Ouvert jusqu’à 2\u202Fh'); // mercredi 1 h à Tokyo
+    expect(dit({ ...bar, tz: TOKYO }, '2026-12-15T16:00:00Z')).toBe('Ouvert jusqu’à 2h'); // mercredi 1 h à Tokyo
   });
   it('changement d’heure : New York avance le 14/03/2027, Bruxelles le 28', () => {
     const t = tous('08:00', '18:00', { tz: NY });
-    expect(dit(t, '2027-03-13T12:30:00Z')).toBe('Fermé · Rouvre à 8\u202Fh'); // 7 h 30, UTC-5
-    expect(dit(t, '2027-03-14T12:30:00Z')).toBe('Ouvert jusqu’à 18\u202Fh'); // 8 h 30, UTC-4
-    expect(dit(tous('08:00', '18:00'), '2027-03-14T06:30:00Z')).toBe('Fermé · Rouvre à 8\u202Fh'); // Bruxelles est encore à UTC+1
+    expect(dit(t, '2027-03-13T12:30:00Z')).toBe('Fermé · Rouvre à 8h'); // 7 h 30, UTC-5
+    expect(dit(t, '2027-03-14T12:30:00Z')).toBe('Ouvert jusqu’à 18h'); // 8 h 30, UTC-4
+    expect(dit(tous('08:00', '18:00'), '2027-03-14T06:30:00Z')).toBe('Fermé · Rouvre à 8h'); // Bruxelles est encore à UTC+1
     // Retour à l'heure d'hiver à New York, le 07/11/2027 : 12 h 30 UTC redevient 7 h 30.
-    expect(dit(t, '2027-11-06T12:30:00Z')).toBe('Ouvert jusqu’à 18\u202Fh');
-    expect(dit(t, '2027-11-07T12:30:00Z')).toBe('Fermé · Rouvre à 8\u202Fh');
+    expect(dit(t, '2027-11-06T12:30:00Z')).toBe('Ouvert jusqu’à 18h');
+    expect(dit(t, '2027-11-07T12:30:00Z')).toBe('Fermé · Rouvre à 8h');
   });
   it('jour particulier, ligne d’un jour, tour et prochaine ouverture au jour de la ville', () => {
     const t = tous('08:00', '18:00', { tz: NY, x: [['2026-12-15', '', '']] });
-    expect(todayNotice(t, SOIR)).toMatchObject({ day: '2026-12-15', text: 'Fermé aujourd’hui', more: 'Rouvre demain à 8\u202Fh' });
+    expect(todayNotice(t, SOIR)).toMatchObject({ day: '2026-12-15', text: 'Fermé aujourd’hui', more: 'Rouvre demain à 8h' });
     expect(todayNotice({ ...t, tz: TOKYO }, SOIR)).toBeNull();
     expect(dayLine(t, '2026-12-15', SOIR).group).toBe('closed');
     expect(dayLine(tous('08:00', '18:00', { tz: TOKYO }), '2026-12-16', SOIR).group).toBe('now');
     expect(tourClosed([{ seen: false, times: t }, { seen: false, times: tous('08:00', '18:00', { tz: TOKYO }) }], SOIR)).toEqual({ left: 2, closed: 1 });
-    expect(nextOpening([{ item: 'a', times: tous('08:00', '18:00', { tz: NY }) }], SOIR)).toMatchObject({ tomorrow: '2026-12-16', demain: 1, first: { text: 'Rouvre demain à 8\u202Fh' } });
+    expect(nextOpening([{ item: 'a', times: tous('08:00', '18:00', { tz: NY }) }], SOIR)).toMatchObject({ tomorrow: '2026-12-16', demain: 1, first: { text: 'Rouvre demain à 8h' } });
   });
   it('« À deux pas » : seulement ce qui est ouvert dans la ville', () => {
     const p = { lat: 1, lon: 1, name: 'A', href: '/', bon: false, ends: null };
@@ -144,7 +144,7 @@ describe('masquée pour aujourd’hui', () => {
 it('« Rebonjour ! » : le jour et l’heure affichée sont ceux de la ville', () => {
   const first = Date.parse('2026-12-15T22:00:00Z'), plus3 = first + 3 * 36e5; // 17 h puis 20 h à New York ; 23 h puis 2 h à Bruxelles
   expect([backState(first, false, plus3, NY), backState(first, false, plus3)]).toEqual(['ready', 'stale']);
-  expect(backCopy('early', first, NY).text).toContain('17\u202Fh');
+  expect(backCopy('early', first, NY).text).toContain('17h');
   expect(backState(Date.parse('2026-12-15T14:00:00Z'), false, Date.parse('2026-12-15T14:10:00Z'), TOKYO)).toBe('tomorrow'); // 23 h à Tokyo
 });
 
@@ -167,11 +167,11 @@ describe('statut recalculé dans le navigateur', () => {
   }
   it('chaque café à l’heure de sa ville, le jour de la page aussi, et tout bouge à minuit là-bas', () => {
     const p = page('2026-12-15T23:30:00Z', { tz: NY, pays: 'etats-unis' }, [tous('08:00', '18:00', { tz: NY }), tous('08:00', '19:30', { tz: NY }), null]);
-    expect(p.items.map((i) => i.text.textContent)).toEqual(['Fermé · Rouvre demain à 8\u202Fh', 'Ouvert jusqu’à 19\u202Fh\u202F30', 'Temporairement fermé']);
+    expect(p.items.map((i) => i.text.textContent)).toEqual(['Fermé · Rouvre demain à 8h', 'Ouvert jusqu’à 19h30', 'Temporairement fermé']);
     expect(p.items.map((i) => i.dataset.tags)).toEqual(['brunch ouvert demain', 'brunch ouvert maintenant demain', 'brunch']);
     expect(p.chip.dataset.label).toBe('Ouvert demain (mercredi 16 décembre)');
     p.relire('2026-12-16T05:01:00Z'); // minuit passé à New York
-    expect(p.items[0].text.textContent).toBe('Fermé · Rouvre à 8\u202Fh');
+    expect(p.items[0].text.textContent).toBe('Fermé · Rouvre à 8h');
     expect(p.chip.dataset.label).toBe('Ouvert demain (jeudi 17 décembre)');
     p.stop.abort();
   });

@@ -284,19 +284,19 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
     return best;
   }
   let st: number | undefined;
-  let quietUntil = 0; // un filtre recadre la carte : le défilement qu'il provoque ne doit pas sélectionner un café
+  let auto = false; // la page a fait défiler le ruban (filtre, retour) : aucun café n'est choisi avant un geste sur le ruban, même si le défilement arrive tard sur un appareil lent
   ribbon.addEventListener('scroll', () => {
     if (desktop.matches) return; // liste verticale : défiler ne choisit pas un café
     clearTimeout(st);
     st = window.setTimeout(() => {
       const id = centered()?.dataset.id ?? null;
       if (heading) { if (id === heading) heading = null; return; }
-      if (performance.now() > quietUntil) select(id);
+      if (!auto) select(id);
     }, 120);
   }, { passive: true });
   // Le ruban défile seul jusqu'à un café : ceux qu'il traverse ne sont pas choisis, même s'il avance par à-coups sur un appareil lent. La main reprend le ruban.
   let heading: string | null = null;
-  for (const e of ['pointerdown', 'wheel', 'keydown']) ribbon.addEventListener(e, () => { heading = null; }, { passive: true });
+  for (const e of ['pointerdown', 'wheel', 'keydown', 'focusin']) ribbon.addEventListener(e, () => { heading = null; auto = false; }, { passive: true });
   function scrollTo(li: HTMLLIElement | undefined) {
     if (!li) return;
     heading = li.dataset.id!;
@@ -346,7 +346,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
     (map?.getSource('cafes') as GeoJSONSource | undefined)?.setData(features());
     outOfView();
     if (synced) return; // une heure passée ne déplace pas la liste sous le doigt
-    quietUntil = performance.now() + 600;
+    auto = true;
     const sel = current ? items.find((x) => x.dataset.id === current) : null;
     if (sel) sel.scrollIntoView({ inline: 'center', block: 'nearest' }); else ribbon.scrollTo({ left: 0, top: 0 });
   });
@@ -399,7 +399,7 @@ const canonical = new URL(`/${lang}/carte/`, Astro.site).href;
           m.on('mouseleave', l, () => { m.getCanvas().style.cursor = ''; });
         }
         if (saved?.s && items.some((x) => x.dataset.id === saved.s && !x.hidden)) {
-          quietUntil = performance.now() + 800;
+          auto = true;
           select(saved.s, false);
           items.find((x) => x.dataset.id === saved.s)?.scrollIntoView({ inline: 'center', block: 'nearest' });
         }

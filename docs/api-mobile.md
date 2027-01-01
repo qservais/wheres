@@ -116,8 +116,8 @@ Le serveur fait le calcul avec la règle du site (`src/lib/open-status.ts`) : fu
 
 | `state` | `lead` | `rest` |
 |---|---|---|
-| `open` | Ouvert | « jusqu’à 18 h », ou « Ferme dans 12 min » dans la dernière demi-heure |
-| `closed` | Fermé | « Rouvre à 14 h », « Rouvre demain à 8 h 30 », « Rouvre lundi », ou `null` |
+| `open` | Ouvert | « jusqu’à 18h », ou « Ferme dans 12 min » dans la dernière demi-heure |
+| `closed` | Fermé | « Rouvre à 14h », « Rouvre demain à 8h30 », « Rouvre lundi », ou `null` |
 | `unsure` | Horaires à confirmer | `null` |
 | `temp_closed` | Temporairement fermé | une phrase de conseil |
 | `closed_for_good` | Définitivement fermé | une phrase d'explication |

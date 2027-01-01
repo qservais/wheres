@@ -1,20 +1,19 @@
 ---
 // Fiche café : l'exception du jour (fermeture ou horaires annoncés par le café, férié resté sans confirmation), juste avant « Y aller ».
-// Rien un jour comme les autres. Le détail de toutes les dates reste dans les infos pratiques (CafeFacts).
+// Rien un jour comme les autres. Le détail de toutes les dates reste dans les infos pratiques (CafeFacts), l'annonce du café dans « Sources et crédits ».
 // Le rendu ne dépend que de la date ; le script refait le même calcul sur le téléphone, pour une fiche restée ouverte après minuit.
 import Icon from './Icon.astro';
 import { todayNotice, type Times } from '../lib/open-status';
 
-interface Props { times: Times; /** Annonce publique du café, par date. */ sources: Record<string, string> }
-const { times, sources } = Astro.props;
+interface Props { times: Times }
+const { times } = Astro.props;
 const n = todayNotice(times, new Date());
-const source = n ? sources[n.day] : undefined;
 ---
-<p class="today" data-today data-kind={n?.kind} data-times={JSON.stringify(times)} data-sources={JSON.stringify(sources)} hidden={!n}>
+<p class="today" data-today data-kind={n?.kind} data-times={JSON.stringify(times)} hidden={!n}>
   <Icon name="clock" size={20} />
   <span>
     <strong data-today-text>{n?.text}</strong>
-    <span class="more"><span data-today-detail>{n?.detail}</span><span class="next"><span data-today-more>{n?.more}</span><a data-today-source href={source} hidden={!source} target="_blank" rel="noopener nofollow">Voir l’annonce</a></span></span>
+    <span class="more"><span data-today-detail>{n?.detail}</span><span data-today-more>{n?.more}</span></span>
   </span>
 </p>
 
@@ -23,8 +22,7 @@ const source = n ? sources[n.day] : undefined;
   import { todayNotice, type Times } from '../lib/open-status';
 
   mount('[data-today]', (el, gone) => {
-    const times: Times = JSON.parse(el.dataset.times!), sources: Record<string, string> = JSON.parse(el.dataset.sources!);
-    const link = el.querySelector<HTMLAnchorElement>('[data-today-source]')!;
+    const times: Times = JSON.parse(el.dataset.times!);
     const update = () => {
       if (!el.isConnected) return;
       const n = todayNotice(times, new Date());
@@ -34,8 +32,6 @@ const source = n ? sources[n.day] : undefined;
       el.querySelector('[data-today-text]')!.textContent = n.text;
       el.querySelector('[data-today-detail]')!.textContent = n.detail;
       el.querySelector('[data-today-more]')!.textContent = n.more;
-      link.hidden = !sources[n.day];
-      if (sources[n.day]) link.href = sources[n.day];
     };
     update();
     const timer = window.setInterval(update, 60_000);
@@ -49,10 +45,6 @@ const source = n ? sources[n.day] : undefined;
   .today { display: flex; gap: var(--s-2); align-items: flex-start; margin: 0; padding: var(--s-3) var(--s-4); font-size: var(--fs-sm); background: var(--miel); color: var(--ink); }
   .today[hidden] { display: none; }
   .today > :global(.icon) { flex: none; margin-top: 1px; }
-  strong, .more, [data-today-detail] { display: block; }
-  .next { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--s-3); } /* le lien qui passe à la ligne repart du bord */
+  strong, .more, [data-today-detail], [data-today-more] { display: block; }
   [data-today-more]:empty { display: none; }
-  /* La zone de toucher déborde sur les lignes voisines au lieu d'écarter la sienne. */
-  a { display: inline-flex; align-items: center; min-height: var(--tap); margin-block: calc((1lh - var(--tap)) / 2); color: inherit; }
-  a[hidden] { display: none; }
 </style>
