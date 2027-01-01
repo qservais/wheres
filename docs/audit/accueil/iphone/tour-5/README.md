@@ -5,7 +5,7 @@ Demande de Quentin du 01/01/2027, après la revue à 8,5/10. Même scène que le
 | | |
 |---|---|
 | Branche et PR | `claude/accueil-iphone-219`, PR 261 (brouillon) |
-| Code filmé | `1e889ed0`, app 1.0.0 (build 1), scène commune figée à `8614505`. Planche 07 et `tampon-petit` : `16322465`, écrans inchangés depuis |
+| Code filmé | `541dff70`, app 1.0.0 (build 1), scène commune `695b9cc9` : les 20 films d'introduction et les planches 01 à 05. `tampon-390` et planche 06 : `1e889ed0`. Planche 07 et `tampon-petit` : `16322465` |
 | Avant | `63ea5193`, dossier [`../tour-4/`](../tour-4/), laissé tel quel : c'est pourquoi celui-ci s'appelle `tour-5` |
 | Simulateurs | iPhone 17e (390 points) et iPhone SE (375 points) |
 
@@ -22,7 +22,21 @@ Demande de Quentin du 01/01/2027, après la revue à 8,5/10. Même scène que le
 | P1 | « Tamponner » revient après un tampon | **Vrai défaut de l'app**, pas de la démonstration. Voir la partie 2 | 06, 07 |
 | P2 | Rythme | 2 s la première fois, 1 s ensuite, lues dans la partition du site | 01, 02 |
 | Relecture | La bande jaune s'arrêtait avant le bas de l'écran sur « Comme d'hab ? » | Elle va jusqu'en bas, quelle que soit la photo | 03, 05 |
+| Relecture | Le grain changeait de taille et le sol remontait en plein geste | La scène se mesurait sur une place supposée, puis sur la vraie. Elle se mesure une seule fois, avant que le grain n'entre. Page inconnue à temps, ou qui bouge : l'Accueil paraît tout de suite | 01, 02, 05 |
+| Relecture | Le petit grain sortait devant « COFFEE? » | À côté de la photo, il reste sous le papier et le logo, qui le découvrent en partant | 02, 04 |
+| Relecture | Le trait rouge du titre arrivait 1,5 à 2 s trop tard | Il part dès que la page est découverte | films |
+| Relecture | « Revoir ma visite » absent à Namur sur iPhone SE | Un nom de café sur deux lignes le poussait sous la barre. Le ticket se resserre, il se voit dès l'arrivée | 05, films |
 | P2 | Vide après le logo | Les bandes restent jusqu'à ce que le bord de la page les emporte | 01, 02 |
+
+### Le film « après une visite » du dossier précédent
+
+Il montrait la une au lieu du ticket de chez Grain. **C'était la prise, pas l'app** : sur ce Mac, le site de démonstration met 5 à 43 s à répondre au nom du membre, et l'app était coupée avant. Rien n'était donc gardé sur le téléphone.
+
+- Lancements à froid avant la réponse : 0 ticket sur 7.
+- Une fois la réponse reçue : 6 lancements, 5 prises lisibles, 5 tickets. La sixième prise est trop courte pour juger.
+- Si la réponse n'est jamais arrivée, l'Accueil montre la une, puis passe à « Dans ton carnet » quand elle arrive.
+
+Ces essais ont révélé un autre défaut, corrigé : une fois sur huit, la page était lue avant d'être à sa place, et la scène finissait à côté. Depuis, 18 lancements suivis (12 premières ouvertures, 6 quotidiennes) : la feuille finit à chaque fois là où elle a été mesurée. Un passage en ligne ou hors ligne ne déplace plus la page sous elle.
 
 ## 2. Après un tampon
 
@@ -45,9 +59,10 @@ La visite du jour est gardée sur l'iPhone jusqu'au soir, pour ce compte seuleme
 
 ## 4. Contrôles
 
-- 27 suites Swift sur 27, dont un test qui échouait avant la règle du tampon.
+- 27 suites Swift sur 27. Le test de la mesure unique échoue si l'on remet l'ancienne règle.
+- Chaque film d'introduction regardé image par image, toutes les 120 ms : contenu conforme au nom, taille du corps et hauteur du sol constantes, aucun petit grain devant « COFFEE? ».
 - App et site comparés : 11 144 places, 15 gestes, aucune différence.
-- Relecture du code par un agent neuf : aucun point bloquant, sept remarques corrigées sur huit. La huitième : l'enchaînement de l'introduction (délai, toucher, arrière-plan, VoiceOver) n'a pas de test unitaire.
+- Relecture du code par un agent neuf : aucun point bloquant, sept remarques corrigées sur huit. La huitième : l'enchaînement de l'introduction (toucher, arrière-plan, VoiceOver) n'a pas de test unitaire ; le délai en a un depuis.
 - Relecture des images par un agent neuf, sur la version précédente (`16322465`) : aucun point bloquant, 7,5/10 pour la première ouverture, 7/10 pour la quotidienne. Corrigés depuis : la bande jaune, le sac du petit grain qui dépassait de la photo, l'appui relâché trop tôt, la main gauche qui quittait la feuille. Restent les passages en une seule image (poings puis paumes, accroupi puis étiré) : ils demandent de nouveaux dessins. Cette version-ci n'a pas encore été relue par un œil neuf.
 
 ## 5. Illustrations à demander à ChatGPT
