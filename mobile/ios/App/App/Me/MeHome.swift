@@ -22,8 +22,8 @@ struct MeHome: View {
             else if trouble == nil {
                 if model.me != nil { MeStale(part: .me, model: model) }
                 if let me = model.me { news(me) }
-                // Dès l'ouverture : on y va sans attendre le compte. Petit écran : la barre la coupait en deux ; elle tient entière, ou elle commence dessous.
-                TileMosaic(tiles).wholeAboveDock()
+                // Dès l'ouverture : on y va sans attendre le compte. Ici tout se suit sans trou : la barre peut couvrir une pièce, la page défile.
+                TileMosaic(tiles)
             }
             lines
         }
@@ -118,6 +118,7 @@ struct MeHome: View {
             MeLink(title: "Aide et infos", to: .screen(.help))
         }
         .padding(.horizontal, T.s4).padding(.top, T.s3).padding(.bottom, T.s5).background(T.crema)
+        .environment(\.firstScreen, FirstScreen()) // comme la mosaïque : pas de trou pour passer la barre
     }
 }
 
