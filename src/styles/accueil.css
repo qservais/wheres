@@ -347,11 +347,10 @@ button.vb-ville { cursor: pointer; }
   .mag-photo .etiq.papier { max-width: 74%; font-size: min(1.5rem, 58cqw / (var(--n) * .82)); }
   .etiq { font-size: min(1.4rem, 8cqw) !important; }
   .mag-photo .etiq.papier { font-size: min(1.5rem, 56cqw / (var(--n) * .82)) !important; }
-  .idees .aplat { --tete: calc(2.1 * min(3.3rem, 14.2cqw) + 2.7rem) !important; }
-  .ac[data-court='tres'] .idees .aplat { --tete: calc(2.1 * min(2.7rem, 12.6cqw) + 1.2rem) !important; } /* le bonjour n'y est pas : pas de vide à sa place */
+  .idees .aplat { --tete: calc(2.1 * min(3.3rem, 14.2cqw) + 1rem) !important; }
+  .ac[data-court='tres'] .idees .aplat { --tete: calc(2.1 * min(2.7rem, 12.6cqw) + 1.2rem) !important; }
   .id-tete { align-content: end; }
   .id-infos > [data-idee]:not([data-on]) { display: none; } /* la page défile de toute façon : pas de place gardée pour la plus longue des trois envies */
-  .id-tete .salut { grid-column: 1 / -1; grid-row: 1; }
   .id-tete .id-pose { grid-row: 2; }
   .id-nom { margin-bottom: .5rem; }
   .id-photo, .poste { --sw: min(5.2rem, 24cqw); --sh: min(1.6rem, 7cqw); }
@@ -377,6 +376,7 @@ button.vb-ville { cursor: pointer; }
   .escale h1 .grand { font-size: min(1.1em, 80cqw / (var(--n) * .86)); }
   .esc-pose, .car-pose { width: 26% !important; }
   .ac .act.fleche { padding-inline: 1rem 2.4rem; }
+  .salut { display: none; } /* très grand texte : la place va à l'adresse et à son bouton */
   .ac .act.fleche > .icon { right: .9rem; }
 }
 

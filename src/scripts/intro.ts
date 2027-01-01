@@ -1,7 +1,7 @@
 // L'introduction « Le grain colle la une » : mesure le vrai Accueil, attend ce qui manque, joue la scène (intro-scene.ts) et rend la page.
 // Ne décide pas quand jouer (Intro.astro), ne touche ni stockage ni serveur.
 import { pose } from './page-motion';
-import { creer, type Geste, type Logo, type Mesure, type Partition, type Ticket } from './intro-scene';
+import { creer, places, type Geste, type Logo, type Mesure, type Partition, type Ticket } from './intro-scene';
 
 export const BASE = '/motion/intro/';
 /** Le geste du petit grain, quand il ressort de derrière la photo, est celui de la page (`data-wc-mascot`) : il finit à sa place. */
@@ -72,16 +72,20 @@ function sansClic() {
   setTimeout(() => fin.abort(), 700);
 }
 
+/** Très grand texte, écran tourné : la photo descend trop bas pour que le grain la colle, debout et entier. Pas d'introduction, plutôt qu'un grain minuscule. */
+export const assezDePlace = (P: Partition, m: Mesure, haut = 0) => places(P, m, haut).S >= 120;
+
 export type Jeu = { quitter: () => void };
 /** Pose la couche sur la page et joue. `onFin` : la page est rendue, entière. `null` : rien à jouer ici, la page n'a pas bougé. */
 export function jouer(ac: HTMLElement, reserve: Awaited<Reserve>, o: { premiere: boolean; app?: boolean; onContact?: () => void; /** `vue` : faux si la feuille du jour n'était pas prête et que la page a repris la main. */ onFin: (vue: boolean) => void }): Jeu | null {
   ac.dataset.intro = ''; // avant de mesurer : les papiers de la page sont déjà posés, aucun n'est en route (accueil.css)
   const vu = mesurer(ac);
   if (!vu) { delete ac.dataset.intro; return null; }
+  const haut = parseFloat(getComputedStyle(ac.querySelector('.ville-bar') ?? ac).paddingTop) || 0;
+  if (!assezDePlace(reserve.partition, vu.m, haut)) { delete ac.dataset.intro; return null; }
   const hote = document.createElement('div'), densite = Math.min((navigator.hardwareConcurrency || 8) <= 4 ? 2 : 3, devicePixelRatio || 1), { partition: P, logo, moteur } = reserve;
   hote.className = 'wc-intro-host'; hote.setAttribute('aria-hidden', 'true'); hote.dataset.intro = o.premiere ? 'premiere' : 'quotidienne';
   hote.style.cssText = 'position:fixed;inset:0;z-index:100;overflow:clip;contain:strict;touch-action:pan-y';
-  const haut = parseFloat(getComputedStyle(ac.querySelector('.ville-bar') ?? ac).paddingTop) || 0;
   const s = creer(hote, P, logo, vu.m, moteur, { premiere: o.premiere, geste: vu.geste, densite, haut });
   hote.firstElementChild!.setAttribute('style', 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none');
   s.dessiner(0);
