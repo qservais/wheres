@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assezDePlace, GESTES } from '../../src/scripts/intro';
+import { GESTES as GRAIN, type Geste } from '../../src/scripts/grain/gestes';
 import { ABREGE, BORD, COTE, PASSE, PORTE, SAUTE } from '../../src/scripts/grain/gestes';
 import { GESTE, image } from '../../src/scripts/grain/lecteur';
 import logo from '../../public/motion/intro/logo.json';
@@ -81,8 +82,8 @@ describe('la partition, partagée avec l’app iPhone', () => {
       }
     }
   });
-  it('tous les jours : le même geste sans le lissage, identique jusqu’à la pression', () => {
-    for (const t of [430, 560, 690, 760, 850]) { const a = image('paste-day', t), b = image('paste', t); expect(a.length).toBe(b.length); a.forEach(([d], i) => nombres(d).forEach((x, k) => expect(Math.abs(x - nombres(b[i][0])[k])).toBeLessThan(1.5))); }
+  it('tous les jours : le même geste en un seul balayage, identique jusqu’à la pression', () => {
+    for (const t of [430, 560, 690, 760, 820]) { const a = image('paste-day', t), b = image('paste', t); expect(a.length).toBe(b.length); a.forEach(([d], i) => nombres(d).forEach((x, k) => expect(Math.abs(x - nombres(b[i][0])[k])).toBeLessThan(1.5))); }
   });
 });
 
@@ -117,4 +118,13 @@ it('deux encres : à peu près la même part d’encre pour une photo sombre ou 
 it('l’export pour l’iPhone : chaque geste de la feuille sait quitter le sol', async () => {
   const { gestes } = (await import('../../design/grain/gestes.json')).default as unknown as { gestes: Record<string, { images: unknown[]; enLAir?: unknown[] }> };
   for (const [nom, g] of Object.entries(gestes)) if (nom.startsWith('paste')) expect(g.enLAir?.length, nom).toBe(g.images.length);
+});
+
+it('l’export pour l’iPhone : là où le dessin change d’un coup, deux instants collés, rien à interpoler', async () => {
+  const { gestes } = (await import('../../design/grain/gestes.json')).default as unknown as { gestes: Record<string, { instants: number[]; images: number[][] }> };
+  for (const nom of ['paste', 'paste-side', 'paste-day', 'paste-side-day'] as const) {
+    const { instants } = gestes[nom], coupes = (GRAIN[nom] as Geste).coupes!;
+    expect(instants).toEqual([...instants].sort((a, b) => a - b));
+    for (const c of coupes) { const i = instants.indexOf(c); expect(c - instants[i - 1], `${nom} ${c}`).toBeLessThan(0.011); }
+  }
 });

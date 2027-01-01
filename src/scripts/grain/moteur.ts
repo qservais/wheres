@@ -29,6 +29,8 @@ export function peindre(d: string | Trace, couleur = ENCRE) {
   }
   feuille.push([s, couleur]);
 }
+/** Entre deux tracés aux mêmes points : `u` à 0, le premier ; à 1, le second. */
+export const mele = (a: string, b: string, u: number): Trace => { const z = lire(b); return lire(a).map((v, i) => (typeof v === 'number' ? v + ((z[i] as number) - v) * u : v)); };
 /** Un contour et ses jours de papier. */
 export const piece = (contour: string, ...jours: string[]) => { peindre(contour); for (const j of jours) peindre(j, PAPIER); };
 
