@@ -1,47 +1,36 @@
 {
- "lire": "Unités : ms, points d'écran, degrés (sens horaire). Une place est une somme : {\"S\":0.5,\"cte\":3} vaut 0,5 x S + 3. Une pose garde ce qu'elle ne dit pas de la pose d'avant. Les papiers sont en stop motion : entre deux poses, rien ne bouge. Le grain (grand, petit, premiere) est « fluide » : redessiné à chaque image, ses grandeurs passent d'une pose à l'autre sur la courbe des gestes (moteur.ts, lirePiste ; « choc » : elle arrive vite et s'arrête net). « gestes » : l'instant du geste pour chaque instant de la partition, sur la même courbe : le petit le joue en ressortant, et la dernière image est celle de la page. « grand.geste » : le grand, lui, colle la une. Main en visière, il la guette, l'attrape, la plaque à « contact », la lisse, puis se hisse derrière en s'y tenant. Deux calques au même instant (« grand.temps ») : le corps, derrière la feuille ; ses gants (« gants », sans contour de papier), par-dessus, jusqu'à « lache » (temps du geste). Dans le dessin, le bas de la feuille est à y = 40, donc à 0,78 x sa taille au-dessus de ses pieds ; pour « large », son bord est à x = 30 et tout le dessin est retourné (« miroir »). « pieds » : où touche la ligne « pied » du dessin. « e » : sa hauteur, autour des pieds (sa largeur : 1 / e). « vers » : de 0 (sa place, sa taille S) à 1 (sa cachette : x2, y2, taille S2). « premiere » : à la première ouverture, il salue de son chapeau (« temps »), puis colle la une à partir de « relais », sur le même dessin (« suite » : les instants de ce geste jusqu'à la reprise). Après sa dernière pose, la partition de tous les jours reprend. La feuille entre par le haut, arrive dans ses mains (« tient » : la place où il l'attrape), puis descend avec elles jusqu'au contact. « tire » : tant qu'il la tient, elle ne tombe qu'à sa suite, jamais plus bas que « tete » x sa taille au-dessus de ses pieds, à ses mains, donc jamais sur son visage (sauf « large », où il est à côté). « attente » : page pas prête, il respire (le geste va et vient de « geste » ms). « cache » : 1 derrière le bord de la photo, 0 à sa place ; s'il se pose sur la photo, il suit « dessus » : il ressort par le bas de la feuille (« bas » x sa taille sous sa place), puis remonte avec la déchirure. Le trait de sol reste au sol : il n'est pas dessiné quand le grain est en l'air (avant « touche », dès « part » ; le petit, jusqu'à son choc). « chute » : quand la photo le pousse vers le bas, le papier Miel descend avec ses pieds, qui ne le quittent donc jamais. La feuille ne se déchire qu'une fois le grand entièrement caché. « temps.relais » : à la première ouverture, la partition ralentit de « de » à « a » et dure « plus » de plus. « marge » : le tirage a toujours une marge blanche. Une image sans cadre (timbre, sticker) est montrée entière, à 94 %.",
- "temps": { "duree": 1000, "contact": 500, "tenue": 334, "vibration": "legere", "premiere": { "insere": 900, "a": 334, "relais": { "de": 600, "a": 883, "plus": 100 } }, "quitter": 150 },
+ "lire": "Unités : ms, points d'écran, degrés (sens horaire). Une place est une somme : {\"S\":0.5,\"cte\":3} vaut 0,5 x S + 3. Une pose garde ce qu'elle ne dit pas de la pose d'avant. Deux jeux, chacun entier : « premiere » (2 s) et « quotidienne » (1 s), à lire seuls. Les bandes et l'arrivée du sol sont en stop motion : entre deux poses, rien ne bouge. Le grain et la feuille sont fluides : redessinés à chaque image, leurs grandeurs passent d'une pose à l'autre sur la courbe des gestes (moteur.ts, lirePiste ; « choc » : arrive vite et s'arrête net). « grand.geste » : il guette la une, la reçoit, ploie, la presse, la lisse jusqu'au coin, la lâche, s'accroupit et saute derrière. L'instant du geste est celui du jeu plus « grand.depart » : jamais accéléré ni ralenti. Un seul calque, une seule taille S : il est devant la feuille avant « passe », derrière ensuite, et rien de lui ne la touche à cet instant. « saute » : ses pieds quittent le sol, le trait de sol n'est plus dessiné (ni avant « touche »). À « fin », la feuille le cache en entier : il n'est plus dessiné, et le petit, à sa taille de page, prend la suite. C'est le seul changement d'échelle. Dans le dessin, le bas de la feuille collée est à y = « bord.bas » (pour « large », son bord est à x = « bord.cote » et tout le dessin est retourné, « miroir »). « feuille.poses » : y est compté depuis sa place ; tant qu'il la porte, elle suit ses mains. « feuille.coin » : le coin du bas qui rebique, de 0 (à plat) à 1 ; à droite, ou à gauche pour « large ». « feuille.coupe » : de 0 à 1,06, la feuille se déchire de bas en haut sur la vraie une. « xl » : le milieu du logo. « haut » : le papier crème et les deux bandes du logo montent ensemble, jamais l'un sans l'autre ; « biais » : pour « large », le bord gauche part d'autant de ms avant le droit. « tenue » : la feuille va entrer ; si elle n'est pas prête, on quitte tout de suite, sans attendre. « petit.cache » : 1 derrière le bord de la feuille, 0 à sa place ; s'il se pose sur la photo, il suit « dessus ». « marge » : le tirage a toujours une marge blanche. Une image sans cadre (timbre, sticker) est montrée entière, à 94 %. Après une visite, la feuille est le vrai ticket, imprimé en deux encres aux mêmes places.",
+ "temps": { "quitter": 150, "vibration": "legere" },
  "couleurs": { "crema": "#F5EDDA", "cobalt": "#2044B8", "miel": "#F6C32F", "clair": "#FFFDF7", "encre": "#1B1714", "fibre": "#FFFDF7", "fibreSurClair": "#EFE5CE", "ombre": "rgba(27,23,20,.2)", "scotch": "#F3CD6A" },
  "ombre": { "x": 1, "y": 1.25 },
+ "bord": { "bas": 52, "cote": 30 },
  "variables": "L, H : écran. haut : bas de la barre d'état. px, py, pw, ph : centre et taille de la photo. gx, gy, gs : centre et taille du petit grain. Le reste se calcule dans cet ordre.",
  "regles": [
   { "nom": "bas", "max": [{ "py": 1, "ph": 0.5 }] },
   { "nom": "K", "min": [{ "L": 0.00209 }, { "H": 0.00137 }] },
   { "nom": "logo", "max": [{ "H": 0.276 }, { "haut": 1, "K": 152, "cte": 8 }] },
-  { "nom": "sousLogo", "max": [{ "logo": 1, "K": 156 }] },
-  { "nom": "pieds", "max": [{ "H": 0.826 }] },
-  { "nom": "sol", "max": [{ "H": 0.768 }] },
-  { "nom": "place", "max": [{ "H": 1.25, "bas": -1.25 }, { "H": 0.3 }] },
-  { "nom": "S", "min": [{ "L": 0.85 }, { "pieds": 1.163, "sousLogo": -1.163 }, { "place": 1 }, { "cte": 360 }] },
-  { "nom": "x0", "max": [{ "S": 0.42 }, { "px": 1.25, "gx": -0.25 }], "plafond": { "L": 1, "S": -0.42 } },
-  { "nom": "S2", "min": [{ "S": 0.58 }, { "ph": 0.86, "cte": -20 }, { "pw": 0.8 }] },
-  { "nom": "x2", "max": [{ "x0": 0.15, "gx": 0.85 }, { "px": 1, "pw": -0.5, "S2": 0.6 }], "plafond": { "px": 1, "pw": 0.5, "S2": -0.57 } },
-  { "nom": "pente", "min": [{ "cte": 1 }, { "cte": 1.35, "L": -0.0007 }] },
-  { "nom": "y2", "max": [{ "bas": 1, "S2": 0.3425 }] },
-  { "nom": "y3", "max": [{ "bas": 1, "S2": -0.58, "cte": -12 }] },
-  { "nom": "yg", "max": [{ "bas": 1 }] },
-  { "nom": "tient", "max": [{ "pieds": 1, "S": -0.78, "bas": -1 }] },
-  { "nom": "tombe", "max": [{ "cte": 3 }] }
+  { "nom": "xl", "max": [{ "L": 0.5 }] },
+  { "nom": "S", "min": [{ "L": 0.85 }, { "H": 1.3147, "bas": -1.3624 }, { "ph": 1.24 }, { "cte": 420 }] },
+  { "nom": "pieds", "max": [{ "bas": 1, "S": 0.734 }] },
+  { "nom": "sol", "max": [{ "pieds": 1, "H": -0.058 }] },
+  { "nom": "x0", "max": [{ "S": 0.42 }, { "px": 1, "pw": 0.5, "S": -0.48 }], "plafond": { "L": 1, "S": -0.42 } },
+  { "nom": "y3", "max": [{ "bas": 1, "gs": -0.6, "cte": -12 }] },
+  { "nom": "x3", "max": [{ "gx": 1 }] },
+  { "nom": "pente", "min": [{ "cte": 1 }, { "cte": 1.35, "L": -0.0007 }] }
  ],
- "large": { "note": "La photo laisse un grand vide à sa gauche (ordinateur) : le grand grain se tient là, entier, posé sur le sol, et se cache derrière le bord gauche. Ces règles remplacent alors celles du même nom, dans l'ordre.",
-  "si": { "px": 1, "pw": -0.5, "L": -0.3 }, "geste": "paste-side", "gants": "paste-side-hands", "miroir": true,
+ "large": { "note": "La photo laisse un grand vide à sa gauche (ordinateur) : le grand grain se tient là, entier, et passe derrière le bord gauche. Ces règles remplacent alors celles du même nom, dans l'ordre.",
+  "si": { "px": 1, "pw": -0.5, "L": -0.3 }, "miroir": true,
   "regles": [
    { "nom": "K", "min": [{ "L": 0.00209 }, { "H": 0.00118 }] },
    { "nom": "logo", "max": [{ "H": 0.222 }, { "haut": 1, "K": 152, "cte": 8 }] },
-   { "nom": "sousLogo", "max": [{ "logo": 1, "K": 156 }] },
-   { "nom": "pieds", "max": [{ "H": 0.85 }] },
-   { "nom": "sol", "max": [{ "H": 0.795 }] },
-   { "nom": "S", "min": [{ "pieds": 1.13, "sousLogo": -1.13 }, { "cte": 560 }] },
+   { "nom": "xl", "max": [{ "px": 0.5, "pw": -0.25 }, { "K": 250 }] },
+   { "nom": "S", "min": [{ "H": 4.8, "bas": -5.128 }, { "bas": 1.45, "logo": -1.45, "K": -226 }, { "pw": 0.95 }, { "ph": 1.02 }, { "cte": 560 }] },
+   { "nom": "pieds", "max": [{ "bas": 1, "S": 0.195 }] },
+   { "nom": "sol", "max": [{ "pieds": 1, "H": -0.055 }] },
    { "nom": "x0", "max": [{ "px": 1, "pw": -0.5, "S": -0.383 }] },
-   { "nom": "S2", "min": [{ "S": 0.6 }, { "ph": 0.8, "cte": -20 }, { "pw": 0.8 }] },
-   { "nom": "x2", "max": [{ "px": 1, "pw": -0.5, "S2": -0.383 }] },
-   { "nom": "yg", "max": [{ "pieds": 1, "S": -0.78 }] },
-   { "nom": "y2", "min": [{ "pieds": 1, "S": -0.49 }, { "bas": 1, "S2": -0.58, "cte": -12 }] },
-   { "nom": "y3", "max": [{ "y2": 1 }] },
-   { "nom": "tient", "max": [{ "H": -0.05 }] },
-   { "nom": "tombe", "max": [{ "tient": 1 }] }
+   { "nom": "x3", "max": [{ "px": 1, "pw": -0.5, "gs": 0.6 }] }
   ] },
- "ordre": ["page", "haut", "sol", "bande1", "bande2", "eclats", "grand", "petit", "feuille"],
+ "ordre": ["page", "haut", "sol", "bande1", "bande2", "feuille", "grand", "puis, dès « passe »", "grand", "petit", "feuille"],
 
  "papiers": {
   "haut": { "couleur": "crema", "graine": 23, "dents": 3.4, "fibre": 8, "ombre": 5 },
@@ -54,60 +43,59 @@
   "eclats": { "couleur": "encre", "coins": [[-1, 1], [1, 1], [-1, -1], [1, -1]], "rentre": 34, "ecart": 15, "sort": 12, "eventail": 0.42, "court": 17, "long": 25, "largeur": [1.7, 3.8], "loin": 11 }
  },
 
- "pistes": {
-  "haut": { "fluide": true, "courbe": [0.45, 0.05, 0.6, 1], "de": 650, "a": 850, "bord": [{ "H": 1, "cte": 14 }, { "cte": -30 }], "pas": [[0, 0], [500, 3], [567, 0]] },
-  "sol": { "poses": [[67, { "y": { "H": 0.02 }, "r": 2.4, "ombre": 0 }], [133, { "y": { "cte": 0 }, "r": 0 }], [400, { "y": { "cte": 2 }, "r": 0 }], [467, { "y": { "cte": 0 }, "r": 0 }], [533, { "y": { "cte": 4 }, "r": 0 }], [600, { "y": { "cte": 0 }, "r": 0 }]], "fluide": { "de": 640, "a": 775, "courbe": [0.35, 0.1, 0.7, 0.7], "y": { "H": 0.26, "L": 0.03 } } },
-  "bande1": [[67, { "x": { "L": -0.03 }, "y": { "K": -22 }, "r": -5, "e": 1.04, "ombre": 14 }], [133, { "x": { "cte": 1 }, "y": { "cte": 2 }, "r": 0.5, "e": 1, "ombre": 3 }], [200, { "r": 0, "ombre": 2 }], [500, { "y": { "K": -34 }, "r": 2.4, "ombre": 10 }], [633, null]],
-  "bande2": [[67, { "x": { "L": 0.03 }, "y": { "K": -30 }, "r": 4.5, "e": 1.05, "ombre": 18 }], [133, { "x": { "cte": -1 }, "y": { "cte": 3 }, "r": -0.5, "e": 1, "ombre": 4 }], [200, { "r": 0, "ombre": 3 }], [500, { "y": { "K": -52 }, "r": -3.4, "ombre": 14 }], [633, null]],
-  "envol": { "de": 517, "a": 633, "courbe": [0.3, 0, 1, 1], "bandes": { "K": -470 } },
-  "grand": { "geste": "paste", "gants": "paste-hands", "temps": [[67, 152], [200, 200], [334, 262], [433, 300], [500, 366], [600, 492], [640, 548], [690, 606], [745, 690]], "lache": 630, "fluide": true, "touche": 260, "part": 640, "chute": { "de": 425, "a": 600 },
+ "premiere": {
+  "duree": 2000,
+  "contact": 760,
+  "tenue": 350,
+  "haut": { "courbe": [0.5, 0, 0.45, 1], "de": 1320, "a": 1790, "biais": 200, "monte": { "H": -1, "cte": -44 } },
+  "sol": { "poses": [[67, { "y": { "H": 0.02 }, "r": 2.4 }], [133, { "y": { "cte": 0 }, "r": 0 }], [267, { "y": { "cte": 4 } }], [333, { "y": { "cte": 0 } }]], "sort": { "de": 1320, "a": 1600, "courbe": [0.4, 0, 0.8, 0.8] } },
+  "bande1": [[67, { "x": { "L": -0.03 }, "y": { "K": -22 }, "r": -5, "e": 1.04, "ombre": 14 }], [133, { "x": { "cte": 0 }, "y": { "cte": 0 }, "r": 0, "e": 1, "ombre": 3 }]],
+  "bande2": [[67, { "x": { "L": 0.03 }, "y": { "K": -30 }, "r": 4.5, "e": 1.05, "ombre": 18 }], [133, { "x": { "cte": 0 }, "y": { "cte": 0 }, "r": 0, "e": 1, "ombre": 3 }]],
+  "grand": { "geste": "paste", "cote": "paste-side", "depart": 0, "touche": 262, "passe": 1196, "saute": 1206, "fin": 1400,
    "poses": [
-    [67, { "x": { "x0": 1, "S": -0.1 }, "pieds": { "H": 1, "S": 1.05 }, "r": -7, "e": 1.08, "ombre": 14, "vers": 0 }],
-    [200, { "x": { "x0": 1 }, "pieds": { "pieds": 1, "S": -0.07 }, "r": -3, "e": 1.05, "ombre": 12 }],
-    [267, { "pieds": { "pieds": 1 }, "r": 1, "e": 0.93, "ombre": 4, "choc": true }],
-    [325, { "r": 0, "e": 1 }],
-    [445, { "pieds": { "pieds": 1 }, "ombre": 5 }],
-    [500, { "pieds": { "yg": 1, "S": 0.78 }, "ombre": 4, "choc": true }],
-    [645, { "x": { "x0": 1 }, "pieds": { "yg": 1, "S": 0.78 }, "ombre": 4, "vers": 0 }],
-    [720, { "ombre": 0, "vers": 1 }],
-    [745, { "vers": 1 }]
-   ], "fin": 750 },
-  "petit": { "fluide": true, "dessus": [[750, { "bas": 0, "r": 4, "e": 1.02 }], [800, { "bas": 0.13, "r": -3, "e": 1.05 }], [885, { "bas": -0.05, "r": 3, "e": 1.05 }], [945, { "bas": 0, "r": -1, "e": 0.92, "choc": true }], [1000, { "r": 0, "e": 1 }]],
-   "depuis": { "x": { "x2": 1 }, "y": { "y3": 1 } },
-   "poses": [
-    [750, { "cache": 1, "sommet": 0, "r": 8, "e": 1.05 }],
-    [845, { "cache": 0, "sommet": 1, "r": 3, "e": 1.04 }],
-    [930, { "sommet": 0, "r": -1, "e": 0.94, "choc": true }],
-    [1000, { "r": 0, "e": 1 }]
+    [67, { "x": { "x0": 1, "S": -0.1 }, "pieds": { "H": 1, "S": 1.05 }, "r": -7, "e": 1.08, "ombre": 14 }],
+    [195, { "x": { "x0": 1 }, "pieds": { "pieds": 1, "S": -0.06 }, "r": -3, "e": 1.05, "ombre": 12 }],
+    [262, { "pieds": { "pieds": 1 }, "r": 0, "e": 0.95, "ombre": 4, "choc": true }],
+    [330, { "e": 1 }]
    ] },
   "feuille": {
-   "tire": { "de": 432, "a": 500, "tete": 0.78 },
-   "poses": [[367, { "x": { "pw": -0.01 }, "y": { "tient": 1, "H": -0.3 }, "r": 6, "e": 1.05, "ombre": 22 }], [400, { "y": { "tient": 1, "H": -0.11 }, "r": 4.5, "e": 1.04, "ombre": 18 }], [433, { "y": { "tombe": 1 }, "r": 2.6, "e": 1.02, "ombre": 12 }], [467, { "r": 1.8, "e": 1.01, "ombre": 9 }], [500, { "x": { "cte": 0 }, "y": { "cte": 3 }, "r": 0.8, "e": 0.985, "ombre": 1 }], [567, { "r": 0, "e": 1, "ombre": 3 }], [717, { "y": { "cte": -3 }, "r": -0.8, "e": 1.01, "ombre": 8 }], [750, { "y": { "cte": -4 }, "r": 0.9, "e": 1.012, "ombre": 9 }], [783, { "r": 0, "e": 1, "ombre": 3 }]],
-   "bord": [[750, 0], [790, 0.2], [880, 1.06]] },
-  "eclats": [[500, "longs"], [567, "loin"], [650, null]]
+   "poses": [[350, { "x": { "pw": -0.02 }, "y": { "bas": -1, "S": -0.1 }, "r": 6, "e": 1.03, "ombre": 20 }], [560, { "x": { "cte": 0 }, "y": { "S": -0.133 }, "r": 2.4, "ombre": 14, "choc": true }], [690, { "y": { "S": 0.035 }, "r": -0.8, "e": 1.01, "ombre": 10 }], [760, { "y": { "cte": 0 }, "r": 0, "e": 1, "ombre": 2, "choc": true }]],
+   "coin": [[690, 0], [760, 1], [940, 1], [1045, 0]], "coupe": [[1420, 0], [1510, 0.14], [1770, 1.06]] },
+  "petit": {
+   "dessus": [[1420, { "bas": -0.27, "r": 7, "e": 1.03 }], [1580, { "bas": -0.42, "r": 4, "e": 1.05 }], [1780, { "bas": 0, "r": 0, "e": 0.94, "choc": true }], [1870, { "e": 1 }]],
+   "poses": [[1400, { "cache": 1, "sommet": 0, "r": 7, "e": 1.05 }], [1620, { "cache": 0, "sommet": 1, "r": 3, "e": 1.04 }], [1790, { "sommet": 0, "r": 0, "e": 0.94, "choc": true }], [1880, { "e": 1 }]],
+   "geste": [[0, 0], [0.55, 0.72], [1, 1]] },
+  "eclats": [[760, "longs"], [827, "loin"], [893, null]]
+ },
+ "quotidienne": {
+  "duree": 1000,
+  "contact": 330,
+  "tenue": 0,
+  "haut": { "courbe": [0.5, 0, 0.45, 1], "de": 690, "a": 900, "biais": 110, "monte": { "H": -1, "cte": -44 } },
+  "sol": { "poses": [[0, { "y": { "cte": 0 }, "r": 0 }]], "sort": { "de": 690, "a": 830, "courbe": [0.4, 0, 0.8, 0.8] } },
+  "bande1": [[0, { "x": { "L": -0.02 }, "y": { "K": -14 }, "r": -3, "e": 1.03, "ombre": 10 }], [67, { "x": { "cte": 0 }, "y": { "cte": 0 }, "r": 0, "e": 1, "ombre": 3 }]],
+  "bande2": [[0, { "x": { "L": 0.02 }, "y": { "K": -18 }, "r": 3, "e": 1.03, "ombre": 12 }], [67, { "x": { "cte": 0 }, "y": { "cte": 0 }, "r": 0, "e": 1, "ombre": 3 }]],
+  "grand": { "geste": "paste-day", "cote": "paste-side-day", "depart": 430, "touche": 0, "passe": 576, "saute": 586, "fin": 775,
+   "poses": [[0, { "x": { "x0": 1 }, "pieds": { "pieds": 1 }, "r": 0, "e": 1, "ombre": 4 }]] },
+  "feuille": {
+   "poses": [[0, { "x": { "pw": -0.02 }, "y": { "bas": -1, "S": 0.1 }, "r": 5, "e": 1.03, "ombre": 20 }], [130, { "x": { "cte": 0 }, "y": { "S": -0.133 }, "r": 2.4, "ombre": 14, "choc": true }], [260, { "y": { "S": 0.035 }, "r": -0.8, "e": 1.01, "ombre": 10 }], [330, { "y": { "cte": 0 }, "r": 0, "e": 1, "ombre": 2, "choc": true }]],
+   "coin": [[0, 0]], "coupe": [[780, 0], [810, 0.14], [910, 1.06]] },
+  "petit": {
+   "dessus": [[780, { "bas": -0.25, "r": 6, "e": 1.03 }], [840, { "bas": -0.33, "r": 3, "e": 1.04 }], [935, { "bas": 0, "r": 0, "e": 0.95, "choc": true }], [1000, { "e": 1 }]],
+   "poses": [[780, { "cache": 1, "sommet": 0, "r": 6, "e": 1.05 }], [865, { "cache": 0, "sommet": 1, "r": 3, "e": 1.04 }], [940, { "sommet": 0, "r": 0, "e": 0.95, "choc": true }], [1000, { "e": 1 }]],
+   "geste": [[0, 0], [1, 1]] },
+  "eclats": [[330, "longs"], [397, "loin"], [450, null]]
  },
 
- "premiere": { "geste": "hat-tip", "temps": [[133, 0], [985, 1050]], "relais": 985, "suite": [[985, 0], [1095, 110], [1234, 262]],
-  "poses": [
-   [67, { "x": { "x0": 1, "S": -0.1 }, "pieds": { "H": 1, "S": 1.05 }, "r": -7, "e": 1.08, "ombre": 14, "vers": 0 }],
-   [200, { "x": { "x0": 1 }, "pieds": { "pieds": 1, "S": -0.07 }, "r": -3, "e": 1.05, "ombre": 12 }],
-   [267, { "pieds": { "pieds": 1 }, "r": 1, "e": 0.93, "ombre": 4, "choc": true }],
-   [360, { "r": 0, "e": 1.01 }],
-   [430, { "e": 1 }],
-   [930, { "pieds": { "pieds": 1 }, "r": 0, "e": 1 }],
-   [1225, { "pieds": { "pieds": 1 }, "r": 0, "e": 1, "ombre": 4 }]
-  ] },
- "attente": { "tour": 1500, "geste": 28, "e": 0.014 },
-
- "quitter": { "note": "de 0 à 1 en 150 ms : le papier crème et les bandes montent, le sol descend, la feuille se découvre, le grand grain descend. S'il plonge déjà, il finit d'abord derrière la feuille.", "monte": { "H": 1, "cte": 60 }, "grain": { "S": 1.6 }, "plonge": { "part": 0.35 } },
+ "quitter": { "note": "de 0 à 1 en 150 ms : le papier crème et les bandes montent, le sol descend, la feuille se découvre, le grand grain descend. S'il est déjà derrière la feuille, il finit d'abord de s'y cacher.", "grain": { "S": 1.6 }, "plonge": { "part": 0.35 } },
 
  "gestes": {
-  "photo": { "temps": [[67, 0], [500, 660], [750, 830], [1000, 1125]], "sommet": 0.3 },
-  "latte": { "temps": [[67, 200], [500, 820], [750, 960], [1000, 1200]], "sommet": 0.12 },
-  "lookout": { "temps": [[67, 0], [500, 460], [750, 760], [1000, 1050]], "sommet": 0.16 },
-  "orient": { "temps": [[67, 0], [500, 520], [750, 820], [1000, 1190]], "sommet": 0.14 },
-  "walk": { "temps": [[67, 0], [500, 560], [750, 900], [1000, 1320]], "sommet": 0.14 },
-  "celebrate": { "temps": [[67, 0], [395, 334], [500, 480], [750, 760], [1000, 1070]], "sommet": 0.16 }
+  "photo": { "de": 830, "sommet": 0.3 },
+  "latte": { "de": 900, "sommet": 0.12 },
+  "lookout": { "de": 700, "sommet": 0.16 },
+  "orient": { "de": 800, "sommet": 0.14 },
+  "walk": { "de": 900, "sommet": 0.14 },
+  "celebrate": { "de": 640, "sommet": 0.16 }
  },
  "dessins": { "case": 256, "pied": 240 }
 }

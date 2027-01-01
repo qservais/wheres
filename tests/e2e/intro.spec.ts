@@ -160,12 +160,16 @@ test('le grain n’arrive pas : la page paraît à l’échéance, l’intro ne 
   await expect(page.locator('[data-une] .pose').first()).toBeVisible();
 });
 
-test('la photo tarde : le grain patiente, puis la page est rendue dans tous les cas', async ({ page }) => {
-  await noter(page);
-  await page.route('**/media/**', async (r) => { await new Promise((ok) => setTimeout(ok, 900)); await r.continue().catch(() => {}); });
-  await page.goto('/fr/?intro=quotidienne', { waitUntil: 'commit' });
-  await expect.poll(async () => (await note(page)).jouees[0]?.duree ?? 0, { timeout: 8000 }).toBeGreaterThan(0);
-  expect((await note(page)).jouees[0].duree).toBeLessThan(3500);
+test('la photo n’est pas là quand elle doit entrer : la page, tout de suite, sans attente', async ({ page }) => {
+  await noter(page); await chaud(page);
+  await page.route('**/media/**', async (r) => { await new Promise((ok) => setTimeout(ok, 3000)); await r.continue().catch(() => {}); });
+  await page.evaluate(async () => { for (const k of await caches.keys()) await caches.delete(k); });
+  for (const [url, max] of [['/fr/?intro=quotidienne', 700], ['/fr/?intro=premiere', 1100]] as const) {
+    await page.goto(url, { waitUntil: 'commit' });
+    await expect.poll(async () => (await note(page)).jouees[0]?.duree ?? 0, { timeout: 8000 }).toBeGreaterThan(0);
+    expect((await note(page)).jouees[0].duree, url).toBeLessThan(max);
+    await expect(page.locator('[data-une] .pose').first()).toBeVisible();
+  }
 });
 
 test('aucun débordement, de 320 px à l’ordinateur, et la question sur la mesure attend la fin', async ({ page }) => {
