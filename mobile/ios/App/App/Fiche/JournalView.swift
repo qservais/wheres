@@ -113,7 +113,7 @@ struct FicheJournalEntry: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(.top, first ? T.s3 : 0)
         }
-        .padding(.horizontal, T.s4).padding(.top, first ? T.s5 : T.s4) // un cachet penché dépasse de 10 pt : il reste entier sous la déchirure.padding(.bottom, T.s4)
+        .padding(.horizontal, T.s4).padding(.top, first ? T.s5 : T.s4).padding(.bottom, T.s4) // un cachet penché dépasse de 10 pt : il reste entier sous la déchirure
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .bottom) { Hairline().padding(.horizontal, T.s4) }
     }
