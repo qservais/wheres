@@ -71,7 +71,6 @@ struct FicheInfos: View {
                     if days.count < all.count { // relevés, et comme d'habitude : une phrase suffit
                         Text(days.isEmpty ? "Jours de fête\u{00A0}: heures habituelles." : "Les autres jours de fête\u{00A0}: heures habituelles.").font(.body).fixedSize(horizontal: false, vertical: true)
                     }
-                    if let url = (days + all).lazy.compactMap({ OutRow.web($0.source) }).first { source("Voir l’annonce", url).padding(.bottom, -T.s2) }
                 }
                 .foregroundStyle(T.cobalt).padding(.leading, T.s5).padding(.trailing, T.s4).padding(.vertical, T.s3)
                 .background { T.paperHi.torn(.leading, depth: 7, seed: TornEdge.seed(cafe.id)) }
@@ -83,7 +82,6 @@ struct FicheInfos: View {
                 VStack(spacing: 0) {
                     ForEach(cafe.week, id: \.day) { day in WeekLine(day: Self.capital(day.day), text: day.day == today ? cafe.hours(on: now) : day.text, today: day.day == today) }
                 }
-                if let url = OutRow.web(d?.hoursSource?.url) { source("Voir la source", url).padding(.horizontal, T.s4) }
             }
         }
         .background(alignment: .top) { Color.clear.frame(height: 1).id("horaires") }
@@ -92,6 +90,10 @@ struct FicheInfos: View {
 
     static func verified(_ d: CafeDetail.Body?, now: Date) -> String? { d?.hoursVerifiedAt.flatMap { Heure.date(String($0.prefix(10))) }.map { Heure.day($0, now: now) } }
 
+    /// Ce qui annonce les jours particuliers à venir, chaque page une fois.
+    private var notices: [URL] {
+        cafe.specialDays(from: Clock.now()).compactMap { OutRow.web($0.source) }.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+    }
     private func source(_ title: String, _ url: URL) -> some View {
         Link(destination: url) {
             HStack(spacing: T.s1) { Text(title); KitIcon(.arrowUpRight, size: 13, relativeTo: .footnote).accessibilityHidden(true) }
@@ -317,6 +319,10 @@ struct FicheInfos: View {
                 VStack(alignment: .leading, spacing: T.s2) {
                     ForEach(d?.photoCredits ?? [], id: \.self) { Text($0) }
                     if !cafe.week.isEmpty, let on = Self.verified(d, now: Clock.now()) { Text("Horaires vérifiés le \(on).") }
+                    if !closed {
+                        if !cafe.week.isEmpty, let url = OutRow.web(d?.hoursSource?.url) { source("Voir la source des horaires", url) }
+                        ForEach(notices, id: \.self) { source(notices.count == 1 ? "Voir l’annonce des jours particuliers" : "Voir l’annonce, \($0.host ?? "")", $0) }
+                    }
                     Text("Emplacement\u{00A0}: © les contributeurs d’OpenStreetMap (ODbL).")
                     Button { router.visit(Site.base.appendingPathComponent("fr/methode/horaires/")) } label: { MoreText(text: "Comment on vérifie les horaires", font: .footnote.bold()) }
                         .buttonStyle(PressStyle())
