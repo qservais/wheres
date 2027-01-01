@@ -171,6 +171,8 @@ struct LivretCover: View {
     let side: CGFloat
     /// Le titulaire, sur le document : « @lea », puis « Membre depuis octobre 2026 ».
     var who: [String] = []
+    /// La place gardée au collage : le document est seul sur son écran, le livret a des pages dessous.
+    var room: CGFloat = 104
     private var visits: [Passport.Visit] { Array((passport?.recent ?? []).prefix(4)) }
 
     var body: some View {
@@ -182,31 +184,36 @@ struct LivretCover: View {
                 }
                 PosterFit("Mon passeport", tone: .cobalt, cap: 58, lines: 2...2, slams: false).multilineTextAlignment(.leading)
                 if !who.isEmpty { VStack(alignment: .leading, spacing: 2) { ForEach(Array(who.enumerated()), id: \.offset) { Text($1).font($0 == 0 ? .title3.bold() : .subheadline).lineLimit(1).minimumScaleFactor(0.5) } } } // un pseudo ne se coupe pas
-                Spacer(minLength: T.s2)
-                if visits.isEmpty { Image(decorative: "WQuestion").resizable().scaledToFit().frame(maxWidth: 176, minHeight: 72, idealHeight: 88, maxHeight: 132).frame(maxWidth: .infinity); Spacer(minLength: T.s2) }
-                collage
+                if visits.isEmpty {
+                    Spacer(minLength: T.s2)
+                    Image(decorative: "WQuestion").resizable().scaledToFit().frame(maxWidth: 176, minHeight: 72, idealHeight: 88, maxHeight: 132).frame(maxWidth: .infinity) // il cède sa place
+                    Spacer(minLength: T.s2)
+                    row(side).frame(maxWidth: .infinity, minHeight: stickers.isEmpty ? 0 : side)
+                } else { GeometryReader { g in collage(g.size).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom) }.frame(minHeight: room) }
             }
             .multilineTextAlignment(.leading).padding(.vertical, T.s2)
         }
     }
-    /// Le papier va d'un bord du cadre à l'autre ; les stickers le tiennent.
-    @ViewBuilder private var collage: some View {
-        let row = HStack(spacing: -T.s3) { ForEach(stickers) { s in StickerView(art: s.art, id: s.id, side: side) } } // ils se chevauchent, collés à la main
-        if visits.isEmpty { row.frame(maxWidth: .infinity, minHeight: stickers.isEmpty ? 0 : side) } else {
+    /// Ils se chevauchent, collés à la main.
+    private func row(_ side: CGFloat) -> some View { HStack(spacing: -T.s3) { ForEach(stickers) { s in StickerView(art: s.art, id: s.id, side: side) } } }
+
+    /// Le papier va d'un bord du cadre à l'autre ; les stickers le tiennent. Il prend la place qui reste et n'allonge jamais le livret : deux rangées de
+    /// cachets, une seule, ou les stickers seuls.
+    @ViewBuilder private func collage(_ free: CGSize) -> some View {
+        let wide = (free.width + T.s3 * 2 - T.s4 * 2 - T.s3) / 2, tall = wide * CachetView.ratio
+        let all = (visits.count + 1) / 2
+        let fits = { (side: CGFloat) in min(all, max(0, Int((free.height - (stickers.isEmpty ? T.s5 : side + T.s3) - T.s4 + T.s3) / (tall + T.s3)))) }
+        let side = fits(side) >= 1 ? side : 72, lines = fits(side)
+        if lines == 0 { row(min(self.side, free.height)) } else {
             VStack(spacing: 0) {
-                if !stickers.isEmpty { row.padding(.bottom, -side * 0.4).zIndex(1) }
-                GeometryReader { g in
-                    let w = (g.size.width - T.s4 * 2 - T.s3) / 2
-                    LazyVGrid(columns: [GridItem(.fixed(w), spacing: T.s3), GridItem(.fixed(w))], spacing: T.s3) {
-                        ForEach(visits) { v in CachetView(id: v.id, day: v.day, side: w, pale: v.status != .confirmed) }
-                    }
-                    .padding(.horizontal, T.s4).padding(.top, stickers.isEmpty ? T.s5 : side * 0.4 + T.s3)
+                if !stickers.isEmpty { row(side).padding(.bottom, -side * 0.4).zIndex(1) }
+                LazyVGrid(columns: [GridItem(.fixed(wide), spacing: T.s3), GridItem(.fixed(wide))], spacing: T.s3) {
+                    ForEach(visits.prefix(lines * 2)) { v in CachetView(id: v.id, day: v.day, side: wide, pale: v.status != .confirmed) }
                 }
-                .frame(height: (stickers.isEmpty ? T.s5 : side * 0.4 + T.s3) + CGFloat((visits.count + 1) / 2) * 88 + T.s3)
+                .padding(.top, stickers.isEmpty ? T.s5 : side * 0.4 + T.s3).padding(.bottom, T.s4).frame(maxWidth: .infinity)
                 .background { T.crema.torn([.top, .bottom], seed: TornEdge.seed("couverture")) }
                 .rotationEffect(.degrees(-1.2)).padding(.horizontal, -T.s3)
             }
-            .frame(maxWidth: .infinity)
         }
     }
 }

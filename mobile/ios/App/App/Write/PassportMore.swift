@@ -105,7 +105,7 @@ private struct DocumentCover: View {
     let document: PassportDocument
     @ObservedObject var passport: PassportModel
     var body: some View {
-        LivretCover(passport: passport.heard.value, stickers: Array(passport.stickers.prefix(3)), side: 104, who: [document.handle.map { "@\($0)" }, document.month.map { "Membre depuis \($0)" }].compactMap { $0 })
+        LivretCover(passport: passport.heard.value, stickers: Array(passport.stickers.prefix(3)), side: 92, who: [document.handle.map { "@\($0)" }, document.month.map { "Membre depuis \($0)" }].compactMap { $0 }, room: 280)
             .dynamicTypeSize(...DynamicTypeSize.accessibility3).accessibilityElement(children: .combine) // au-delà, les mots touchent le filet du cadre
     }
 }

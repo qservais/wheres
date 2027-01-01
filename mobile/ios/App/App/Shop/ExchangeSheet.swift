@@ -59,7 +59,7 @@ struct ExchangeSheet: View {
     private var handle: Color { if case .sticker? = model.shop?.item(id) ?? last { T.crema } else { T.cobalt } }
 
     /// Le même côté avant et après : il se colle à sa place, et c'est lui qu'on regarde. En très grand texte, la place va aux mots et à l'action.
-    private func art(_ room: CGFloat) -> CGFloat { size.isAccessibilitySize ? 120 : min(290, max(150, room * 0.37)) }
+    private func art(_ room: CGFloat) -> CGFloat { size.isAccessibilitySize ? 120 : min(290, max(150, room * (room < 700 ? 0.32 : 0.37))) }
 
     // MARK: Avant
 

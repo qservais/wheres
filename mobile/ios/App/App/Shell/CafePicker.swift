@@ -15,6 +15,8 @@ struct CafePicker: View {
     @State private var here: CLLocation?
     @State private var allowed = AppRouter.locationAllowed
     @State private var locating = false
+    /// La position se lit à l'ouverture : la liste l'attend, trois secondes au plus. Ensuite elle est par nom et n'en bouge plus.
+    @State private var waiting = false
     @Environment(\.scenePhase) private var scene
     @Environment(\.openURL) private var open
     @Environment(\.accessibilityReduceMotion) private var still
@@ -34,17 +36,29 @@ struct CafePicker: View {
         .overlay(alignment: .top) { SheetHandle().padding(.top, T.s2) }
         .presentationDetents([.large]).presentationDragIndicator(.hidden).squareSheet()
         .tint(T.cobalt)
-        .onAppear { if let known = store.here, allowed, abs(known.timestamp.timeIntervalSinceNow) < 120 { here = known } }
-        .task { if allowed, here == nil { await locate() } }
+        .onAppear {
+            guard allowed else { return }
+            if let known = store.here, abs(known.timestamp.timeIntervalSinceNow) < 120 { take(known) } else { waiting = true }
+        }
+        .task { if waiting { await first() } }
         .onChange(of: scene) { now in // de retour des Réglages
             guard now == .active, allowed != AppRouter.locationAllowed else { return }
             allowed = AppRouter.locationAllowed
             if allowed { Task { await locate() } } else { here = nil }
         }
     }
+    /// Trop vague (« Position exacte » coupée) : elle ne dirait pas quel café est le plus proche.
+    private func take(_ place: CLLocation) { if Stamp.usable(accuracy: place.horizontalAccuracy), place.horizontalAccuracy <= Stamp.maxAccuracy { here = place } }
+    private func first() async {
+        let late = Task { try? await Task.sleep(nanoseconds: 3_000_000_000); if !Task.isCancelled { waiting = false } }
+        let place = await router.readPosition()
+        late.cancel()
+        if waiting, let place { take(place) }
+        waiting = false
+    }
     private func locate(ask: Bool = false) async {
         locating = true
-        if let place = await router.readPosition(ask: ask) { here = place }
+        if let place = await router.readPosition(ask: ask) { take(place) }
         locating = false; allowed = AppRouter.locationAllowed
     }
     /// Jamais demandée : le téléphone pose sa question. Refusée : ses réglages.
@@ -83,10 +97,11 @@ struct CafePicker: View {
             Button(action: allow) { NavRow(title: "Voir les plus proches", kit: .locate, detail: "Active ta position. On ne la garde pas.", busy: locating) }
                 .buttonStyle(PressStyle()).padding(.horizontal, T.s4)
         }
-        ForEach(found, id: \.cafe.id) { one in
+        if waiting, query.isEmpty, !store.cafes.isEmpty { Waiting(label: "Recherche des cafés proches", atOnce: true).frame(height: 180) }
+        else { ForEach(found, id: \.cafe.id) { one in
             Button { router.stamp(one.cafe) } label: { row(one.cafe, one.meters) }
                 .buttonStyle(PressStyle()).accessibilityHint("Ouvre le tampon de ce café").nearest(query.isEmpty && one.meters != nil && one.cafe.id == found.first?.cafe.id)
-        }
+        } }
     }
     private func row(_ cafe: Cafe, _ meters: Double?) -> some View {
         let place = [cafe.branch, cafe.quartier, cafe.twinStreet].compactMap { $0 }.joined(separator: " · ")
