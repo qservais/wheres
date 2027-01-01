@@ -51,3 +51,15 @@ struct ScrollKeeper: UIViewRepresentable {
         }
     }
 }
+
+/// Une commande sous laquelle le grain ne reste pas : à l'arrêt, il monte au-dessus d'elle (Dock.settle). Lu une fois la page posée, jamais pendant le défilement.
+struct GrainAside: UIViewRepresentable {
+    final class Probe: UIView { var tab: AppTab? }
+    private static let known = NSHashTable<Probe>.weakObjects()
+    @Environment(\.shellTab) private var tab
+    func makeUIView(context: Context) -> Probe { let v = Probe(); v.isUserInteractionEnabled = false; Self.known.add(v); return v }
+    func updateUIView(_ v: Probe, context: Context) { v.tab = tab }
+    /// Leurs cadres dans la fenêtre, sur l'onglet montré.
+    static func frames(on tab: AppTab) -> [CGRect] { known.allObjects.filter { $0.window != nil && $0.tab == tab }.map { $0.convert($0.bounds, to: nil) } }
+}
+extension View { func grainAside() -> some View { background(GrainAside().accessibilityHidden(true)) } }

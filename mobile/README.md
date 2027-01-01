@@ -44,7 +44,7 @@ Au lancement, l'app Android montre Explorer en Compose, puis la fiche d'un café
 
 - un écran natif : sa mise en page, ses textes, ses couleurs ;
 - l'icône ou le splash (`assets/`, puis `npm run assets`) ;
-- l'intro de l'iPhone (`ios/App/App/LaunchIntro.swift`, dessins : `node scripts/app-intro-png.mjs`), qui reprend celle du site : les deux changent ensemble ;
+- l'intro de l'iPhone (`ios/App/App/LaunchIntro.swift`) : elle lit la partition et les dessins du site (`public/motion/intro/`), embarqués tels quels. Un geste changé là change des deux côtés, au prochain envoi de l'app ;
 - la page hors ligne (`www/`) ;
 - une permission (caméra, position, notifications) ou un raccourci d'icône ;
 - un nouveau plugin natif, ou une montée de version de Capacitor ;

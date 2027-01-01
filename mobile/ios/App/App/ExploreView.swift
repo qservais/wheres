@@ -125,6 +125,7 @@ final class ExploreStore: ObservableObject {
             lastSuccess = Date()
             staleSince = nil
             phase = .ready
+            if !AppRouter.shared.dock.online { saved() } // une réponse partie avant la coupure : tant que le bandeau est là, l'horaire est celui du téléphone
             Task { await locate() } // à part : le geste de rafraîchissement n'attend pas le GPS
         } catch {
             if city != API.city || Task.isCancelled || (error as? URLError)?.code == .cancelled { return } // l'écran est parti : ce n'est pas une panne
@@ -424,6 +425,10 @@ struct CafeRow: View {
     var street = false
     /// Les résultats du catalogue : plus haute, plus grande, et une photo couchée reste couchée.
     var large = false
+    /// Une sélection : son rang, en Tomate devant le nom, et les attributs du café en pictos, comme sur le site.
+    var rank: Int?
+    /// Déjà au passeport : une coche sur la photo. Connue après coup, elle ne déplace aucune ligne.
+    var stamped = false
     @Environment(\.dynamicTypeSize) private var size
 
     /// Deux cafés du même nom : la rue, ou l'adresse dite dans le nom, s'écrit juste sous le nom, avant l'état. Jamais pour un café seul de son nom.
@@ -439,11 +444,12 @@ struct CafeRow: View {
         (size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(alignment: large ? .center : .top, spacing: T.s3))) {
             if !after { photo }
             VStack(alignment: .leading, spacing: 4) {
-                if size.isAccessibilitySize { PosterFit(cafe.shortName, slams: false) } // sur deux lignes, la police laisserait un trou entre elles
-                else { Text(cafe.shortName.poster).font(.custom("BowlbyOne-Regular", size: large ? 21 : 17, relativeTo: large ? .title3 : .headline)).foregroundStyle(T.cobalt) }
+                if size.isAccessibilitySize { if let rank { PosterFit("\(rank)", cap: 44, ink: T.tomateText, slams: false) }; PosterFit(cafe.shortName, slams: false) } // sur deux lignes, la police laisserait un trou entre elles
+                else { (Text(rank.map { "\($0) " } ?? "").foregroundColor(T.tomateText) + Text(cafe.shortName.poster)).font(.custom("BowlbyOne-Regular", size: large ? 21 : 17, relativeTo: large ? .title3 : .headline)).foregroundStyle(T.cobalt) }
                 if let twin { Text(twin).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt) }
-                OpenLine(status: status, stacked: size.isAccessibilitySize)
+                OpenLine(status: status, stacked: size.isAccessibilitySize, whole: rank != nil)
                 if !place.isEmpty { WhereLine(place: place).font(.subheadline).foregroundStyle(T.muted) }
+                if rank != nil { Traits(tags: cafe.tags ?? []).dynamicTypeSize(...DynamicTypeSize.accessibility1) }
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             if after { photo }
@@ -454,7 +460,7 @@ struct CafeRow: View {
         .frame(maxWidth: .infinity, minHeight: large ? 124 : T.rowH, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([cafe.shortName, twin ?? "", place.replacingOccurrences(of: "\u{00A0}· ", with: ", "), status.spoken].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityLabel([rank.map { "\($0)" } ?? "", cafe.shortName, stamped ? "dans ton passeport" : "", twin ?? "", place.replacingOccurrences(of: "\u{00A0}· ", with: ", "), status.spoken, rank == nil ? "" : (cafe.tags ?? []).compactMap(Envies.label).joined(separator: ", ")].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
     }
     /// Un résultat en très grand texte : le nom et l'état d'abord, puis la photo entière. Au-dessus, elle les chassait de l'écran, ou n'était plus qu'une bande.
@@ -469,6 +475,27 @@ struct CafeRow: View {
         let full = size.isAccessibilitySize // une bande sur toute la largeur : une vignette flotterait au-dessus d'un nom géant
         return PrintedPhoto(cafe.photo, key: cafe.slug, width: full ? 1080 : large ? 640 : 320, ratio: after ? cafe.shape : full ? nil : wide / tall, framing: full && !large ? .edge : framing)
             .source(of: zoom ? cafe.route : nil).frame(width: full ? nil : wide, height: after ? nil : full ? 132 : tall).frame(maxWidth: full ? .infinity : nil)
+            .overlay(alignment: .bottomTrailing) {
+                if stamped {
+                    KitIcon(.check, size: 16).foregroundStyle(T.crema).frame(width: 26, height: 26).background(T.cobalt, in: Circle()).overlay { Circle().stroke(T.crema, lineWidth: 2) }
+                        .offset(x: full ? -T.s2 : 5, y: full ? -T.s2 : 5)
+                }
+            }
             .frame(width: large && !full ? Self.slot : nil, alignment: .leading)
     }
+}
+
+/// Les attributs d'un café en pictos : quatre au plus, puis « + », la liste entière est sur sa fiche. CafeRow les dit à VoiceOver.
+private struct Traits: View {
+    let tags: [String]
+    @ScaledMetric(relativeTo: .subheadline) private var side: CGFloat = 30
+    var body: some View {
+        let known = tags.filter { Envies.label($0) != nil }, shown = known.count > 4 ? Array(known.prefix(3)) : known
+        HStack(spacing: 4) {
+            ForEach(shown, id: \.self) { tag in box { KitIcon(ServiceRow.icon(tag), size: 20) } }
+            if known.count > shown.count { box { Text("+").font(.subheadline.weight(.bold)) } }
+        }
+        .foregroundStyle(T.cobalt).padding(.top, 2)
+    }
+    private func box<C: View>(@ViewBuilder _ content: () -> C) -> some View { content().frame(width: side, height: side).overlay(Rectangle().strokeBorder(T.cobalt.opacity(0.45), lineWidth: 1)) }
 }

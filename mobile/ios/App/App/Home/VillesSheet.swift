@@ -4,6 +4,8 @@ import SwiftUI
 struct VillesSheet: View {
     @ObservedObject var model: AccueilModel
     @Environment(\.dismiss) private var dismiss
+    /// L'heure de là-bas, si ce n'est pas celle d'ici.
+    private func away(_ ville: Ville) -> String? { let now = Clock.now(); return Cafe.calendar(in: ville.timezone).timeZone.secondsFromGMT(for: now) == TimeZone.current.secondsFromGMT(for: now) ? nil : ville.hour(now) }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -15,7 +17,7 @@ struct VillesSheet: View {
                         HStack(spacing: T.s3) {
                             VStack(alignment: .leading, spacing: 3) {
                                 UnePoster(ville.name, cap: 26, lines: 1...2)
-                                Text("\(ville.countryName) · \(HomeEdition.cafes(ville.cafeCount))").font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                                Text([ville.countryName, HomeEdition.cafes(ville.cafeCount), away(ville)].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             KitIcon(on ? .check : .chevronRight, size: 24)
@@ -23,7 +25,7 @@ struct VillesSheet: View {
                         .foregroundStyle(T.cobalt).padding(.vertical, T.s4).contentShape(Rectangle()).overlay(alignment: .bottom) { Hairline() }
                     }
                     .buttonStyle(PressStyle()).padding(.horizontal, T.s4)
-                    .accessibilityElement(children: .ignore).accessibilityLabel("\(ville.name), \(ville.countryName), \(HomeEdition.cafes(ville.cafeCount))").accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton).accessibilityInputLabels([ville.name])
+                    .accessibilityElement(children: .ignore).accessibilityLabel([ville.name, ville.countryName, HomeEdition.cafes(ville.cafeCount), away(ville)].compactMap { $0 }.joined(separator: ", ")).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton).accessibilityInputLabels([ville.name])
                 }
             }
             .padding(.bottom, T.s6)

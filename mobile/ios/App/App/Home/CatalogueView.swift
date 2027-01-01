@@ -4,6 +4,8 @@ import SwiftUI
 /// leur nombre en très grand, puis une ligne par café. La recherche et les filtres viennent du routeur : la Carte a les mêmes.
 struct CatalogueView: View {
     @ObservedObject var store: ExploreStore
+    /// La ville consultée : dite en tête, et changée d'ici.
+    @ObservedObject private var accueil = AppRouter.shared.accueil
     @Binding var filter: ExploreFilter
     /// Les rangées à l'écran, notées sans réévaluer la liste (RowTracker n'est pas observé).
     let rows: RowTracker
@@ -50,13 +52,14 @@ struct CatalogueView: View {
                     if restored || rows.restore == nil { proxy.scrollTo(Self.topID, anchor: .top) } // d'autres cafés : on les lit depuis le premier
                     else { DispatchQueue.main.async { restore(proxy) } } // le filtre rendu à la relance, avec sa position, une fois ses cafés en place
                 }
+                .onChange(of: accueil.city) { _ in rows.restore = nil; proxy.scrollTo(Self.topID, anchor: .top) } // une autre ville se lit depuis le haut
                 .onChange(of: anchor) { step in ask(step, proxy) }
             }
         }
         .onPreferenceChange(RailGone.self) { gone in if gone != railGone { set { railGone = gone } } }
         .screenTop(title: plate) { actions }
         .background(T.crema.ignoresSafeArea())
-        .task { await QuartierArts.shared.load() }
+        .task(id: accueil.city) { await QuartierArts.shared.load() } // la ville se change aussi depuis cette page
         .task { await store.refreshIfOld() }
         .onReceive(AppRouter.shared.dock.$online.dropFirst()) { _ in Task { await store.refreshIfOld(); await QuartierArts.shared.load() } }
         .onChange(of: phase) { now in
@@ -74,7 +77,7 @@ struct CatalogueView: View {
     private var title: String { store.cafes.isEmpty ? "Les cafés" : HomeEdition.cafes(store.cafes.count) }
     /// La plaque du haut, une fois le titre passé : ce qu'on lit, pas tout le guide.
     private var plate: String {
-        guard !store.cafes.isEmpty, !filter.isEmpty else { return title }
+        guard !store.cafes.isEmpty, !filter.isEmpty else { return store.cafes.isEmpty ? title : "\(accueil.name), \(title)" }
         let found = filter.apply(to: store.cafes, now: Clock.now()).count
         return found == 0 ? "Aucun café" : HomeEdition.cafes(found)
     }
@@ -143,6 +146,11 @@ struct CatalogueView: View {
     private func head(_ shown: [Cafe], _ now: Date) -> some View {
         let bare = !filter.isEmpty && shown.isEmpty && !store.cafes.isEmpty // le titre de la scène suffit : deux géants s'annulent
         return VStack(alignment: .leading, spacing: 0) {
+            SideBySide(alignment: .center, gap: T.s3) {
+                CityPick(model: accueil).foregroundStyle(T.cobalt)
+                if let more = accueil.whereabouts(now) { Text(more).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
+            }
+            .padding(.horizontal, T.s4)
             Group {
                 if bare { Color.clear.frame(height: 0) }
                 else if filter.isEmpty || store.cafes.isEmpty { PosterFit(title, cap: size.isAccessibilitySize ? 76 : 52, slams: false).transition(arrives) } // très grand texte : le titre reste plus gros que « Chercher » et « Filtres »

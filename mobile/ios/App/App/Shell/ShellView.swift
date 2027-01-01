@@ -94,8 +94,12 @@ struct ShellView: View {
         .task {
             // La webview se crée après la liste : sa mise en route occupe le fil principal et retarderait la première image. Une page du site
             // déjà demandée (reprise, lien) l'a créée elle-même.
-            try? await Task.sleep(nanoseconds: 1_500_000_000)
-            while LaunchIntro.shared.isUp { try? await Task.sleep(nanoseconds: 100_000_000) } // elle figeait la sortie de l'intro
+            // Un membre sans copie du jour : sa une passe par elle, elle se crée dès l'intro partie.
+            if !router.accueil.expected { try? await Task.sleep(nanoseconds: 1_500_000_000) }
+            if LaunchIntro.shared.isUp { // elle figeait la sortie de l'intro, puis le trait de feutre du titre
+                while LaunchIntro.shared.isUp { try? await Task.sleep(nanoseconds: 100_000_000) }
+                if !router.accueil.expected { try? await Task.sleep(nanoseconds: 800_000_000) }
+            }
             Perf.mark("web-create")
             router.web.loadViewIfNeeded()
             Perf.mark("web-created")
@@ -277,12 +281,12 @@ private struct TabStack: View {
                 switch screen {
                 case .cafe(let route): CafeView(route: route, member: router.member(route), store: router.store).id(route).modifier(DockRoom(dock: router.dock)).modifier(PhotoZoom(id: route)) // un autre café : un autre écran
                 case .list(let list): ListScreen(list: list, store: router.store).modifier(DockRoom(dock: router.dock))
-                case .catalogue: catalogue.modifier(DockRoom(dock: router.dock))
+                case .catalogue: catalogue.modifier(DockRoom(dock: router.dock, band: true))
                 case .passport(let screen): PassportDestination(screen: screen, active: router.nav.tab == tab && path.last == .passport(screen), model: router.passport).modifier(DockRoom(dock: router.dock))
                 case .web(let page): UnknownPage(path: router.nav.address(page)).modifier(DockRoom(dock: router.dock))
                 case .me(let screen): MeDestination(screen: screen, model: router.mine, store: router.store).modifier(DockRoom(dock: router.dock))
                 case .shop(let screen): ShopDestination(screen: screen, active: router.nav.tab == tab && path.last == .shop(screen), model: router.shop).modifier(DockRoom(dock: router.dock))
-                case .club(let screen): ClubDestination(screen: screen, active: router.nav.tab == tab && path.last == .club(screen), store: router.store).id(screen.page).modifier(DockRoom(dock: router.dock)) // un lien reçu remplace une page par une autre à la même place
+                case .club(let screen): ClubDestination(screen: screen, active: router.nav.tab == tab && path.last == .club(screen), store: router.store).id(screen.page).modifier(DockRoom(dock: router.dock, band: { if case .theme = screen { true } else { false } }())) // un lien reçu remplace une page par une autre à la même place
                 }
             }
         }
@@ -311,8 +315,10 @@ private struct DockRoom: ViewModifier {
     @Environment(\.shellTab) private var tab
     @Environment(\.dockFloor) private var floor
     @Environment(\.dynamicTypeSize) private var type
-    init(dock: Dock) { self.dock = dock }
-    /// La déchirure de la bande, en très grand texte : elle mord d'autant sur le bas de la page.
+    /// Une liste à lire ligne par ligne (une sélection, les résultats d’Explorer) : la bande à toutes les tailles, aucun mot derrière la capsule, aucune ligne touchée à travers.
+    var band = false
+    init(dock: Dock, band: Bool = false) { self.dock = dock; self.band = band }
+    /// La déchirure de la bande : elle mord d'autant sur le bas de la page.
     private static let tear: CGFloat = 8
 
     private var height: CGFloat {
@@ -322,7 +328,7 @@ private struct DockRoom: ViewModifier {
         return acting ? DockMetrics.height + extra + T.s2 + DesignTokens.dockAir : 0
     }
     func body(content: Content) -> some View {
-        let apart = type.isAccessibilitySize
+        let apart = type.isAccessibilitySize || band
         content
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 Color.clear.frame(height: height)
@@ -428,7 +434,7 @@ struct RootActions: View {
 }
 
 /// L'initiale du membre, ou la casquette du grain pour un invité. Tant que le site n'a pas dit qui est là, ni l'une ni l'autre : le grain attend dans le disque.
-/// Un membre ne se voit jamais invité, même un instant.
+/// Un membre ne se voit jamais invité, même un instant ; sans prénom (`initial` vide), il porte la casquette dans son disque.
 struct MeBadge: View {
     let signedIn: Bool?
     let initial: String?
@@ -444,7 +450,7 @@ struct MeBadge: View {
         ZStack {
             if signedIn == false, side == 28 { KitIcon(.guest, size: 26).dynamicTypeSize(.large).transition(arrival) } else {
                 Circle().fill(disc).transition(arrival)
-                if signedIn == false { KitIcon(.guest, size: 24).dynamicTypeSize(.large).transition(arrival) } else if let initial { Text(initial).font(.subheadline.bold()).transition(arrival) } else { waiting.dynamicTypeSize(.large).transition(arrival) }
+                if signedIn == false || initial == "" { KitIcon(.guest, size: 24).dynamicTypeSize(.large).transition(arrival) } else if let initial { Text(initial).font(.subheadline.bold()).transition(arrival) } else { waiting.dynamicTypeSize(.large).transition(arrival) }
             }
         }
         .foregroundStyle(signedIn == false && side == 28 ? T.cobalt : ink)

@@ -52,14 +52,29 @@ struct StatusPaper: View {
     var tone = Tone.crema
     var covered = false
     @Environment(\.accessibilityReduceMotion) private var still
+    /// Le ton sous l'heure : elle change quand le bord de l'aplat la croise, à l'aller comme au retour. Elle est tout en haut : son tour vient après l'en-tête (`HomePage`, 0,2 s).
+    @State private var reached: Tone?
+    /// Le ton posé pour de bon : jusque-là l'heure reste demandée sombre, sinon iOS la choisit seul, en retard, et la montre blanche sur Crema.
+    @State private var settled: Tone?
     var body: some View {
         ZStack {
-            tone.ground
-            if tone != .crema { T.crema.modifier(Unveil(p: covered ? 1 : 0, from: .bottom)).animation(still ? nil : Motion.change, value: covered) }
+            Rideau(tone: tone, wait: 0.27, crosses: turn) { $0.ground }
+            if tone != .crema { T.crema.modifier(Unveil(p: covered ? 1 : 0, from: .bottom)).animation(still ? nil : Motion.change, value: covered).transition(.identity) }
         }
         .ignoresSafeArea(edges: .top).frame(height: 0)
-        .background { if tone == .cobalt { ClockInk(light: !covered) } }
+        .background { if tone == .cobalt || reached == .cobalt || settled == .cobalt { ClockInk(light: !covered && reached ?? tone == .cobalt) } }
+        .task(id: tone) {
+            if reached != nil, reached != tone, !still { do { try await Task.sleep(nanoseconds: 480_000_000) } catch { return } } // d'ordinaire, le bord l'a déjà croisée (`turn`)
+            turn()
+            do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { return }
+            settled = tone
+        }
         .allowsHitTesting(false).accessibilityHidden(true)
+    }
+    private func turn() {
+        guard reached != tone else { return }
+        reached = tone
+        if tone == .cobalt { settled = tone }
     }
 }
 
@@ -81,6 +96,9 @@ private struct ClockInk: View {
     /// Combien d'écrans dans la pile quand celui-ci est au-dessus. Dès qu'un autre le recouvre, il rend l'heure, sans attendre la fin de la poussée :
     /// en clair sur le papier Crema de l'écran qui arrive, elle ne se lisait plus.
     @State private var place: Int?
+    /// L'aplat d'un sticker qui se révèle est monté jusqu'à l'heure : d'ici là, elle est encore sur le Cobalt.
+    @State private var flooded = false
+    @Environment(\.accessibilityReduceMotion) private var still
     private var depth: Int { tab.map { router.nav[$0].count } ?? 0 }
     /// Hors des onglets (`tab` nil), c'est le plein écran lui-même qui demande.
     private var covered: Bool {
@@ -88,45 +106,85 @@ private struct ClockInk: View {
         if case .stamp? = router.sheet { return true }
         return cover.up || shop.counter != nil
     }
-    private var shown: Bool { (tab == nil || tab == router.nav.tab) && depth <= (place ?? depth) && !passport.revealing && !covered }
+    private var shown: Bool { (tab == nil || tab == router.nav.tab) && depth <= (place ?? depth) && !flooded && !covered }
     var body: some View {
-        ClockAsk(light: light && shown).frame(width: 0, height: 0)
+        ClockAsk(light: shown ? light : nil).frame(width: 0, height: 0)
+            .task(id: passport.revealing) {
+                if passport.revealing, !still { do { try await Task.sleep(nanoseconds: 200_000_000) } catch { return } }
+                flooded = passport.revealing
+            }
             .onAppear { place = min(place ?? depth, depth) }
             .onChange(of: depth) { now in place = min(place ?? now, now) }
     }
 }
+/// `nil` : cet écran ne demande rien.
 private struct ClockAsk: UIViewRepresentable {
-    let light: Bool
+    let light: Bool?
     func makeUIView(context: Context) -> Probe { let view = Probe(); view.isUserInteractionEnabled = false; return view }
     func updateUIView(_ view: Probe, context: Context) { view.light = light }
-    static func dismantleUIView(_ view: Probe, coordinator: ()) { view.light = false }
+    static func dismantleUIView(_ view: Probe, coordinator: ()) { view.light = nil }
     /// Sortie de la fenêtre (écran recouvert, retour), la demande tombe d'elle-même.
     final class Probe: UIView {
-        var light = false { didSet { if light != oldValue { tell() } } }
+        var light: Bool? { didSet { if light != oldValue { tell() } } }
         override func didMoveToWindow() { super.didMoveToWindow(); tell() }
-        private func tell() { LightClock.ask(self, light && window != nil) }
+        private func tell() { LightClock.ask(self, window == nil ? nil : light) }
     }
 }
 /// La barre d'état suit la fenêtre du dessus, et SwiftUI ne sait la régler qu'avec la barre qu'on masque, ou en passant toute l'app en sombre.
 /// D'où une fenêtre vide, sous celle de l'intro, qui ne prend ni le doigt ni VoiceOver, et n'existe que le temps d'un haut Cobalt.
 @MainActor private enum LightClock {
-    private static let askers = NSHashTable<UIView>.weakObjects()
+    private static let askers = NSHashTable<UIView>.weakObjects(), bright = NSHashTable<UIView>.weakObjects()
+    private static let root = Root()
     private static var window: UIWindow?
+    private static let edge = IntroEdge()
 
-    static func ask(_ view: UIView, _ on: Bool) {
-        if on { askers.add(view) } else { askers.remove(view) }
+    static func ask(_ view: UIView, _ light: Bool?) {
+        if light == nil { askers.remove(view) } else { askers.add(view) }
+        if light == true { bright.add(view) } else { bright.remove(view) }
         guard !askers.allObjects.isEmpty else { window?.isHidden = true; window = nil; return }
+        root.light = !bright.allObjects.isEmpty
         guard window == nil, let scene = view.window?.windowScene else { return }
         let top = UIWindow(windowScene: scene)
         top.windowLevel = UIWindow.Level(rawValue: UIWindow.Level.normal.rawValue + 0.5)
         top.isUserInteractionEnabled = false
         top.accessibilityElementsHidden = true
         top.backgroundColor = .clear
-        top.rootViewController = Root()
+        top.rootViewController = root
         top.isHidden = false // jamais `makeKey` : la fenêtre de l'app garde le clavier et les feuilles
         window = top
+        edge.watch(scene)
     }
-    private final class Root: UIViewController { override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent } }
+    /// L'intro a sa barre d'état, sombre sur Crema, et sa fenêtre passe devant : dès que son papier découvre l'heure, celle-ci prend le dessus.
+    /// Lu image par image, le temps de l'intro seulement.
+    @MainActor private final class IntroEdge: NSObject {
+        private weak var scene: UIWindowScene?
+        private var link: CADisplayLink?
+        private var asleep: NSObjectProtocol?
+        func watch(_ scene: UIWindowScene) {
+            self.scene = scene
+            // Au retour après une pause, l'intro rejoue par-dessus une page déjà Cobalt.
+            if asleep == nil { asleep = NotificationCenter.default.addObserver(forName: UIWindow.didBecomeVisibleNotification, object: nil, queue: .main) { [weak self] note in MainActor.assumeIsolated { if (note.object as? UIWindow)?.windowLevel == .normal + 1 { self?.start() } } } }
+            start()
+        }
+        private func start() {
+            guard link == nil, LaunchIntro.shared.isUp || scene?.windows.contains(where: { $0.windowLevel == .normal + 1 && !$0.isHidden }) == true else { return }
+            level(0.5)
+            link = CADisplayLink(target: self, selector: #selector(look)); link?.add(to: .main, forMode: .common)
+        }
+        @objc private func look() {
+            guard scene?.windows.contains(where: { $0.windowLevel == .normal + 1 && !$0.isHidden }) == true else { return stop() }
+            if LaunchIntro.shared.uncovered { level(1.5) }
+        }
+        private func stop() { link?.invalidate(); link = nil; level(0.5) }
+        private func level(_ over: CGFloat) {
+            let wanted = UIWindow.Level(rawValue: UIWindow.Level.normal.rawValue + over)
+            if let window = LightClock.window, window.windowLevel != wanted { window.windowLevel = wanted; window.rootViewController?.setNeedsStatusBarAppearanceUpdate() }
+        }
+    }
+    private final class Root: UIViewController {
+        var light = true { didSet { if light != oldValue { setNeedsStatusBarAppearanceUpdate() } } }
+        override var preferredStatusBarStyle: UIStatusBarStyle { light ? .lightContent : .darkContent }
+    }
 }
 
 // MARK: Les pièces

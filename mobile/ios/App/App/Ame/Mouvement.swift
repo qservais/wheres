@@ -114,14 +114,15 @@ struct Unveil: ViewModifier, Animatable {
 
 extension AnyTransition {
     /// À la place d'un fondu : la vue entre et sort derrière un bord net. Avec « Réduire les animations », rien ne se déplace : un fondu, à la durée de l'appelant.
-    static func unveil(_ from: Edge = .bottom) -> AnyTransition { .modifier(active: Veil(p: 0, from: from), identity: Veil(p: 1, from: from)) }
+    static func unveil(_ from: Edge = .bottom, bleed: CGFloat = 0) -> AnyTransition { .modifier(active: Veil(p: 0, from: from, bleed: bleed), identity: Veil(p: 1, from: from, bleed: bleed)) }
 }
 
 private struct Veil: ViewModifier {
     let p: Double
     let from: Edge
+    let bleed: CGFloat
     @Environment(\.accessibilityReduceMotion) private var still
-    func body(content: Content) -> some View { content.modifier(Unveil(p: still ? 1 : p, from: from)).opacity(still ? p : 1) }
+    func body(content: Content) -> some View { content.modifier(Unveil(p: still ? 1 : p, from: from, bleed: bleed)).opacity(still ? p : 1) }
 }
 
 extension View {

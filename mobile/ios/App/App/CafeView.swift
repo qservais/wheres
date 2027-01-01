@@ -147,7 +147,7 @@ struct CafeView: View {
 
     /// Une autre vue : elle reprend où on l'avait laissée (FicheScroll), et se montre.
     private func pick(_ new: FicheTab) {
-        guard new != tab else { return }
+        guard new != tab else { return uncover(from: scroll.y) } // « Voir ma visite », la fiche remontée en haut
         let y = positions.change(from: tab, to: new, y: scroll.y, pin: scroll.pin)
         picked = true; tab = new
         DispatchQueue.main.async { scroll.go(to: y); uncover(from: y) }
@@ -238,7 +238,8 @@ struct CafeView: View {
             }
         }
         .overlay(alignment: .top) { compact(cafe) }
-        .fullScreenCover(isPresented: $looking) { Visionneuse(photos: photos, name: cafe.shortName, key: cafe.slug, page: $page).covering().modifier(LensOpen(space: lens, still: still)) }
+        .fullScreenCover(isPresented: $looking) { Visionneuse(photos: photos, name: cafe.shortName, key: cafe.slug, page: $page).covering().modifier(LensOpen(space: lens, still: still)).onDisappear { ClockCover.shared.up = false } }
+        .onChange(of: looking) { ClockCover.shared.up = $0 } // elle masque l'heure : la fiche Cobalt dessous ne la redemande pas
         #if DEBUG
         .onReceive(AppRouter.shared.$anchor) { if $0 == "act:photo", !photos.isEmpty { looking = true } }
         #endif
@@ -311,7 +312,7 @@ struct CafeView: View {
         case .prix:
             FichePrix(cafe: cafe, detail: d, failed: failed, drinks: Set(member.journal?.passages.compactMap(\.drink) ?? []), query: $menuQuery, jump: { bring($0, proxy) }, retry: { Task { await reload() } })
                 .padding(.bottom, T.s6)
-        case .journal: FicheJournal(cafe: cafe, member: member).padding(.bottom, T.s6)
+        case .journal: FicheJournal(cafe: cafe, member: member, passport: router.passport).padding(.bottom, T.s6)
         }
     }
 
@@ -344,10 +345,14 @@ struct CafeView: View {
     }
     private static let gap: CGFloat = 10
     @ViewBuilder private func act(_ cafe: Cafe) -> some View {
-        // La panne se dit au-dessus des actions, avec l'état qu'elle met en doute : on la lit avant de toucher « Tamponner », pas après.
-        if failed { FicheTrouble { await reload(force: true) }.padding(.top, Self.gap).transition(.unveil(.top)) }
-        FicheActions(opening: router.opening == cafe.id, failed: failed, go: { Self.directions(to: cafe) }, stamp: { router.stamp(cafe) }, retry: { await reload(force: true) }).padding(.top, Self.gap)
-        TodayStamp(passport: router.passport, cafe: cafe.id, journal: member.journal, above: Self.gap) { pick(.journal) }.modifier(WholeOrBelow())
+        // Ce qu'on sait d'aujourd'hui décide du bouton ; l'heure tourne : deux heures après, un second tampon redevient possible.
+        FicheToday(passport: router.passport, cafe: cafe.id, journal: member.journal, zone: cafe.calendar) { trace, now in
+            let act = Stamp.act(trace, held: router.passport.holds("rebonjour"), now: now)
+            // La panne se dit au-dessus des actions, avec l'état qu'elle met en doute : on la lit avant de toucher « Tamponner », pas après.
+            if failed { FicheTrouble(stamps: act != .review) { await reload(force: true) }.padding(.top, Self.gap).transition(.unveil(.top)) }
+            FicheActions(act: act, opening: router.opening == cafe.id, failed: failed, go: { Self.directions(to: cafe) }, stamp: { router.stamp(cafe) }, review: { pick(.journal) }, retry: { await reload(force: true) }).padding(.top, Self.gap)
+        }
+        TodayStamp(passport: router.passport, cafe: cafe.id, journal: member.journal, zone: cafe.calendar, above: Self.gap) { pick(.journal) }.modifier(WholeOrBelow())
         TimelineView(.everyMinute) { tick in // passé minuit, un bon expiré s'en va
             if let bon = member.bon, bon.valid(on: Heure.key(Clock.now(tick.date))) { ticket(bon).padding(.top, Self.gap).modifier(WholeOrBelow()).transition(.unveil(.top)) }
         }

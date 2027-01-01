@@ -34,17 +34,19 @@ struct PosterFit: View {
 /// Il mord de 12 à 26 pt sur le bas de la photo : `.overlay(alignment: .bottomLeading) { NameTag(…).offset(y: 14) }`. En très grand texte, le poser dessous.
 struct NameTag: View {
     private let name: String, size: CGFloat
+    /// Le papier laissé sous le nom, pour un trait de feutre.
+    private let foot: CGFloat
     @ScaledMetric private var scaled: CGFloat
 
-    init(_ name: String, size: CGFloat = 21) {
-        self.name = name; self.size = size
+    init(_ name: String, size: CGFloat = 21, foot: CGFloat = 0) {
+        self.name = name; self.size = size; self.foot = foot
         _scaled = ScaledMetric(wrappedValue: size, relativeTo: .title3)
     }
 
     var body: some View {
         let s = min(scaled, size * 1.85) // au-delà, l'étiquette couvrirait la photo
         PosterPrint(plan: PosterPlan(text: name, mode: .flow(size: s, most: 2), gap: 0.36, roof: false), ink: T.cobalt)
-            .padding(.top, 0.556 * s).padding(.horizontal, 0.62 * s).padding(.bottom, 0.52 * s)
+            .padding(.top, 0.556 * s).padding(.horizontal, 0.62 * s).padding(.bottom, 0.52 * s + foot)
             .background(T.paperHi).clipShape(TagEdge())
             .accessibilityElement(children: .ignore).accessibilityLabel(PosterCut.spoken(name))
     }
@@ -89,9 +91,11 @@ private final class PosterSheet {
         case .flow(let size, let most): made = PosterCut.flow(plan.text, width: width, size: size, most: most, measure: measure)
         }
         let gap = plan.gap.map { $0 * (made.first?.size ?? 0) } ?? PosterCut.gap
+        let tight: Bool // un nom d'une seule taille garde le jour de ses accents ; une étiquette et un titre calé restent serrés
+        if case .flow = plan.mode { tight = !plan.roof && plan.gap != nil } else { tight = !plan.roof }
         lines = made
-        baselines = PosterCut.baselines(made, gap: gap, roof: plan.roof, even: plan.even)
-        size = CGSize(width: made.map { $0.size * measure($0.text) }.max() ?? 0, height: PosterCut.height(made, gap: gap, roof: plan.roof, even: plan.even))
+        baselines = PosterCut.baselines(made, gap: gap, roof: plan.roof, even: plan.even, tight: tight)
+        size = CGSize(width: made.map { $0.size * measure($0.text) }.max() ?? 0, height: PosterCut.height(made, gap: gap, roof: plan.roof, even: plan.even, tight: tight))
     }
 }
 

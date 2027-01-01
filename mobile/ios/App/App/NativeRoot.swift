@@ -42,6 +42,7 @@ final class AppRouter: NSObject, ObservableObject, Presenter, WKScriptMessageHan
     var path: [Screen] { get { nav.path } set { nav.path = newValue } }
     private func moved(from old: Nav) {
         if path != old.path || nav.tab != old.tab { dock.open() } // nouvel écran : la barre est ouverte, d'où qu'on vienne
+        if nav.tab != .home || !path.isEmpty { LaunchIntro.shared.yield() } // l'intro est celle de l'Accueil
         if Self.isV3 { return shellMoved(from: old) }
         if path.isEmpty, !old.path.isEmpty, cameFromWeb { cameFromWeb = false; webOver = true } // fiche ouverte depuis le site : le retour y ramène
     }
@@ -67,6 +68,8 @@ final class AppRouter: NSObject, ObservableObject, Presenter, WKScriptMessageHan
     @Published var woffees: Int?
     /// L'initiale du membre, gardée sur l'iPhone : sans réseau au lancement, la pastille « Moi » n'est pas un disque vide. Elle s'efface avec le
     /// membre (déconnexion, autre compte), comme le reste.
+    /// L'initiale a été relue depuis le lancement.
+    var met = false
     @Published var initial: String? = UserDefaults.standard.string(forKey: "wc.moi.initiale") {
         didSet { if initial != oldValue { UserDefaults.standard.set(initial, forKey: "wc.moi.initiale") } }
     }
@@ -98,6 +101,7 @@ final class AppRouter: NSObject, ObservableObject, Presenter, WKScriptMessageHan
         if next != account { account = next }
         if next.signedIn == false { if woffees != nil { woffees = nil }; if initial != nil { initial = nil } }
         if gone { closeExport(); StickerSending.close(); forgetMember() }
+        accueil.heard(self.who); passport.heard(self.who)
         guard Self.isV3, signedIn != nil else { return }
         if gone, next.signedIn == true { login.found() } else { login.recheck() } // un autre compte que celui qu'on croyait : il se dit à l'écran
     }
@@ -824,7 +828,7 @@ extension AppRouter {
             case "aide": open(.help)
             case "presenter": shop.counter = arg.isEmpty ? nil : .init(id: arg) // comme « Présenter » sur un ticket
             case "relire": reread() // comme de retour dans l'app
-            case "horsligne": dock.online = false // le Mac garde son réseau
+            case "horsligne": dock.online = false; store.saved() // le Mac garde son réseau
             case "echange": if arg.isEmpty { sheet = nil } else { show(.exchange(arg)) }
             case "compte": if let screen = MeScreen(rawValue: arg) { open(screen) }
             case "retireapple": NotificationCenter.default.post(name: Self.appleRetired, object: nil)
@@ -836,6 +840,8 @@ extension AppRouter {
             case "tags": filter.tags = Set(arg.split(separator: ",").map(String.init))
             case "opennow": filter.openNow = true
             case "explore": backToExplore()
+            case "villes": show(.cities)
+            case "ville": accueil.choose(arg) // une ligne de la feuille des villes
             case "bas": await Glisse.bottom()
             case "defiler": Glisse.by(Double(arg) ?? 0) // « defiler:-60 » : d'où il est, animé
             case "grain": dock.open()

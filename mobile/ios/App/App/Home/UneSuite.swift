@@ -7,42 +7,66 @@ struct PassportPanel: View {
     @ObservedObject var model: AccueilModel
     @ObservedObject var store: ExploreStore
     let member: Bool
+    @ObservedObject private var dock = AppRouter.shared.dock
     @Environment(\.dynamicTypeSize) private var type
+    /// Le grain du rappel est sous les yeux. Celui du premier tampon ne bouge pas : pas d'encre avant une visite.
+    @State private var seen = false
 
-    private struct Said { let kicker: String, title: String, text: String, link: String; var sticker: String?; var pose: GrainPose?; var tone = Tone.praline; let act: @MainActor () -> Void }
+    private struct Said { let kicker: String, title: String, text: String, link: String; var sticker: String?; var pose: GrainPose?; var grain: GrainMove?; var tone = Tone.praline; var stamp = false; let act: @MainActor () -> Void }
     private var said: Said {
         let router = AppRouter.shared, open: @MainActor () -> Void = { router.choose(.passport) }
         let reminder = model.mine(on: Clock.now())?.reminder
         switch reminder {
         case .bon(let id, let title, let cafe, let last):
-            return Said(kicker: "Ton bon", title: "Jusqu’au \(Heure.day(last, now: Clock.now()))", text: "\(title), chez \(cafe).", link: "Voir le bon", pose: .coffeeBreak) { router.nav.push(.shop(.bon(id))) }
+            return Said(kicker: "Ton bon", title: "Jusqu’au \(Heure.day(last, now: Clock.now()))", text: "\(title), chez \(cafe).", link: "Voir le bon", grain: .sip) { router.nav.push(.shop(.bon(id))) }
         case .goal(let id, let name, let left, let sticker, let cafe):
             let missing = cafe.flatMap { id in store.cafes.first { $0.id == id } }
-            return Said(kicker: "Ton passeport", title: left == 1 ? "Encore\nun café !" : "Encore\n\(left) cafés", text: id.hasPrefix("quartier:") ? "Pour finir \(QuartierNom.avecArticle(name))." : "Pour gagner le sticker « \(name) ».", link: missing == nil ? "Ouvrir mon passeport" : "Voir le café manquant", sticker: sticker) { if let missing { HomeDoor.cafe(missing.route) } else { open() } }
+            return Said(kicker: "Ton passeport", title: left == 1 ? "Encore\nun café !" : "Encore\n\(left) cafés", text: id.hasPrefix("quartier:") ? "Pour finir \(QuartierNom.colle(QuartierNom.avecArticle(name)))." : "Pour gagner le sticker « \(name.replacingOccurrences(of: " · ", with: "\u{00A0}· ")) ».", link: missing == nil ? "Ouvrir mon passeport" : "Voir le café manquant", sticker: sticker) { if let missing { HomeDoor.cafe(missing.route) } else { open() } }
         case .first, nil:
             if member, reminder == nil {
                 let p = model.mine?.progress.flatMap { $0.visited > 0 ? $0 : nil }
                 return Said(kicker: "Ton passeport", title: p.map { "\($0.visited) sur \($0.total)" } ?? "Tes tampons,\ntes stickers", text: p.map { "\($0.visited == 1 ? "Café visité" : "Cafés visités") à \(model.name)." } ?? "Tout ce que tu as gagné.", link: "Ouvrir mon passeport", pose: .collection, act: open)
             }
-            return Said(kicker: "Le passeport", title: "Ton premier\ntampon", text: ["Sur place, touche le tampon au milieu de la barre.", router.shop.shop?.firstStamp?.line].compactMap { $0 }.joined(separator: " "), link: "Découvrir le carnet", pose: .checkIn, tone: .miel, act: open)
+            return Said(kicker: member ? model.mine?.firstName.map { "Bienvenue, \($0)" } ?? "Bienvenue" : "Le passeport", title: "Ton premier\ntampon", text: "Au comptoir, tamponne ta visite\u{00A0}: ton passeport garde la trace\u{00A0}du\u{00A0}café.", link: member ? "Ouvrir mon passeport" : "Découvrir le passeport", grain: .stamp, tone: .miel, stamp: true, act: open)
         }
     }
     var body: some View {
         let s = said
-        Button { s.act() } label: {
-            HStack(alignment: .center, spacing: T.s2) {
-                VStack(alignment: .leading, spacing: type.isAccessibilitySize ? T.s4 : T.s2) {
-                    Surtitre(text: s.kicker, ink: T.cobalt)
-                    UnePoster(s.title, cap: 29, tone: s.tone, roof: false)
-                    Text(s.text).font(.body).foregroundStyle(T.cobalt).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: T.s3) { Text(s.link).font(.body.bold()).multilineTextAlignment(.leading); KitIcon(.arrowRight, size: 22) }.foregroundStyle(T.cobalt).padding(.top, T.s2)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if !type.isAccessibilitySize {
-                    if let art = s.sticker { StickerView(art: art, id: art, side: 136) } else if let pose = s.pose { GrainCut(pose, side: 132) }
-                }
+        if s.stamp { first(s) } else { whole(s) }
+    }
+    /// Le premier tampon : le geste ici même, et le passeport à côté.
+    private func first(_ s: Said) -> some View {
+        VStack(alignment: .leading, spacing: T.s4) {
+            words(s) { EmptyView() }.accessibilityElement(children: .combine)
+            VStack(alignment: .leading, spacing: T.s1) {
+                Button { AppRouter.shared.stampHere() } label: { HStack(spacing: T.s2) { NavPicto(.stamp, size: 24); Text("Tamponner sur place") }.frame(maxWidth: .infinity) }
+                    .buttonStyle(UneAct(fill: T.cobalt, ink: T.crema))
+                    .accessibilityHint(dock.online ? "Choisis d’abord le café" : StampTrouble.cut).accessibilityValue(dock.online ? "" : Trouble.offline.title) // les mots du tampon de la barre
+                UneLink(title: s.link) { s.act() }.frame(maxWidth: .infinity)
             }
-            .padding(.leading, T.s4).padding(.trailing, T.s3).padding(.vertical, T.s5).frame(maxWidth: .infinity, alignment: .leading).background(s.tone.ground)
+        }
+        .padding(.horizontal, T.s4).padding(.vertical, T.s5).frame(maxWidth: .infinity, alignment: .leading).background(s.tone.ground)
+    }
+    private func words<Link: View>(_ s: Said, @ViewBuilder link: () -> Link) -> some View {
+        // En petit, le Cobalt sur Praline n'a que 4,23:1 : son encre plus sombre. Les titres le gardent.
+        let ink = s.tone == .praline ? T.encrePraline : T.cobalt
+        return HStack(alignment: .center, spacing: T.s2) {
+            VStack(alignment: .leading, spacing: type.isAccessibilitySize ? T.s4 : T.s2) {
+                Surtitre(text: s.kicker, ink: ink)
+                UnePoster(s.title, cap: 29, tone: s.tone, roof: false)
+                Text(s.text).font(.body).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                link()
+            }
+            .foregroundStyle(ink).frame(maxWidth: .infinity, alignment: .leading)
+            if !type.isAccessibilitySize {
+                if let art = s.sticker { StickerView(art: art, id: art, side: 136) } else if let grain = s.grain { Group { if grain == .stamp { GrainDrawing(move: .stamp, ms: 0, paper: true) } else { GrainPlayer(grain, playing: seen, paper: true) } }.frame(width: 132, height: 132).onSight(0.6) { if $0 { seen = true } } } else if let pose = s.pose { GrainCut(pose, side: 132) }
+            }
+        }
+    }
+    private func whole(_ s: Said) -> some View {
+        Button { s.act() } label: {
+            words(s) { HStack(spacing: T.s3) { Text(s.link).font(.body.weight(.bold)).multilineTextAlignment(.leading); KitIcon(.arrowRight, size: 22) }.grainAside().padding(.top, T.s2) }
+                .padding(.leading, T.s4).padding(.trailing, T.s3).padding(.vertical, T.s5).frame(maxWidth: .infinity, alignment: .leading).background(s.tone.ground)
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .ignore).accessibilityLabel([s.kicker, s.title.replacingOccurrences(of: "\n", with: " "), s.text].joined(separator: ". ").replacingOccurrences(of: "!.", with: "!")).accessibilityHint(s.link).accessibilityAddTraits(.isButton).accessibilityInputLabels([s.link])
@@ -58,7 +82,7 @@ struct SelectionBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: T.s3) {
             HStack(spacing: T.s4) { Surtitre(text: "La sélection").fixedSize(); if !type.isAccessibilitySize { Rectangle().fill(T.cobalt).frame(height: T.stroke) } }
-            UneTitle(spoken: selection.title, lines: (type.isAccessibilitySize ? [selection.title] : Self.cut(selection.title)).map { .init(text: $0, cap: 34) }, underline: true) { GrainView(.cups).frame(width: 104, height: 104) }.zIndex(1)
+            UneTitle(spoken: selection.title, lines: (type.isAccessibilitySize ? [selection.title] : Self.cut(selection.title)).map { .init(text: $0, cap: 34) }, underline: true) { GrainView(selection.grain).frame(width: 104, height: 104) }.zIndex(1)
             if let intro = selection.intro, !intro.isEmpty { Text(intro).font(.body).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true) }
             let pair = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s5)) : AnyLayout(Pair())
             pair { ForEach(Array(cafes.prefix(2).enumerated()), id: \.element.id) { n, cafe in piece(cafe, tall: n == 1) } }
@@ -76,7 +100,7 @@ struct SelectionBlock: View {
                     Spacer(minLength: 0)
                     KitIcon(.arrowUpRight, size: 20)
                 }
-                .padding(.top, T.s2).padding(.horizontal, 4)
+                .padding(.top, T.s2).padding(.horizontal, 4).grainAside()
                 Text(cafe.street).font(.subheadline).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
             }
             .foregroundStyle(T.cobalt).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
@@ -136,17 +160,17 @@ struct QuartierBlock: View {
         SideBySide(alignment: .center, gap: T.s4, stacked: T.s4) {
             VStack(alignment: .leading, spacing: T.s3) {
                 UnePoster("Côté \(QuartierNom.court(quartier.name))", cap: 28, same: true)
-                Text("\(HomeEdition.cafes(quartier.cafeCount)), dont \(cafe.shortName), \(cafe.street.prefix(1).lowercased() + cafe.street.dropFirst()).").font(.body).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true)
-                SideBySide(alignment: .center) {
-                    if let art = quartier.sticker { StickerSlot(art: art, id: art, side: 84) }
-                    UneLink(title: "Voir \(cafe.shortName)") { HomeDoor.cafe(cafe.route) }
+                Text(HomeEdition.cafes(quartier.cafeCount) + (quartier.tourMeters > 0 ? ", \(Cafes.label(meters: Double(quartier.tourMeters))) à pied pour en faire le tour." : ".")).font(.body).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true)
+                SideBySide(alignment: .center, gap: T.s2) {
+                    if let art = quartier.sticker { StickerView(art: art, id: art, side: 72) }
+                    UneLink(title: "Voir \(cafe.shortName)") { HomeDoor.cafe(cafe.route) } // nommé, même sur deux lignes : au-dessus, on parle de tout un quartier
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             CafeDoor(cafe: cafe, status: cafe.status(at: now)) {
                 UnePhoto(cafe: cafe, ratio: type.isAccessibilitySize ? 1.2 : 0.76, tilt: 1.8, width: 640).overlay(alignment: .top) { Scotch(width: 54, tilt: 5).offset(y: -7) }
             }
-            .frame(width: type.isAccessibilitySize ? nil : 138)
+            .frame(width: type.isAccessibilitySize ? nil : ShellView.short ? 116 : 126)
         }
         .padding(.horizontal, T.s4)
     }
@@ -161,9 +185,9 @@ struct GuideEnd: View {
         VStack(alignment: .leading, spacing: T.s3) {
             UneMain(title: "Tous les cafés de \(model.name)") { HomeDoor.catalogue() }
             if !store.cafes.isEmpty { RandomCafe(store: store).frame(maxWidth: .infinity) }
-            UneLink(title: "Aucun établissement ne paie pour figurer dans le guide.") { AppRouter.shared.nav.push(site: "/fr/methode/") }.accessibilityHint("Ouvre notre méthode")
+            UneLink(title: "Aucun établissement ne paie pour figurer dans le guide.", spread: true) { AppRouter.shared.nav.push(site: "/fr/methode/") }.accessibilityHint("Ouvre notre méthode")
             Pointille()
-            Button(action: up) { HStack { Surtitre(text: "Remonter à la une"); Spacer(); KitIcon(.arrowUpRight, size: 20) }.foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle()) }.buttonStyle(PressStyle())
+            Button(action: up) { HStack { Surtitre(text: "Remonter à la une"); Spacer(); KitIcon(.arrowRight, size: 20).rotationEffect(.degrees(-90)) }.foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle()) }.buttonStyle(PressStyle()).grainAside()
         }
         .padding(.horizontal, T.s4)
     }
@@ -176,8 +200,13 @@ struct RandomCafe: View {
     var among: [Cafe]?
     var body: some View {
         Button { if let cafe = Accueil.random(among ?? store.cafes) { Haptic.choice(); HomeDoor.cafe(cafe.route) } } label: {
-            HStack(spacing: T.s3) { KitIcon(.dice, size: 24); Text("Un café au hasard").font(.body.bold()) }.foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle())
+            HStack(spacing: T.s3) { KitIcon(.dice, size: 24); Text("Un café au hasard").font(.body.weight(.bold)) }.foregroundStyle(T.cobalt).frame(minHeight: T.tap).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
     }
+}
+
+extension Accueil.Selection {
+    /// « 05-coffee-break » : la pose du site qui raconte le thème. Inconnue ici, les tasses.
+    var grain: GrainPose { pose.flatMap { GrainPose(rawValue: String($0.drop { $0.isNumber || $0 == "-" })) } ?? .cups }
 }

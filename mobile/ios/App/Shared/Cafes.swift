@@ -49,6 +49,8 @@ struct Cafe: Decodable {
     var unvisited: Bool? = nil
     /// Vrai : copie du téléphone, le site n'a pas répondu. Ses horaires se disent « enregistrés » (status(at:)). Posé par ExploreStore, jamais écrit.
     var stale: Bool? = nil
+    /// Le fuseau de sa ville (IANA). Absent ou illisible : Bruxelles.
+    var timezone: String? = nil
 
     struct Hours: Decodable { let weekday: Int, opens: String, closes: String } // 0 = lundi
     /// `unconfirmed` : férié sans annonce du café (appTimes, src/domain/cafes.ts). isOpen le lit fermé ; status(at:) dit « à confirmer ».
@@ -79,14 +81,35 @@ struct Cafe: Decodable {
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lon) }
     func meters(from here: CLLocation) -> Double { here.distance(from: CLLocation(latitude: lat, longitude: lon)) }
 
-    // shortcut: tous les cafés sont à l'heure de Bruxelles ; un fuseau par ville le jour où le guide sort de cette zone.
+    /// L'heure de Bruxelles : les dates du membre, et le repli d'une ville sans fuseau. Ce qui tient à un café suit `calendar` de ce café.
     static let calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Europe/Brussels")!; return c }()
+
+    /// Un calendrier par fuseau, gardé : le widget et NearbyPlugin le lisent aussi, hors du fil principal.
+    static func calendar(in timezone: String?) -> Calendar {
+        guard let timezone, timezone != "Europe/Brussels" else { return calendar }
+        lock.lock(); defer { lock.unlock() }
+        if let known = calendars[timezone] { return known }
+        var c = calendar
+        if let zone = TimeZone(identifier: timezone) { c.timeZone = zone }
+        calendars[timezone] = c
+        return c
+    }
+    private static let lock = NSLock()
+    private static var calendars: [String: Calendar] = [:]
+    var calendar: Calendar { Self.calendar(in: timezone) }
+
+    /// Les minutes que marque l'horloge de sa ville. L'heure vécue deux fois à l'automne se lit, la seconde fois, comme sa fin : ce qui a fermé ne rouvre pas.
+    // shortcut: des changements d'une heure pile ; à revoir pour une ville qui n'en change que de trente minutes (Lord Howe).
+    func clock(at date: Date) -> Int {
+        let cal = calendar, c = cal.dateComponents([.hour, .minute], from: date)
+        let again = cal.timeZone.secondsFromGMT(for: date.addingTimeInterval(-3600)) > cal.timeZone.secondsFromGMT(for: date)
+        return c.hour! * 60 + (again ? 59 : c.minute!)
+    }
 
     /// Ouvert à cet instant d'après nos horaires relevés. Horaires inconnus = faux : on n'envoie personne au hasard.
     func isOpen(at date: Date) -> Bool {
-        let c = Self.calendar.dateComponents([.hour, .minute], from: date)
-        let now = String(format: "%02d:%02d", c.hour!, c.minute!)
-        let eve = Self.calendar.date(byAdding: .day, value: -1, to: date)!
+        let min = clock(at: date), now = String(format: "%02d:%02d", min / 60, min % 60)
+        let eve = calendar.date(byAdding: .day, value: -1, to: date)!
         // Une fermeture avant l'ouverture (« 14:00 à 02:00 ») tombe le lendemain.
         return slots(on: date).contains { $0.opens <= now && (now < $0.closes || $0.closes <= $0.opens) }
             || slots(on: eve).contains { $0.closes <= $0.opens && now < $0.closes }
@@ -97,7 +120,7 @@ struct Cafe: Decodable {
 
     /// Un férié sans annonce du café arrive du serveur comme une date fermée (appTimes, src/domain/cafes.ts) : pas de calendrier des fériés ici.
     private func slots(on date: Date) -> [(opens: String, closes: String)] {
-        let c = Self.calendar.dateComponents([.year, .month, .day, .weekday], from: date)
+        let c = calendar.dateComponents([.year, .month, .day, .weekday], from: date)
         let day = String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
         let special = (exceptions ?? []).filter { $0.date == day }
         guard special.isEmpty else {
@@ -118,9 +141,9 @@ struct Hint: Decodable {
 
 extension Cafe {
     private enum K: String, CodingKey {
-        case id, status, slug, name, address, lat, lon, citySlug, countrySlug, hours, exceptions, postalCode, cityName, quartier, tags, photo, badges, specialties, likes, visites
+        case id, status, slug, name, address, lat, lon, citySlug, countrySlug, hours, exceptions, postalCode, cityName, quartier, tags, photo, badges, specialties, likes, visites, timezone
     }
-    /// Dans une extension : l'initialiseur par champs reste. Une distinction ou une spécialité illisible ne fait pas perdre le café ; le reste, si,
+    /// Dans une extension : l'initialiseur par champs reste. Une distinction, une spécialité ou un fuseau illisible ne fait pas perdre le café ; le reste, si,
     /// comme avant : des horaires mal lus diraient « ouvert » à tort.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: K.self)
@@ -135,6 +158,7 @@ extension Cafe {
         badges = try? c.decodeIfPresent([String].self, forKey: .badges)
         specialties = try? c.decodeIfPresent([String].self, forKey: .specialties)
         likes = (try? c.decodeIfPresent(Int.self, forKey: .likes)) ?? 0; visites = (try? c.decodeIfPresent(Int.self, forKey: .visites)) ?? 0
+        timezone = try? c.decodeIfPresent(String.self, forKey: .timezone)
     }
 
     func notice(_ hint: Hint?) -> (title: String, body: String) {
@@ -209,8 +233,11 @@ enum Cafes {
     }
 
     /// « 120 m », « 1,2 km ».
+    /// Dans une phrase : « à 120 m », ou « tout près ».
+    static func at(meters: Double) -> String { (meters < 20 ? "" : "à ") + label(meters: meters) }
     static func label(meters: Double) -> String {
-        if meters < 995 { return "\(Swift.max(10, Int((meters / 10).rounded()) * 10))\u{00A0}m" }
+        if meters < 20 { return "tout près" } // à la porte, un nombre de mètres ne dit rien (src/lib/pres.ts)
+        if meters < 995 { return "\(Int((meters / 10).rounded()) * 10)\u{00A0}m" }
         return String(format: "%.1f\u{00A0}km", locale: Locale(identifier: "fr_BE"), meters / 1000)
     }
 }

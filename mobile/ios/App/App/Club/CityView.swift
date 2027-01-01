@@ -340,6 +340,57 @@ struct ThemeView: View {
     }
 }
 
+/// Une sélection de la rédaction : la même liste que la page du site, dans le même ordre. L'Accueil l'a déjà en mémoire ; sinon elle se lit.
+/// Finie, ou d'un site qui ne donne pas la liste, la page de son thème la remplace quand on le connaît.
+struct SelectionView: View {
+    let city: String
+    let id: String
+    let active: Bool
+    @ObservedObject var store: ExploreStore
+    @StateObject private var shelf = Shelf<Accueil.Edition>()
+    @State private var seen: Set<String>?
+
+    var body: some View {
+        let home = AppRouter.shared.accueil
+        let known = [home.mine?.selection, home.edition?.selection, shelf.value?.selection].compactMap { $0 }.first { $0.id == id }
+        if let known, let theme = known.theme, known.list == nil || !known.holds(at: Clock.now()) {
+            ThemeView(city: city, path: "cafes/\(theme)", first: known.cafes.compactMap { id in store.cafes.first { $0.id == id }?.slug }, active: active, store: store)
+        } else {
+            GuidePage(title: known?.title ?? "Sélection", active: active, tone: .crema, read: { await shelf.load("api/accueil/\(city).json") }) {
+                GuideName(text: known?.title ?? "Sélection")
+            } content: {
+                if let known { list(known) }
+                else if shelf.fresh {
+                    StateMessage(title: "Cette sélection n’est plus là", text: "Le guide a changé depuis.", pose: .lookout) { Button("Voir le guide") { AppRouter.shared.nav.push(.club(.city(city))) }.buttonStyle(ActStyle(main: true)) }
+                } else if shelf.old || shelf.state == .failed { Unavailable { AppRouter.shared.reread() } }
+                else if shelf.state == .absent { Unavailable(cause: .gone) { EmptyView() } }
+                else { FormWaiting() }
+            }
+            .modifier(Visited(seen: $seen, active: active))
+        }
+    }
+    @ViewBuilder private func list(_ selection: Accueil.Selection) -> some View {
+        let notes = Dictionary((selection.notes ?? []).map { ($0.cafe, $0.text) }) { a, _ in a }
+        let cafes = (selection.list ?? selection.cafes).compactMap { id in store.cafes.first { $0.id == id } }
+        if let intro = selection.intro, !intro.isEmpty { Text(intro).font(.body).lineSpacing(3).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
+        if cafes.isEmpty {
+            if store.phase == .failed { Unavailable(kept: "La liste n’est pas encore chargée.") { Task { await store.refresh() } } } else { FormWaiting() }
+        } else { TapedTitle(cafes.count == 1 ? "L’adresse" : "Les \(cafes.count) adresses", tilt: 1.5, size: .points(23)).padding(.top, T.s3) }
+        TimelineView(.everyMinute) { tick in
+            VStack(spacing: 0) {
+                ForEach(Array(cafes.enumerated()), id: \.element.id) { n, cafe in
+                    VStack(alignment: .leading, spacing: 0) {
+                        NavigationLink(value: Screen.cafe(cafe.route)) { CafeRow(cafe: cafe, status: cafe.status(at: Clock.now(tick.date)), distance: store.distance(to: cafe), street: true, rank: n + 1, stamped: seen?.contains(cafe.id) == true) }.buttonStyle(.plain).padding(.horizontal, -T.s4)
+                        if let note = notes[cafe.id] {
+                            Text(note).font(.subheadline).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true).padding(.bottom, T.s3) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { InkDashes() }
+                }
+            }
+        }
+    }
+}
+
 /// La tête d'un quartier : le même cadre que sa ville, avec son sticker à la place du plan. Il prend ses couleurs une fois gagné ; un invité le voit tel quel.
 private struct QuartierHead: View {
     let page: CityGuide.Page
@@ -556,19 +607,19 @@ struct OpenDayView: View {
 
     var body: some View {
         TimelineView(.everyMinute) { tick in
-            let now = Clock.now(tick.date), days = OpenDay.days(from: now), date = days.first { Heure.key($0) == day } ?? now
+            let now = Clock.now(tick.date), cal = store.cafes.first?.calendar ?? Cafe.calendar, country = store.cafes.first?.countrySlug ?? "belgique", days = OpenDay.days(from: now, country: country, in: cal), date = days.first { Heure.key($0, in: cal) == day } ?? now
             GuidePage(title: "Ouverts", active: active, tone: .crema, read: { await store.refresh() }) {
-                GuideName(text: Heure.key(date) == Heure.key(now) ? "Ouverts aujourd’hui" : (days.prefix(7).contains(date) ? "Ouverts \(Heure.jours[Heure.weekday(date)])" : "Ouverts le \(Heure.day(date, now: now))"))
+                GuideName(text: Heure.key(date, in: cal) == Heure.key(now, in: cal) ? "Ouverts aujourd’hui" : (days.prefix(7).contains(date) ? "Ouverts \(Heure.jours[Heure.weekday(date, in: cal)])" : "Ouverts le \(Heure.day(date, now: now, in: cal))"))
             } content: {
                 VStack(alignment: .leading, spacing: T.s2) {
-                    Text(Heure.long(date).prefix(1).uppercased() + Heure.long(date).dropFirst()).font(.subheadline.weight(.semibold))
-                    if let name = Feries.name(date) { Text("\(name)\u{00A0}: les horaires habituels sont à vérifier auprès du café.").font(.subheadline).fixedSize(horizontal: false, vertical: true) }
+                    Text(Heure.long(date, in: cal).prefix(1).uppercased() + Heure.long(date, in: cal).dropFirst()).font(.subheadline.weight(.semibold))
+                    if let name = Feries.name(date, country: country, in: cal) { Text("\(name)\u{00A0}: les horaires habituels sont à vérifier auprès du café.").font(.subheadline).fixedSize(horizontal: false, vertical: true) }
                 }
                 .foregroundStyle(T.cobalt)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: T.s2) {
                         ForEach(Array(days.enumerated()), id: \.offset) { i, d in
-                            FilterChip(label: (i == 0 ? "Aujourd’hui" : i == 1 ? "Demain" : i < 7 ? Heure.jours[Heure.weekday(d)].capitalized : Heure.day(d, now: now)) + (Feries.name(d).map { " · \($0)" } ?? ""), on: Heure.key(d) == Heure.key(date)) { day = i == 0 ? nil : Heure.key(d) }
+                            FilterChip(label: (i == 0 ? "Aujourd’hui" : i == 1 ? "Demain" : i < 7 ? Heure.jours[Heure.weekday(d, in: cal)].capitalized : Heure.day(d, now: now, in: cal)) + (Feries.name(d, country: country, in: cal).map { " · \($0)" } ?? ""), on: Heure.key(d, in: cal) == Heure.key(date, in: cal)) { day = i == 0 ? nil : Heure.key(d, in: cal) }
                         }
                     }
                     .padding(.horizontal, T.s4)

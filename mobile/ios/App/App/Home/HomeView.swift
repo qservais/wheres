@@ -19,21 +19,28 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var still
 
+    /// La une affichée, la même pour la page et pour le haut de l'écran.
+    @State private var last = Montree()
+    @ObservedObject private var intro = IntroMarks.shared
+
     static let topID = "haut"
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                HomePage(store: store, model: model, member: member, active: active) { move(still ? nil : Motion.morph) { proxy.scrollTo(Self.topID, anchor: .top) } }
+                HomePage(store: store, model: model, member: member, active: active, last: last) { move(still ? nil : Motion.morph) { proxy.scrollTo(Self.topID, anchor: .top) } }.firstScreenPage()
             }
+                .firstScreen()
                 .modifier(GrainScroll(active: active))
                 .refreshable { await renew() }
                 .onChange(of: toTop) { _ in if active { move(still ? nil : Motion.morph) { proxy.scrollTo(Self.topID, anchor: .top) } } }
+                // Un tampon posé d'ici change la une sous la feuille : on revient dessus, pas au bas d'une page devenue plus courte.
+                .onChange(of: model.mine?.stamp?.visit) { visit in if visit != nil { proxy.scrollTo(Self.topID, anchor: .top) } }
                 #if DEBUG
                 .onChange(of: anchor) { step in pilot(step, proxy) }
                 #endif
         }
-        .screenTop(back: nil, title: AppTab.home.title, tone: Une.pick(model, store, now: Clock.now()).tone, plate: .never, room: false)
+        .screenTop(back: nil, title: AppTab.home.title, tone: last.une(Une.pick(model, store, now: Clock.now()), held: intro.opening).tone, plate: .never, room: false)
         .background(T.crema.ignoresSafeArea())
         .background { SessionWatch(member: $member, known: passport) }
         .background { JournalAhead(active: active) }
@@ -60,7 +67,10 @@ struct HomeView: View {
             AppRouter.shared.anchor = nil
         } else if step.hasPrefix("ville:") { model.choose(String(step.dropFirst(6))); AppRouter.shared.anchor = nil
         } else if step.hasPrefix("idee:") { move(still ? nil : Motion.change) { model.change(step == "idee:usual" ? .usual : step == "idee:different" ? .different : .surprise) }; AppRouter.shared.anchor = nil
+        } else if step == "masquer" { move(still ? nil : Motion.change) { model.hide() }; AppRouter.shared.anchor = nil
+        } else if step == "annuler" { move(still ? nil : Motion.change) { model.unhide() }; AppRouter.shared.anchor = nil
         } else if step == "autour" { Task { await model.around() }; AppRouter.shared.anchor = nil
+        } else if step == "retour" { move(still ? nil : Motion.change) { model.back() }; AppRouter.shared.anchor = nil
         } else if step == "villes" { AppRouter.shared.show(.cities); AppRouter.shared.anchor = nil
         } else if step == "filtres" || step == "recherche" || store.cafes.contains(where: { $0.slug == step }) {
             HomeDoor.catalogue()

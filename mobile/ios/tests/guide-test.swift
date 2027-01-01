@@ -4,12 +4,76 @@ import Foundation
 
 @main struct Check {
     static func cafe(_ slug: String = "a", name: String = "Café A (Centre)", tags: String = "[]", status: String = "published",
-                     hours: String = #"[{"weekday":0,"opens":"08:30","closes":"18:00"},{"weekday":1,"opens":"08:30","closes":"18:00"}]"#, exceptions: String = "[]") -> Cafe {
-        let json = #"{"id":"\#(slug)","status":"\#(status)","slug":"\#(slug)","name":"\#(name)","address":"Rue Hors-Château 1","lat":50.64,"lon":5.57,"citySlug":"liege","countrySlug":"belgique","quartier":"Le Carré","tags":\#(tags),"hours":\#(hours),"exceptions":\#(exceptions),"champInconnu":1}"#
+                     hours: String = #"[{"weekday":0,"opens":"08:30","closes":"18:00"},{"weekday":1,"opens":"08:30","closes":"18:00"}]"#, exceptions: String = "[]", timezone: String? = nil) -> Cafe {
+        let json = #"{"id":"\#(slug)","status":"\#(status)","slug":"\#(slug)","name":"\#(name)","address":"Rue Hors-Château 1","lat":50.64,"lon":5.57,"citySlug":"liege","countrySlug":"belgique","quartier":"Le Carré","tags":\#(tags),"hours":\#(hours),"exceptions":\#(exceptions)\#(timezone.map { #","timezone":\#($0)"# } ?? ""),"champInconnu":1}"#
         return try! JSONDecoder().decode(Cafe.self, from: Data(json.utf8))
     }
     static func at(_ iso: String) -> Date { ISO8601DateFormatter().date(from: iso)! }
     static func eq(_ a: OpenStatus, _ lead: String, _ rest: String?, _ why: String) { precondition(a.lead == lead && a.rest == rest, "\(why) : « \(a.lead) » « \(a.rest ?? "nil") »") }
+
+    /// L'heure est celle de la ville du café, quelle que soit celle du téléphone.
+    static func fuseaux() {
+        NSTimeZone.default = TimeZone(identifier: "Europe/Brussels")!
+        let ny = #""America/New_York""#, tokyo = #""Asia/Tokyo""#, h = "\u{202F}h"
+        let a = cafe(timezone: ny), t = cafe(timezone: tokyo)
+        // Lundi 21 décembre, 15 h à Bruxelles : 9 h à New York, 23 h à Tokyo.
+        let now = at("2026-12-21T14:00:00Z")
+        eq(a.status(at: now), "Ouvert", "jusqu’à 18\(h)", "New York, le matin")
+        eq(t.status(at: now), "Fermé", "Rouvre demain à 8\(h)\u{202F}30", "Tokyo, le soir")
+        precondition(a.isOpen(at: now) && !t.isOpen(at: now) && a.closesIn(at: now) == 540 && t.closesIn(at: now) == nil && t.status(at: now).next == 570)
+        eq(a.status(at: at("2026-12-21T09:00:00Z")), "Fermé", "Rouvre à 8\(h)\u{202F}30", "New York dort encore, Bruxelles est ouvert")
+        eq(a.status(at: at("2026-12-22T03:00:00Z")), "Fermé", "Rouvre demain à 8\(h)\u{202F}30", "mardi à Bruxelles, encore lundi soir à New York")
+        eq(t.status(at: at("2026-12-20T23:45:00Z")), "Ouvert", "jusqu’à 18\(h)", "dimanche à Bruxelles, déjà lundi à Tokyo")
+        eq(a.status(at: at("2026-12-21T22:45:00Z")), "Ouvert", "Ferme dans 15 min", "New York, bientôt fermé")
+        // La nuit qui passe minuit : lundi 18 h à mardi 2 h.
+        let nuit = #"[{"weekday":0,"opens":"18:00","closes":"02:00"}]"#
+        for (bar, open, shut) in [(cafe(hours: nuit, timezone: ny), "2026-12-22T06:30:00Z", "2026-12-22T07:00:00Z"), (cafe(hours: nuit, timezone: tokyo), "2026-12-21T16:30:00Z", "2026-12-21T17:00:00Z")] {
+            precondition(bar.isOpen(at: at(open)) && bar.closesIn(at: at(open)) == 30 && !bar.isOpen(at: at(shut)) && !bar.status(at: at(shut)).isOpen)
+        }
+        // Un jour particulier tient au jour de la ville, « ouverts aujourd'hui » aussi.
+        let shut = #"[{"date":"2026-12-22","closed":true,"opens":null,"closes":null}]"#, soir = at("2026-12-22T03:00:00Z")
+        precondition(cafe(exceptions: shut).comingUp(from: soir) == "Aujourd’hui\u{00A0}: fermé" && cafe(exceptions: shut, timezone: ny).comingUp(from: soir) == "Mardi 22 décembre\u{00A0}: fermé")
+        precondition(cafe(exceptions: shut, timezone: tokyo).specialDays(from: at("2026-12-22T15:00:00Z")).isEmpty && cafe(exceptions: shut).specialDays(from: at("2026-12-22T15:00:00Z")).count == 1, "à Tokyo, ce jour est passé")
+        precondition(ExploreFilter(tags: ["ouvert"]).apply(to: [cafe(exceptions: shut), cafe(exceptions: shut, timezone: ny)], now: soir).map(\.timezone) == ["America/New_York"])
+        precondition(Heure.key(soir) == "2026-12-22" && Heure.key(soir, in: a.calendar) == "2026-12-21" && Heure.weekday(soir, in: a.calendar) == 0 && Heure.long(soir, in: a.calendar) == "lundi 21 décembre")
+        // Absent, null, d'un autre type ou inconnu : Bruxelles, et le café reste.
+        for zone in [nil, "null", "7", #""""#, #""Mars/Olympus""#] as [String?] {
+            let x = cafe(timezone: zone)
+            precondition(x.calendar.timeZone.identifier == "Europe/Brussels", "fuseau \(zone ?? "absent")")
+            for hour in 0..<48 { let d = at("2026-12-21T00:00:00Z").addingTimeInterval(Double(hour) * 3600); precondition(x.status(at: d) == cafe().status(at: d) && x.isOpen(at: d) == cafe().isOpen(at: d)) }
+        }
+        // Le détail d'une fiche : son fuseau, sinon celui de la liste.
+        let body = { (more: String) in try! JSONDecoder().decode(CafeDetail.self, from: Data(#"{"cafe":{"id":"a","slug":"a","name":"A","address":"x","lat":1,"lon":1,"citySlug":"n","countrySlug":"u"\#(more)}}"#.utf8)).cafe }
+        precondition(a.merged(with: body("")).timezone == "America/New_York" && a.merged(with: body(#","timezone":7"#)).timezone == "America/New_York" && cafe().merged(with: body(#","timezone":\#(tokyo)"#)).timezone == "Asia/Tokyo")
+        precondition(body(#","timezone":\#(tokyo)"#).standalone?.timezone == "Asia/Tokyo" && body("").standalone?.timezone == nil)
+
+        // Le changement d'heure. Printemps : 2 h devient 3 h (New York le 8 mars, Bruxelles le 29). Automne : 3 h redevient 2 h (Bruxelles le 25 octobre), 2 h redevient 1 h (New York le 1er novembre).
+        let samedi = { (closes: String, zone: String?) in cafe(hours: #"[{"weekday":5,"opens":"18:00","closes":"\#(closes)"}]"#, timezone: zone) }
+        for (zone, before) in [(ny, "2026-03-08T06:45:00Z"), (nil, "2026-03-29T00:45:00Z")] as [(String?, String)] { // 1 h 45
+            let x = samedi("03:00", zone), d = at(before)
+            precondition(x.isOpen(at: d) && x.closesIn(at: d) == 15 && x.status(at: d).state == .soon && !x.isOpen(at: d.addingTimeInterval(900)) && !x.status(at: d.addingTimeInterval(900)).isOpen, "nuit de 23 h")
+            precondition(samedi("02:30", zone).closesIn(at: d) == 15 && !samedi("02:30", zone).isOpen(at: d.addingTimeInterval(900)), "fermeture à une heure sautée")
+        }
+        for (zone, first, late, half) in [(ny, "2026-11-01T05:30:00Z", "02:00", "01:30"), (nil, "2026-10-25T00:30:00Z", "03:00", "02:30")] as [(String?, String, String, String)] { // la première fois
+            let x = samedi(late, zone), y = samedi(half, zone), d = at(first)
+            precondition(x.closesIn(at: d) == 90 && x.status(at: d).state == .open && x.closesIn(at: d.addingTimeInterval(3600)) == 30, "nuit de 25 h")
+            for minute in 0..<120 { let e = d.addingTimeInterval(Double(minute) * 60); precondition(!y.isOpen(at: e) && !y.status(at: e).isOpen, "fermé une fois, il ne rouvre pas") }
+            precondition(y.isOpen(at: d.addingTimeInterval(-60)) && y.closesIn(at: d.addingTimeInterval(-60)) == 1)
+        }
+        // Les jours entiers de 23 h et 25 h : ouvert de 8 h 30 à 18 h, la fiche, le widget et le temps restant d'accord à chaque minute.
+        let tous = "[" + (0..<7).map { #"{"weekday":\#($0),"opens":"08:30","closes":"18:00"}"# }.joined(separator: ",") + "]"
+        for (zone, start) in [(ny, "2026-03-08T00:00:00Z"), (ny, "2026-11-01T00:00:00Z"), (nil, "2026-03-28T22:00:00Z"), (nil, "2026-10-24T21:00:00Z")] as [(String?, String)] {
+            let x = cafe(hours: tous, timezone: zone)
+            for minute in stride(from: 0, to: 36 * 60, by: 5) {
+                let d = at(start).addingTimeInterval(Double(minute) * 60), c = x.calendar.dateComponents([.hour, .minute], from: d), open = (510..<1080).contains(c.hour! * 60 + c.minute!)
+                precondition(x.isOpen(at: d) == open && x.status(at: d).isOpen == open && (x.closesIn(at: d) != nil) == open, "\(d)")
+                if let next = x.status(at: d).next { precondition(x.isOpen(at: d.addingTimeInterval(Double(next) * 60)) && !x.isOpen(at: d.addingTimeInterval(Double(next) * 60 - 60)), "\(d) : \(next)") }
+            }
+        }
+        // Lu de plusieurs fils à la fois (app, widget, NearbyPlugin).
+        let zones = TimeZone.knownTimeZoneIdentifiers
+        DispatchQueue.concurrentPerform(iterations: 2000) { i in let z = zones[i % zones.count]; precondition(Cafe.calendar(in: z).timeZone == TimeZone(identifier: z)) }
+    }
 
     static func main() throws {
         // Lundi 21 décembre 2026, heure d'hiver : 09:00Z = 10 h à Bruxelles.
@@ -21,8 +85,8 @@ import Foundation
         eq(c.status(at: at("2026-12-21T18:00:00Z")), "Fermé", "Rouvre demain à 8\u{202F}h\u{202F}30", "le soir")
         // Copie du téléphone, site injoignable : l'horaire se dit, le présent ne s'affirme pas, et rien ne décompte.
         var copie = c; copie.stale = true
-        eq(copie.status(at: at("2026-12-21T16:45:00Z")), "Horaire enregistré", "ouvert jusqu’à 18\u{202F}h", "bientôt fermé, hors ligne")
-        eq(copie.status(at: at("2026-12-21T18:00:00Z")), "Horaire enregistré", "rouvre demain à 8\u{202F}h\u{202F}30", "le soir, hors ligne")
+        eq(copie.status(at: at("2026-12-21T16:45:00Z")), "Horaire enregistré\u{00A0}:", "jusqu’à 18\u{202F}h", "bientôt fermé, hors ligne")
+        eq(copie.status(at: at("2026-12-21T18:00:00Z")), "Horaire enregistré\u{00A0}:", "fermé, rouvre demain à 8\u{202F}h\u{202F}30", "le soir, hors ligne")
         precondition(copie.status(at: at("2026-12-21T09:00:00Z")).saved && !c.status(at: at("2026-12-21T09:00:00Z")).saved)
         eq(c.status(at: at("2026-12-22T18:00:00Z")), "Fermé", "Rouvre lundi", "mardi soir, fermé jusqu'à lundi")
         precondition(c.status(at: at("2026-12-22T18:00:00Z")).next == (6 * 1440 + 510 - 19 * 60))
@@ -96,6 +160,8 @@ import Foundation
         precondition(ExploreFilter(quartier: "Outremeuse").apply(to: q, now: monday).map(\.slug) == ["b", "z"] && !ExploreFilter(quartier: "Centre").isEmpty)
         precondition(ExploreFilter(query: "zinc", tags: ["matcha"], openNow: true, quartier: "Centre").active == 3, "la feuille compte ce qu'elle contient, sans la recherche")
         precondition(ExploreFilter(tags: ["matcha"], quartier: "Centre").apply(to: q, now: monday).isEmpty)
+
+        fuseaux()
 
         // Le grain : seuils du site.
         var g = Grain()
@@ -247,6 +313,10 @@ import Foundation
         // Date : vide tant qu'aucun autre jour n'est choisi, le serveur prend le sien ; une feuille ouverte avant minuit ne tamponne pas « hier ».
         let eve = at("2026-12-28T22:59:00Z"), after = at("2026-12-28T23:01:00Z") // 23 h 59 et 0 h 01 à Bruxelles
         precondition(Heure.key(eve) == "2026-12-28" && Heure.key(after) == "2026-12-29")
+        // Un soir à New York, déjà demain à Bruxelles : la visite est d'aujourd'hui là-bas.
+        let york = Cafe.calendar(in: "America/New_York"), soir = at("2026-12-30T02:00:00Z")
+        precondition(Heure.key(soir, in: york) == "2026-12-29" && Stamp.visitedOn(chosen: soir, openedOn: "2026-12-29", in: york) == "" && Stamp.visitedOn(chosen: at("2026-12-28T20:00:00Z"), openedOn: "2026-12-29", in: york) == "2026-12-28")
+        precondition(Stamp.Back(first: at("2026-12-29T23:00:00Z"), held: false, now: at("2026-12-30T01:30:00Z"), in: york) == .ready && Stamp.Back(first: at("2026-12-29T22:00:00Z"), held: false, now: at("2026-12-30T01:30:00Z")) == .stale)
         precondition(Stamp.visitedOn(chosen: nil, openedOn: Heure.key(eve)) == "", "rien de choisi : le jour du serveur, avant comme après minuit")
         precondition(Stamp.visitedOn(chosen: eve, openedOn: Heure.key(eve)) == "", "le jour d'ouverture retouché n'est pas « un autre jour »")
         precondition(Stamp.visitedOn(chosen: at("2026-12-20T11:00:00Z"), openedOn: Heure.key(eve)) == "2026-12-20")
@@ -304,6 +374,14 @@ import Foundation
         let stale = Stamp.Ticket(answer(#"{"visit":{"id":"01JVISIT","confirmedAt":1798440000000},"back":false,"newBadges":[],"woffees":0,"confirmed":true,"ticket":{"status":"confirmed","from":1798450000000,"to":1798450002000,"lines":[],"back":false,"context":[]}}"#))!
         precondition(!stale.fresh && stale.title == "Déjà tamponné" && stale.text.contains("déjà confirmée"), "ni cachet ni « Tamponné ! »")
         // Retour le même jour : « Rebonjour ! », sticker gagné ou déjà gagné, jamais le cachet.
+        // Le bouton de la fiche : confirmée et rien d'autre à prendre, on la revoit ; il ne redit jamais « Tamponner ».
+        let prise = Date(timeIntervalSince1970: 1_798_450_000), dayAt = { (c: String) in Stamp.Trace(Stamp.Day(["signedIn": true, "today": ["id": "V", "confirmation": c, "confirmedAt": prise.timeIntervalSince1970 * 1000]]), now: prise) }
+        let later = prise.addingTimeInterval(Stamp.Back.gap)
+        precondition(Stamp.act(nil, held: false, now: prise) == .stamp && Stamp.act(dayAt("declared"), held: false, now: prise) == .stamp, "pas de visite, ou seulement notée : elle se tamponne")
+        precondition(Stamp.act(dayAt("confirmed"), held: false, now: prise.addingTimeInterval(60)) == .review && Stamp.act(dayAt("confirmed"), held: true, now: later) == .review, "déjà confirmée")
+        precondition(Stamp.act(dayAt("confirmed"), held: false, now: later) == .again && Stamp.act(dayAt("confirmed"), held: false, now: prise.addingTimeInterval(86400)) == .stamp, "« Rebonjour ! » deux heures après ; le lendemain, un nouveau tampon")
+        let tokyo = Cafe.calendar(in: "Asia/Tokyo"), alors = Stamp.Trace(Stamp.Day(["signedIn": true, "today": ["id": "V", "confirmation": "confirmed", "confirmedAt": prise.timeIntervalSince1970 * 1000]]), now: prise, in: tokyo), minuit = prise.addingTimeInterval(6 * 3600)
+        precondition(Stamp.act(alors, held: true, now: prise) == .review && Stamp.act(alors, held: true, now: minuit) == .stamp && Stamp.act(dayAt("confirmed"), held: true, now: minuit) == .review, "le lendemain est celui de la ville du café : Tokyo avant Bruxelles")
         // La trace du jour, sur la fiche : elle ne vaut que ce jour-là, à Bruxelles, et seulement si le site a donné de quoi la dater.
         let noon = Date(timeIntervalSince1970: 1_798_450_000), mark = Stamp.Trace(stamped, now: noon)!
         precondition(stamped.visitedOn == "2026-12-28" && mark.confirmed && mark.id == "01JVISIT" && mark.text.hasPrefix("Passage confirmé aujourd’hui à 10") && mark.holds(noon) && !mark.holds(noon.addingTimeInterval(86400)), mark.text)
@@ -415,6 +493,7 @@ import Foundation
         precondition(gone.cafe.standalone == nil && d.cafe.standalone?.route == CafeRoute(city: "liege", slug: "the-coffee-liege-yosh-club") && d.cafe.standalone?.photo?.author == "Quentin")
         precondition(gone.serverStatus.state == .closedForGood && gone.serverStatus.rest == nil && gone.isStale(at: Date()))
         precondition(Site.media(d.cafe.photos?.first?.thumb)?.absoluteString == "https://wheres.coffee/media/cafes/01MA9N5CG0D4TBRYV3KJF0Y3E6/5.w320.webp")
+        precondition(OpenStatus(state: .open, lead: "Ouvert", rest: "jusqu’à 18 h").line == "Ouvert jusqu’à 18 h" && OpenStatus(state: .closed, lead: "Fermé", rest: "Rouvre à 8 h").line == "Fermé\u{00A0}· Rouvre à 8 h" && OpenStatus.tempClosed.line == "Temporairement fermé", "un trait, ou deux phrases")
         precondition(d.serverStatus == OpenStatus(state: .open, lead: "Ouvert", rest: "jusqu’à 18\u{202F}h"), "l'état du serveur, tel quel")
         precondition(!d.isStale(at: at("2026-12-28T09:01:59Z")) && d.isStale(at: at("2026-12-28T09:02:01Z")), "au-delà de deux minutes, la fiche recharge")
         precondition(d.cafe.menu?.delivery == true && d.cafe.menu?.sections?.first?.items?[1].note == "230 ml" && d.cafe.menu?.sections?.first?.items?[0].note == nil)

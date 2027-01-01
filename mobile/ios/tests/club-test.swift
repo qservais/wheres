@@ -20,7 +20,7 @@ import Foundation
             ("/fr/belgique/liege/", .city("liege")), ("/fr/belgique/liege/quartier/carre/", .theme(city: "liege", path: "quartier/carre")), ("/fr/belgique/liege/cafes/brunch/?dabord=mapa,slow-now", .theme(city: "liege", path: "cafes/brunch", first: ["mapa", "slow-now"])),
             ("/fr/proprietaire/", .owner), ("/fr/proprietaire/01CAFE/", .managed("01CAFE")),
             ("/fr/profil/gestion/contributions/", .queue(QueueFilter())), ("/fr/profil/gestion/contributions/01X/", .proposal("01X")), ("/fr/profil/gestion/historique/", .decisions),
-            ("/fr/france/lille/", .city("lille")), ("/fr/france/lille/cafes/ouverts-aujourdhui/?jour=2026-12-29", .openDay(city: "lille", day: "2026-12-29")),
+            ("/fr/france/lille/", .city("lille")), ("/fr/belgique/liege/selections/01X/", .theme(city: "liege", path: "selections/01X")), ("/fr/france/lille/cafes/ouverts-aujourdhui/?jour=2026-12-29", .openDay(city: "lille", day: "2026-12-29")),
             ("/fr/membres/lea-cafe/?utm_source=x", .member("lea-cafe")), ("/fr/conditions/?fbclid=x#donnees", .text(.terms, anchor: "donnees")), ("/fr/proprietaire/01CAFE/?ok=1", .managed("01CAFE")), ("/fr/belgique/liege/?utm_source=x", .city("liege")),
         ] { precondition(ClubScreen(path) == screen, "\(path) : \(String(describing: ClubScreen(path)))") }
         precondition(ClubScreen.lead(["a", "b", "c", "d"], with: ["d", "inconnu", "b"]) { $0 } == ["d", "b", "a", "c"], "les adresses de l'Accueil d'abord")
@@ -91,10 +91,15 @@ import Foundation
         let apres = Cafe.calendar.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 1))!
         precondition(OpenDay.row(nuit, on: apres, now: apres).group == .unsure, "le créneau de la veille court peut-être encore")
         let ete = Heure.date("2026-06-15")!, jours = OpenDay.days(from: ete)
-        precondition(jours.count == 8 && Heure.key(jours[7]) == "2026-07-21", "\(jours.map(Heure.key))")
+        precondition(jours.count == 8 && Heure.key(jours[7]) == "2026-07-21", "\(jours.map { Heure.key($0) })")
         precondition(OpenDay.row(ouvert, on: jours[7], now: ete).group == .unsure, "au-delà de trente jours, la liste du site ne dit rien du férié")
         precondition(OpenDay.row(cafe("o", "[\(tout)]", exceptions: #"[{"date":"2026-07-21","closed":false,"opens":"09:00","closes":"12:00"}]"#), on: jours[7], now: ete).group == .open, "une annonce du café l'emporte")
-        precondition(["2026-04-06", "2026-05-14", "2026-05-25", "2027-03-29", "2027-01-01"].allSatisfy { Feries.name(Heure.date($0)!) != nil } && Feries.name(Heure.date("2026-04-05")!) == nil)
+        precondition(["2026-04-06", "2026-05-14", "2026-05-25", "2027-03-29", "2027-01-01"].allSatisfy { Feries.name(Heure.date($0)!, country: "belgique") != nil } && Feries.name(Heure.date("2026-04-05")!, country: "belgique") == nil)
+        // Le calendrier du pays de la ville : ni 21 juillet à Maastricht, ni férié inventé à New York.
+        let ferie = { (day: String, country: String) in Feries.name(Heure.date(day)!, country: country) }
+        precondition(ferie("2026-07-21", "belgique") == "Fête nationale" && ferie("2026-07-21", "pays-bas") == nil && ferie("2026-04-27", "belgique") == nil)
+        precondition(ferie("2026-04-27", "pays-bas") == "Fête du Roi" && ferie("2025-04-26", "pays-bas") == "Fête du Roi" && ferie("2025-04-27", "pays-bas") == nil && ferie("2026-05-14", "pays-bas") == "Ascension")
+        precondition(["2026-12-25", "2026-07-21", "2026-05-14"].allSatisfy { ferie($0, "pays-exemple") == nil })
         precondition(TourStart.length(847) == "850\u{00A0}m" && TourStart.length(1234) == "1,2\u{00A0}km")
     }
 

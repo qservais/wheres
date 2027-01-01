@@ -27,6 +27,8 @@ struct DockBar: View {
     /// Les touchers de chaque onglet, et les coups de tampon : leurs pictos se jouent alors, jamais au repli, au retour ni au lancement.
     @State private var arrivals: [AppTab: Int] = [:]
     @State private var stamps = 0
+    /// Les replis de la barre : le grain fléchit à chacun, une fois. Jamais au défilement, ni à l'ouverture.
+    @State private var folds = 0
     /// Les dernières actions, le temps qu'elles redescendent.
     @State private var last: [DockAction] = []
     @State private var rows: CGFloat = 0
@@ -57,6 +59,7 @@ struct DockBar: View {
         .onAppear { last = actions; dock.set(apart: type.isAccessibilitySize) }
         .onChange(of: type.isAccessibilitySize) { dock.set(apart: $0) } // très grand texte : la navigation a sa bande, elle ne se replie plus (DockRoom)
         .onChange(of: actions) { if !$0.isEmpty { last = $0 } }
+        .onChange(of: goal.p == 1) { if $0 { folds += 1 } }
         .onChange(of: goal) { _ in held = nil } // la barre change sous le doigt : rien ne reste enfoncé
         #if DEBUG
         .onChange(of: tab) { if Self.piloted { arrivals[$0, default: 0] += 1 } } // le pilote change d'onglet sans doigt : le picto joue quand même, pour le filmer
@@ -77,7 +80,7 @@ struct DockBar: View {
     private func bar(_ m: DockMetrics) -> some View {
         var goal = goal
         if let finger { goal.s = still ? Double(m.nearest(to: finger)) : m.under(finger) }
-        let look = DockLook(m: m, tab: tab, arrivals: arrivals, stamps: stamps, held: finger == nil ? held : nil, waiting: router.waiting != nil, still: still, pale: still && press)
+        let look = DockLook(m: m, tab: tab, arrivals: arrivals, stamps: stamps, folds: folds, held: finger == nil ? held : nil, waiting: router.waiting != nil, still: still, pale: still && press)
         return ZStack(alignment: .bottom) {
             DockDrawing(look: look, actions: acting ? actions : last, live: acting, tall: tall, place: goal.s, p: goal.p, s: goal.s, a: goal.a, press: press && !still ? 1 : 0) { rows = $0 }
                 .animation(Motion.touch, value: press)
@@ -88,7 +91,10 @@ struct DockBar: View {
         .accessibilityElement(children: .contain).accessibilitySortPriority(-1) // d'une pièce, lue après l'écran comme une barre du système
         .padding(.top, DockMetrics.rise + T.s2) // de quoi sortir tout entière, tampon compris
         .padding(.bottom, m.foot)
+        .offset(y: -aside).animation(pace, value: aside)
     }
+    /// Un message bref se pose au-dessus de la barre : le grain lui laisse la place.
+    private var aside: CGFloat { dock.notice == nil && router.waiting == nil ? dock.aside : 0 }
     private var pace: Animation { (still ? Motion.touch : Motion.morph).speed(Self.speed) }
     /// `-WCSlow 10` (debug) : la morphose dix fois plus lente, pour la regarder.
     private static let speed: Double = {
@@ -151,7 +157,7 @@ private struct DockLook {
     let m: DockMetrics
     let tab: AppTab
     let arrivals: [AppTab: Int]
-    let stamps: Int
+    let stamps, folds: Int
     let held: DockTouch?
     let waiting, still, pale: Bool
 }
@@ -246,7 +252,7 @@ private struct DockDrawing: View, Animatable {
                 .offset(y: -m.leave * CGFloat(f.fold.out))
                 // Le grain entre par le bas quand le picto finit de sortir par le haut : la pastille n'est jamais vide.
                 // Il roule sans glisser : un tour de grain pour chaque tour de chemin.
-                Image(decorative: "NavBean").renderingMode(.template).resizable().frame(width: 26, height: 26)
+                BeanFlex(folds: look.folds).frame(width: 26, height: 26)
                     .modifier(DockSink(on: look.held == .grain)) // le grain sous le doigt, avant de se rouvrir
                     .rotationEffect(.radians(pose.roll)).offset(x: pose.pillX, y: pose.pillY + m.enter * CGFloat(1 - f.fold.into))
                     .opacity(f.fold.into > 0 ? 1 : 0)
@@ -375,6 +381,41 @@ private struct DockMark: View {
     }
 }
 /// Ce que le doigt tient s'enfonce d'un cran, sur place, et revient au lâcher (`touch`). « Réduire les animations » : il pâlit, sans bouger.
+/// Le grain du menu (bean.svg), qui fléchit quand la barre finit de se refermer : son sillon se creuse, se redresse et se stabilise en 325 ms.
+/// Le disque et la zone à toucher ne bougent pas. Au repos, son dessin est celui de `NavBean`, au trait près.
+private struct BeanFlex: View {
+    let folds: Int
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        Bean(turn: Double(folds)).stroke(style: StrokeStyle(lineWidth: 26 * 1.8 / 24, lineCap: .round, lineJoin: .round))
+            .animation(still ? nil : .linear(duration: 0.325).delay(DesignTokens.tMorph * 0.7), value: folds) // il arrive, puis il encaisse
+            .accessibilityHidden(true)
+    }
+
+    private struct Bean: Shape {
+        /// D'un repli au suivant ; à un compte rond, il est au repos.
+        var turn: Double
+        var animatableData: Double { get { turn } set { turn = newValue } }
+        /// Instant ; rotation, largeur, hauteur, x, y (dans un dessin de 24), flexion du sillon : `design/grain/menu.json`.
+        private static let keys: [(at: Double, v: [Double])] = [(0, [0, 1, 1, 0, 0, 0]), (58, [-12, 1.1, 0.88, -0.4, 1, -2.4]), (147, [14, 0.91, 1.1, 0.4, -1, 2.7]), (233, [-4, 1.02, 0.98, 0, 0.2, -0.6]), (325, [0, 1, 1, 0, 0, 0])]
+
+        func path(in r: CGRect) -> Path {
+            let ms = (turn - turn.rounded(.down)) * 325, k = (0..<6).map { n in GrainCurve.read(Self.keys.map { ($0.at, $0.v[n], false) }, ms) }, bend = k[5]
+            func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
+            var p = Path()
+            p.move(to: at(17.9, 3.4))
+            p.addCurve(to: at(17.8, 16.1), control1: at(21.4, 6.1), control2: at(21.2, 11.5))
+            p.addCurve(to: at(6.1, 20.2), control1: at(14.4, 20.7), control2: at(9.5, 22.8))
+            p.addCurve(to: at(6.2, 7.5), control1: at(2.7, 17.6), control2: at(2.8, 12.1))
+            p.addCurve(to: at(17.9, 3.4), control1: at(9.6, 2.9), control2: at(14.5, 0.8))
+            p.closeSubpath()
+            p.move(to: at(16.3, 4.2))
+            p.addCurve(to: at(7.7, 20.1), control1: at(10.5 + 0.88 * bend, 8), control2: at(13.4 + 0.48 * bend, 14.7))
+            let side = r.width / 24
+            return p.applying(CGAffineTransform(translationX: r.midX + k[3] * side, y: r.midY + k[4] * side).rotated(by: k[0] * .pi / 180).scaledBy(x: k[1] * side, y: k[2] * side).translatedBy(x: -12, y: -12))
+        }
+    }
+}
 private struct DockSink: ViewModifier {
     let on: Bool
     @Environment(\.accessibilityReduceMotion) private var still

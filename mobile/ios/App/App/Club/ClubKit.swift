@@ -11,6 +11,7 @@ struct ClubDestination: View {
         case .ranking(let filter): RankingView(filter: filter, active: active)
         case .text(let page, let anchor): TextPageView(page: page, anchor: anchor, active: active)
         case .city(let city): CityView(city: city, active: active).onAppear { AppRouter.shared.accueil.follow(city) }
+        case .theme(let city, let path, _) where path.hasPrefix("selections/"): SelectionView(city: city, id: String(path.dropFirst(11)), active: active, store: store).onAppear { AppRouter.shared.accueil.follow(city) }
         case .theme(let city, let path, let first): ThemeView(city: city, path: path, first: first ?? [], active: active, store: store).onAppear { AppRouter.shared.accueil.follow(city) }
         case .openDay(let city, let day): OpenDayView(day: day, active: active, store: store).onAppear { AppRouter.shared.accueil.follow(city) }
         case .owner: OwnerHomeView(active: active)
@@ -149,9 +150,11 @@ private struct GateScene: ViewModifier { func body(content: Content) -> some Vie
     @Published private(set) var state = State.waiting
     /// Le site ne répond pas : ce qu'on montre est la copie.
     @Published private(set) var old = false
+    /// Le site a répondu depuis l'ouverture : ce qu'on montre n'est plus la copie.
+    @Published private(set) var fresh = false
 
     private var wanted = ""
-    func clear() { value = nil; state = .waiting; old = false }
+    func clear() { value = nil; state = .waiting; old = false; fresh = false }
     /// `path` : « api/pages/methode.json ».
     func load(_ path: String) async {
         wanted = path
@@ -161,7 +164,7 @@ private struct GateScene: ViewModifier { func body(content: Content) -> some Vie
             let data = try await API.get(API.base.appendingPathComponent(path)), new = try JSONDecoder().decode(Value.self, from: data)
             guard wanted == path else { return } // une autre page a été demandée depuis
             if value != new { value = new }
-            state = .ready; old = false
+            state = .ready; old = false; fresh = true
             try? data.write(to: file, options: .atomic)
         } catch {
             if Task.isCancelled || wanted != path { return }

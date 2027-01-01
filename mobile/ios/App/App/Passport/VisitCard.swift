@@ -57,6 +57,7 @@ struct VisitCard: View {
             }
             .padding(.horizontal, 20).padding(.top, T.s4)
             .modifier(Tall { if ticket == nil { onPaper($0) } })
+            .enBloc() // la ligne du ticket arrive avec le nom qui remonte, jamais dessous
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(TicketHalf(cut: laid && (ticket?.woffees ?? 0) > 0 ? .bottom : nil))
@@ -64,14 +65,15 @@ struct VisitCard: View {
 
     // MARK: La photo, puis l'en-tête
 
-    /// La photo est derrière : elle se retire vers le haut pendant que l'en-tête descend, et le papier suit sans saut.
+    /// La photo est derrière : l'en-tête descend sur elle, et le papier suit sans saut.
     private var top: some View {
-        Group {
+        ZStack(alignment: .top) { // pas un Group : il donnerait à chaque état son propre fond, et la photo partirait avec le premier
             if laid, let ticket { head(ticket).transition(.unveil(.top)) } else { Color.clear.frame(height: picture).transition(.identity) }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(alignment: .top) {
-            photo.frame(height: picture).modifier(Unveil(p: laid ? 0 : 1, from: .top)).accessibilityHidden(true)
+            // Coupée au bas de l'en-tête, elle reste entière dessous tant qu'il descend : elle ne s'en va qu'une fois couverte.
+            Color.clear.overlay(alignment: .top) { photo.frame(height: picture) }.clipped().modifier(Covered(p: laid ? 1 : 0)).accessibilityHidden(true)
         }
     }
     private var picture: CGFloat { cafe.photo == nil || big ? min(120, fit.photo) : fit.photo } // très grand texte : la place du tampon se voit en entier
@@ -109,7 +111,7 @@ struct VisitCard: View {
     private var pale: Bool { ticket.map { $0.status != .confirmed && !$0.back } ?? false }
     /// Une visite nouvelle ici : confirmée à l'instant, ou notée. Un tampon du jour déjà pris, ou un retour, ne s'encre pas une seconde fois.
     private var inks: Bool { ticket.map { $0.fresh || $0.status != .confirmed && !$0.back } ?? false }
-    private var day: String? { ticket.map { $0.visitedOn ?? Heure.key($0.confirmedAt ?? Clock.now()) } }
+    private var day: String? { ticket.map { $0.visitedOn ?? Heure.key($0.confirmedAt ?? Clock.now(), in: cafe.calendar) } }
 
     /// Sur le ticket : un sticker va venir, le cachet lui laisse sa place, côte à côte ; sinon, le cachet la prend toute.
     /// Une matrice ronde a ses blancs de côté ; les autres vont d'un bord à l'autre, et cèdent ce que les stickers demandent.
@@ -144,7 +146,7 @@ struct VisitCard: View {
         let wide = big ? fit.width - 40 : fit.place.width // très grand texte : toute la largeur du papier
         let room = laid ? CGSize(width: small, height: small * CachetView.ratio) : CGSize(width: wide, height: fit.place.height)
         return VStack(alignment: .leading, spacing: T.s4) {
-            InkImpact(visit: ticket?.visitId ?? "", day: day, side: fit.stamp, pale: pale, struck: inks, rushed: rushed, delay: InkTime.settle, onHit: onHit) {
+            InkImpact(visit: ticket?.visitId ?? "", day: day, side: fit.stamp, pale: pale, struck: inks, rushed: rushed, onHit: onHit) {
                 page.frame(width: wide, height: big ? nil : fit.place.height).frame(minHeight: fit.place.height)
             }
             .scaleEffect(k)
@@ -220,6 +222,13 @@ struct VisitCard: View {
     }
 }
 
+/// Ce que l'en-tête finit de couvrir : là jusqu'au bout du mouvement, puis plus rien, pour ne pas paraître dans les creux de sa déchirure.
+private struct Covered: ViewModifier, Animatable {
+    var p: Double
+    var animatableData: Double { get { p } set { p = newValue } }
+    func body(content: Content) -> some View { content.opacity(p < 0.985 ? 1 : 0) }
+}
+
 /// La hauteur d'une vue, dite à chaque changement.
 struct Tall: ViewModifier {
     let tell: (CGFloat) -> Void
@@ -243,7 +252,7 @@ struct VisitFit: Equatable {
         name = low ? 36 : 40
         photo = around.map { min(wide / 1.34, max(96, sheet.height - $0)) } ?? min(196, max(104, sheet.height - 560))
         place = CGSize(width: min(276, width - 40), height: low ? 128 : 140)
-        stamp = min(352, width - 9, (place.height + (low ? 44 : 68)) / CachetView.ratio) // l'empreinte déborde de sa place
+        stamp = min(352, width - 9, (place.height + (low ? 30 : 44)) / CachetView.ratio) // l'empreinte déborde de sa place, pas du billet
         small = min(252, width - 70)
         kept = min(small, (place.height - 12) / CachetView.ratio)
         full = low ? small : min(stamp, width - 40, 300)
@@ -300,13 +309,13 @@ private struct Gain: View, Animatable {
     var share = 1.0
     var animatableData: Double { get { share } set { share = newValue } }
     var body: some View {
-        let now = Int((Double(woffees) * (1 - pow(1 - min(1, max(0, share)), 2))).rounded())
+        let now = max(1, Int((Double(woffees) * (1 - pow(1 - min(1, max(0, share)), 2))).rounded()))
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(tight: "+\(woffees)", size: 30).hidden().overlay(alignment: .leading) { Text(tight: "+\(now)", size: 30).fixedSize() } // la place du total, dès le premier chiffre
+            Text(tight: "+\(woffees)", size: 30).hidden().overlay(alignment: .leading) { Text(tight: "+\(now)", size: 30).fixedSize() } // la place du total, dès le premier chiffre ; jamais « +0 »
                 .font(.custom("BowlbyOne-Regular", size: 30, relativeTo: .title2)).lineLimit(1).dynamicTypeSize(...DynamicTypeSize.accessibility2)
             Text(woffees < 2 ? "woffee" : "woffees").font(.subheadline.bold()).lineLimit(1)
         }
-        .foregroundStyle(T.cobalt)
+        .foregroundStyle(T.cobalt).modifier(Unveil(p: min(1, share * 6)))
         .accessibilityElement(children: .ignore).accessibilityLabel(plural(woffees, "woffee gagné", "woffees gagnés"))
     }
 }

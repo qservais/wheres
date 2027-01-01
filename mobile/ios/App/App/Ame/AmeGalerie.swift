@@ -13,6 +13,7 @@ struct AmeGalerie: View {
             case "Mouvement": AmeMouvementDemo()
             case "Papier": AmePapierDemo()
             case "Mascotte": AmeMascotteDemo()
+            case "Gestes": AmeGestesDemo()
             case "Photo": AmePhotoDemo()
             case "Pictos": AmePictosDemo()
             case "Livret": AmeLivretDemo()
