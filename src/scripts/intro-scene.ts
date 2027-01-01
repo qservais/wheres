@@ -296,12 +296,19 @@ export function creer(hote: HTMLElement, P: Partition, logo: Logo, m: Mesure, { 
       avecOmbre(b.o, p.ombre, f); f(b.t);
     });
     const derriere = t >= J.grand.passe, visible = t >= J.feuille.poses[0][0];
+    // La déchirure ne devance jamais la page qui se découvre : rien de vide sous la photo.
+    const libre = (F.cy + F.h / 2 - Math.max(bordH(F.cx - F.w / 2), bordH(F.cx + F.w / 2))) / F.h, coupe = Math.min(Math.max(lirePiste(J.feuille.coupe, t), 0), Math.max(0, libre));
     let decouvre = sortie;
-    if (derriere) { decouvre = grand(t, sortie); if (!sortie && t >= sort + tard * 0.6) petit(t); } // si l'on quitte, la page a déjà rendu le sien
+    if (derriere) { decouvre = grand(t, sortie); if (!sortie && t >= sort + tard * 0.6) { // posé sur la photo, il ne se voit que sous la déchirure : rien de lui ne dépasse à côté de la feuille
+        c.save();
+        if (dessus && coupe < 1) { c.translate(F.cx, F.cy); c.rotate(F.angle * RAD); c.beginPath(); c.rect(-2 * L, F.h / 2 + Q.deborde - coupe * (F.h + Q.deborde + 6), 4 * L, 4 * H); c.clip(); c.rotate(-F.angle * RAD); c.translate(-F.cx, -F.cy); }
+        petit(t); c.restore();
+      }
+    } // si l'on quitte, la page a déjà rendu le sien
     if (!sortie) { let e: string | null = null; for (const [q, z] of J.eclats) if (q <= t + 1) e = z; if (e) eclats(e); }
-    if (visible) { // la déchirure ne devance jamais la page qui se découvre : rien de vide sous la photo
-      const q = choit(t), pris = V.large ? lirePiste(J.feuille.penche, t) : 0, libre = (F.cy + F.h / 2 - Math.max(bordH(F.cx - F.w / 2), bordH(F.cx + F.w / 2))) / F.h;
-      laFeuille({ ...q, r: q.r + pris, y: q.y + (Math.sin(pris * RAD) * F.w) / 2 }, Math.min(Math.max(lirePiste(J.feuille.coupe, t), 0), Math.max(0, libre)) + decouvre * 1.06, lirePiste(J.feuille.coin, t)); // `penche` : tenue par un bord, elle pique de l'autre, et se redresse au contact
+    if (visible) {
+      const q = choit(t), pris = V.large ? lirePiste(J.feuille.penche, t) : 0;
+      laFeuille({ ...q, r: q.r + pris, y: q.y + (Math.sin(pris * RAD) * F.w) / 2 }, coupe + decouvre * 1.06, lirePiste(J.feuille.coin, t)); // `penche` : tenue par un bord, elle pique de l'autre, et se redresse au contact
     }
     if (!derriere) grand(t, sortie);
   }
