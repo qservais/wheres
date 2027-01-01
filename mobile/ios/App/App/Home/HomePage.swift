@@ -20,6 +20,8 @@ enum HomeEdition { static func cafes(_ n: Int) -> String { n == 1 ? "1 café" : 
 /// La panne se dit au-dessus de la page. Un seul rideau : la page descend et remonte collée au bas du bandeau, elle ne passe jamais sur ses mots.
 private struct Bandeau: View {
     let text: String?
+    /// L'intro découvre la page : il attend qu'elle ait fini, sinon la page bougerait sous la photo.
+    let held: Bool
     /// Ce qu'il disait : il part avec ses mots.
     @State private var last = ""
     @State private var tall: CGFloat = 0
@@ -32,7 +34,8 @@ private struct Bandeau: View {
             .background(GeometryReader { g in Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { tall = $0 } })
             .frame(height: open ? tall : 0, alignment: .bottom).clipped().accessibilityHidden(!open)
             .onAppear { last = text ?? ""; open = text != nil }
-            .task(id: text) {
+            .task(id: "\(held) \(text ?? "")") {
+                if held { return }
                 if open, text != nil, text != last { // le réseau revient : entre deux états, un autre motif passe un instant avant la relecture
                     do { try await Task.sleep(nanoseconds: 500_000_000) } catch { return }
                 }
@@ -74,11 +77,12 @@ struct HomePage: View {
             let now = Clock.now(max(tick.date, Date())), newest = Une.pick(model, store, now: now), front = last.une(newest, held: intro.opening), selection = selection(now, front), first = selection?.0.featured == true && !coupon
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Bandeau(text: note).background(front.tone.ground).zIndex(1)
+                    Bandeau(text: note, held: intro.opening).background(front.tone.ground).zIndex(1)
                     Rideau(tone: front.tone, wait: 0.2) { UneHeader(model: model, tone: $0).background($0.ground) }
                         .background(GeometryReader { g in Color.clear.onAppear { calm = g.size.height }.onChange(of: g.size.height) { calm = $0 } })
                 }
                 .background { front.tone.ground.padding(.top, -900) }.id(HomeView.topID).zIndex(1)
+                .background(GeometryReader { g in let y = g.frame(in: .global).minY; Color.clear.onAppear { intro.top = y }.onChange(of: y) { intro.top = $0 } })
                 .background(GeometryReader { g in Color.clear.onAppear { head = g.size.height }.onChange(of: g.size.height) { tall in withAnimation(still ? nil : Motion.change) { head = tall } } })
                 UneView(model: model, store: store, front: front, now: now, lit: lit, active: active, from: head, calm: calm, tail: tail(front, first: first, selection: selection != nil), up: up)
                     .background(alignment: .top) { front.tone.ground.frame(height: T.s6).offset(y: -T.s5) } // sous l'en-tête : pas de jour entre les deux quand le bandeau les pousse

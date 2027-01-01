@@ -66,7 +66,7 @@ import UIKit
             let began = CACurrentMediaTime(); var cue = IntroCue(hold: stage.holds, patience: Self.printing)
             // Elle joue avec ce que le téléphone a déjà, et n'attend jamais le site. Le grain n'entre qu'une fois la place de la feuille connue.
             while !Task.isCancelled {
-                let marks = pageReady ? IntroMarks.shared.now.flatMap { $0.sheet.rect.width > 40 && $0.sheet.rect.height > 40 ? $0 : nil } : nil, now = CACurrentMediaTime() - began
+                let marks = pageReady && pageSettled ? IntroMarks.shared.now.flatMap { $0.sheet.rect.width > 40 && $0.sheet.rect.height > 40 ? $0 : nil } : nil, now = CACurrentMediaTime() - began
                 switch cue.step(now, page: marks?.place, fits: marks.map(stage.fits) ?? true, printed: marks.map(stage.prepared) ?? false) {
                 case .enter: if let marks { IntroMarks.shared.held = true; stage.enter(marks) }
                 case .reveal: return await reveal(stage)
@@ -83,6 +83,9 @@ import UIKit
     /// Le temps que la page se pose et que sa feuille s'imprime, sur le papier nu de l'écran de lancement.
     private static let printing: TimeInterval = 0.35
     private var pageWindow: UIWindow? { window?.windowScene?.windows.first { $0.windowLevel == .normal && !$0.isHidden } }
+
+    /// La barre du système s'efface après la première mise en page : avant, tout est 106 points trop bas.
+    private var pageSettled: Bool { if let page = pageWindow, let top = IntroMarks.shared.top { return abs(top - page.safeAreaInsets.top) < 1 } else { return false } }
 
     private func reveal(_ stage: IntroStage) async {
         Perf.mark("intro-leave")
@@ -145,6 +148,8 @@ import UIKit
     @Published fileprivate(set) var tagged = true
     /// Ses étiquettes et son scotch se collent une fois la photo imprimée.
     @Published fileprivate(set) var bare = false
+    /// Le haut de la page à l'écran. Pas publié : seule l'intro le lit.
+    var top: CGFloat?
     /// La scène est mesurée sur cette page : la une ne change plus sous elle.
     @Published fileprivate(set) var held = false
     /// Le papier découvre la page, ou s'apprête à le faire.

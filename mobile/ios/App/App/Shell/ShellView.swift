@@ -96,7 +96,10 @@ struct ShellView: View {
             // déjà demandée (reprise, lien) l'a créée elle-même.
             // Un membre sans copie du jour : sa une passe par elle, elle se crée dès l'intro partie.
             if !router.accueil.expected { try? await Task.sleep(nanoseconds: 1_500_000_000) }
-            while LaunchIntro.shared.isUp { try? await Task.sleep(nanoseconds: 100_000_000) } // elle figeait la sortie de l'intro
+            if LaunchIntro.shared.isUp { // elle figeait la sortie de l'intro, puis le trait de feutre du titre
+                while LaunchIntro.shared.isUp { try? await Task.sleep(nanoseconds: 100_000_000) }
+                try? await Task.sleep(nanoseconds: 800_000_000)
+            }
             Perf.mark("web-create")
             router.web.loadViewIfNeeded()
             Perf.mark("web-created")
