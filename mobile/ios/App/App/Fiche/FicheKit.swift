@@ -252,6 +252,20 @@ struct OutRow: View {
     static func web(_ s: String?) -> URL? { s.flatMap(URL.init(string:)).flatMap { ["https", "http"].contains($0.scheme ?? "") ? $0 : nil } }
 }
 
+/// Le même lien en pastille, pour une rangée courte : l'allure d'`AttrChip`, 44 pt sous le doigt.
+struct OutChip: View {
+    let title: String, icon: KitIcon.Name
+    let url: URL
+    var body: some View {
+        Link(destination: url) {
+            HStack(spacing: 6) { KitIcon(icon, size: 20, relativeTo: .subheadline).accessibilityHidden(true); Text(title).font(.subheadline.weight(.semibold)) }
+                .foregroundStyle(T.cobalt).padding(.horizontal, 14).padding(.vertical, T.s1).frame(minHeight: T.tap)
+                .background(Capsule().fill(T.paperHi)).overlay(Capsule().strokeBorder(T.cobalt, lineWidth: T.stroke)).contentShape(Capsule())
+        }
+        .buttonStyle(PressStyle())
+    }
+}
+
 extension Font {
     /// Bowlby One à la taille que donne la composition de la fiche. Il suit la taille de texte de l'iPhone.
     static func fiche(_ size: CGFloat, _ style: Font.TextStyle = .headline) -> Font { .custom("BowlbyOne-Regular", size: size, relativeTo: style) }

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// « Infos », dans l'ordre où l'on se pose les questions devant un café : est-ce pour moi (ce qu'on y trouve), quand (horaires), qu'en dit-on
-/// (rédaction, habitués, avis), où sinon (autres adresses, alentours). Les liens et les crédits ferment la marche.
+/// (rédaction, habitués, avis), où sinon (autres adresses, alentours). Joindre le café vient avant tout ; les autres liens et les crédits ferment la marche.
 /// Une partie sans donnée n'existe pas : une fiche pauvre est courte, jamais trouée. Chaque partie a sa composition ; les aplats vont bord à bord.
 struct FicheInfos: View {
     let cafe: Cafe
@@ -26,6 +26,7 @@ struct FicheInfos: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.s6) {
+            contact
             services
             if !closed { hours }
             voices
@@ -34,6 +35,22 @@ struct FicheInfos: View {
             VStack(alignment: .leading, spacing: T.s4) { links; credits }.padding(.horizontal, T.s4)
         }
         .padding(.top, T.s5)
+    }
+
+    // MARK: Le joindre
+
+    /// Son Instagram, son site, son téléphone : sous le pouce dès l'ouverture de l'onglet, et nulle part ailleurs dans la page.
+    @ViewBuilder private var contact: some View {
+        let insta = OutRow.web(d?.links?.instagram), web = OutRow.web(d?.links?.website), phone = d?.links?.phone ?? ""
+        let call = phone.isEmpty ? nil : URL(string: "tel:" + phone.filter { $0.isNumber || $0 == "+" })
+        if insta != nil || web != nil || call != nil {
+            Flow(spacing: T.s2) {
+                if let insta { OutChip(title: "Instagram", icon: .instagram, url: insta) }
+                if let web { OutChip(title: "Site", icon: .website, url: web).accessibilityLabel("Site du café") }
+                if let call { OutChip(title: "Appeler", icon: .phone, url: call).accessibilityLabel("Appeler le \(Phone.label(phone))") }
+            }
+            .padding(.horizontal, T.s4)
+        }
     }
 
     // MARK: Est-ce pour moi ?
@@ -296,10 +313,7 @@ struct FicheInfos: View {
 
     private var links: some View {
         VStack(spacing: 0) {
-            if let url = OutRow.web(d?.links?.website) { OutRow(title: "Site du café", icon: .website, url: url) }
-            if let url = OutRow.web(d?.links?.instagram) { OutRow(title: "Instagram", icon: .instagram, url: url) }
             if let url = OutRow.web(d?.links?.facebook) { OutRow(title: "Facebook", icon: .facebook, url: url) }
-            if let phone = d?.links?.phone, let url = URL(string: "tel:" + phone.filter { $0.isNumber || $0 == "+" }) { OutRow(title: "Appeler le \(Phone.label(phone))", icon: .phone, url: url) }
             Button { router.visit(Site.base.appendingPathComponent("fr/contribuer/").appending(queryItems: [URLQueryItem(name: "cafe", value: cafe.id)])) } label: { NavRow(title: "Signaler une modification", kit: .edit) }
                 .buttonStyle(PressStyle())
             Button { router.visit(cafe.url.appendingPathComponent("revendiquer/")) } label: { NavRow(title: size.isAccessibilitySize ? "Tu tiens ce café\u{00A0}?" : "Tu tiens cet établissement\u{00A0}?", kit: .store) }
