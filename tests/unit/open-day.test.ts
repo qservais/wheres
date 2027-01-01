@@ -12,19 +12,19 @@ const line = (t: Times | null, d: string, h?: string) => {
 
 describe('un jour entier', () => {
   it('aujourd’hui : avant l’ouverture, ouvert, pause, soir, jour de fermeture', () => {
-    expect(line(split, TUE, '09:00')).toBe(`later | Ouvre à 10 h | ${USUAL}`);
-    expect(line(split, TUE, '11:00')).toBe(`now | Ouvert jusqu’à 15 h | ${USUAL}`);
-    expect(line(split, TUE, '15:30')).toBe(`later | Ouvre à 16 h | ${USUAL}`);
+    expect(line(split, TUE, '09:00')).toBe(`later | Ouvre à 10h | ${USUAL}`);
+    expect(line(split, TUE, '11:00')).toBe(`now | Ouvert jusqu’à 15h | ${USUAL}`);
+    expect(line(split, TUE, '15:30')).toBe(`later | Ouvre à 16h | ${USUAL}`);
     expect(line(split, TUE, '19:30')).toBe(`closed | Fermé pour aujourd’hui | ${USUAL}`);
     expect(line(split, '2026-12-20', '11:00')).toBe('closed | Fermé aujourd’hui | '); // dimanche
   });
   it('minuit : le créneau de la veille compte encore, celui du jour va au-delà de minuit', () => {
     const bar: Times = { h: [[0, '18:00', '02:00']], x: [] };
-    expect(line(bar, TUE, '01:00')).toBe('now | Ouvert jusqu’à 2 h | '); // mardi 1 h : encore le lundi soir
+    expect(line(bar, TUE, '01:00')).toBe('now | Ouvert jusqu’à 2h | '); // mardi 1 h : encore le lundi soir
     expect(line(bar, '2026-12-21')).toBe('open |  | 18:00-02:00');
     // Nuit qui suit un férié non confirmé : le créneau de la veille est incertain, ceux du jour restent annoncés.
     const tard: Times = { h: [0, 1, 2, 3, 4, 5, 6].flatMap((d) => [[d, '10:00', '15:00'], [d, '18:00', '02:00']] as Times['h']), x: [] };
-    expect(line(tard, '2026-12-26', '01:00')).toBe('later | Ouvre à 10 h | 10:00-15:00 18:00-02:00');
+    expect(line(tard, '2026-12-26', '01:00')).toBe('later | Ouvre à 10h | 10:00-15:00 18:00-02:00');
   });
   it('fête : à confirmer sans annonce, veille et lendemain aux horaires habituels', () => {
     expect(line(split, XMAS, '11:00')).toBe('unsure | Horaires à confirmer | ');
@@ -67,16 +67,16 @@ describe('exception du jour sur la fiche', () => {
     expect(say({ h: [], x: [] }, TUE)).toBeNull(); // aucun horaire : rien d'inhabituel ce jour-là
   });
   it('fermeture de Noël : la reprise est donnée quand elle est connue', () => {
-    expect(say({ ...split, x: [[XMAS, '', '']] }, XMAS)).toBe('closed | Fermé aujourd’hui | vendredi 25 décembre · Rouvre demain à 10 h');
+    expect(say({ ...split, x: [[XMAS, '', '']] }, XMAS)).toBe('closed | Fermé aujourd’hui | vendredi 25 décembre · Rouvre demain à 10h');
     // Bar ouvert jusqu'à 2 h la veille : pas de « fermé » à 0 h 30, puis la ligne revient.
     const bar: Times = { h: [0, 1, 2, 3, 4, 5, 6].map((d) => [d, '18:00', '02:00']), x: [[TUE, '', '']] };
     expect(say(bar, TUE, '00:30')).toBeNull();
-    expect(say(bar, TUE, '03:00')).toBe('closed | Fermé aujourd’hui | mardi 22 décembre · Rouvre demain à 18 h');
+    expect(say(bar, TUE, '03:00')).toBe('closed | Fermé aujourd’hui | mardi 22 décembre · Rouvre demain à 18h');
     // Le 1er janvier suit sans annonce : on ne devine pas au-delà d'un jour incertain.
     expect(say({ ...split, x: [['2026-12-31', '', '']] }, '2026-12-31')).toBe('closed | Fermé aujourd’hui | jeudi 31 décembre');
   });
   it('ouverture exceptionnelle à deux créneaux, férié incertain, annonce sans heures', () => {
-    expect(say({ ...split, x: [[XMAS, '09:00', '12:30'], [XMAS, '14:00', '17:00']] }, XMAS)).toBe('special | Horaires particuliers aujourd’hui | vendredi 25 décembre · 09 h 00–12 h 30, 14 h 00–17 h 00');
+    expect(say({ ...split, x: [[XMAS, '09:00', '12:30'], [XMAS, '14:00', '17:00']] }, XMAS)).toBe('special | Horaires particuliers aujourd’hui | vendredi 25 décembre · 9h–12h30, 14h–17h');
     expect(say(split, XMAS)).toBe('unsure | Horaires à confirmer aujourd’hui | vendredi 25 décembre');
     expect(say({ ...split, x: [[TUE, null, null]] }, TUE)).toBe('unsure | Horaires à confirmer aujourd’hui | mardi 22 décembre');
     // Férié un jour de fermeture hebdomadaire : rien d'inhabituel.

@@ -1,8 +1,6 @@
 ---
 import { formatPhone, type CafeDetail } from '../domain/cafes';
 import { groupClosed, slot } from '../lib/hours';
-import { ECLAIREURS } from '../lib/features';
-import { t } from '../lib/i18n';
 import ActionRow from './ActionRow.astro';
 
 interface Props { cafe: CafeDetail }
@@ -11,7 +9,6 @@ const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dima
 const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
 const handle = (u: string) => '@' + u.replace(/\/$/, '').split('/').pop();
 const byDay = DAYS.map((label, i) => ({ label, slots: cafe.hours.filter((h) => h.weekday === i) }));
-const verified = ECLAIREURS ? cafe.hoursVerifiedAt : null;
 // Une ligne par date : deux créneaux le même jour se lisent ensemble.
 const special = groupClosed([...new Set(cafe.exceptions.map((e) => e.date))].map((date) => {
   const list = cafe.exceptions.filter((e) => e.date === date);
@@ -44,14 +41,13 @@ const day = (date: string, year = true) => new Date(`${date}T12:00:00Z`).toLocal
             ))}
           </tbody>
         </table>}
-        {verified && <p class="verified">{t('fr', 'contrib.verified', { date: verified.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' }) })}</p>}
         {special.length > 0 && (
           <ul class="exceptions">
             {special.map((d) => (
               <li>
                 <strong>{d.until
                   ? <>du <time datetime={d.date}>{day(d.date, d.date.slice(0, 4) !== d.until.slice(0, 4))}</time> au <time datetime={d.until}>{day(d.until)}</time></>
-                  : <time datetime={d.date}>{day(d.date)}</time>}</strong> : {d.closed ? 'fermé' : d.unsure ? 'horaires à confirmer' : d.list.map((e) => <span class="slot">{slot({ opens: e.opens!, closes: e.closes! })}</span>)}{d.note && ` (${d.note})`}{d.source && <>{' · '}<a href={d.source} target="_blank" rel="noopener nofollow">source</a></>}
+                  : <time datetime={d.date}>{day(d.date)}</time>}</strong> : {d.closed ? 'fermé' : d.unsure ? 'horaires à confirmer' : d.list.map((e) => <span class="slot">{slot({ opens: e.opens!, closes: e.closes! })}</span>)}{d.note && ` (${d.note})`}
               </li>
             ))}
           </ul>

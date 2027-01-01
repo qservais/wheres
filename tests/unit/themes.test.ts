@@ -88,7 +88,7 @@ describe('tri', () => {
     const hours = [hour('a', 6, '10:00'), hour('b', 6, '08:30', '12:00'), hour('b', 6, '14:00', '18:00'), hour('c', 6, '09:00'), hour('d', 0, '07:00')];
     const page = find(cityPages(city, cafes, hours), 'cafes/ouvert-dimanche/')!;
     expect(page.cafes.map((x) => x.cafe.id)).toEqual(['b', 'c', 'a']);
-    expect(page.cafes[0].hours).toEqual([{ day: 'Dimanche', slots: ['08\u202Fh\u202F30–12\u202Fh\u202F00', '14\u202Fh\u202F00–18\u202Fh\u202F00'] }]);
+    expect(page.cafes[0].hours).toEqual([{ day: 'Dimanche', slots: ['8h30–12h', '14h–18h'] }]);
   });
 
   it('gare : les 5 plus proches, du plus près au plus loin, distance à vol d’oiseau', () => {
@@ -119,8 +119,8 @@ describe('couverture des horaires', () => {
 
   it('brunch : horaires du week-end seulement quand ils sont en base, « fermé » si le jour manque', () => {
     const brunch = find(cityPages(city, cafes, hours), 'cafes/brunch/')!;
-    const sat = { day: 'Samedi', slots: ['09\u202Fh\u202F00–17\u202Fh\u202F00'] };
-    expect(brunch.cafes.map((x) => x.hours)).toEqual([[sat, { day: 'Dimanche', slots: ['10\u202Fh\u202F00–17\u202Fh\u202F00'] }], [sat, { day: 'Dimanche', slots: [] }], undefined]);
+    const sat = { day: 'Samedi', slots: ['9h–17h'] };
+    expect(brunch.cafes.map((x) => x.hours)).toEqual([[sat, { day: 'Dimanche', slots: ['10h–17h'] }], [sat, { day: 'Dimanche', slots: [] }], undefined]);
     const q = brunch.faq.find((f) => f.q === 'Lesquels sont ouverts le dimanche ?')!;
     expect(q.a).toBe('Horaires connus pour 2 des 3 cafés de cette page. Ouvert le dimanche :');
     expect(q.links).toEqual([{ name: 'Café a', path: 'cafe-a/' }]);

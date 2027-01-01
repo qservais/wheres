@@ -13,7 +13,7 @@ const report = t(lang, 'contrib.open');
 const example = [{ opens: '08:00', closes: '12:00' }, { opens: '13:30', closes: '17:00' }];
 const tuesday = (hhmm: string) => statusAt({ h: example.map((s) => [1, s.opens, s.closes]), x: [] }, new Date(`2026-03-03T${hhmm}:00+01:00`)).text;
 ---
-<Legal lang={lang} title="Comment vérifions-nous les horaires ?" description="Horaires habituels, jours particuliers annoncés par le café, jours fériés, « à confirmer » : ce que veut dire chaque mention sur Where's Coffee?, et comment signaler une erreur." updated="25 décembre 2026">
+<Legal lang={lang} title="Comment vérifions-nous les horaires ?" description="Horaires habituels, jours particuliers annoncés par le café, jours fériés, « à confirmer » : ce que veut dire chaque mention sur Where's Coffee?, et comment signaler une erreur." updated="1er janvier 2027">
   <p>Un horaire affiché ici est un relevé, pas une promesse. Nous ne suivons pas les cafés en temps réel et nous ne voyons pas toutes leurs annonces. Voici ce que veut dire chaque mention, et quoi faire quand elle est fausse.</p>
 
   <h2>Les horaires habituels</h2>
@@ -21,11 +21,11 @@ const tuesday = (hhmm: string) => statusAt({ h: example.map((s) => [1, s.opens, 
   <p>Un café dont nous n'avons trouvé aucun horaire n'a pas de grille. Dans les listes, il porte la mention « Horaires à confirmer ».</p>
 
   <h2>« Horaires vérifiés le… »</h2>
-  <p>Sous la grille, cette date est le jour où nous avons relu les horaires habituels à leur source. Ce n'est ni un jour d'ouverture, ni la date d'un changement : elle dit seulement de quand date notre relevé.</p>
+  <p>Dans « Sources et crédits », en bas de la fiche, cette date est le jour où nous avons relu les horaires habituels à leur source. Ce n'est ni un jour d'ouverture, ni la date d'un changement : elle dit seulement de quand date notre relevé.</p>
   <p>Quand tous les jours n'ont pas été relus en même temps, c'est la date la plus ancienne qui s'affiche. Un relevé de plus de 90 jours ressort dans nos contrôles pour être relu.</p>
 
   <h2>Les jours particuliers</h2>
-  <p>Fermeture exceptionnelle, congés, horaires de fête : quand un café annonce publiquement autre chose pour une date précise, la fiche l'ajoute sous la grille. Tu y lis la date, puis les heures, « fermé » ou « horaires à confirmer », et un lien « source » vers l'annonce quand elle est publique. Dans la liste des cafés ouverts un jour donné, ce café porte la mention « Annoncé par le café ».</p>
+  <p>Fermeture exceptionnelle, congés, horaires de fête : quand un café annonce publiquement autre chose pour une date précise, la fiche l'ajoute sous la grille. Tu y lis la date, puis les heures, « fermé » ou « horaires à confirmer ». L'annonce, quand elle est publique, est dans « Sources et crédits ». Dans la liste des cafés ouverts un jour donné, ce café porte la mention « Annoncé par le café ».</p>
   <p>Un jour particulier ne vaut que pour sa date. Le lendemain, les horaires habituels reprennent d'eux-mêmes, et une date passée quitte la fiche.</p>
 
   <h2>Les jours fériés</h2>

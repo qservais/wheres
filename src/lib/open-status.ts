@@ -22,9 +22,9 @@ export const holiday = (day: string, pays?: string) => feries(Number(day.slice(0
 /** La seule réserve affichée un jour férié ; vide les autres jours. */
 export const holidayNote = (day: string, pays?: string) => { const h = holiday(day, pays); return h ? `${h[0].toUpperCase()}${h.slice(1)} : les horaires habituels sont à vérifier auprès du café.` : ''; };
 
-/** « 18 h », « 18 h 30 » : la ligne d'une carte est courte. */
-export const heure = (m: number) => { const h = Math.floor(m / 60) % 24, r = m % 60; return !h && !r ? 'minuit' : `${h}\u202Fh${r ? `\u202F${String(r).padStart(2, '0')}` : ''}`; };
-/** « 9 h–12 h 30 » : un créneau aussi court, pour la Gestion et l'espace gérant. */
+/** « 18h », « 18h30 » : la ligne d'une carte est courte. */
+export const heure = (m: number) => { const h = Math.floor(m / 60) % 24, r = m % 60; return !h && !r ? 'minuit' : `${h}h${r ? String(r).padStart(2, '0') : ''}`; };
+/** « 9h–12h30 » : un créneau aussi court, pour la Gestion et l'espace gérant. */
 export const plage = (opens: string, closes: string) => `${heure(mins(opens))}–${heure(mins(closes))}`;
 
 /** Créneaux d'un jour en minutes (au-delà de 1440 : après minuit), ou null si on ne sait pas : horaires absents, ou férié non confirmé. */

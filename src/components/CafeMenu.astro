@@ -31,7 +31,7 @@ const items = (n: number) => `${n} article${n > 1 ? 's' : ''}`;
       </ul>
     </details>
   ))}
-  <a class="full" href={menu.source_url} rel="nofollow noopener" target="_blank">{priced ? 'Voir tous les prix' : 'Voir la source'}</a>
+  {priced && <a class="full" href={menu.source_url} rel="nofollow noopener" target="_blank">Voir tous les prix</a>}{/* sans prix, l'adresse est dans « Sources et crédits » */}
 </section>
 
 <style>

@@ -283,12 +283,12 @@ test('statut d’ouverture : sous chaque nom dès l’arrivée, tenu à jour, et
   const row = page.locator(`[data-results] > li:has([data-slug="${slug}"])`), status = row.locator('[data-open-status]');
   const now = page.locator('[data-filter="maintenant"]');
   await page.clock.runFor(61_000);
-  await expect(status).toHaveText(/Fermé · Rouvre à 16\sh/);
+  await expect(status).toHaveText(/Fermé · Rouvre à 16h/);
   await now.click();
   await expect(page).toHaveURL(/tag=maintenant/);
   await expect(row).toBeHidden();
   await page.clock.runFor(19 * 60_000); // 16 h : il revient sans rien toucher
-  await expect(status).toHaveText(/Ouvert jusqu’à 19\sh/);
+  await expect(status).toHaveText(/Ouvert jusqu’à 19h/);
   await expect(row).toBeVisible();
   await page.clock.runFor(150 * 60_000);
   await expect(status).toHaveAttribute('data-open-status', 'soon');

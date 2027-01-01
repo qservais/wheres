@@ -8,12 +8,12 @@ test('la page se lit sans JavaScript, avec sa canonique et les mots de la fiche'
   await page.goto(URL);
   await expect(page.getByRole('heading', { level: 1, name: 'Comment vérifions-nous les horaires ?' })).toBeVisible();
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://wheres.coffee/fr/methode/horaires/');
-  await expect(page.locator('.updated')).toHaveText('Mise à jour : 25 décembre 2026');
+  await expect(page.locator('.updated')).toHaveText('Mise à jour : 1er janvier 2027');
   const prose = page.locator('article.prose');
   // L'exemple sort de la règle d'ouverture elle-même : pause de midi, puis fermeture proche.
-  await expect(prose).toContainText('« Fermé · Rouvre à 13\u202Fh\u202F30 »');
+  await expect(prose).toContainText('« Fermé · Rouvre à 13h30 »');
   await expect(prose).toContainText('« Ferme dans 20 min »');
-  for (const mot of ['« Horaires à confirmer »', '« Signaler une modification »', '« Horaires vérifiés le… »', '« source »', '« Annoncé par le café »']) await expect(prose).toContainText(mot);
+  for (const mot of ['« Horaires à confirmer »', '« Signaler une modification »', '« Horaires vérifiés le… »', '« Sources et crédits »', '« Annoncé par le café »']) await expect(prose).toContainText(mot);
   await expect(prose.getByRole('link', { name: 'Trouver la fiche d\'un café' })).toHaveAttribute('href', '/fr/explore/');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });

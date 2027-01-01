@@ -42,7 +42,7 @@ const tampon = async (cafeId: string, form: Record<string, string> = {}) => call
 describe('fiches et listes', () => {
   it('statut et attributs « ouvert », « maintenant », « demain » : à l’heure de chaque ville, dans une même liste', async () => {
     const all = await listPublishedCafes(db), o = await openings(db, SOIR), c = (id: string) => all.find((x) => x.id === id)!;
-    expect([o.status(c('n1')).text, o.status(c('t1')).text]).toEqual(['Fermé · Rouvre demain à 8\u202Fh', 'Ouvert jusqu’à 18\u202Fh']);
+    expect([o.status(c('n1')).text, o.status(c('t1')).text]).toEqual(['Fermé · Rouvre demain à 8h', 'Ouvert jusqu’à 18h']);
     expect([o.tags(c('n1')), o.tags(c('t1'))]).toEqual([['patisserie', 'ouvert', 'demain'], ['patisserie', 'ouvert', 'maintenant', 'demain']]);
     expect(o.times(c('n1'))).toMatchObject({ tz: NY, pays: 'etats-unis' });
     expect(Object.keys(o.times(c('k1'))!).sort()).toEqual(['h', 'x']); // Liège : la charge utile n'a pas bougé

@@ -47,7 +47,7 @@ const over = isToday && rows.some((r) => r.group === 'closed' && r.slots.length 
 
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { timeZone: 'UTC', ...o });
 const full = fmt(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const clock = now.toLocaleTimeString('fr-BE', { timeZone: city.timezone, hour: '2-digit', minute: '2-digit' }).replace(':', '\u202Fh\u202F');
+const clock = now.toLocaleTimeString('fr-BE', { timeZone: city.timezone, hour: '2-digit', minute: '2-digit' }).replace(/^0(?=\d)/, '').replace(/:(00)?/, 'h');
 const pill = (d: string, i: number) => (i === 0 ? 'Aujourd’hui' : i === 1 ? 'Demain' : fmt(d, { weekday: 'short', day: 'numeric', ...(i > 6 ? { month: 'short' } : {}) }));
 const cityTitle = `Les meilleurs cafés de ${city.nameFr}`;
 const h1 = isToday ? `Les cafés ouverts aujourd’hui à ${city.nameFr}` : `Les cafés ouverts le ${fmt(day, { weekday: 'long', day: 'numeric', month: 'long' })} à ${city.nameFr}`;

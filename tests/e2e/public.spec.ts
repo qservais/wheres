@@ -151,7 +151,7 @@ test.describe('pages publiques', () => {
     expect(await items.count()).toBeGreaterThanOrEqual(3);
     await expect(items.locator('.when')).toHaveCount(await items.count());
     await expect(items.locator('.when dt').first()).toHaveText('Dimanche');
-    await expect(items.locator('.when .slot').first()).toHaveText(/^\d\d\sh\s\d\d–\d\d\sh\s\d\d$/);
+    await expect(items.locator('.when .slot').first()).toHaveText(/^\d\d?h(\d\d)?–\d\d?h(\d\d)?$/);
     await expect(page.locator('.lede')).toHaveText(/Horaires vérifiés pour \d+\sdes \d+\scafés du guide, en \S+ \d{4}\./);
     await expect(page.getByRole('heading', { name: 'Questions fréquentes' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Les meilleurs cafés de Liège' })).toHaveAttribute('href', '/fr/belgique/liege/');

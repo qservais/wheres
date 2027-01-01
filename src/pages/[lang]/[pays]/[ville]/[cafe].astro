@@ -79,6 +79,10 @@ const meters = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10}\u00A0m` : 
 const description = cafeDescription(cafe, city.nameFr);
 const goId = `go-${cafe.slug}`;
 const sources = [...new Map(cafe.sources.map((s) => [s.url, s])).values()];
+// Annonces des jours particuliers et menu sans prix : ici seulement, jamais au milieu des horaires (Quentin, 01/01/2027).
+const announced = [...new Set(cafe.exceptions.flatMap((e) => (e.source ? [e.source] : [])))].filter((u) => !sources.some((s) => s.url === u));
+const menuSource = cafe.menu && !menuPriced(cafe.menu) && !sources.some((s) => s.url === cafe.menu!.source_url) ? cafe.menu.source_url : null;
+const verified = ECLAIREURS ? cafe.hoursVerifiedAt : null;
 // Repli sans photo : même illustration pour un café donné (crème ou praline), jamais une fausse photo.
 const fallback = [...cafe.slug].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 2 ? 'cafe-praline' : 'cafe-crema';
 const display = splitCafeName(cafe.name); // titre sans l'antenne entre parenthèses
@@ -178,7 +182,7 @@ const passStatus = (v: (typeof mine)[number]) => visitStatus({ confirmation: v.c
         {/* Ligne de disponibilité : vers le détail des horaires, des annonces et de leur source (onglet Infos). */}
         {cafe.status === 'temp_closed' || cafe.status === 'closed' ? <OpenRow href={hoursHref} fixed={FIXED_OPEN[cafe.status]} /> : <OpenRow href={hoursHref} times={packTimes(cafe, cafe)} />}
         {/* Fermé pour un temps ou pour de bon : la ligne du dessus le dit déjà, pas de second message. */}
-        {cafe.status === 'published' && <TodayNotice times={packTimes(cafe, cafe)} sources={Object.fromEntries(cafe.exceptions.flatMap((e) => (e.source ? [[e.date, e.source]] : [])))} />}
+        {cafe.status === 'published' && <TodayNotice times={packTimes(cafe, cafe)} />}
         <CafeActions back={{ path: cityPath, name: city.nameFr }} cafeId={cafe.id} cafeSlug={cafe.slug} next={path} timezone={cafe.timezone} city={{ slug: city.slug, name: city.nameFr, country: city.countryName }} go={{ id: goId, lat: cafe.lat, lon: cafe.lon, name: cafe.name }} place={{ quartier: cafe.quartier, tags: cafe.tags }} />
         <FriendsHere cafeId={cafe.id} />
       </aside>
@@ -300,7 +304,10 @@ const passStatus = (v: (typeof mine)[number]) => visitStatus({ confirmation: v.c
             {sources.map((s) => (
               <li><a href={s.url} rel="nofollow noopener" target="_blank">{host(s.url)}</a> <span>({sourceLabel(s.type)})</span></li>
             ))}
+            {announced.map((u) => <li><a href={u} rel="nofollow noopener" target="_blank">{host(u)}</a> <span>(annonce du café)</span></li>)}
+            {menuSource && <li><a href={menuSource} rel="nofollow noopener" target="_blank">{host(menuSource)}</a> <span>(menu)</span></li>}
           </ul>
+          {verified && <p class="small">{t('fr', 'contrib.verified', { date: verified.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' }) })}</p>}
           <p class="small">Emplacement : © les contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL). <a href="/fr/methode/">Notre méthode</a>.</p>
           <p class="small">{ECLAIREURS ? 'Un autre sujet ?' : 'Une erreur sur cette fiche ?'} <a href={`mailto:contact@wheres.coffee?subject=${encodeURIComponent(`Fiche ${cafe.name}`)}`}>contact@wheres.coffee</a></p>
           <PhotoCredit photos={cafe.photos} />

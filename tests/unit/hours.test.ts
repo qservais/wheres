@@ -3,8 +3,8 @@ import { groupClosed, hour, slot } from '../../src/lib/hours';
 
 describe('heures affichées', () => {
   it('français : espaces fines insécables, jamais coupé', () => {
-    expect(hour('09:00')).toBe('09\u202Fh\u202F00');
-    expect(slot({ opens: '09:00', closes: '15:30' })).toBe('09\u202Fh\u202F00–15\u202Fh\u202F30');
+    expect(hour('09:00')).toBe('9h');
+    expect(slot({ opens: '09:00', closes: '15:30' })).toBe('9h–15h30');
   });
   it('autres langues : leur usage', () => {
     expect(hour('15:30', 'nl')).toBe('15:30');

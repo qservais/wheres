@@ -38,14 +38,14 @@ describe('lire une sélection', () => {
 describe('côté destinataire', () => {
   const texts = (find: ReturnType<typeof guide>, revoked = false) => guestLines(SEL, find, NOW, revoked)?.map((l) => l.gone ?? l.open.text);
   it('l’horaire du moment, relu à chaque ouverture', () => {
-    expect(texts(guide())).toEqual(Array(3).fill('Ouvert jusqu’à 18\u202Fh'));
+    expect(texts(guide())).toEqual(Array(3).fill('Ouvert jusqu’à 18h'));
     // Le guide a changé après la création du lien : la même sélection dit autre chose.
-    expect(texts(guide({ un: { times: every('09:00', '13:00') } }))?.[0]).toBe('Fermé · Rouvre demain à 9\u202Fh');
+    expect(texts(guide({ un: { times: every('09:00', '13:00') } }))?.[0]).toBe('Fermé · Rouvre demain à 9h');
     expect(texts(guide({ un: { times: every('09:00', '14:20') } }))?.[0]).toBe('Ferme dans 20 min');
     expect(texts(guide({ un: { times: { h: [], x: [] } } }))?.[0]).toBe('Horaires à confirmer');
   });
   it('fermeture : pour un temps, pour de bon, ou sortie du guide', () => {
-    expect(texts(guide({ deux: { status: 'temp_closed' } }))).toEqual(['Ouvert jusqu’à 18\u202Fh', 'Temporairement fermé', 'Ouvert jusqu’à 18\u202Fh']);
+    expect(texts(guide({ deux: { status: 'temp_closed' } }))).toEqual(['Ouvert jusqu’à 18h', 'Temporairement fermé', 'Ouvert jusqu’à 18h']);
     expect(texts(guide({ deux: { status: 'closed' } }))?.[1]).toBe('closed');
     expect(texts(guide({ deux: { slug: '' } }))?.[1]).toBe('missing');
   });

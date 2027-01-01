@@ -37,7 +37,7 @@ for (const [name, url, list] of [['Coffee Tour', QUARTIER, '[data-open-list]'], 
     await page.evaluate(([sel, h]) => { document.querySelector<HTMLElement>(`${sel} > li[data-hours]`)!.dataset.hours = h; }, [list, HOURS]);
     const status = page.locator(`${list} > li[data-hours] [data-open-status]`).first();
     await page.clock.runFor(61_000);
-    await expect(status).toHaveText(/Fermé · Rouvre à 16\sh/);
+    await expect(status).toHaveText(/Fermé · Rouvre à 16h/);
     await expect(status).toHaveAttribute('data-open-status', 'closed');
     // Liste déplacée d'abord : une actualisation ne la ramène pas au début.
     await page.evaluate((sel) => { scrollTo(0, 600); document.querySelector(sel)!.scrollLeft = 900; }, list);
@@ -46,7 +46,7 @@ for (const [name, url, list] of [['Coffee Tour', QUARTIER, '[data-open-list]'], 
     const at = await pos();
     expect(at[0] + at[1]).toBeGreaterThan(0);
     await page.clock.runFor(19 * 60_000);
-    await expect(status).toHaveText(/Ouvert jusqu’à 19\sh/);
+    await expect(status).toHaveText(/Ouvert jusqu’à 19h/);
     await page.clock.runFor(150 * 60_000);
     await expect(status).toHaveAttribute('data-open-status', 'soon');
     await expect(status).toHaveText(/Ferme dans \d+ min/); // lisible sans la couleur
@@ -89,5 +89,5 @@ test('À visiter : statut sous chaque adresse du guide, une adresse fermée déf
   await page.goto('/fr/favorites/');
   await live.evaluate((li, h) => { (li as HTMLElement).dataset.hours = h; }, HOURS);
   await page.clock.runFor(61_000);
-  await expect(live.locator('[data-open-status]')).toHaveText(/Fermé · Rouvre à 16\sh/);
+  await expect(live.locator('[data-open-status]')).toHaveText(/Fermé · Rouvre à 16h/);
 });
