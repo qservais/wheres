@@ -54,7 +54,7 @@ struct FicheJournal: View {
     private func full(_ journal: Journal) -> some View {
         let now = Clock.now()
         return VStack(alignment: .leading, spacing: 0) {
-            head(journal, now).zIndex(0)
+            head(journal, now)
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(journal.passages.enumerated()), id: \.element.id) { i, p in
                     FicheJournalEntry(passage: p, first: i == 0, now: now, image: member.shots[p.id], failed: member.shotsFailed.contains(p.id)) { Task { await member.readShot(p) } }
@@ -65,7 +65,6 @@ struct FicheJournal: View {
                         .buttonStyle(ActStyle()).disabled(loading).padding(.top, T.s4).padding(.horizontal, T.s4)
                 }
             }
-            .zIndex(1) // le premier cachet mord sur l'aplat
             Button { router.visit(Site.base.appendingPathComponent("fr/passport/journal/").appending(queryItems: [URLQueryItem(name: "cafe", value: cafe.id)])) } label: {
                 NavRow(title: "Ouvrir dans mon journal", kit: .edit, detail: "Corriger une date, une boisson, une note")
             }
@@ -96,7 +95,7 @@ struct FicheJournal: View {
 /// Un passage dans la page du café : son cachet à gauche, ce qu'on y a bu en titre, la note au feutre si elle est courte, la photo en tirage.
 struct FicheJournalEntry: View {
     let passage: Passage
-    /// Le plus récent : son cachet est plus grand et mord sur l'aplat.
+    /// Le plus récent : son cachet est plus grand.
     let first: Bool
     let now: Date
     let image: UIImage?, failed: Bool
@@ -106,7 +105,6 @@ struct FicheJournalEntry: View {
     var body: some View {
         SideBySide(alignment: .top, gap: T.s4, stacked: T.s3) {
             CachetView(id: passage.id, day: passage.day, side: first ? 128 : 96, pale: passage.status != .confirmed)
-                .padding(.top, first && !size.isAccessibilitySize ? -24 : 0) // il mord franchement : à 14, il ne faisait que frôler la déchirure
                 .frame(width: size.isAccessibilitySize ? nil : 128) // une seule colonne de cachets : les boissons s’alignent d’un passage à l’autre
             VStack(alignment: .leading, spacing: T.s2) {
                 words
@@ -115,7 +113,7 @@ struct FicheJournalEntry: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(.top, first ? T.s3 : 0)
         }
-        .padding(.horizontal, T.s4).padding(.top, first ? 0 : T.s4).padding(.bottom, T.s4)
+        .padding(.horizontal, T.s4).padding(.top, first ? T.s5 : T.s4) // un cachet penché dépasse de 10 pt : il reste entier sous la déchirure.padding(.bottom, T.s4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .bottom) { Hairline().padding(.horizontal, T.s4) }
     }
