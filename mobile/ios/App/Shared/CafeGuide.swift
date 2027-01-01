@@ -31,7 +31,7 @@ struct OpenStatus: Equatable {
 
 enum Heure {
     static let jours = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
-    /// « 18h », « 8h30 », « minuit » : jamais d'AM/PM, jamais d'espace (Quentin, 1er janvier 2027).
+    /// « 18h », « 8h30 », « minuit » : jamais d'AM/PM, jamais d'espace (Quentin, 1er janvier 2027). Une durée garde le sien : « 2 h ».
     static func label(_ minutes: Int) -> String {
         let h = (minutes / 60) % 24, m = minutes % 60
         if h == 0 && m == 0 { return "minuit" }
@@ -1058,7 +1058,7 @@ enum Stamp {
         var signedIn: Bool
         /// nil : pas de passage aujourd'hui (ou invité). Sinon, vrai s'il est confirmé, faux s'il est seulement noté.
         var confirmed: Bool?
-        /// L'heure du premier tampon confirmé du jour : « Rebonjour ! » compte ses 2h de là.
+        /// L'heure du premier tampon confirmé du jour : « Rebonjour ! » compte ses 2 h de là.
         var confirmedAt: Date?
         /// Le passage du jour : son cachet en vient.
         var id: String?
@@ -1119,7 +1119,7 @@ enum Stamp {
         return day.signedIn ? .sheet(confirmOnly: day.confirmed == false) : .signIn
     }
 
-    /// « Rebonjour ! » : un second tampon confirmé sur place, le même jour, au moins 2h après le premier. Copie de src/lib/rebonjour.ts ; le serveur
+    /// « Rebonjour ! » : un second tampon confirmé sur place, le même jour, au moins 2 h après le premier. Copie de src/lib/rebonjour.ts ; le serveur
     /// reste seul juge. `held` : sticker déjà gagné. `stale` : minuit est passé, l'état du jour est à relire.
     enum Back: Equatable {
         case early, tomorrow, ready, held, stale
@@ -1141,13 +1141,13 @@ enum Stamp {
             case .early:
                 let at = { (d: Date) in Heure.label(calendar.component(.hour, from: d) * 60 + calendar.component(.minute, from: d)) }, first = first ?? Date()
                 return ("Déjà tamponné", "Tu as déjà tamponné ici à \(at(first)). Repasse à partir de \(at(first + Self.gap)) pour gagner «\u{00A0}Rebonjour\u{202F}!\u{00A0}».")
-            case .tomorrow: return ("Déjà tamponné", "Tu as ton tampon du jour. Pour gagner «\u{00A0}Rebonjour\u{202F}!\u{00A0}», il faut deux tampons le même jour, espacés d’au moins 2h. Tente ta chance une autre fois\u{00A0}!")
+            case .tomorrow: return ("Déjà tamponné", "Tu as ton tampon du jour. Pour gagner «\u{00A0}Rebonjour\u{202F}!\u{00A0}», il faut deux tampons le même jour, espacés d’au moins 2\u{00A0}h. Tente ta chance une autre fois\u{00A0}!")
             }
         }
     }
 
     /// `native` : la clé WCNativeStamp. `day` : ce que le site vient de répondre (nil : rien). Déjà confirmé aujourd'hui : le « Rebonjour ! »
-    /// (revenir après 2h) se joue sur la fiche du site, qui connaît l'heure du premier tampon. État inconnu : le site aussi.
+    /// (revenir après 2 h) se joue sur la fiche du site, qui connaît l'heure du premier tampon. État inconnu : le site aussi.
     static func path(native: Bool, closed: Bool, day: Day?) -> Path {
         guard native, !closed, let day, day.confirmed != true else { return .web }
         return day.signedIn ? .sheet(confirmOnly: day.confirmed == false) : .signIn
