@@ -460,6 +460,10 @@ import Foundation
         let near = Stamp.nearby(around, meters: { dist[$0.slug]! }, accuracy: 20)
         precondition(near.map(\.cafe.slug) == ["a", "b"] && Stamp.direct(near) == nil, "deux cafés à portée : on laisse choisir")
         precondition(Stamp.direct(Stamp.nearby([c, cafe("z")], meters: { dist[$0.slug]! }, accuracy: 20))?.slug == "a", "un seul à portée : sa feuille")
+        // « Où es-tu ? » : tous les cafés, du plus proche au plus loin ; sans position, ou loin de tous, par nom et sans distance.
+        let trois = [cafe("x", name: "Zinc"), cafe("y", name: "Bar"), cafe("w", name: "Moka")], loin = ["x": 40.0, "y": 9000, "w": 300]
+        precondition(Stamp.ranked(trois, meters: { loin[$0.slug]! }).map(\.cafe.slug) == ["x", "w", "y"] && Stamp.ranked(trois, meters: { loin[$0.slug]! })[1].meters == 300)
+        for far in [nil, { _ in 50_000 }] as [((Cafe) -> Double)?] { precondition(Stamp.ranked(trois, meters: far).map(\.cafe.slug) == ["y", "w", "x"] && Stamp.ranked(trois, meters: far).allSatisfy { $0.meters == nil }) }
         let none = Stamp.nearby([cafe("z")], meters: { dist[$0.slug]! }, accuracy: 20)
         precondition(none.isEmpty && Stamp.direct(none) == nil, "aucun à portée : on cherche, on ne propose pas un café lointain")
         precondition(Stamp.nearby(around, meters: { dist[$0.slug]! }, accuracy: 400).isEmpty, "position trop vague : rien")

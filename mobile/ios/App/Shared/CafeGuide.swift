@@ -1379,6 +1379,14 @@ enum Stamp {
         let all = cafes.filter { $0.status != "closed" }.map { (cafe: $0, meters: meters($0)) }.sorted { $0.meters < $1.meters }
         return Array(all.filter { $0.meters <= radius }.prefix(5))
     }
+    /// « Où es-tu ? » : du plus proche au plus loin. Position inconnue, ou aucun café dans les environs : par nom, sans distance.
+    static func ranked(_ cafes: [Cafe], meters: ((Cafe) -> Double)?) -> [(cafe: Cafe, meters: Double?)] {
+        if let meters {
+            let all = cafes.map { (cafe: $0, meters: meters($0)) }.sorted { $0.meters < $1.meters }
+            if let first = all.first, first.meters <= Cafes.reach { return all.map { ($0.cafe, $0.meters) } }
+        }
+        return cafes.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }.map { ($0, nil) }
+    }
     /// Une précision négative veut dire « mesure invalide » (CLLocation) : elle ne sert ni à choisir un café ni à confirmer une visite.
     static func usable(accuracy: Double) -> Bool { accuracy.isFinite && accuracy >= 0 }
     /// Un lien reçu du système ferme la feuille du tampon, sauf pendant un envoi : sa réponse doit pouvoir s'afficher.
