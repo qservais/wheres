@@ -68,6 +68,13 @@ struct ClubMember: Decodable, Equatable {
     let reviews: [Review]
 }
 
+/// GET /api/me/crowns/ : mes couronnes, profil public ou non.
+struct MyCrowns: Decodable, Equatable {
+    /// Faux : ni profil public ni classement, on ne peut pas en porter.
+    let listed: Bool
+    let crowns: [ClubMember.Crown]
+}
+
 /// GET /api/leaderboard/ : une vue à la fois.
 struct Ranking: Decodable, Equatable {
     struct City: Decodable, Equatable { let slug, name: String }

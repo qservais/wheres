@@ -14,14 +14,32 @@ import { crownsOf, leaderboard, monthStart, publicProfile, rankOf } from './lead
 import { listBlocked, memberReviews } from './reviews';
 import { activeOffers } from './shop';
 
+/** Les couronnes d'un membre, et les cafés partenaires à offre active : leur sticker se montre à la place de la tasse. */
+async function loadCrowns(db: Db, userId: string) {
+  const crowns = await crownsOf(db, userId);
+  // Une lecture de plus seulement si une couronne est chez un café partenaire ; une offre en rupture reste une offre active.
+  const partnerOffers = new Set(crowns.some((c) => partnerStickerOf(c.id)) ? (await activeOffers(db, new Date(), { soldOut: true })).map((o) => o.cafeId) : []);
+  return { crowns, partnerOffers };
+}
+const countryOf = (cities: Awaited<ReturnType<typeof listCities>>, citySlug: string) => cities.find((c) => c.slug === citySlug)?.countrySlug ?? 'belgique';
+const art = (src: string | undefined) => (src ? stickerPng(src) : null);
+const crownRow = (c: Awaited<ReturnType<typeof crownsOf>>[number], country: string, partnerOffers: Set<string>) => {
+  const { src } = crownVisual(c.id, partnerOffers);
+  return { name: c.name, address: c.address, cityName: c.cityName, url: `/fr/${country}/${c.citySlug}/${c.slug}/`, art: src.includes('/stickers/') ? art(src) : null };
+};
+
+/** GET /api/me/crowns/ : mes couronnes, profil public ou non. `listed` : faux sans pseudo, ou ni public ni au classement ; on ne peut alors pas en porter. */
+export async function myCrownsView(db: Db, me: SessionUser) {
+  const [{ crowns, partnerOffers }, cities, u] = await Promise.all([loadCrowns(db, me.id), listCities(db), db.select({ handle: users.handle, pub: users.profilePublic, opt: users.rankingOptIn }).from(users).where(eq(users.id, me.id)).get()]);
+  return { listed: !!u?.handle && (u.pub || u.opt), crowns: crowns.map((c) => crownRow(c, countryOf(cities, c.citySlug), partnerOffers)) };
+}
+
 /** Un profil public, vu par `viewerId` ou un invité. null : privé ou inconnu, même réponse. Les avis d'un membre bloqué par le visiteur restent cachés ici aussi. */
 export async function loadMember(db: Db, handle: string, viewerId?: string) {
   const p = await publicProfile(db, handle);
   if (!p) return null;
   const blocked = viewerId ? (await listBlocked(db, viewerId)).some((b) => b.id === p.userId) : false;
-  const [rank, evaluation, reviews, cities, crowns] = await Promise.all([rankOf(db, p.userId), evaluateBadges(db, p.userId, new Date(), { award: false }), blocked ? [] : memberReviews(db, p.userId, 20), listCities(db), crownsOf(db, p.userId)]);
-  // Une lecture de plus seulement si une couronne est chez un café partenaire ; une offre en rupture reste une offre active.
-  const partnerOffers = new Set(crowns.some((c) => partnerStickerOf(c.id)) ? (await activeOffers(db, new Date(), { soldOut: true })).map((o) => o.cafeId) : []);
+  const [rank, evaluation, reviews, cities, { crowns, partnerOffers }] = await Promise.all([rankOf(db, p.userId), evaluateBadges(db, p.userId, new Date(), { award: false }), blocked ? [] : memberReviews(db, p.userId, 20), listCities(db), loadCrowns(db, p.userId)]);
   const confirmed = p.stamps.filter((s) => s.confirmed);
   const visas = cities
     .map((c) => ({ ...c, n: confirmed.filter((s) => s.citySlug === c.slug).length, done: p.citiesCompleted.includes(c.slug) }))
@@ -29,7 +47,7 @@ export async function loadMember(db: Db, handle: string, viewerId?: string) {
   return {
     p, evaluation, reviews, crowns, partnerOffers, confirmed, visas,
     rank: (rank?.rankingOptIn && rank.rank) || null,
-    pays: (citySlug: string) => cities.find((c) => c.slug === citySlug)?.countrySlug ?? 'belgique',
+    pays: (citySlug: string) => countryOf(cities, citySlug),
   };
 }
 
@@ -39,11 +57,10 @@ export async function memberView(db: Db, handle: string, viewer: SessionUser | n
   if (!m) return null;
   const { p, evaluation: { info } } = m, state = viewer ? await friendState(db, viewer.id, p.userId) : null;
   const url = (c: { slug: string; citySlug: string }) => `/fr/${m.pays(c.citySlug)}/${c.citySlug}/${c.slug}/`;
-  const art = (src: string | undefined) => (src ? stickerPng(src) : null);
   return {
     handle: p.handle, rank: m.rank, cafes: p.confirmedCafes, stickerCount: p.badges.length,
     friend: state && { state: state.kind, id: state.kind === 'in' ? state.id : null }, sees: FRIEND_SEES,
-    crowns: m.crowns.map((c) => { const { src } = crownVisual(c.id, m.partnerOffers); return { name: c.name, address: c.address, cityName: c.cityName, url: url(c), art: src.includes('/stickers/') ? art(src) : null }; }),
+    crowns: m.crowns.map((c) => crownRow(c, m.pays(c.citySlug), m.partnerOffers)),
     visas: m.visas.map((c) => ({ slug: c.slug, name: c.nameFr, countryName: c.countryName, cafes: c.n, complete: c.done, stamp: stampPng(c.slug) })),
     stickers: [
       ...p.badges.filter((id) => info[id]).map((id) => ({ id, name: stickerName(info[id]), description: info[id].description, family: info[id].family as string, art: art(badgeArtSrc(id)) })),
