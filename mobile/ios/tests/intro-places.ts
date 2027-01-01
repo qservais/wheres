@@ -30,7 +30,7 @@ function fausseToile() {
 }
 /** L'ordre où le site fabrique ses toiles : la vue, le sol, chaque bande et son ombre, l'atelier du grain, la feuille. */
 const NOMS: Record<number, string> = { 1: 'sol', 2: 'bande1', 4: 'bande2', 7: 'feuille' };
-const grain = ({ nom, t, vole, m }: any, dx: number, dy: number, ombre: number) => { if (!o) { peint = null; return; } o.grain = [[128, 240], [128, 0], [256, 240]].flatMap(([x, y]) => point(m, x, y)).map((z, i) => z + (i % 2 ? dy : dx)).concat(ombre); o.dessin = [nom, t, vole, !('feuille' in o)]; peint = null; };
+const grain = ({ nom, t, vole, m }: any, dx: number, dy: number, ombre: number) => { if (!o) { peint = null; return; } o.grain = [[128, 240], [128, 0], [256, 240]].flatMap(([x, y]) => point(m, x, y)).map((z, i) => z + (i % 2 ? dy : dx)).concat(ombre); o.dessin = [nom, t, vole, !('feuille' in o), !('haut' in o)]; peint = null; };
 Object.assign(globalThis, { document: { createElement: fausseToile }, Path2D: class {}, devicePixelRatio: D });
 function relever(donnees: any, premiere: boolean) {
   toiles = []; o = null; peint = null;

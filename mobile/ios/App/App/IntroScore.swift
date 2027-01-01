@@ -45,6 +45,8 @@ struct IntroScore {
         var flies = false
         /// La feuille passe devant lui, tout entier.
         var behind = false
+        /// Le petit grain à côté de la photo : sous le papier Crema et le logo, qui le découvrent en partant.
+        var under = false
         /// D'une place à l'autre, sans à-coup : `k` de 0 (`old`) à 1 (la sienne).
         /// Du dessin (`box` de côté, les pieds à `foot`) à l'écran.
         func place(box: Double, foot: Double) -> CGAffineTransform {
@@ -205,11 +207,11 @@ struct IntroScore {
         if t >= end { // la dernière image tombe sur la même grille que celle de la page, qui prend sa place
             func grid(_ x: Double) -> Double { (x * pixel).rounded() / pixel }
             let x = grid(g.minX), side = grid(g.maxX) - x
-            return Bean(move: move, at: full, x: x + side / 2, y: grid(g.minY) + side * foot / box, side: side, behind: true)
+            return Bean(move: move, at: full, x: x + side / 2, y: grid(g.minY) + side * foot / box, side: side, behind: true, under: !over)
         }
         func p(_ key: String, _ still: Double = 0) -> Double { small[key].map { GrainCurve.read($0, t) } ?? still }
         let at = path(recoil * p("cache")), side = g.width, act = begins + (full - begins) * read(play("petit")["geste"], (t - leaves) / (end - leaves))
-        return Bean(move: move, at: act, x: at.x, y: at.y + (foot / box - 0.5) * side + (over ? p("bas") : -p("sommet") * number(gesture, "sommet")) * side, side: side, turn: p("r"), stretch: p("e", 1), flies: t < lands, behind: true)
+        return Bean(move: move, at: act, x: at.x, y: at.y + (foot / box - 0.5) * side + (over ? p("bas") : -p("sommet") * number(gesture, "sommet")) * side, side: side, turn: p("r"), stretch: p("e", 1), flies: t < lands, behind: true, under: !over)
     }
 
     /// Le contour de la feuille, autour de son milieu : sa déchirure `line` (`torn`), montée de `cut`, et le coin de droite soulevé de `curl`.

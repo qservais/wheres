@@ -44,6 +44,8 @@ import Foundation
                 precondition(f.bean?.move == act?[0] as? String && abs((f.bean?.at ?? 0) - ((act?[1] as? NSNumber)?.doubleValue ?? 0)) < 0.05 && (f.bean?.flies ?? false) == (act?[2] as? Bool ?? false), "échec : geste à \(want["ms"]!) ms, app \(String(describing: f.bean)) site \(String(describing: act))")
                 // Derrière la feuille, ou devant : le même calque des deux côtés.
                 if let b = f.bean, shown { precondition(b.behind == (act?[3] as? Bool), "échec : profondeur à \(want["ms"]!) ms") }
+                // Dans la page, à côté de la photo : sous le papier et le logo, qui le découvrent en partant.
+                if let b = f.bean, want["haut"] != nil { precondition(b.under == (act?[4] as? Bool), "échec : petit grain devant le papier à \(want["ms"]!) ms") }
                 precondition(f.sparks == want["eclats"] as? String, "échec : éclats à \(want["ms"]!) ms")
             }
         }

@@ -460,7 +460,7 @@ private final class IntroViewController: UIViewController {
         set(bean, "opacity", drawn.map { $0 == nil ? 0 : 1 }); set(cut, "path", drawn.map { $0?.whole ?? none }); set(cut, "lineWidth", border)
         set(beanShade, "opacity", beans.map { ($0?.shade ?? 0) > 0.2 ? 0.2 : 0 }); set(beanFar, "path", drawn.map { $0?.whole ?? none }); set(beanFar, "lineWidth", border)
         set(beanFar, "transform", beans.map { let o = offset($0?.shade ?? 0); return NSValue(caTransform3D: CATransform3DMakeTranslation(o.width, o.height, 0)) })
-        for layer in [bean, beanShade] { set(layer, "zPosition", beans.map { $0?.behind == false ? 1 : 0 }) } // d'un bloc devant la feuille, puis d'un bloc derrière
+        for layer in [bean, beanShade] { set(layer, "zPosition", beans.map { $0?.behind == false ? 1 : $0?.under == true ? -1 : 0 }) } // d'un bloc devant la feuille, puis d'un bloc derrière ; le petit, sous tous les papiers
         while shapes.count < drawn.map({ $0?.shapes.count ?? 0 }).max() ?? 0 { let s = CAShapeLayer(); s.contentsScale = scale; shapes.append(s); bean.addSublayer(s) }
         for (n, layer) in shapes.enumerated() {
             let here = drawn.map { d in d.flatMap { n < $0.shapes.count ? $0.shapes[n] : nil } }
