@@ -1,6 +1,6 @@
 // Le grain reste-t-il d'un seul morceau ? À chaque image (60 par seconde), on dessine les gestes de l'introduction et on compte les morceaux de dessin séparés :
 // corps, bras, mains, jambes et pieds ne doivent en faire qu'un. Les trois éclats du guet et le trait de sol sont écartés avant de compter.
-//   node docs/audit/accueil/outils/un-seul-morceau.mjs        (serveur de développement ouvert sur le port 4321)
+//   node scripts/intro-controle.mjs        (serveur de développement ouvert sur le port 4321)
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
 const b = await chromium.launch(), p = await b.newPage();
