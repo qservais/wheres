@@ -210,11 +210,13 @@ private struct MemberFriendship: View {
 private struct CrownRows: View {
     let crowns: [ClubMember.Crown]
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         ForEach(crowns, id: \.url) { c in
             Button { router.go(c.url) } label: {
                 HStack(spacing: T.s3) {
-                    if let art = c.art { StickerArt(path: art, side: 64) }
+                    if size.isAccessibilitySize { EmptyView() } // très grand texte : la place va aux mots
+                    else if let art = c.art { StickerArt(path: art, side: 64) }
                     else if let cafe = router.store.cafes.first(where: { $0.url.absoluteString.hasSuffix(c.url) }), cafe.photo != nil {
                         PrintedPhoto(cafe.photo, key: cafe.slug, width: 320, ratio: PhotoFrame.portrait).frame(width: 56, height: 70).padding(.vertical, T.s2)
                     }

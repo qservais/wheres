@@ -240,9 +240,13 @@ private struct CoverSticker: View {
         .frame(width: gauge.size.width, height: gauge.size.height)
         .task(id: StickerPress.key(sticker.art, gauge.side, .sticker)) {
             guard !known, !ready else { return }
-            _ = await StickerPress.cut(sticker.art, side: gauge.side)
-            // Sans réseau, la découpe rend le jeton de la maison : la couverture s'en passe.
-            if !Task.isCancelled, StickerPress.isPrivate(sticker.art) || StickerPress.known(sticker.art, side: gauge.side) != nil { ready = true }
+            // Une lecture ratée rend le jeton de la maison : la couverture s'en passe, et redemande deux fois.
+            for pause in [0, 2, 6] as [UInt64] {
+                try? await Task.sleep(nanoseconds: pause * 1_000_000_000)
+                _ = await StickerPress.cut(sticker.art, side: gauge.side)
+                guard !Task.isCancelled else { return }
+                if StickerPress.isPrivate(sticker.art) || StickerPress.known(sticker.art, side: gauge.side) != nil { ready = true; return }
+            }
         }
         .accessibilityHidden(true)
     }
