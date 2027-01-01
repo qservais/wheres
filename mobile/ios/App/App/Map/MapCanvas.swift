@@ -152,7 +152,7 @@ struct MapCanvas: UIViewRepresentable {
         /// Un carré de 44 pt autour du doigt. L'épingle ou le regroupement le plus proche du doigt l'emporte.
         @objc func tapped(_ tap: UITapGestureRecognizer) {
             guard tap.state == .ended, let map = tap.view as? MLNMapView else { return }
-            Perf.mark("carte-toucher")
+            Perf.mark("carte-toucher"); view.model.touch()
             let at = tap.location(in: map), box = CGRect(x: at.x - 22, y: at.y - 22, width: 44, height: 44)
             func far(_ f: MLNFeature) -> Double {
                 let p = map.convert(f.coordinate, toPointTo: map), up = f is MLNPointFeatureCluster ? 0 : PinView.heart // on vise le corps de l'épingle, pas sa pointe

@@ -187,7 +187,7 @@ struct CarteView: View {
 
     private func floating(_ found: [Cafe], _ zone: @escaping (PanelStep) -> MapZone) -> some View {
         HStack(alignment: .bottom, spacing: 0) {
-            MapCredits()
+            MapCredits(active: active, touched: map.touched)
             Spacer(minLength: T.s1)
             if map.context.step != .full {
                 Button { around(found, zone) } label: {
@@ -498,8 +498,13 @@ private struct RowsWaiting: View {
     }
 }
 
-/// Les crédits du fond de carte, exigés par leurs licences. Toujours lisibles : ils se tiennent au-dessus du panneau, à toutes ses hauteurs.
+/// Les crédits du fond de carte, exigés par leurs licences. Entiers cinq secondes, ou jusqu'au premier geste sur la carte, puis repliés derrière un « i »
+/// qui reste là et ouvre les mêmes liens (règle de la Fondation OpenStreetMap, Attribution Guidelines). Au-dessus du panneau, à toutes ses hauteurs.
 private struct MapCredits: View {
+    /// La Carte est à l'écran : les cinq secondes ne courent pas derrière un autre onglet.
+    let active: Bool, touched: Bool
+    @State private var folded = false
+    @Environment(\.accessibilityReduceMotion) private var still
     @State private var licences = false
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
@@ -509,18 +514,26 @@ private struct MapCredits: View {
             Link("OpenFreeMap", destination: URL(string: "https://openfreemap.org/")!)
             Button("MapLibre Native, licences") { licences = true }
         } label: {
-            ViewThatFits(in: .horizontal) {
-                Text("© OpenStreetMap · OpenMapTiles · OpenFreeMap").lineLimit(1)
-                Text("© OpenStreetMap · OpenMapTiles · OpenFreeMap").fontWidth(.condensed).lineLimit(1) // 375 pt : la même ligne, en lettres étroites, au même corps
-                Text("© OpenStreetMap\nOpenMapTiles · OpenFreeMap").lineLimit(2) // plus étroit encore
-            }
-            .font(.footnote).multilineTextAlignment(.leading).foregroundStyle(T.cobalt)
-            .padding(.horizontal, T.s1).background(T.crema).padding(.bottom, T.s1) // au ras de la déchirure, sans cacher d'épingle
-            .frame(minHeight: T.tap, alignment: .bottomLeading).contentShape(Rectangle())
+            if folded || touched {
+                KitIcon(.info, size: 20).foregroundStyle(T.cobalt).background(Circle().fill(T.crema)).padding(.bottom, T.s1)
+                    .frame(width: T.tap, height: T.tap, alignment: .bottomLeading).contentShape(Rectangle())
+            } else { whole }
         }
         .dynamicTypeSize(...(size.isAccessibilitySize ? DynamicTypeSize.large : .xLarge)) // en très grand texte, une ligne : elle cachait des épingles. Sinon deux lignes au plus (MapRoom.credits) ; l'appui ouvre la liste en grand
         .accessibilityLabel("Crédits de la carte\u{00A0}: OpenStreetMap, OpenMapTiles, OpenFreeMap")
+        .animation(still ? nil : Motion.change, value: folded || touched)
+        .task(id: active) { guard active, !folded else { return }; try? await Task.sleep(nanoseconds: 5_000_000_000); if !Task.isCancelled { folded = true } }
         .sheet(isPresented: $licences) { MapLicences() }
+    }
+    private var whole: some View {
+        ViewThatFits(in: .horizontal) {
+            Text("© OpenStreetMap · OpenMapTiles · OpenFreeMap").lineLimit(1)
+            Text("© OpenStreetMap · OpenMapTiles · OpenFreeMap").fontWidth(.condensed).lineLimit(1) // 375 pt : la même ligne, en lettres étroites, au même corps
+            Text("© OpenStreetMap\nOpenMapTiles · OpenFreeMap").lineLimit(2) // plus étroit encore
+        }
+        .font(.footnote).multilineTextAlignment(.leading).foregroundStyle(T.cobalt)
+        .padding(.horizontal, T.s1).background(T.crema).padding(.bottom, T.s1) // au ras de la déchirure, sans cacher d'épingle
+        .frame(minHeight: T.tap, alignment: .bottomLeading).contentShape(Rectangle())
     }
 }
 

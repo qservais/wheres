@@ -31,6 +31,9 @@ final class MapModel: ObservableObject {
     @Published var backdrop = Backdrop()
     /// « Déjà visité », en mémoire seulement, pour le membre connecté.
     @Published var visited: Set<String> = []
+    /// Un doigt a touché la carte : ses crédits se replient.
+    @Published private(set) var touched = false
+    func touch() { if !touched { touched = true } }
     /// Un lien a posé des filtres : la carte va montrer ce qu'ils donnent.
     @Published var refit = false
     /// Un café à montrer (« Voir sur la carte ») : il attend la mise en page si la Carte n'a jamais été ouverte.
@@ -72,6 +75,7 @@ final class MapModel: ObservableObject {
     var street: Double { context.cameraFromHere ? 16 : max(context.camera?.zoom ?? 15, 15) }
     /// La carte s'est posée après un geste. Avant le premier cadrage, elle ne dit rien d'utile.
     func settled(_ camera: MapContext.Camera) {
+        touch()
         guard context.camera != nil else { return }
         framing = nil
         context.camera = camera
