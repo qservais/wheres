@@ -4,7 +4,7 @@
 // - design/grain/gestes.json et gestes.bin : les mêmes gestes pour l'app iPhone, 30 instants par seconde, dessinés par un Canvas natif.
 //   L'app interpole entre deux instants : les tracés gardent le même nombre de points d'un instant à l'autre tant que leurs opérations sont les mêmes.
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { GESTES } from '../src/scripts/grain/gestes';
+import { GESTES, type Geste } from '../src/scripts/grain/gestes';
 import { LISERE } from '../src/scripts/grain/lecteur';
 import { PAPIER, type Forme } from '../src/scripts/grain/moteur';
 
@@ -21,12 +21,13 @@ const AVEC_SOL = ['photo', 'lookout', 'hat-tip', 'celebrate', 'orient', 'walk', 
 const OPS = 'MLCZ', PAS = 1000 / 30;
 const tracés: { ops: string; couleur: number }[] = [], cles = new Map<string, number>(), couleurs: string[] = [], gestes: Record<string, unknown> = {};
 const points: number[] = [], places = new Map<string, number>();
-for (const [nom, g] of Object.entries(GESTES)) {
+for (const [nom, g] of Object.entries<Geste>(GESTES)) {
   if (!nom.startsWith('paste')) for (const papier of [false, true]) writeFileSync(`${dossier}/${nom}${papier ? '-papier' : ''}.svg`, svg(g.image(g.duree), papier)); // « La une collée » finit hors de vue : pas de pose fixe
   if (nom === 'stamp') writeFileSync(`${dossier}/stamp-depart.svg`, svg(g.image(0), true)); // la page encore vierge
   const n = Math.ceil(g.duree / PAS), instants: number[] = [];
   for (let i = 0; i <= n; i++) instants.push(Math.min(g.duree, Math.round(i * PAS * 100) / 100));
-  if (!instants.includes(g.accent)) { instants.push(g.accent - .01, g.accent); instants.sort((a, b) => a - b); } // l'instant du choc est exact, et rien ne le précède
+  for (const t of [g.accent, ...(g.coupes ?? [])]) if (!instants.includes(t)) instants.push(t - .01, t); else if (t !== g.accent) instants.push(t - .01); // l'instant du choc ou du changement de dessin est exact, et rien ne le précède
+  instants.sort((a, b) => a - b);
   const images = (enLAir: boolean) => instants.map((t) => g.image(t, enLAir).flatMap(([d, c]) => {
     const mots = d.match(/[MLCZ]|-?(?:\d*\.)?\d+/g)!, ops = mots.filter((m) => OPS.includes(m)).join(''), xy = mots.filter((m) => !OPS.includes(m)).map((v) => Math.round(+v * 64));
     if (!couleurs.includes(c)) couleurs.push(c);
