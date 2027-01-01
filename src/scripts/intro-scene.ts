@@ -244,7 +244,7 @@ export function creer(hote: HTMLElement, P: Partition, logo: Logo, m: Mesure, { 
   function laFeuille(p: { x: number; y: number; r: number; e: number; ombre: number }, decouverte: number, coin: number) { // de bas en haut
     if (!feuille || decouverte >= 1.05) return;
     const w = F.w / 2, h = F.h / 2, yb = h + Q.deborde - decouverte * (F.h + Q.deborde + 6), [a, b] = bordFeuille.map((l) => l.map(([x, y]): [number, number] => [Math.max(-w, Math.min(w, x)), Math.max(-h, y + yb)]));
-    const pli = coin * Math.min(46, 0.14 * F.w), z = (l: Points) => (pli > 0.5 ? l.map(([x, y]): [number, number] => [x, Math.min(y, h + Q.deborde - Math.max(0, pli - (w - cote * x)))]) : l); // le coin soulevé ne touche pas le papier
+    const pli = coin * Math.min(60, 0.17 * F.w), z = (l: Points) => (pli > 0.5 ? l.map(([x, y]): [number, number] => [x, w - cote * x < pli ? Math.min(y, h + Q.deborde - pli + (w - cote * x)) : y]) : l); // le coin soulevé ne touche pas le papier
     const base = () => { c.translate(F.cx + p.x, F.cy + p.y); c.rotate((F.angle + p.r) * RAD); c.scale(p.e, p.e); };
     const forme = (l: Points) => trace(c, [[w, -h], [-w, -h], ...z(l)]);
     if (p.ombre > 0.2) { c.save(); c.translate(p.ombre * P.ombre.x, p.ombre * P.ombre.y); base(); forme(b); c.fillStyle = C.ombre; c.fill(); c.restore(); }
@@ -252,9 +252,10 @@ export function creer(hote: HTMLElement, P: Partition, logo: Logo, m: Mesure, { 
     if (yb > h) c.fillRect(-w, h, F.w, yb - h + 12);
     c.restore();
     if (pli > 0.5) { // son dos, replié : l'ombre dessous, puis le papier
-      const H1 = h + Q.deborde, x0 = cote * (w - pli), x1 = cote * w, bout: [number, number] = [cote * (w - pli * 0.86), H1 - pli * 0.86];
-      c.fillStyle = C.ombre; trace(c, [[x0 - cote * 3, H1], [x1, H1 - pli - 3], [bout[0] - cote * 5, bout[1] - 3]]); c.fill();
-      c.fillStyle = C.fibreSurClair; trace(c, [[x0, H1], [x1, H1 - pli], bout]); c.fill();
+      const H1 = h + Q.deborde, x0 = cote * (w - pli), x1 = cote * w, bout: [number, number] = [cote * (w - pli * 0.8), H1 - pli * 0.8];
+      c.fillStyle = C.ombre; trace(c, [[x0 - cote * 4, H1], [x1, H1 - pli - 4], [bout[0] - cote * 11, bout[1] - 9]]); c.fill();
+      c.fillStyle = C.clair; trace(c, [[x0, H1], [x1, H1 - pli], bout]); c.fill();
+      c.strokeStyle = C[Q.encre]; c.lineWidth = 1.4; c.lineJoin = 'round'; c.stroke(); // le pli se lit sur le papier crème comme sur la photo
     }
     c.restore();
   }
@@ -275,7 +276,7 @@ export function creer(hote: HTMLElement, P: Partition, logo: Logo, m: Mesure, { 
     c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, L, H);
     if (t >= J.duree || sortie >= 1) return;
     // Le papier Crema, plein écran, part vers le haut ; sur un écran large, son côté gauche part le premier et découvre les titres pendant que le grain saute.
-    const h = J.haut, tard = V.large ? h.biais : 0, monte = (x: number) => (courbe(h.courbe, (t - h.de + tard * (1 - borne(x / L))) / (h.a - h.de)) + sortie) * v(h.monte), bordH = (x: number) => H + 14 + monte(x);
+    const h = J.haut, tard = V.large ? h.biais : 0, monte = (x: number) => (courbe(h.courbe, (t - h.de - tard * borne(x / L)) / (h.a - h.de)) + sortie) * v(h.monte), bordH = (x: number) => H + 14 + monte(x);
     if (Math.max(bordH(0), bordH(L)) > -30) {
       const en = (l: Points, dy = 0) => l.map(([x, z]): [number, number] => [x + dy * P.ombre.x, z + bordH(x) + dy * P.ombre.y]), f: Points = [[-M, -3 * H], [L + M, -3 * H]];
       if (Math.min(bordH(0), bordH(L)) < H) { c.fillStyle = C.ombre; trace(c, f, en(papierHaut[1], P.papiers.haut.ombre)); c.fill(); c.fillStyle = C.fibreSurClair; trace(c, f, en(papierHaut[1])); c.fill(); }

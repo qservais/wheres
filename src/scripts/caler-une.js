@@ -52,9 +52,9 @@ function mesurer(ac, tenir, seuil) {
     });
     return { n, cout, pousses };
   };
-  // Une photo ne devient pas une frise : `data-plancher`, sa largeur sur sa hauteur au plus (un peu plus sur un écran très court). Un timbre (`data-fixe`) ne grandit pas : il sortirait de l'écran.
-  const mieux = [0, avant], cede = h ? Math.min(h.height * photo.dataset.cede, photo.dataset.plancher ? h.height - photo.offsetWidth / (innerHeight < 600 ? 2.2 : photo.dataset.plancher) : Infinity) : 0;
-  const part = parseFloat(getComputedStyle(document.documentElement).fontSize) < 24 ? 1 : 0.4; // très grand texte : la page défile de toute façon, l'illustration reste lisible
+  // Une photo ne devient pas une frise : `data-plancher`, sa largeur sur sa hauteur au plus (un peu plus sur un écran très court ou en très grand texte). Un timbre (`data-fixe`) ne grandit pas : il sortirait de l'écran.
+  const enorme = parseFloat(getComputedStyle(document.documentElement).fontSize) >= 24, mieux = [0, avant], cede = h ? Math.min(h.height * photo.dataset.cede, photo.dataset.plancher ? h.height - photo.offsetWidth / (innerHeight < 600 || enorme ? 2.2 : photo.dataset.plancher) : Infinity) : 0;
+  const part = enorme && une.dataset.une !== 'dhab' ? 0.4 : 1; // très grand texte : la page défile, l'illustration reste lisible ; « Comme d'hab ? », lui, garde son bouton au premier écran, même hors ligne
   if (h) for (let i = 2; i <= cede * part; i += 2) mieux.push(i);
   if (h && !('fixe' in photo.dataset)) for (let i = 2; i <= 90; i += 2) mieux.push(-i);
   const choix = (tenir ? mieux.filter((n) => n >= avant) : mieux).map(essai).reduce((a, b) => (b.cout < a.cout ? b : a)), pousser = (x, p) => { if (p) x.style.marginTop = parseFloat(getComputedStyle(x).marginTop) + p + 'px'; };

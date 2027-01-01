@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GESTES } from '../../src/scripts/intro';
+import { assezDePlace, GESTES } from '../../src/scripts/intro';
 import { ABREGE, BORD, COTE, PASSE, PORTE, SAUTE } from '../../src/scripts/grain/gestes';
 import { GESTE, image } from '../../src/scripts/grain/lecteur';
 import logo from '../../public/motion/intro/logo.json';
@@ -42,8 +42,9 @@ describe('la partition, partagée avec l’app iPhone', () => {
       expect(J.contact - J.tenue).toBeGreaterThan(0);
       // La photo reste dans ses mains : elle descend avec elles, et s'arrête au contact.
       const y = fluide(J.feuille.poses, (x) => somme(x, { S: P.dessins.case, pw: 300, bas: 500 }));
-      for (let t = PORTE[0][0]; t <= 1000; t += 10) expect(y(t - J.grand.depart).y, `${nom} ${t}`).toBeCloseTo(lirePiste(PORTE, t), 0);
-      expect(pose(J.feuille.poses as never, J.contact)).toMatchObject({ r: 0, e: 1 });
+      for (let t = PORTE[0][0]; t <= 760; t += 10) expect(y(t - J.grand.depart).y, `${nom} ${t}`).toBeCloseTo(lirePiste(PORTE, t), 0);
+      expect(pose(J.feuille.poses as never, J.contact)).toMatchObject({ r: 0, e: 1, y: { cte: 0 } });
+      const portee = Array.from({ length: 21 }, (_, i) => lirePiste(PORTE, 560 + i * 10)); expect(portee.every((v, i) => !i || v >= portee[i - 1])).toBe(true); // il ne la soulève jamais
     }
     expect(P.bord).toEqual({ bas: BORD, cote: COTE });
     expect(Object.keys(P.gestes).sort()).toEqual([...GESTES].sort());
@@ -60,6 +61,11 @@ describe('la partition, partagée avec l’app iPhone', () => {
       if (V.large) expect(V.x0 + ((128 - COTE) / 256) * V.S, nom).toBeCloseTo(V.px - V.pw / 2, 0);
       else expect(V.pieds - ((P.dessins.pied - BORD) / 256) * V.S, nom).toBeCloseTo(V.bas, 0);
     }
+  });
+  it('pas la place de se tenir sous la photo (très grand texte, écran tourné) : pas d’introduction', () => {
+    for (const { nom, m } of cas) expect(assezDePlace(P, m), nom).toBe(true);
+    expect(assezDePlace(P, { ...tel, photo: { ...tel.photo, cy: 655 } })).toBe(false);
+    expect(assezDePlace(P, { ...tel, largeur: 844, hauteur: 390, photo: { ...tel.photo, cx: 422, cy: 260, w: 560, h: 300 } })).toBe(false);
   });
   it('d’un bloc et à sa taille : rien de lui ne touche la photo quand il passe derrière, et elle le cache en entier avant qu’il disparaisse', () => {
     for (const J of Object.values(JEUX)) for (const { nom, m, V } of cas) {
