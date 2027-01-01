@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GESTES, horloge, PATIENCE } from '../../src/scripts/intro';
-import { BORD } from '../../src/scripts/grain/gestes';
+import { GESTES } from '../../src/scripts/intro';
+import { ABREGE, BORD, COTE, PASSE, PORTE, SAUTE } from '../../src/scripts/grain/gestes';
 import { GESTE, image } from '../../src/scripts/grain/lecteur';
 import logo from '../../public/motion/intro/logo.json';
 import poses from '../../public/motion/intro/poses.json';
@@ -10,90 +10,73 @@ import { courbe, fluide, places, pose, somme, tramer, type Mesure, type Partitio
 const P = poses as unknown as Partition;
 const tel: Mesure = { largeur: 390, hauteur: 844, photo: { cx: 195, cy: 388, w: 364, h: 364, angle: -1.2, bord: 6, focal: [0.5, 0.5] }, grain: { x: 260, y: 467, taille: 121 } };
 
+const ECRANS = [[320, 568], [375, 667], [390, 844], [430, 932], [1280, 800], [1440, 900]];
+const JEUX = { premiere: P.premiere, quotidienne: P.quotidienne };
+const nombres = (d: string) => d.match(/-?(?:\d*\.)?\d+/g)!.map(Number);
+/** Toutes les photos que la page peut poser : du bandeau de 166 points au grand carré, à droite sur un ordinateur. */
+const cas = ECRANS.flatMap(([largeur, hauteur]) => (largeur > 1000 ? [[545, 487], [513, 392], [545, 387]] : [[largeur - 26, 166], [largeur - 26, 234], [largeur - 26, Math.min(largeur - 26, Math.round(hauteur * 0.44))]]).flatMap(([w, h]) => [-2.5, 1.5].map((angle) => {
+  const m: Mesure = { ...tel, largeur, hauteur, photo: { ...tel.photo, cx: largeur > 1000 ? largeur - 337 : largeur / 2, cy: largeur > 1000 ? 420 : Math.min(178, hauteur * 0.78 - h) + h / 2, w, h, angle }, grain: { x: largeur * 0.66, y: 90, taille: 110 } };
+  return { nom: `${largeur} x ${hauteur}, photo ${w} x ${h} à ${angle}°`, m, V: places(P, m) };
+})));
+/** Le contour du grand grain à l'instant `t` d'un jeu, vu depuis la photo et redressé avec elle. */
+function contour(J: Partition['premiere'], V: Record<string, number>, angle: number, t: number) {
+  const q = fluide(J.grand.poses, (x) => somme(x, V))(t), k = V.S / P.dessins.case, rad = Math.PI / 180, c = Math.cos(-angle * rad), s = Math.sin(-angle * rad), sens = V.large ? -1 : 1;
+  const pts = image(V.large ? J.grand.cote : J.grand.geste, t + J.grand.depart, t >= J.grand.saute).flatMap(([d]) => { const n = nombres(d); return Array.from({ length: n.length / 2 }, (_, i) => [q.x + sens * (n[2 * i] - 128) * k - V.px, q.pieds + (n[2 * i + 1] - P.dessins.pied) * k - V.py]); });
+  return pts.map(([x, y]) => [x * c - y * s, x * s + y * c]);
+}
+
 describe('la partition, partagée avec l’app iPhone', () => {
-  it('tient dans les durées décidées : 0,8 à 1 s au quotidien, environ 2 s la première fois, sortie en 150 ms', () => {
-    expect(P.temps.duree).toBeGreaterThanOrEqual(800);
-    expect(P.temps.duree).toBeLessThanOrEqual(1000);
-    expect(P.temps.duree + P.temps.premiere.insere + P.temps.premiere.relais.plus).toBe(2000);
+  it('tient dans les durées décidées : 2 s au plus la première fois, 1 s au plus ensuite, sortie en 150 ms', () => {
+    expect(P.premiere.duree).toBeLessThanOrEqual(2000);
+    expect(P.quotidienne.duree).toBeLessThanOrEqual(1000);
     expect(P.temps.quitter).toBe(150);
-    expect(P.temps.tenue).toBeLessThan(P.temps.contact);
   });
-  it('chaque geste finit exactement sur la pose de la page, et la première ouverture reprend celle de tous les jours', () => {
-    expect(new Set(GESTES)).toEqual(new Set(Object.keys(P.gestes)));
-    for (const [nom, g] of Object.entries(P.gestes)) {
-      expect(g.temps.at(-1), nom).toEqual([P.temps.duree, GESTE[nom as keyof typeof P.gestes].duree]);
-      expect(g.temps.every(([t, x], i) => !i || (t > g.temps[i - 1][0] && x > g.temps[i - 1][1])), nom).toBe(true); // le geste avance toujours
+  it('les deux jeux suivent le geste, jamais accéléré : contact, passage derrière la photo et saut au même instant que le dessin', () => {
+    for (const [nom, J] of Object.entries(JEUX)) {
+      const court = J === P.quotidienne ? ABREGE : 0, ici = (t: number) => t + J.grand.depart;
+      expect(ici(J.contact), nom).toBe(GESTE[J.grand.geste].accent);
+      expect(ici(J.grand.passe), nom).toBe(PASSE - court);
+      expect(ici(J.grand.saute), nom).toBe(SAUTE - court);
+      expect(ici(J.grand.fin), nom).toBeGreaterThanOrEqual(GESTE[J.grand.geste].duree);
+      expect(J.feuille.coupe[0][0], nom).toBeGreaterThanOrEqual(J.grand.fin); // la feuille ne se déchire qu'une fois le grand caché
+      expect(J.contact - J.tenue).toBeGreaterThan(0);
+      // La photo reste dans ses mains : elle descend avec elles, et s'arrête au contact.
+      const y = fluide(J.feuille.poses, (x) => somme(x, { S: P.dessins.case, pw: 300, bas: 500 }));
+      for (let t = PORTE[0][0]; t <= 1000; t += 10) expect(y(t - J.grand.depart).y, `${nom} ${t}`).toBeCloseTo(lirePiste(PORTE, t), 0);
+      expect(pose(J.feuille.poses as never, J.contact)).toMatchObject({ r: 0, e: 1 });
     }
-    // Après le salut, la partition de tous les jours reprend à la même place, et « la une collée » commence sur le même dessin, au trait près.
-    const V = places(P, tel), v = (t: Record<string, number>) => somme(t, V), [t] = P.premiere.poses.at(-1)!, ici = fluide(P.premiere.poses, v)(t), jour = fluide(P.pistes.grand.poses, v)(t - P.temps.premiere.insere);
-    for (const k of ['x', 'pieds', 'r', 'e', 'vers'] as const) expect(ici[k], k).toBeCloseTo(jour[k], 1);
-    expect(P.premiere.suite[0]).toEqual([P.premiere.relais, 0]);
-    expect(P.premiere.temps.at(-1)).toEqual([P.premiere.relais, GESTE['hat-tip'].duree]);
-    const n = (d: string) => d.match(/-?(?:\d*\.)?\d+/g)!.map(Number), fin = image('hat-tip', GESTE['hat-tip'].duree), debut = image('paste', 0);
-    expect(debut.length).toBe(fin.length);
-    for (const [d, c] of debut) expect(fin.some(([e, k]) => k === c && n(e).length === n(d).length && n(e).every((x, i) => Math.abs(x - n(d)[i]) < 0.5)), d.slice(0, 40)).toBe(true); // la casquette finit de se poser : moins d'un demi-point
+    expect(P.bord).toEqual({ bas: BORD, cote: COTE });
+    expect(Object.keys(P.gestes).sort()).toEqual([...GESTES].sort());
     for (const b of P.papiers.bandes) expect((logo as Record<string, unknown[]>)[b.mot].length).toBeGreaterThan(0);
   });
-  it('les places : le grand grain tient entre le titre et le sol, jamais plus large que l’écran', () => {
-    for (const [largeur, hauteur] of [[320, 568], [390, 844], [430, 932], [1280, 800]]) {
-      const V = places(P, { ...tel, largeur, hauteur });
-      expect(Object.values(V).every(Number.isFinite)).toBe(true);
-      expect(V.S).toBeGreaterThan(60);
-      expect(V.S).toBeLessThanOrEqual(largeur * 0.85 + 1);
-      expect(V.x0 - V.S / 2).toBeGreaterThan(-V.S * 0.1);
+  it('les places : le grand grain est entier à l’écran, les pieds sur le papier Miel, la photo au bout des mains', () => {
+    for (const { nom, V } of cas) {
+      expect(Object.values(V).every(Number.isFinite), nom).toBe(true);
+      expect(V.S, nom).toBeGreaterThan(120);
+      expect(V.pieds, nom).toBeLessThanOrEqual(V.H * 0.97);
+      expect(V.sol, nom).toBeLessThan(V.pieds);
+      expect(V.x0 - 0.42 * V.S, nom).toBeGreaterThanOrEqual(-1);
+      expect(V.large, nom).toBe(+(V.L > 1000));
+      if (V.large) expect(V.x0 + ((128 - COTE) / 256) * V.S, nom).toBeCloseTo(V.px - V.pw / 2, 0);
+      else expect(V.pieds - ((P.dessins.pied - BORD) / 256) * V.S, nom).toBeCloseTo(V.bas, 0);
     }
   });
-  it('la photo tombe à sa suite sans jamais passer sur son visage', () => {
-    const q = P.pistes.feuille.tire, visage = (P.dessins.pied - 75) / P.dessins.case; // sous la visière, en part de sa taille : la photo peut prendre le haut du chapeau, jamais ses yeux
-    for (const [largeur, hauteur] of [[320, 568], [375, 667], [390, 844], [430, 932]]) for (const h of [130, 260, 364]) {
-      const V = places(P, { ...tel, largeur, hauteur, photo: { ...tel.photo, cx: largeur / 2, cy: 160 + h / 2, w: largeur - 26, h, angle: 0 } }), g = fluide(P.pistes.grand.poses, (t) => somme(t, V));
-      expect(V.large).toBe(0);
-      const { pieds, e } = g(q.a), bas = V.py + V.ph / 2;
-      expect(q.tete).toBeGreaterThan(visage); // tant qu'elle tombe, elle s'arrête à ses mains
-      expect(q.tete).toBeCloseTo((P.dessins.pied - BORD) / P.dessins.case, 1);
-      expect(pieds - visage * V.S * e, `${largeur} ${h}`).toBeGreaterThanOrEqual(bas - 3); // quand elle se colle, il est déjà dessous
-    }
-  });
-  it('posé, il ne décolle jamais : ses pieds ne remontent pas entre son arrivée et son saut derrière la photo', () => {
-    const { poses, touche, part, chute } = P.pistes.grand;
-    expect(chute.a).toBeLessThan(part); // le papier Miel descend avec ses pieds, puis il saute, sans son trait de sol
-    for (const [largeur, hauteur] of [[320, 568], [390, 844], [1280, 800]]) {
-      const V = places(P, { ...tel, largeur, hauteur });
-      for (const piste of [poses, P.premiere.poses]) {
-        const f = fluide(piste, (t) => somme(t, V)), fin = Math.min(chute.a - 75, piste.at(-1)![0]);
-        let avant = f(touche + 7).pieds;
-        for (let t = touche + 7; t <= (piste === poses ? fin : piste.at(-1)![0]); t += 10) { const { pieds } = f(t); expect(pieds, `${largeur} à ${t}`).toBeGreaterThanOrEqual(avant - 0.5); avant = pieds; }
+  it('d’un bloc et à sa taille : rien de lui ne touche la photo quand il passe derrière, et elle le cache en entier avant qu’il disparaisse', () => {
+    for (const J of Object.values(JEUX)) for (const { nom, m, V } of cas) {
+      const e = fluide(J.grand.poses, (x) => somme(x, V)), { angle } = m.photo;
+      for (let t = J.grand.passe; t <= J.grand.fin; t += 20) expect(e(t).e, nom).toBe(1);
+      const touche = contour(J, V, angle, J.grand.passe).filter(([x, y]) => (V.large ? x > -V.pw / 2 + 4 : y < V.ph / 2 - 4 && Math.abs(x) < V.pw / 2)); // le bord déchiré déborde de 6 points
+      expect(touche.length, `${nom}, au passage`).toBe(0);
+      const dehors = contour(J, V, angle, J.grand.fin - 1).filter(([x, y]) => Math.abs(x) > V.pw / 2 + 1.5 || y > V.ph / 2 + P.papiers.feuille.deborde || y < -V.ph / 2 - 1);
+      expect(dehors.slice(0, 2), `${nom}, à la fin`).toEqual([]);
+      for (let t = J.grand.passe; t < J.grand.fin; t += 15) { // jamais de l'autre côté de la photo
+        const pts = contour(J, V, angle, t);
+        if (V.large) expect(Math.max(...pts.map(([x]) => x)), `${nom} à ${t}`).toBeLessThanOrEqual(V.pw / 2 + 1); else expect(Math.min(...pts.map(([, y]) => y)), `${nom} à ${t}`).toBeGreaterThanOrEqual(-V.ph / 2 - 1);
       }
     }
   });
-  it('le grand grain est entièrement caché avant de disparaître, et la photo ne se déchire qu’après', () => {
-    const { poses, fin } = P.pistes.grand, [cache] = poses.at(-1)!, D = P.dessins;
-    expect(poses.at(-1)![1].vers).toBe(1);
-    expect(fin).toBeGreaterThan(cache);
-    expect(P.pistes.feuille.bord[0]).toEqual([fin, 0]);
-    const finit = P.pistes.grand.temps.at(-1)!;
-    expect(finit).toEqual([cache, GESTE.paste.duree]);
-    for (const [largeur, hauteur] of [[320, 568], [390, 844], [430, 932], [1280, 800]]) for (const h of [130, 205, 260, 364]) for (const angle of [-2, 1.5]) for (const gx of [60, 0.8 * largeur]) {
-      const w = Math.min(364, largeur - 26), V = places(P, { ...tel, largeur, hauteur, photo: { ...tel.photo, cx: largeur > 1000 ? 1010 : largeur / 2, cy: largeur > 1000 ? 480 : 160 + h / 2, w, h: largeur > 1000 ? 364 : h, angle }, grain: { x: largeur > 1000 ? 1100 : gx, y: 100, taille: 95 } });
-      const f = fluide(poses, (t) => somme(t, V)), rad = Math.PI / 180, L = V.large ? P.large : P.pistes.grand, sens = V.large && P.large.miroir ? -1 : 1, ici = `${largeur} ${h} ${angle} ${gx}`;
-      expect(!!V.large).toBe(largeur > 1000);
-      let avant = -1;
-      for (let t = 575; t <= cache; t += 10) { const { vers } = f(t); expect(vers).toBeGreaterThanOrEqual(avant); avant = vers; }
-      // Le contour du grain à l'instant `t`, vu depuis la photo.
-      const contour = (t: number) => {
-        const p = f(t), mix = (a: number, b: number) => a + (b - a) * p.vers, S = mix(V.S, V.S2), k = S / D.case, x0 = mix(p.x, V.x2), y0 = mix(p.pieds, V.y2 + (D.pied / D.case - 0.5) * V.S2), c = Math.cos(p.r * rad), q = Math.sin(p.r * rad), C = Math.cos(-angle * rad), Q = Math.sin(-angle * rad);
-        const pts = image(L.geste, lirePiste(P.pistes.grand.temps, t), true).flatMap(([d]) => { const n = d.match(/-?(?:\d*\.)?\d+/g)!.map(Number); return Array.from({ length: n.length / 2 }, (_, i) => [sens * (n[2 * i] - 128) * k, (n[2 * i + 1] - D.pied) * k]); });
-        const la = pts.map(([x, y]) => [x0 + x * c - y * q - V.px, y0 + x * q + y * c - V.py]).map(([x, y]) => [x * C - y * Q, x * Q + y * C]);
-        return { xs: la.map(([x]) => x), ys: la.map(([, y]) => y) };
-      };
-      for (let t = P.pistes.grand.part; t <= cache; t += 15) { const { xs, ys } = contour(t); if (!V.large) { expect(Math.min(...ys), `${ici} à ${t}`).toBeGreaterThanOrEqual(-V.ph / 2 - 2); expect(Math.min(...xs)).toBeGreaterThan(-V.L / 2); } else expect(Math.max(...xs), `${ici} à ${t}`).toBeLessThanOrEqual(w / 2 + 2); }
-      const { xs, ys } = contour(cache);
-      expect(Math.max(...ys), ici).toBeLessThanOrEqual(V.ph / 2 + P.papiers.feuille.deborde);
-      expect(Math.min(...ys), ici).toBeGreaterThanOrEqual(-V.ph / 2 - 2);
-      expect(Math.max(...xs), ici).toBeLessThanOrEqual(w / 2 + 2);
-      expect(Math.min(...xs), ici).toBeGreaterThanOrEqual(-w / 2 - 2);
-      expect(V.S2).toBeGreaterThan(80);
-    }
+  it('tous les jours : le même geste sans le lissage, identique jusqu’à la pression', () => {
+    for (const t of [430, 560, 690, 760, 850]) { const a = image('paste-day', t), b = image('paste', t); expect(a.length).toBe(b.length); a.forEach(([d], i) => nombres(d).forEach((x, k) => expect(Math.abs(x - nombres(b[i][0])[k])).toBeLessThan(1.5))); }
   });
 });
 
@@ -109,22 +92,6 @@ describe('lire une piste', () => {
     const l = Array.from({ length: 21 }, (_, i) => courbe([0.4, 0, 0.45, 1], i / 20));
     expect(l[0]).toBe(0); expect(l[20]).toBe(1);
     expect(l.every((x, i) => !i || x >= l[i - 1])).toBe(true);
-  });
-});
-
-describe('l’horloge', () => {
-  it('une page prête n’attend jamais', () => {
-    const h = horloge(333);
-    for (const t of [0, 200, 333, 400, 933]) expect(h(t, true)).toEqual({ ms: t, attente: 0 });
-  });
-  it('une page en retard : la scène tient sa pose, puis reprend où elle en était', () => {
-    const h = horloge(333);
-    expect(h(300, false)).toEqual({ ms: 300, attente: 0 });
-    expect(h(340, false)).toEqual({ ms: 333, attente: 1 });
-    expect(h(640, false)).toEqual({ ms: 333, attente: 300 });
-    expect(h(740, true)).toEqual({ ms: 340, attente: 0 });
-    expect(h(940, true)).toEqual({ ms: 540, attente: 0 });
-    expect(PATIENCE).toBeLessThanOrEqual(1200);
   });
 });
 

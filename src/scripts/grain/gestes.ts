@@ -377,78 +377,93 @@ function latte(t: number) {
   if (k > .08) dans(place({ x: l * .5, y: l, a: 9 * Math.sin(t / 95) * bosse(t, 800, 900, 1180), sx: k, autour: [50, 96] }), () => O.coeur.forEach((d) => peindre(d)));
 }
 
-// La une collée : la main en visière, il guette la photo, l'attrape, la plaque, la lisse, prend son élan, et passe derrière en poussant sur son bord (17-lookout).
-// Deux calques : lui, derrière la photo ; ses gants, devant tant qu'ils la tiennent. Sur un écran large, la photo est à côté de lui : il la plaque et passe par le côté.
-/** Le bas de la photo dans le dessin ; son bord, quand il la colle par le côté. */
-export const BORD = 40, COTE = 30;
+// La une collée (17-lookout, poings du 22-celebrate) : la main en visière, il guette la photo, la reçoit, cède sous son poids, la presse, la lisse jusqu'au coin, la lâche, s'accroupit et saute derrière.
+// Un seul personnage, d'un bloc : il est devant la photo tant qu'il y touche, et ne passe derrière (`PASSE`) qu'une fois accroupi, quand plus rien de lui ne la croise.
+/** Le bas de la photo dans le dessin ; son bord, quand il la colle par le côté. `PASSE` : l'instant où il passe derrière. `SAUTE` : il quitte le sol. */
+export const BORD = 52, COTE = 30, PASSE = 1196, SAUTE = 1206;
+/** Ce que fait la photo dans ses mains, en unités du dessin : il la reçoit un peu haut, elle le fait ployer, il la remonte à sa place. */
+export const PORTE: Piste = [[560, -34], [690, 9], [760, 0, 1]];
+/** Tous les jours : le même geste sans le lissage, d'autant plus court. */
+export const ABREGE = 190;
 const COLLE = [...CORPS5, 'gx', 'gy', 'ga', 'dx', 'dy', 'da', 'tourne', 'leve', 'p', 'repli'] as const;
-const colleP = poses(COLLE, [
-  [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [120, 1, 0, .955, 5, 2, -4, 30, -20, 6, 22, 14, .04, -3, 0, 0],
-  [215, 0, 0, 1.04, -2, -1, 4, -94, 4, 2, -100, -6, 0, -9, 0, 0],
-  [262, -1, 0, 1.06, -4, -2, 1, -104, -4, 6, -108, 4, -.04, -10, 0, 0],
-  ['300!', 0, 0, .96, 0, 0, 0, -79, 0, 0, -84, 0, 0, -8, 0, 0], // elle est dans ses mains : elles ne la quittent plus
-  [325, 0, 0, .985, 0, 0, 0, -79, 0, 0, -84, 0, 0, -7, 0, 0],
-  ['366!', 0, 0, .87, 0, 0, 0, -79, 0, 0, -84, 0, 0, -2, 0, 0],
-  [418, -2, 0, .915, -6, -4, 9, -86, 10, -9, -90, -9, -.1, -3, 0, 0],
-  [492, 3, 0, .95, 8, 6, -17, -80, -16, 17, -84, 18, .14, -4, 0, 0],
-  [548, 0, 1, .83, 0, 0, -8, -76, -6, 6, -81, 8, 0, -7, 0, 0],
-  [585, 0, -44, 1.13, 1, 1, -4, -64, 0, 4, -72, 2, 0, -6, -34, 0],
-  [606, 1, -84, 1.09, 2, 1, -2, -38, 4, 3, -52, 0, 0, -4, -78, .5],
-  [630, 2, -136, 1.04, 3, 1, 4, -120, 0, 0, -84, -4, 0, -2, -138, 1],
-  [690, 4, -218, 1, 4, 2, 8, -200, 0, 0, -202, 0, 0, 0, -222, 1]]);
-const coteP = poses(COLLE, [
-  [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [120, 2, 0, .955, 10, 4, 6, 20, -24, 2, 6, 8, .1, -3, 0, 0],
-  [215, 1, 0, 1.04, 7, 4, 16, -26, 18, 22, -6, 14, .06, -8, 0, 0],
-  [262, 2, 0, 1.06, 9, 6, 16, -34, 22, 20, -12, 18, .08, -9, 0, 0],
-  ['300!', 0, 0, .98, -5, -3, 0, -12, 6, 0, -8, 6, -.1, -5, 0, 0],
-  [325, -1, 0, .99, -8, -5, 0, -10, 4, 0, -6, 4, -.14, -4, 0, 0],
-  ['366!', -4, 0, .9, -17, -13, 0, 0, 0, 0, 0, 0, -.24, 0, 0, 0],
-  [418, -3, 0, .94, -13, -10, -1, -22, 12, 0, 12, -10, -.2, -3, 0, 0],
-  [492, -4, 0, .95, -15, -12, -2, 14, -8, 0, -8, 8, -.24, 1, 0, 0],
-  [548, 5, 1, .84, 3, 2, 2, 2, 0, 2, 2, 0, -.1, 0, 0, 0],
-  [585, -34, -18, 1.1, -14, -8, 6, 0, 0, 2, 0, 0, -.1, -1, -14, .1],
-  [606, -80, -30, 1.06, -12, -6, -10, 2, 0, 4, 0, 0, -.1, -1, -28, .4],
-  [630, -134, -34, 1.02, -8, -4, -80, 0, 0, -50, 0, 0, 0, 0, -32, .6],
-  [690, -224, -34, 1, -4, -2, -180, -10, 0, -180, -10, 0, 0, 0, -30, .4]]);
-const colleS = suite((t) => { const q = colleP(t); return { ...q, y: q.y * .25 }; }, 690, .8), coteS = suite((t) => { const q = coteP(t); return { ...q, x: q.x * .25 }; }, 690, .8);
+// gx, gy, dx, dy : ses poignets, à leur place dans le dessin.
+type Ligne = Parameters<typeof poses>[1][number];
+const auJour = (l: Ligne[]) => l.filter(([t]) => t !== 945 && t !== 1045 && t !== 1125).map(([t, ...v]): Ligne => [typeof t === 'number' && t > 860 ? t - ABREGE : t, ...v]);
+const COLLE_FACE: Ligne[] = [
+  [0, 0, 0, 1, 0, 0, 63, 72, 0, 199, 148, 0, 0, 0, 0, 0],
+  [170, 0, 1, .975, 5, 3, 64, 74, 0, 200, 150, 0, .04, -1, 0, 0],
+  [330, -1, 0, 1.025, -5, -3, 61, 69, 0, 198, 147, 0, -.04, -4.5, 0, 0],
+  [425, 0, 2, .965, 0, 0, 34, 92, -18, 214, 112, 16, 0, -5, 0, 0],
+  [515, 0, -1, 1.045, -2, -1, 47, 14, 2, 208, 12, -2, 0, -6, 0, 0],
+  ['560!', 0, 0, 1.03, 0, 0, 50, 17, 0, 208, 17, 0, 0, -5, 0, 0],
+  [690, 1, 9, .865, 2, 2, 50, 60, 0, 208, 60, 0, 0, -1, 0, 0],
+  ['760!', 0, -1, 1.015, -4, -4, 50, 51, 0, 208, 51, 0, -.03, -3, 0, 0],
+  [805, 0, 2, .955, -6, -6, 49, 49, 4, 209, 49, -4, -.05, -2, 0, 0],
+  [860, 0, 2, .95, -6, -6, 49, 49, 4, 209, 49, -4, -.04, -2, 0, 0],
+  [945, 1, 1, .975, 3, 2, 31, 52, -16, 224, 50, 10, .08, -2, 0, 0],
+  [1045, 4, 2, .96, 15, 11, 44, 54, -6, 243, 58, 24, .26, 0, 0, 0],
+  [1125, 2, 1, .985, 5, 2, 40, 104, -20, 226, 106, 18, .1, -1, 0, 0],
+  [1200, 0, 9, .82, 0, 0, 40, 142, 0, 220, 140, 0, 0, 0, 0, 0],
+  [1258, 0, -38, 1.11, 0, 0, 34, 82, 0, 224, 80, 0, 0, -3, -14, .1],
+  [1318, 0, -122, 1.04, 0, 0, 42, -14, 0, 214, -16, 0, 0, -2, -124, .8],
+  [1380, 0, -184, .9, 0, 0, 48, -50, 0, 208, -52, 0, 0, 0, -188, 1]];
+const COLLE_COTE: Ligne[] = [
+  [0, 0, 0, 1, 0, 0, 63, 72, 0, 199, 148, 0, 0, 0, 0, 0],
+  [170, 1, 1, .975, 7, 3, 65, 74, 0, 201, 150, 0, .04, -1, 0, 0],
+  [330, 0, 0, 1.025, -3, -2, 62, 69, 0, 199, 147, 0, -.06, -4.5, 0, 0],
+  [425, 1, 2, .965, 4, 2, 44, 104, 0, 120, 176, 0, -.08, -4, 0, 0],
+  [515, 0, 0, 1.03, -3, -2, 39, 58, 10, 39, 118, 6, -.14, -4, 0, 0],
+  ['560!', -1, 0, 1.02, -5, -3, 42, 64, 4, 42, 124, 0, -.16, -3, 0, 0],
+  [690, 2, 8, .88, 2, 2, 42, 107, 0, 42, 167, 0, -.16, 0, 0, 0],
+  ['760!', -3, 0, .985, -14, -10, 42, 98, 0, 42, 158, 0, -.24, -1, 0, 0],
+  [805, -5, 1, .95, -18, -13, 40, 97, 3, 40, 157, -3, -.26, 0, 0, 0],
+  [860, -5, 1, .95, -18, -13, 40, 97, 3, 40, 157, -3, -.26, 0, 0, 0],
+  [945, -4, 1, .96, -14, -9, 39, 74, 12, 40, 168, -8, -.22, 0, 0, 0],
+  [1045, -4, 5, .9, -15, -8, 40, 92, 4, 38, 186, -18, -.2, 3, 0, 0],
+  [1125, 3, 2, .965, 4, 2, 58, 124, 0, 62, 172, 0, -.1, 0, 0, 0],
+  [1200, 9, 9, .83, 8, 3, 66, 146, 0, 84, 178, 0, -.1, 0, 0, 0],
+  [1258, -34, -30, 1.09, -14, -8, 20, 92, 0, 26, 140, 0, -.1, -1, -16, .1],
+  [1318, -128, -66, 1.03, -10, -5, -84, 26, 0, -78, 74, 0, 0, 0, -70, .8],
+  [1380, -226, -74, .96, -4, -2, -180, 20, 0, -176, 66, 0, 0, 0, -82, 1]];
+const joue = (l: Ligne[], duree: number) => {
+  const p = poses(COLLE, l), amorti = (t: number) => { const q = p(t); return { ...q, x: q.x * .25, y: q.y * .25 }; };
+  return { p, s: suite(amorti, duree, .8) };
+};
+const COLLER = { face: joue(COLLE_FACE, 1380), cote: joue(COLLE_COTE, 1380), faceJour: joue(auJour(COLLE_FACE), 1380 - ABREGE), coteJour: joue(auJour(COLLE_COTE), 1380 - ABREGE) };
 // Sans le poing sur la hanche, on voit le flanc du sac.
 const LIBRE: Modele = { ...GRAINS.lookout, sac: [...GRAINS.lookout.sac, 'M200.5 128.5 C208 137 212 147 212 156 C212 168 204 179 192 182.5 L183 184 L179 180 L193 136 Z'] };
 /** Une main, autour de son poignet : `ici` dans le dessin d'origine, `la` maintenant. */
 const auPoignet = (f: () => void, ici: P, la: P, a: number) => dans(place({ x: la[0] - ici[0], y: la[1] - ici[1], a, autour: ici }), f);
-function coller(t: number, devant: boolean, cote = false) {
-  const O = OBJETS.lookout, ouvert = t > 150, m = t > 60 ? LIBRE : GRAINS.lookout, q = (cote ? coteP : colleP)(t), suit = (cote ? coteS : colleS)(t);
-  const c: Corps = { ...q, ...suit, regard: cote ? lirePiste([[100, 0], [215, -2], [690, -2]], t) : 0, clin: Math.max(bosse(t, 345, 366, 470, 425), bosse(t, 528, 550, 600, 580)) }, pli = plier(c, m);
-  // la main gauche quitte la visière, la droite la hanche ; à plat sur le papier, elles sont toutes deux celle de la visière
-  const V: P = [63, 72], H: P = [199, 148], G0: P = !ouvert ? V : cote ? [42, 104] : [50, 130], D0: P = !ouvert ? H : cote ? [42, 160] : [209, 135], g: P = [G0[0] + q.gx, G0[1] + q.gy], d: P = [D0[0] + q.dx, D0[1] + q.dy];
-  // il l'attrape à pleines mains, les ouvre pour la plaquer ; à la fin, l'une après l'autre, elles redescendent du papier, puis passent derrière avec lui
-  const paume = () => main(O.paume), serre = t >= 290 && t < 350, tient = { g: t < (cote ? 584 : 606), d: t < (cote ? 592 : 618) };
-  const F = OBJETS.celebrate, gants = (quoi: boolean) => {
-    if (serre) { if (quoi) { auPoignet(() => main(F.poingG), [61.5, 113], g, cote ? -58 : 6); auPoignet(() => main(cote ? F.poingG : F.poingD), cote ? [61.5, 113] : [189, 118], d, cote ? -74 : -6); } return; }
-    if (tient.g === quoi) auPoignet(() => dans(cote ? place({ sx: -.88, sy: .88, a: 24, autour: V }) : place({ sx: .84, a: -72, autour: V }), paume), V, g, q.ga);
-    if (tient.d === quoi) auPoignet(() => dans(cote ? place({ sx: -.88, sy: .88, a: 8, autour: V }) : place({ sx: -.84, sy: .84, a: 72, autour: V }), paume), V, d, q.da);
+function coller(ici: number, cote = false, jour = false) {
+  const O = OBJETS.lookout, F = OBJETS.celebrate, J = COLLER[cote ? (jour ? 'coteJour' : 'cote') : jour ? 'faceJour' : 'face'], q = J.p(ici), suit = J.s(ici);
+  const t = jour && ici > 860 ? ici + ABREGE : ici; // l'instant du geste entier
+  const guette = t < 345, ouvert = t >= 372, m = t > 330 ? LIBRE : GRAINS.lookout; // la main sur la visière et le poing sur la hanche suivent le corps, puis partent
+  const c: Corps = { ...q, ...suit, regard: cote ? lirePiste([[330, 0], [425, -2], [1380, -2]], t) : lirePiste([[860, 0], [1000, 3], [1100, 2], [1200, 0]], t), clin: Math.max(bosse(t, 120, 165, 225), bosse(t, 600, 660, 752, 715), bosse(t, 1150, 1195, 1262, 1230)) }, pli = plier(c, m);
+  const V: P = [63, 72], H: P = [199, 148], vg = porte(pli, 100, 62), vd = porte(pli, 190, 155), g: P = guette ? [V[0] + vg.x, V[1] + vg.y] : [q.gx, q.gy], d: P = guette ? [H[0] + vd.x, H[1] + vd.y] : [q.dx, q.dy];
+  const poing = (t >= 560 && t < 738) || t >= 1150, paume = () => main(O.paume); // à pleines mains pour la porter, à plat pour la presser
+  const gant = (gauche: boolean) => {
+    const w = gauche ? g : d, a = gauche ? q.ga : q.da;
+    if (poing) { const tenir = t < 1000; auPoignet(() => main(cote || gauche ? F.poingG : F.poingD), cote || gauche ? [61.5, 113] : [189, 118], w, a + (cote && tenir ? (gauche ? -58 : -74) : gauche ? 6 : -6)); return; }
+    auPoignet(() => dans(cote ? place({ sx: -.88, sy: .88, a: gauche ? 24 : 8, autour: V }) : place({ sx: gauche ? .84 : -.84, sy: .84, a: gauche ? -72 : 72, autour: V }), paume), V, w, a);
   };
-  if (devant) return ouvert ? gants(true) : undefined;
-  const bras = (e: P, h: P, sens: number, w: [number, number, number]) => ruban(e, coude(e, h, Math.hypot(e[0] - h[0], e[1] - h[1]) * 1.02 + 4, sens), h, w), pend = Math.min(1, -q.p / 34);
+  // un bras garde sa longueur : plié quand la main est près, tendu quand elle est loin
+  const bras = (e: P, h: P, sens: number, w: [number, number, number]) => { const l = Math.hypot(e[0] - h[0], e[1] - h[1]); ruban(e, coude(e, h, Math.max(l * 1.01, Math.min(84, l + 16)), sens), h, w); };
+  const eg = pli(69.5, 122), ed = pli(196.5, 128), vol = borne(-q.p / 34), air = t >= SAUTE && vole;
+  const droite = () => { if (cote) bras(pli(118, 150), d, -1, [6, 6, 6.4]); else bras(ed, d, 1, [6, 6, 6]); gant(false); };
   grain(c, { m, entre: () => {
     const a = pli(95, 194), b = pli(165, 193), z = 1.6 * (a[1] - 194);
-    if (cote && ouvert) { // l'autre bras passe derrière lui ; les deux, dès qu'il lâche
-      bras(pli(118, 150), d, -1, [6, 6, 6.4]);
-      if (!tient.g) bras(pli(69.5, 122), g, -1, [7, 6.2, 6.4]);
-      gants(false);
-    }
-    if (pend > 0) { // en l'air : les jambes finissent de pousser, puis se replient
-      const x = cote ? q.x * .82 : 0, f: P = [97 + x + 4 * pend, 234 + q.p - 20 * q.repli], h: P = [182 + x - 14 * pend, 232 + q.p - 26 * q.repli];
+    if (ouvert && cote) droite(); // son autre bras passe derrière lui
+    if (air) { // les jambes finissent de pousser, puis se replient
+      const x = cote ? q.x * .82 : 0, f: P = [97 + x + 4 * vol, 234 + q.p - 20 * q.repli], h: P = [182 + x - 14 * vol, 232 + q.p - 26 * q.repli];
       membre(a, f, 45, 1, [8, 7.4, 8.6]); membre(b, h, 45, -1, [8, 7.4, 8.6]);
-      ovale(f[0] - 5, f[1] + 2, 11, 4.2, undefined, -34 * pend); ovale(h[0] - 2, h[1] + 3, 11, 4.2, undefined, -22 * pend);
-    } else { ruban(a, [68 + a[0] - 95 - z, 213], [97, 234], [8, 7.4, 8.6]); jambes(pli, [[[165, 193], [188, 232]]]); }
+      ovale(f[0] - 5, f[1] + 2, 11, 4.2, undefined, -34 * vol); ovale(h[0] - 2, h[1] + 3, 11, 4.2, undefined, -22 * vol);
+    } else { ruban(a, [68 + a[0] - 95 - z, 213], [97, 234], [8, 7.4, 8.6]); membre(b, [188, 232], 46, -1, [8.6, 8.4, 9.2]); }
   } });
-  if (pend <= 0) pieds(O.pieds, [[94, 235], [185, 234]]);
-  // il part du dessin 17, au trait près : c'est là que finit son salut
-  if (ouvert) { if (!cote || tient.g) bras(pli(69.5, 122), g, -1, [7, 6.2, 6.4]); } else ruban(pli(69.5, 122), [15 + q.gx + t / 6, 92 + q.gy], g, [7, 6.2, 6.4]);
-  if (ouvert) { if (!cote) bras(pli(196.5, 128), d, 1, [6, 6, 6]); } else ruban(pli(196.5, 128), pli(202, 140), d, [6, 6, 6]);
-  if (ouvert) { if (!cote) gants(false); } else { auPoignet(paume, V, g, q.ga); auPoignet(() => main(O.poing), H, d, q.da); }
+  if (!air) pieds(O.pieds, [[94, 235], [185, 234]]);
+  if (ouvert) { bras(eg, g, -1, [7, 6.2, 6.4]); gant(true); if (!cote) droite(); } else { // il part du dessin 17, au trait près
+    const k = borne((t - 345) / 27); ruban(eg, [15 + vg.x * .6 + 8 * k, 92 + vg.y * .6 + 10 * k], g, [7, 6.2, 6.4]); auPoignet(paume, V, g, q.ga);
+    ruban(ed, pli(202, 140), d, [6, 6, 6]); auPoignet(() => main(O.poing), H, d, q.da);
+  }
   eclats(O.eclats, [70, 78], lirePiste([[0, 1], [110, 0]], t));
 }
 
@@ -465,9 +480,9 @@ export const GESTES = {
   walk: geste('La marche', TOUR, 330, walk),
   sip: geste('La gorgée', 1320, 636, sip),
   latte: geste('Comme d’hab', 1200, 820, latte),
-  paste: geste('La une collée', 690, 366, (t) => coller(t, false)),
-  'paste-hands': geste('Les gants sur la une', 690, 366, (t) => coller(t, true)),
-  'paste-side': geste('La une collée, par le côté', 690, 366, (t) => coller(t, false, true)),
-  'paste-side-hands': geste('Les gants, par le côté', 690, 366, (t) => coller(t, true, true)),
+  paste: geste('La une collée', 1380, 760, (t) => coller(t)),
+  'paste-side': geste('La une collée, par le côté', 1380, 760, (t) => coller(t, true)),
+  'paste-day': geste('La une collée, tous les jours', 1380 - ABREGE, 760, (t) => coller(t, false, true)),
+  'paste-side-day': geste('La une collée par le côté, tous les jours', 1380 - ABREGE, 760, (t) => coller(t, true, true)),
 } satisfies Record<string, Geste>;
 export type NomGeste = keyof typeof GESTES;
