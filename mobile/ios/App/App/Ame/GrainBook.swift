@@ -46,13 +46,12 @@ struct GrainBook: Sendable {
     }
 
     /// Le dessin d'un geste à l'instant `ms`, dans un carré de 256 placé par `place`. `whole` : tous ses contours, pour le papier.
-    /// `with` : le geste dessiné en même temps que lui, au même instant (ses gants, son corps).
-    func drawing(_ name: String, at ms: Double, with other: String? = nil, flies: Bool = false, place: CGAffineTransform = .identity) -> Drawing {
+    func drawing(_ name: String, at ms: Double, flies: Bool = false, place: CGAffineTransform = .identity) -> Drawing {
         var out = Drawing()
         guard let g = gestures[name], let last = g.times.indices.last else { return out }
         let t = min(g.length, max(0, ms)), frames = flies ? g.air ?? g.frames : g.frames
         var n = g.times.lastIndex { $0 <= t } ?? 0, share = n < last ? (t - g.times[n]) / (g.times[n + 1] - g.times[n]) : 0
-        if n < last, !g.slides(n) || other.flatMap({ gestures[$0] }).map({ $0.times == g.times && !$0.slides(n) }) == true { if share >= 0.5 { n += 1 }; share = 0 }
+        if n < last, !g.slides(n) { if share >= 0.5 { n += 1 }; share = 0 }
         let a = frames[n], b = n < last ? frames[n + 1] : a
         for k in stride(from: 0, to: a.count - 1, by: 2) {
             let trace = traces[a[k]], path = CGMutablePath()
