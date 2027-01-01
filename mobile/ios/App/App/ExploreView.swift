@@ -160,6 +160,9 @@ final class ExploreStore: ObservableObject {
         return here
     }
 
+    /// Une position lue ailleurs, à la demande du membre. En mémoire seulement, comme les autres.
+    func found(_ place: CLLocation) { here = place }
+
     func meters(to cafe: Cafe) -> Double? { here.map(cafe.meters).flatMap { $0 <= Cafes.reach ? $0 : nil } }
     func distance(to cafe: Cafe) -> String? {
         meters(to: cafe).map(Cafes.label) // hors des villes du guide, une distance ne dit rien

@@ -190,6 +190,6 @@ import Foundation
         let close = Correction(proposal(#"{"kind":"closure","state":"temporary","from":"2026-12-20","to":"2026-12-10"}"#))
         precondition(close.problem != nil && close.fields.map(\.0) == ["etat", "du", "au"])
         precondition(Correction(proposal(#"{"kind":"attribute","attribute":"wifi","value":"no"}"#)).fields.map(\.1) == ["wifi", "no"])
-        precondition(Moment.said("2026-12-20T10:05:00.000Z", now: Heure.date("2026-12-28")!) == "20 décembre, 11\u{202F}h\u{202F}05", "à l'heure de Bruxelles")
+        precondition(Moment.said("2026-12-20T10:05:00.000Z", now: Heure.date("2026-12-28")!) == "20 décembre, 11h05", "à l'heure de Bruxelles")
     }
 }

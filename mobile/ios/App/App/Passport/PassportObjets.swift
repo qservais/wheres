@@ -142,6 +142,7 @@ struct Pochette: View {
             VStack(alignment: .leading, spacing: T.s3) {
                 TapedTitle("Dans la pochette", tone: .praline)
                 VStack(spacing: 0) {
+                    PochetteRow(title: "Mes couronnes", detail: "Les cafés où tu as le plus de visites", screen: .crowns) { AmeArt.tasseCouronnee.image.resizable().scaledToFit().frame(width: 46, height: 46) }
                     PochetteRow(title: "Mon année en cafés", detail: "\(Cafe.calendar.component(.year, from: Clock.now())) racontée avec tes vrais chiffres", path: "/fr/passport/annee/") { Text(year).font(.custom("BowlbyOne-Regular", size: 21, relativeTo: .title3)).foregroundStyle(T.cobalt) }
                     PochetteRow(title: "Mon mois", detail: "Tes petites manies", path: "/fr/passport/mois/") { GrainView(.latte).frame(width: 50, height: 50) }
                     PochetteRow(title: "Mon document", detail: "Couverture et feuillet d’identité", path: "/fr/passport/document/") { Image(decorative: "Identity-member").resizable().scaledToFit().foregroundStyle(T.cobalt).frame(width: 46, height: 46) }
@@ -161,13 +162,15 @@ struct Pochette: View {
 private struct PochetteRow<Sign: View>: View {
     let title: String
     var detail: String?
-    let path: String
+    var path = ""
+    /// Un écran de Moi, sans adresse sur le site.
+    var screen: MeScreen?
     var last = false
     @ViewBuilder let sign: Sign
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        Button { router.go(path) } label: {
+        Button { if let screen { router.open(screen) } else { router.go(path) } } label: {
             HStack(spacing: T.s3) {
                 if !size.isAccessibilitySize { sign.frame(width: 52).accessibilityHidden(true) }
                 VStack(alignment: .leading, spacing: 2) {

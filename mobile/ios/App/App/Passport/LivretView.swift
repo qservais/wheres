@@ -52,7 +52,7 @@ struct LivretView: View {
         VStack(spacing: 0) {
             Intercalaires(livret: livret, city: passport.active, page: $page)
             BookView(pages: livret.feuilles, selection: $page, ratio: wide / high, name: { title($0, stamps) }) {
-                LivretCover(stickers: Array(model.stickers.prefix(3)), side: min(108, (room + 24) / 3))
+                LivretCover(passport: passport, stickers: Array(model.stickers.prefix(3)), side: min(108, (room + 24) / 3))
             } page: { leaf($0, stamps, livret, room: room) }
             .environment(\.leafTotal, journal.heard.value?.next == nil)
         }
@@ -124,6 +124,9 @@ struct LivretView: View {
     /// La première fois après la connexion : le passeport arrive fermé, puis sa couverture se tourne. Un doigt plus rapide l'emporte.
     private func firstTime(_ livret: Livret) async {
         guard active, !opened else { return }
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "WCFerme") { return } // une capture de la couverture
+        #endif
         try? await Task.sleep(nanoseconds: 450_000_000)
         guard !Task.isCancelled else { return }
         opened = true; LivretMemory.opened = true
@@ -163,23 +166,89 @@ enum LivretMemory {
     }
 }
 
-/// La couverture du membre : le mot de la maison et ses derniers stickers, collés au bas.
-private struct LivretCover: View {
+/// La couverture du membre, la même sur le livret et sur le document : le titre, le timbre de sa ville collé dans le coin, et au bas un papier déchiré avec ses
+/// derniers cachets, ses stickers posés sur le bord. Rien n'y est inventé : sans tampon ni sticker, le mot de la maison garde la place.
+struct LivretCover: View {
+    let passport: Passport?
     let stickers: [Passport.Sticker]
     let side: CGFloat
+    /// Le titulaire, sur le document : « @lea », puis « Membre depuis octobre 2026 ».
+    var who: [String] = []
+    /// La place gardée au collage : le document est seul sur son écran, le livret a des pages dessous.
+    var room: CGFloat = 104
+    private var visits: [Passport.Visit] { Array((passport?.recent ?? []).prefix(4)) }
+
     var body: some View {
         BookCover {
             VStack(alignment: .leading, spacing: T.s3) {
-                Text("Where’s Coffee?").font(.subheadline.bold())
+                HStack(alignment: .top, spacing: T.s2) {
+                    VStack(alignment: .leading, spacing: 2) { Text("Where’s Coffee?"); Text("Passeport café") }.font(.subheadline.bold()).frame(maxWidth: .infinity, alignment: .leading)
+                    if let stamp = passport?.active?.stamp { Timbre(path: stamp).frame(width: 116).rotationEffect(.degrees(5)).padding(.trailing, -T.s1) }
+                }
                 PosterFit("Mon passeport", tone: .cobalt, cap: 58, lines: 2...2, slams: false).multilineTextAlignment(.leading)
-                Spacer(minLength: T.s2)
-                Image(decorative: "WQuestion").resizable().scaledToFit().frame(maxWidth: 176, minHeight: 72, idealHeight: 88, maxHeight: 132).frame(maxWidth: .infinity) // il cède sa place : la couverture n'allonge pas le livret
-                Spacer(minLength: T.s2)
-                HStack(spacing: -T.s3) { ForEach(stickers) { s in StickerView(art: s.art, id: s.id, side: side) } } // ils se chevauchent, collés à la main
-                    .frame(maxWidth: .infinity, minHeight: stickers.isEmpty ? 0 : side)
+                if !who.isEmpty { VStack(alignment: .leading, spacing: 2) { ForEach(Array(who.enumerated()), id: \.offset) { Text($1).font($0 == 0 ? .title3.bold() : .subheadline).lineLimit(1).minimumScaleFactor(0.5) } } } // un pseudo ne se coupe pas
+                if visits.isEmpty {
+                    Spacer(minLength: T.s2)
+                    Image(decorative: "WQuestion").resizable().scaledToFit().frame(maxWidth: 176, minHeight: 72, idealHeight: 88, maxHeight: 132).frame(maxWidth: .infinity) // il cède sa place
+                    Spacer(minLength: T.s2)
+                    row(side).frame(maxWidth: .infinity, minHeight: stickers.isEmpty ? 0 : side)
+                } else { GeometryReader { g in collage(g.size).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom) }.frame(minHeight: room) }
             }
-            .padding(.vertical, T.s2)
+            .multilineTextAlignment(.leading).padding(.vertical, T.s2)
         }
+    }
+    /// Ils se chevauchent, collés à la main.
+    private func row(_ side: CGFloat) -> some View { HStack(spacing: -T.s3) { ForEach(stickers) { CoverSticker(sticker: $0, side: side) } } }
+
+    /// Le papier va d'un bord du cadre à l'autre ; les stickers le tiennent. Il prend la place qui reste et n'allonge jamais le livret : deux rangées de
+    /// cachets, une seule, ou les stickers seuls.
+    @ViewBuilder private func collage(_ free: CGSize) -> some View {
+        let wide = (free.width + T.s3 * 2 - T.s4 * 2 - T.s3) / 2, tall = wide * CachetView.ratio
+        let all = (visits.count + 1) / 2
+        let fits = { (side: CGFloat) in min(all, max(0, Int((free.height - (stickers.isEmpty ? T.s5 : side + T.s3) - T.s4 + T.s3) / (tall + T.s3)))) }
+        let side = fits(side) >= 1 ? side : 72, lines = fits(side)
+        if lines == 0 { row(min(self.side, free.height)) } else {
+            VStack(spacing: 0) {
+                if !stickers.isEmpty { row(side).padding(.bottom, -side * 0.4).zIndex(1) }
+                LazyVGrid(columns: [GridItem(.fixed(wide), spacing: T.s3), GridItem(.fixed(wide))], spacing: T.s3) {
+                    ForEach(visits.prefix(lines * 2)) { v in CachetView(id: v.id, day: v.day, side: wide, pale: v.status != .confirmed) }
+                }
+                .padding(.top, stickers.isEmpty ? T.s5 : side * 0.4 + T.s3).padding(.bottom, T.s4).frame(maxWidth: .infinity)
+                .background { T.crema.torn([.top, .bottom], seed: TornEdge.seed("couverture")) }
+                .rotationEffect(.degrees(-1.2)).padding(.horizontal, -T.s3)
+            }
+        }
+    }
+}
+
+/// Un sticker de la couverture : rien tant que son dessin n'est pas prêt, puis il se colle. Déjà lu, il est posé d'emblée.
+private struct CoverSticker: View {
+    let sticker: Passport.Sticker
+    let side: CGFloat
+    @State private var known: Bool
+    @State private var ready = false
+    init(sticker: Passport.Sticker, side: CGFloat) {
+        self.sticker = sticker; self.side = side
+        _known = State(initialValue: StickerPress.known(sticker.art, side: StickerGauge(sticker.art, side).side) != nil)
+    }
+    var body: some View {
+        let gauge = StickerGauge(sticker.art, side)
+        ZStack {
+            if ready { StickDown(id: sticker.id, art: sticker.art, side: side, quiet: true).transition(.identity) }
+            else if known { StickerView(art: sticker.art, id: sticker.id, side: side).transition(.identity) }
+        }
+        .frame(width: gauge.size.width, height: gauge.size.height)
+        .task(id: StickerPress.key(sticker.art, gauge.side, .sticker)) {
+            guard !known, !ready else { return }
+            // Une lecture ratée rend le jeton de la maison : la couverture s'en passe, et redemande deux fois.
+            for pause in [0, 2, 6] as [UInt64] {
+                try? await Task.sleep(nanoseconds: pause * 1_000_000_000)
+                _ = await StickerPress.cut(sticker.art, side: gauge.side)
+                guard !Task.isCancelled else { return }
+                if StickerPress.isPrivate(sticker.art) || StickerPress.known(sticker.art, side: gauge.side) != nil { ready = true; return }
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 

@@ -16,6 +16,7 @@ struct MeDestination: View {
         case .toVisit: ToVisitView(model: model, store: store)
         case .help: HelpView()
         case .identity: IdentityView(model: model)
+        case .crowns: CrownsView(model: model)
         case .blocked: BlockedView(model: model)
         case .reminders: RemindersView(reminders: model.reminders)
         case .erase: EraseView()
@@ -33,12 +34,14 @@ struct MePage<Content: View>: View {
     /// Ce qu'il faut lire pour cet écran.
     var parts: [MeScreen] = []
     var pose: GrainPose?
+    /// Un dessin de la maison à la place du grain.
+    var art: AmeArt?
     @ViewBuilder let content: Content
     @EnvironmentObject private var router: AppRouter
 
     var body: some View {
         MePaper(title: title, active: router.path.last == .me(screen), low: true, read: { await router.mine.follow(parts) }) {
-            PaperHead(title: cut ?? title, pose: pose).topTitle()
+            PaperHead(title: cut ?? title, pose: pose, art: art).topTitle()
         } content: { MeColumn { content } }
     }
 }
@@ -135,6 +138,7 @@ private struct LowPast: PreferenceKey {
 struct PaperHead: View {
     let title: String
     var pose: GrainPose?
+    var art: AmeArt?
     var cap: CGFloat = 46
     @Environment(\.dynamicTypeSize) private var type
 
@@ -143,6 +147,7 @@ struct PaperHead: View {
             PosterFit(title, cap: type.isAccessibilitySize ? 48 : cap, lines: 1...2).padding(.bottom, T.s5)
             Spacer(minLength: 0)
             if let pose, !type.isAccessibilitySize { GrainView(pose).frame(width: 112).padding(.top, -T.s4).padding(.trailing, -T.s2) }
+            if let art, !type.isAccessibilitySize { art.image.resizable().scaledToFit().frame(width: 124).padding(.top, -T.s4).padding(.bottom, T.s2).accessibilityHidden(true) }
         }
         .padding(.top, type.isAccessibilitySize ? 80 : 72).padding(.horizontal, T.s4).padding(.bottom, 10).frame(maxWidth: .infinity, alignment: .leading)
         .background { T.paperLo.clipShape(TornEdge(.bottom, depth: 10, seed: TornEdge.seed(title))).ignoresSafeArea(edges: .top) }

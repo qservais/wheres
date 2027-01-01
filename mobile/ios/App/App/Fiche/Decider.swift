@@ -7,7 +7,7 @@ struct StatusLine: View {
     /// nil : on ne le sait pas encore ; la ligne garde sa place.
     let status: OpenStatus?
     let closed: Bool
-    /// Ce qui se dit après l'état : un férié qui vient, d'où sortent les horaires.
+    /// Ce qui se dit après l'état : un férié qui vient, la date d'une copie.
     let notes: [String]
     let open: () -> Void
     @Environment(\.dynamicTypeSize) private var size
@@ -20,7 +20,7 @@ struct StatusLine: View {
         }
         .buttonStyle(PressStyle()).allowsHitTesting(!closed) // fermé pour de bon : une ligne à lire, sans la griser
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(([status?.spoken ?? "Horaires"] + notes).joined(separator: ". ")).accessibilityHint(closed ? "" : "Affiche les horaires")
+        .accessibilityLabel(([status?.spoken ?? "Horaires"] + notes.map(Heure.spoken)).joined(separator: ". ")).accessibilityHint(closed ? "" : "Affiche les horaires")
         .accessibilityAddTraits(closed ? [] : .isButton)
     }
     /// Très grand texte : le signe et la flèche tiennent au mot de l'état, l'heure prend toute la ligne d'après.
@@ -90,7 +90,7 @@ private struct StatusSign: View {
     }
 }
 
-/// Ce qui vient bientôt contredire l'état, puis d'où il sort et de quand. Déjà dit par la ligne de l'état.
+/// Ce qui vient bientôt contredire l'état. Déjà dit par la ligne de l'état.
 struct StatusNotes: View {
     let notes: [String]
     @Environment(\.dynamicTypeSize) private var size
@@ -117,6 +117,37 @@ struct AddressLine: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .ignore).accessibilityLabel(["Adresse : \(cafe.address), \(town)", far.map { $0.first?.isNumber == true ? "à \($0)" : $0 }].compactMap { $0 }.joined(separator: ", "))
+    }
+}
+
+/// « Y aller avec… » : l'app d'itinéraire de son choix, la dernière choisie en tête.
+struct GoSheet: View {
+    let cafe: Cafe
+    @AppStorage("wc.directions") private var last = ""
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var open
+    @Environment(\.dynamicTypeSize) private var size
+    /// L'ordre se fixe à l'ouverture : rien ne bouge sous le doigt.
+    @State private var apps: [Directions] = []
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Affiche(tone: .miel, title: "Y aller avec…", lines: 1...2, pose: .orient, place: .beside, top: 64, side: 108, cap: 40)
+                VStack(spacing: 0) {
+                    ForEach(apps, id: \.self) { app in
+                        Button { last = app.rawValue; open(app.url(cafe)); dismiss() } label: { NavRow(title: app.label) }
+                            .buttonStyle(PressStyle()).accessibilityHint("Ouvre l’itinéraire vers \(cafe.shortName)")
+                    }
+                }
+                .padding(.horizontal, T.s4).padding(.vertical, T.s3)
+            }
+        }
+        .onAppear { if apps.isEmpty { apps = Directions.ordered(last: last) } }
+        .overlay(alignment: .topTrailing) { CloseDisc { dismiss() }.padding(.top, T.s4).padding(.trailing, T.s4) }
+        .background(T.crema.ignoresSafeArea())
+        .overlay(alignment: .top) { SheetHandle().padding(.top, T.s2) }
+        .presentationDetents(size.isAccessibilitySize ? [.large] : [.height(500)]).presentationDragIndicator(.hidden).squareSheet()
+        .tint(T.cobalt)
     }
 }
 
@@ -156,7 +187,7 @@ struct FicheActions: View {
         Button { Haptic.action(); go() } label: {
             Group { if drawn { Label("Y aller", kit: .route) } else { Text("Y aller") } }.fixedSize(horizontal: !size.isAccessibilitySize, vertical: false)
         }
-        .buttonStyle(ActStyle()).accessibilityHint("Ouvre l’itinéraire dans Plans")
+        .buttonStyle(ActStyle()).accessibilityHint("Choisis ton app d’itinéraire")
     }
     @ViewBuilder private var main: some View {
         if act == .review { reviewing.transition(.unveil(.bottom)) } else if cut { again.transition(.unveil(.bottom)) } else { stamping.transition(.unveil(.bottom)) }

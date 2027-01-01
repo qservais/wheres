@@ -208,7 +208,7 @@ struct FicheLine: View {
         .font(.body.monospacedDigit()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .ignore).accessibilityLabel("\(left) : \(Self.spoken(right))")
     }
-    static func spoken(_ s: String) -> String { s.replacingOccurrences(of: "–", with: " à ") }
+    static func spoken(_ s: String) -> String { Heure.spoken(s).replacingOccurrences(of: "–", with: " à ") }
 }
 
 /// Un pointillé d'imprimeur, entre deux lignes de la carte ou au talon d'un ticket.
@@ -250,6 +250,20 @@ struct OutRow: View {
     }
     /// Un lien du contrat n'ouvre qu'une page web : rien d'autre ne sort de la fiche.
     static func web(_ s: String?) -> URL? { s.flatMap(URL.init(string:)).flatMap { ["https", "http"].contains($0.scheme ?? "") ? $0 : nil } }
+}
+
+/// Le même lien en pastille, pour une rangée courte : l'allure d'`AttrChip`, 44 pt sous le doigt.
+struct OutChip: View {
+    let title: String, icon: KitIcon.Name
+    let url: URL
+    var body: some View {
+        Link(destination: url) {
+            HStack(spacing: 6) { KitIcon(icon, size: 20, relativeTo: .subheadline).accessibilityHidden(true); Text(title).font(.subheadline.weight(.semibold)) }
+                .foregroundStyle(T.cobalt).padding(.horizontal, 14).padding(.vertical, T.s1).frame(minHeight: T.tap)
+                .background(Capsule().fill(T.paperHi)).overlay(Capsule().strokeBorder(T.cobalt, lineWidth: T.stroke)).contentShape(Capsule())
+        }
+        .buttonStyle(PressStyle())
+    }
 }
 
 extension Font {

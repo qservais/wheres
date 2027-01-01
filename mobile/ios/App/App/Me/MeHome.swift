@@ -22,8 +22,8 @@ struct MeHome: View {
             else if trouble == nil {
                 if model.me != nil { MeStale(part: .me, model: model) }
                 if let me = model.me { news(me) }
-                // Dès l'ouverture : on y va sans attendre le compte. Petit écran : la barre la coupait en deux ; elle tient entière, ou elle commence dessous.
-                TileMosaic(tiles).wholeAboveDock()
+                // Dès l'ouverture : on y va sans attendre le compte. Ici tout se suit sans trou : la barre peut couvrir une pièce, la page défile.
+                TileMosaic(tiles)
             }
             lines
         }
@@ -106,6 +106,7 @@ struct MeHome: View {
         VStack(spacing: 0) {
             if router.signedIn == false { MeLink(title: "À visiter", to: .screen(.toVisit)) }
             else {
+                MeLink(title: "Mes couronnes", detail: "Les cafés où tu as le plus de visites", to: .screen(.crowns))
                 if let page = model.me?.profileUrl { MeLink(title: "Ma page publique", detail: "Ce que les autres membres voient de toi", to: .site(page)) }
                 if model.me != nil { MeLink(title: "Mes contributions", detail: model.contributions?.detail, to: .screen(.contributions)) }
                 MeLink(title: "Mon portefeuille", detail: "Woffees, bons et relevé", value: router.woffees.map(Releve.figure), to: .screen(.woffees))
@@ -117,6 +118,7 @@ struct MeHome: View {
             MeLink(title: "Aide et infos", to: .screen(.help))
         }
         .padding(.horizontal, T.s4).padding(.top, T.s3).padding(.bottom, T.s5).background(T.crema)
+        .environment(\.firstScreen, FirstScreen()) // comme la mosaïque : pas de trou pour passer la barre
     }
 }
 

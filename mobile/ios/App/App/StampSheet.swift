@@ -519,7 +519,7 @@ struct NearbySheet: View {
             VStack(alignment: .leading, spacing: 0) {
                 Affiche(tone: .miel, title: "Où es-tu\u{00A0}?", lines: 1...1, pose: .orient, place: .beside, top: 64, side: 108, cap: 48)
                 VStack(alignment: .leading, spacing: T.s4) {
-                    VStack(spacing: 0) { ForEach(near, id: \.cafe.id) { row($0.cafe, $0.meters) } }
+                    VStack(spacing: 0) { ForEach(near, id: \.cafe.id) { one in row(one.cafe, one.meters).nearest(one.cafe.id == near.first?.cafe.id) } }.padding(.horizontal, -T.s4)
                     Button("Un autre café") { if !AppRouter.isV3 { dismiss() }; router.stampPicker() }.buttonStyle(ActStyle())
                 }
                 .padding(.horizontal, T.s4).padding(.top, T.s3).padding(.bottom, T.s4)
@@ -576,6 +576,7 @@ extension AppRouter {
             let here = await readPosition()
             guard answered(mine), at == place else { return } // autre demande, ou l'écran a changé pendant la lecture : rien ne s'ouvre par-dessus
             guard let here else { return stampPicker() }
+            store.found(here) // « Où es-tu ? » range sa liste avec, sans relire
             let near = Stamp.nearby(store.cafes, meters: { $0.meters(from: here) }, accuracy: here.horizontalAccuracy)
             if let only = Stamp.direct(near) { stamp(only) } else if near.isEmpty { stampPicker() } else { show(.nearby(near)) }
         }

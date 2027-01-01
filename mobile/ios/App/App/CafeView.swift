@@ -1,5 +1,4 @@
 import Combine
-import MapKit
 import SwiftUI
 
 /// La fiche d'un café, l'affiche déchirée sur une photo. L'ordre est celui où l'on décide devant la porte : le lieu, son nom, s'il est ouvert, où il
@@ -18,6 +17,7 @@ struct CafeView: View {
     @State private var detail: CafeDetail?
     /// Le détail ne répond pas : la fiche tient avec la liste, et les horaires affichés sont ceux gardés.
     @State private var failed = false
+    @State private var going = false
     /// Le détail a été relu depuis l'ouverture de cet écran : son état d'ouverture vaut d'être montré même s'il vieillit entre deux relectures.
     @State private var checked = false
     @State private var page = 0
@@ -70,7 +70,7 @@ struct CafeView: View {
         .onReceive(router.dock.$online.removeDuplicates().dropFirst()) { _ in if onScreen { Task { await reload(force: true) } } }
         .onChange(of: phase) { now in
             guard now == .active, failed || detail?.isStale(at: Date()) != false else { return }
-            checked = false // pas d'« Ouvert jusqu’à 18 h » périmé pendant la relecture
+            checked = false // pas d'« Ouvert jusqu’à 18h » périmé pendant la relecture
             Task { await reload() }
         }
     }
@@ -325,14 +325,14 @@ struct CafeView: View {
             VStack(alignment: .leading, spacing: 2) {
                 TimelineView(.everyMinute) { tick in
                     let now = Clock.now(tick.date)
-                    StatusLine(status: status(at: now), closed: closed, notes: under(cafe, d, now: now)) { showHours(proxy) }
+                    StatusLine(status: status(at: now), closed: closed, notes: under(cafe, now: now)) { showHours(proxy) }
                 }
-                if !huge { place(cafe, d) }
+                if !huge { place(cafe) }
             }
             if closed { ClosedNote(kept: member.journal?.passages.isEmpty == false).padding(.top, Self.gap) } else { act(cafe) } // fermé pour de bon : ni itinéraire, ni tampon, ni bon
             if huge {
                 VStack(alignment: .leading, spacing: Self.gap) {
-                    place(cafe, d)
+                    place(cafe)
                     PlaceLine(branch: d?.cafe.branch ?? cafe.branch, quartier: cafe.quartier, ink: T.cobalt)
                     let marks = d?.cafe.distinctions?.map(\.label) ?? []
                     if !marks.isEmpty { DistinctionLine(labels: marks, ink: T.cobalt, spoken: "Distinctions : \(marks.joined(separator: ", "))") }
@@ -350,26 +350,30 @@ struct CafeView: View {
             let act = Stamp.act(trace, held: router.passport.holds("rebonjour"), now: now)
             // La panne se dit au-dessus des actions, avec l'état qu'elle met en doute : on la lit avant de toucher « Tamponner », pas après.
             if failed { FicheTrouble(stamps: act != .review) { await reload(force: true) }.padding(.top, Self.gap).transition(.unveil(.top)) }
-            FicheActions(act: act, opening: router.opening == cafe.id, failed: failed, go: { Self.directions(to: cafe) }, stamp: { router.stamp(cafe) }, review: { pick(.journal) }, retry: { await reload(force: true) }).padding(.top, Self.gap)
+            FicheActions(act: act, opening: router.opening == cafe.id, failed: failed, go: { going = true }, stamp: { router.stamp(cafe) }, review: { pick(.journal) }, retry: { await reload(force: true) }).padding(.top, Self.gap)
         }
+        Color.clear.frame(height: 0).sheet(isPresented: $going) { GoSheet(cafe: cafe) }
+            #if DEBUG
+            .onAppear { if UserDefaults.standard.bool(forKey: "WCGo") { going = true } } // les captures, sans toucher l'écran
+            #endif
         TodayStamp(passport: router.passport, cafe: cafe.id, journal: member.journal, zone: cafe.calendar, above: Self.gap) { pick(.journal) }.modifier(WholeOrBelow())
         TimelineView(.everyMinute) { tick in // passé minuit, un bon expiré s'en va
             if let bon = member.bon, bon.valid(on: Heure.key(Clock.now(tick.date))) { ticket(bon).padding(.top, Self.gap).modifier(WholeOrBelow()).transition(.unveil(.top)) }
         }
     }
     /// Les notes précisent l'état : elles se lisent avant l'adresse.
-    private func place(_ cafe: Cafe, _ d: CafeDetail?) -> some View {
+    private func place(_ cafe: Cafe) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            TimelineView(.everyMinute) { tick in StatusNotes(notes: under(cafe, d, now: Clock.now(tick.date))) }
+            TimelineView(.everyMinute) { tick in StatusNotes(notes: under(cafe, now: Clock.now(tick.date))) }
             AddressLine(cafe: cafe, far: store.distance(to: cafe))
         }
     }
 
-    /// Sous l'état : ce qui vient bientôt le contredire, puis d'où il sort et de quand.
-    private func under(_ cafe: Cafe, _ d: CafeDetail?, now: Date) -> [String] {
+    /// Sous l'état : ce qui vient bientôt le contredire. D'où il sort se lit dans « Sources et crédits » ; seule une panne se date ici.
+    private func under(_ cafe: Cafe, now: Date) -> [String] {
         guard cafe.status != "closed" else { return [] }
         if failed { return [cafe.comingUp(from: now), store.lastSuccess.map { "Dernière lecture le \(ExploreView.stamp($0))" }].compactMap { $0 } } // la cause est dans le panneau, juste dessous
-        return [cafe.comingUp(from: now), cafe.week.isEmpty ? nil : FicheInfos.verified(d?.cafe, now: now).map { "Horaires vérifiés le \($0)" }].compactMap { $0 }
+        return [cafe.comingUp(from: now)].compactMap { $0 }
     }
 
     /// Un seul bon : le talon ouvre l'écran du comptoir. Plusieurs : on choisit d'abord.
@@ -380,12 +384,6 @@ struct CafeView: View {
         return FicheBon(title: bon.title, until: until, bon: id) { present(bon) }
     }
 
-    /// Plans, directement : pas de feuille de choix.
-    private static func directions(to cafe: Cafe) {
-        let item = MKMapItem(placemark: MKPlacemark(coordinate: cafe.coordinate))
-        item.name = cafe.shortName
-        item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
-    }
 }
 
 /// Les cafés dont la dernière carte lue n'avait aucun prix : leur intercalaire dit « Au menu » avant même le détail, donc aussi hors ligne.

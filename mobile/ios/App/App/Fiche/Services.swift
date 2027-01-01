@@ -1,6 +1,6 @@
 import SwiftUI
 
-// « On y trouve » : ce que le café propose, en index de magazine. Le premier service prend la ligne, les autres se rangent sur deux colonnes.
+// « On y trouve » : ce que le café propose, en index calme : tous les services au même rang, sur deux colonnes. L'esprit magazine vient du titre.
 
 struct FoundList: View {
     let items: [(tag: String?, label: String)]
@@ -19,15 +19,7 @@ struct FoundList: View {
         .padding(.horizontal, T.s4)
     }
     private var list: some View {
-        VStack(alignment: .leading, spacing: T.s2) {
-            ServiceRow(tag: items[0].tag, label: items[0].label, big: true)
-            let rest = Array(items.dropFirst())
-            if !rest.isEmpty {
-                LazyVGrid(columns: columns, alignment: .leading, spacing: 0) {
-                    ForEach(rest, id: \.label) { ServiceRow(tag: $0.tag, label: $0.label, big: false) }
-                }
-            }
-        }
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 0) { ForEach(items, id: \.label) { ServiceRow(tag: $0.tag, label: $0.label) } }
     }
     private var columns: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: T.s3, alignment: .leading), count: size > .xLarge ? 1 : 2) }
     private var more: some View {
@@ -40,7 +32,7 @@ struct FoundList: View {
 
 /// Un service. Une envie que l'app sait filtrer mène à ses cafés ; une autre se lit, sans chevron.
 struct ServiceRow: View {
-    let tag: String?, label: String, big: Bool
+    let tag: String?, label: String
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         if let tag, Envies.label(tag) != nil {
@@ -49,14 +41,12 @@ struct ServiceRow: View {
         } else { face(leads: false).accessibilityElement(children: .combine) }
     }
     private func face(leads: Bool) -> some View {
-        let huge = size.isAccessibilitySize // le premier service passe sous son dessin, et les flèches laissent la place aux mots
-        let row = huge && big ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(spacing: big ? T.s4 : T.s2))
-        return row {
-            KitIcon(Self.icon(tag), size: big ? 64 : 30).dynamicTypeSize(...DynamicTypeSize.accessibility1).accessibilityHidden(true)
-            PosterText(text: label, font: .fiche(big ? 29 : 15, big ? .title : .subheadline)).multilineTextAlignment(.leading).minimumScaleFactor(0.7)
-            if leads, !huge { KitIcon(.chevronRight, size: big ? 18 : 12).accessibilityHidden(true) }
+        HStack(spacing: T.s2) {
+            KitIcon(Self.icon(tag), size: 24).dynamicTypeSize(...DynamicTypeSize.accessibility1).accessibilityHidden(true)
+            PosterText(text: label, font: .fiche(14, .subheadline)).multilineTextAlignment(.leading).minimumScaleFactor(0.7)
+            if leads, !size.isAccessibilitySize { KitIcon(.chevronRight, size: 12).accessibilityHidden(true) } // très grand texte : la place va aux mots
         }
-        .foregroundStyle(T.cobalt).frame(maxWidth: .infinity, minHeight: big ? 72 : 46, alignment: .leading).contentShape(Rectangle())
+        .foregroundStyle(T.cobalt).frame(maxWidth: .infinity, minHeight: T.tap, alignment: .leading).contentShape(Rectangle())
     }
     static func icon(_ tag: String?) -> KitIcon.Name {
         switch tag {

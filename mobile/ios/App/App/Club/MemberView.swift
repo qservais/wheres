@@ -43,10 +43,10 @@ struct MemberView: View {
     @ViewBuilder private func sections(_ member: ClubMember) -> some View {
         if desk.heard.late { OfflineBanner(text: "\(Trouble.now.title). Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
         MemberFriendship(member: member, model: router.mine)
+        if !member.crowns.isEmpty { MeGroup(title: member.friend?.state == .me ? "Mes couronnes" : "Couronnes du comptoir") { CrownRows(crowns: member.crowns) } }
         if !member.stamps.isEmpty { MemberStamps(stamps: member.stamps, mine: member.friend?.state == .me) }
         if !member.stickers.isEmpty { MemberStickers(stickers: member.stickers) { slot = $0 } }
         if !member.visas.isEmpty { MemberVisas(visas: member.visas) }
-        if !member.crowns.isEmpty { MemberCrowns(crowns: member.crowns) }
         if !member.reviews.isEmpty { MemberReviews(reviews: member.reviews) }
         SiteRow(title: "Voir le classement", kit: .trophy, path: "/fr/classement/")
     }
@@ -92,10 +92,15 @@ private struct MemberHead: View {
             count("\(member.cafes)", member.cafes == 1 ? "café" : "cafés")
             if let rank = member.rank { count("\(rank)", "au classement", nth: rank == 1 ? "er" : "e") }
             count("\(member.stickerCount)", member.stickerCount == 1 ? "sticker" : "stickers")
-            if !member.crowns.isEmpty { AmeArt.tasseCouronnee.image.resizable().scaledToFit().frame(width: 34, height: 34).padding(7).background(T.crema, in: Circle()) }
+            if !member.crowns.isEmpty {
+                HStack(spacing: T.s2) {
+                    count("\(member.crowns.count)", member.crowns.count == 1 ? "couronne" : "couronnes")
+                    AmeArt.tasseCouronnee.image.resizable().scaledToFit().frame(width: 34, height: 34).padding(7).background(T.crema, in: Circle())
+                }
+            }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([member.rank.map { "Rang \($0)" }, plural(member.cafes, "café confirmé", "cafés confirmés"), plural(member.stickerCount, "sticker", "stickers")].compactMap { $0 }.joined(separator: " · "))
+        .accessibilityLabel([member.rank.map { "Rang \($0)" }, plural(member.cafes, "café confirmé", "cafés confirmés"), plural(member.stickerCount, "sticker", "stickers"), member.crowns.isEmpty ? nil : plural(member.crowns.count, "couronne", "couronnes")].compactMap { $0 }.joined(separator: " · "))
     }
     /// `nth` : la fin du rang, en plus petit et dans la même encre.
     private func count(_ n: String, _ what: String, nth: String = "") -> some View {
@@ -202,21 +207,50 @@ private struct MemberFriendship: View {
     }
 }
 
-private struct MemberCrowns: View {
+private struct CrownRows: View {
     let crowns: [ClubMember.Crown]
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        MeGroup(title: "Couronnes du comptoir") {
-            ForEach(crowns, id: \.url) { c in
-                Button { router.go(c.url) } label: {
-                    HStack(spacing: T.s3) {
-                        if let art = c.art { StickerArt(path: art, side: 48) }
-                        NavRow(title: c.name, detail: "\(c.address), \(c.cityName)")
+        ForEach(crowns, id: \.url) { c in
+            Button { router.go(c.url) } label: {
+                HStack(spacing: T.s3) {
+                    if size.isAccessibilitySize { EmptyView() } // très grand texte : la place va aux mots
+                    else if let art = c.art { StickerArt(path: art, side: 64) }
+                    else if let cafe = router.store.cafes.first(where: { $0.url.absoluteString.hasSuffix(c.url) }), cafe.photo != nil {
+                        PrintedPhoto(cafe.photo, key: cafe.slug, width: 320, ratio: PhotoFrame.portrait).frame(width: 56, height: 70).padding(.vertical, T.s2)
                     }
+                    NavRow(title: c.name, detail: "\(c.address), \(c.cityName)")
                 }
-                .buttonStyle(PressStyle())
+            }
+            .buttonStyle(PressStyle())
+        }
+    }
+}
+
+/// Mes couronnes : les cafés où je suis en tête des habitués. Lues sur ma page publique, la seule à les donner.
+/// shortcut: un profil privé qui participe au classement peut porter une couronne sans la lire ici ; à lever quand le site la dira dans /api/me/.
+struct CrownsView: View {
+    @ObservedObject var model: MeModel
+    @StateObject private var desk = Desk<ClubMember>()
+    @EnvironmentObject private var router: AppRouter
+    private var path: String? { model.me?.profileUrl.map { "/api" + $0.replacingOccurrences(of: "/fr/membres/", with: "/members/") } }
+    var body: some View {
+        MePage(screen: .crowns, title: "Mes couronnes", cut: "Mes\ncouronnes", parts: [.me], art: .tasseCouronnee) {
+            MeData(part: .me, value: model.me, guest: "Connecte-toi pour retrouver tes couronnes.", model: model) { _ in
+                if path == nil || desk.absent {
+                    StateMessage(title: "Ton profil est privé", text: "Rends-le public pour lire tes couronnes ici.", pose: .locked) { Button("Ouvrir les réglages") { router.open(.settings) }.buttonStyle(ActStyle(main: true)) }.padding(.horizontal, -T.s4)
+                } else if let crowns = desk.heard.value?.crowns {
+                    if desk.heard.late { OfflineBanner(text: "\(Trouble.now.title). Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
+                    if crowns.isEmpty {
+                        StateMessage(title: "Pas encore de couronne", text: "Elle va au membre qui a le plus de visites confirmées dans un café.", pose: .empty) { EmptyView() }.padding(.horizontal, -T.s4)
+                    } else {
+                        MeGroup(note: crowns.count == 1 ? "Tu as le plus de visites confirmées dans ce café." : "Tu as le plus de visites confirmées dans ces \(crowns.count) cafés.") { CrownRows(crowns: crowns) }
+                    }
+                } else if desk.heard.shown == .failed { Unavailable(kept: "Rien n’est perdu.") { desk.retry() }.padding(.horizontal, -T.s4) } else { MeShape() }
             }
         }
+        .task(id: [path, router.path.last == .me(.crowns), router.rereads] as [AnyHashable]) { if let path, router.path.last == .me(.crowns) { await desk.follow(path) } }
     }
 }
 

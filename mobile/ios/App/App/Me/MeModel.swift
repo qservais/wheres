@@ -75,7 +75,7 @@ final class MeModel: ObservableObject {
         case .woffees: return keep(part, answer, \.releve)
         case .settings: return keep(part, answer, \.reglages)
         case .toVisit: return keep(part, answer, \.favoris)
-        case .help, .identity, .blocked, .reminders, .erase: return true
+        case .help, .identity, .crowns, .blocked, .reminders, .erase: return true
         }
     }
     private func keep<Value: Decodable & Equatable>(_ part: MeScreen, _ answer: (status: Int, body: [String: Any])?, _ place: ReferenceWritableKeyPath<MeModel, Value?>) -> Bool {
@@ -177,7 +177,7 @@ final class MeModel: ObservableObject {
 
 private extension MeScreen {
     /// La route de lecture (docs/api-mobile.md) ; Moi est la racine.
-    var api: String { switch self { case .friends: "friends"; case .contributions: "contributions"; case .woffees: "woffees"; case .settings: "settings"; case .toVisit: "favorites"; case .me, .help, .identity, .blocked, .reminders, .erase: "" } }
+    var api: String { switch self { case .friends: "friends"; case .contributions: "contributions"; case .woffees: "woffees"; case .settings: "settings"; case .toVisit: "favorites"; case .me, .help, .identity, .crowns, .blocked, .reminders, .erase: "" } }
 }
 
 extension AppRouter {
