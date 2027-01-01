@@ -81,7 +81,7 @@ struct FicheInfos: View {
                 Text("On ne les connaît pas encore. Vérifie auprès du café avant de partir.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).padding(.horizontal, T.s4)
             } else {
                 VStack(spacing: 0) {
-                    ForEach(cafe.week, id: \.day) { day in WeekLine(day: Self.capital(day.day), text: day.text, today: day.day == today) }
+                    ForEach(cafe.week, id: \.day) { day in WeekLine(day: Self.capital(day.day), text: day.day == today ? cafe.hours(on: now) : day.text, today: day.day == today) }
                 }
                 if let url = OutRow.web(d?.hoursSource?.url) { source("Voir la source", url).padding(.horizontal, T.s4) }
             }

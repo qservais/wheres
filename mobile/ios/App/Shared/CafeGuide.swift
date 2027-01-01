@@ -178,6 +178,13 @@ extension Cafe {
         }
     }
 
+    /// L'horaire réel de ce jour, même lecture que l'état : un férié ou une fermeture passe avant la semaine habituelle.
+    func hours(on date: Date) -> String {
+        if status == "temp_closed" || status == "closed" { return "Fermé" }
+        guard let slots = slots(on: date) else { return "À confirmer" }
+        return slots.isEmpty ? "Fermé" : slots.map { "\(Heure.label($0.0))–\(Heure.label($0.1))" }.joined(separator: ", ")
+    }
+
     /// Les jours relevés aux heures habituelles : ouverts, confirmés, sans note. Semaine inconnue : rien n'est habituel.
     private var usualDates: Set<String> {
         let usual = Dictionary(week.map { ($0.day, $0.text) }, uniquingKeysWith: { a, _ in a })

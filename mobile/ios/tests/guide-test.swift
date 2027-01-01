@@ -148,6 +148,13 @@ import Foundation
         precondition(feast(tard).comingUp(from: at("2026-12-21T12:00:00Z")) == "Aujourd’hui\u{00A0}: 18h\u{2060}–\u{2060}2h", "il ouvre plus tard")
         let deux = feast(#"{"date":"2026-12-21","closed":false,"opens":"10:00","closes":"14:00","note":"Réveillon"},{"date":"2026-12-21","closed":false,"opens":"18:00","closes":"22:00","note":"Réveillon"}"#)
         precondition(deux.comingUp(from: at("2026-12-21T10:00:00Z")) == "Aujourd’hui\u{00A0}: 10h\u{2060}–\u{2060}14h, 18h\u{2060}–\u{2060}22h\u{00A0}· Réveillon", deux.comingUp(from: at("2026-12-21T10:00:00Z")) ?? "rien")
+        // Le Péristyle, vendredi 1er janvier : fermé, alors que son vendredi habituel est 10h–18h. La bande « Aujourd’hui » dit le jour, pas la semaine.
+        let an = at("2027-01-01T11:00:00Z"), vendredi = #"[{"weekday":4,"opens":"10:00","closes":"18:00"}]"#
+        let peristyle = { (e: String, s: String) in cafe(status: s, hours: vendredi, exceptions: "[\(e)]").hours(on: an) }
+        precondition(peristyle("", "published") == "10h–18h")
+        precondition(peristyle(#"{"date":"2027-01-01","closed":true,"opens":null,"closes":null}"#, "published") == "Fermé")
+        precondition(peristyle(#"{"date":"2027-01-01","closed":true,"opens":null,"closes":null,"unconfirmed":true}"#, "published") == "À confirmer")
+        precondition(peristyle(#"{"date":"2027-01-01","closed":false,"opens":"12:00","closes":"16:00"}"#, "published") == "12h–16h" && peristyle("", "temp_closed") == "Fermé")
         // Les heures du site perdent leurs espaces ; VoiceOver lit les mots.
         precondition(Heure.tight("jusqu’à 18\u{202F}h\u{202F}30, puis 2 h et 24 h/24, 8 hommes") == "jusqu’à 18h30, puis 2h et 24h/24, 8 hommes")
         precondition(Heure.spoken("8h30–18h, 1h, 01h15, 2h") == "8 heures 30–18 heures, 1 heure, 01 heure 15, 2 heures", Heure.spoken("8h30–18h, 1h, 01h15, 2h"))
