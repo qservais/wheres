@@ -48,7 +48,7 @@ const tuesday = (hhmm: string) => statusAt({ h: example.map((s) => [1, s.opens, 
   <ul>
     <li>Un mardi ordinaire à {hour('12:30')}, il affiche « {tuesday('12:30')} ». À {hour('16:40')}, « {tuesday('16:40')} ».</li>
     <li>Si ce mardi est un jour férié et que le café n'a rien annoncé : « Horaires à confirmer », toute la journée.</li>
-    <li>S'il annonce qu'il ouvre ce jour-là de {hour('10:00')} à {hour('14:00')}, ce jour particulier s'affiche sous la grille avec sa source. Le mardi suivant, la grille habituelle revient.</li>
+    <li>S'il annonce qu'il ouvre ce jour-là de {hour('10:00')} à {hour('14:00')}, ce jour particulier s'affiche sous la grille, et sa source se lit dans « Sources et crédits ». Le mardi suivant, la grille habituelle revient.</li>
   </ul>
 
   <h2>Le rôle du gérant</h2>

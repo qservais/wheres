@@ -3,6 +3,7 @@
 import { FIXED_OPEN, isOpen, statusAt, statusParts } from '../lib/open-status';
 import { addressLabel, splitCafeName } from '../lib/names';
 import { cafeLinks } from '../lib/linking';
+import { tight } from '../lib/hours';
 import { menuPriced, splitSection } from '../lib/menu';
 import { attrLabel } from '../lib/explore-filters';
 import { partnerStickerOf, stickerPng, stickerSrc } from '../lib/stickers';
@@ -58,7 +59,7 @@ export function cafeContract(cafe: CafeDetail, { now, site, around }: { now: Dat
       open: openLine(cafe, now),
       menu: cafe.menu ? {
         priced: menuPriced(cafe.menu), delivery: cafe.menu.source_type === 'livraison', // « Prix en livraison. »
-        sections: cafe.menu.sections.map((s) => { const { name, detail } = splitSection(s.name); return { name, detail: detail ?? null, items: s.items.map((i) => ({ name: i.name, price: i.price, note: i.note ?? null })) }; }),
+        sections: cafe.menu.sections.map((s) => { const { name, detail } = splitSection(s.name); return { name, detail: detail ?? null, items: s.items.map((i) => ({ name: i.name, price: i.price, note: i.note ? tight(i.note) : null })) }; }),
       } : null,
       links: { website: cafe.website, instagram: cafe.instagram, facebook: cafe.facebook, phone: cafe.phone },
       regulars: {

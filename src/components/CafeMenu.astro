@@ -1,6 +1,7 @@
 ---
 import type { CafeMenu } from '../db/schema';
 import Icon from './Icon.astro';
+import { tight } from '../lib/hours';
 import { menuPriced, splitSection } from '../lib/menu';
 
 export interface Props { menu: CafeMenu }
@@ -24,7 +25,7 @@ const items = (n: number) => `${n} article${n > 1 ? 's' : ''}`;
       <ul>
         {s.items.map((it) => (
           <li>
-            <span class="name">{it.name}{it.note && <small>{it.note}</small>}</span>
+            <span class="name">{it.name}{it.note && <small>{tight(it.note)}</small>}</span>
             {it.price != null && <span class="price">{eur.format(it.price)}</span>}
           </li>
         ))}

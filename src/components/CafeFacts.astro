@@ -1,6 +1,6 @@
 ---
 import { formatPhone, type CafeDetail } from '../domain/cafes';
-import { groupClosed, slot } from '../lib/hours';
+import { groupClosed, slot, tight } from '../lib/hours';
 import ActionRow from './ActionRow.astro';
 
 interface Props { cafe: CafeDetail }
@@ -47,7 +47,7 @@ const day = (date: string, year = true) => new Date(`${date}T12:00:00Z`).toLocal
               <li>
                 <strong>{d.until
                   ? <>du <time datetime={d.date}>{day(d.date, d.date.slice(0, 4) !== d.until.slice(0, 4))}</time> au <time datetime={d.until}>{day(d.until)}</time></>
-                  : <time datetime={d.date}>{day(d.date)}</time>}</strong> : {d.closed ? 'fermé' : d.unsure ? 'horaires à confirmer' : d.list.map((e) => <span class="slot">{slot({ opens: e.opens!, closes: e.closes! })}</span>)}{d.note && ` (${d.note})`}
+                  : <time datetime={d.date}>{day(d.date)}</time>}</strong> : {d.closed ? 'fermé' : d.unsure ? 'horaires à confirmer' : d.list.map((e) => <span class="slot">{slot({ opens: e.opens!, closes: e.closes! })}</span>)}{d.note && ` (${tight(d.note)})`}
               </li>
             ))}
           </ul>
@@ -57,7 +57,7 @@ const day = (date: string, year = true) => new Date(`${date}T12:00:00Z`).toLocal
   )}
 
   {cafe.priceNote && (
-    <div class="row"><dt>Prix</dt><dd>{cafe.priceNote}</dd></div>
+    <div class="row"><dt>Prix</dt><dd>{tight(cafe.priceNote)}</dd></div>
   )}
 </dl>
 <!-- Hors de la ligne des horaires : une fiche sans horaires est celle qui en a le plus besoin. -->

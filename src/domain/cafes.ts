@@ -1,4 +1,5 @@
 // Requêtes publiques : villes et cafés visibles. Aucune donnée Google ici.
+import { tight } from '../lib/hours';
 import { isOpen, lieuDe, local, opensOn, plus, statusAt, TEMP_CLOSED, TOMORROW_TAG, type Times } from '../lib/open-status';
 import { and, asc, eq, gte, inArray } from 'drizzle-orm';
 import { chunks, type Db } from '../db/client';
@@ -49,7 +50,7 @@ export interface City {
 }
 
 /** Typographie française : espace fine insécable avant ; : ! ? (évite « ; » en début de ligne). */
-export const frTypo = (s: string) => s.replace(/ ([;:!?»])/g, '\u202F$1').replace(/« /g, '«\u202F').replace(/(\d) (?=\p{L}|%|€)/gu, '$1\u00A0') // et « 38 adresses », « 3 km » insécables
+export const frTypo = (s: string) => tight(s).replace(/ ([;:!?»])/g, '\u202F$1').replace(/« /g, '«\u202F').replace(/(\d) (?=\p{L}|%|€)/gu, '$1\u00A0') // et « 38 adresses », « 3 km » insécables
   .replace(/([cdjlmnst]|qu)'(?=[aeiouyhàâéèêîôûœ])/giu, '$1’'); // apostrophe de l'élision, comme dans l'interface ; « Sam's » et « Where's » gardent la leur
 
 /** Téléphone belge lisible : « +32 496 71 44 98 » (mobile), « +32 4 223 02 32 » (Liège). Une autre forme reste telle quelle. */
