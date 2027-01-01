@@ -5,7 +5,7 @@ Demande de Quentin du 01/01/2027, 8 h 54, après la revue à 8,5/10. L'Accueil e
 | | |
 |---|---|
 | Branche et PR | `qs/project-thread-rbpebg`, PR 257 (brouillon) |
-| Commit du site | `8614505` |
+| Commit du site | `695b9cc` |
 | iPhone | même scène, portage en cours sur `claude/accueil-iphone-219`, PR 261 (brouillon) |
 | Avant | site `efd3618`, iPhone `63ea519` (dossier du tour 3), archivés avant d'y toucher |
 
@@ -23,7 +23,7 @@ Demande de Quentin du 01/01/2027, 8 h 54, après la revue à 8,5/10. L'Accueil e
 | P1 | « Tamponner » revient après un tampon | Site : déjà juste, la fiche affiche « Tamponné » et rouvre la visite ; un nouveau tampon revient après deux heures. iPhone : en cours | `rebonjour.spec.ts` |
 | P2 | Vide après le départ du logo | Le logo part avec le papier, d'un bloc, pendant que la page se découvre dessous. La déchirure de la photo ne devance jamais la page. Il reste environ 50 ms calmes juste après le saut | 01, 07 |
 | P2 | Ordinateur : révéler la gauche | Les titres se découvrent de gauche à droite dès la fin du saut | 07 |
-| P2 | Le grain change de place d'un coup | Il ressort de derrière la photo et se pose à sa place exacte dans la page | 04, 07 |
+| P2 | Le grain change de place d'un coup | Il ressort de derrière la photo et se pose à sa place exacte dans la page. À côté de la photo, il est sous le papier et le logo : il ne passe jamais devant eux | 04, 07 |
 
 **Rythme, première ouverture (2 s)**
 
@@ -75,7 +75,13 @@ Le mouvement est au bout de ce que les dessins actuels permettent. Chaque pose s
 
 ## 6. Relectures indépendantes
 
-Trois relecteurs neufs, l'un après l'autre, sans connaître les notes précédentes : **7, puis 7,5, puis 8/10** (première ouverture 8, quotidienne 8, ordinateur 7). Après la troisième : toujours deux bras visibles sur ordinateur, poings dégagés à l'élan, coin calé sous la main, marge à droite, sol présent dès la première image, corps qui pèse sur la feuille au contact sans se relever, petit grain découpé par la déchirure. Ces derniers réglages n'ont pas été notés. Ce qui reste est dans le tableau des illustrations.
+Trois relecteurs neufs, l'un après l'autre, sans connaître les notes précédentes : **7, puis 7,5, puis 8/10** (première ouverture 8, quotidienne 8, ordinateur 7). Après la troisième : toujours deux bras visibles sur ordinateur, poings dégagés à l'élan, coin calé sous la main, marge à droite, sol présent dès la première image, corps qui pèse sur la feuille au contact sans se relever, petit grain découpé par la déchirure. Un quatrième relecteur neuf, sur le site et l'iPhone ensemble : site **8** (première) et **7** (quotidienne), iPhone **7,5** et **7**, ordinateur **6,5**. Il lit bien un collage à la première ouverture ; au quotidien, sans lissage, le geste se lit plutôt « il rattrape et cale ».
+
+| Sa remarque | Suite |
+|---|---|
+| Le petit grain sort devant « COFFEE? » (nouvelle ville, après une visite) | corrigé, `695b9cc` |
+| Poings puis mains ouvertes en une image ; prise de côté peu crédible sur ordinateur | demande des dessins, tableau ci-dessus |
+| Lissage timide | les deux mains restent sur la feuille ; une main à plat, de dos, le rendrait lisible |
 
 ## 7. Pas vérifié
 
