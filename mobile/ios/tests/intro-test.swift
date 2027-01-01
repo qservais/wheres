@@ -29,6 +29,7 @@ import Foundation
                     "bande1": left(f.strips[0]), "bande2": left(f.strips[1]),
                     "grain": f.bean.map { b in flat([(128.0, 240.0), (128, 0), (256, 240)].map { CGPoint(x: $0.0, y: $0.1).applying(b.place(box: 256, foot: 240)) }) + [b.shade > 0.2 ? b.shade : 0] },
                     "feuille": shown ? three(f.sheet) : none, "contour": shown ? flat(score.outline(tear.ink, cut: f.cut, curl: f.curl)) : none, "coin": shown ? score.corner(f.curl).map { flat($0.back) } : none]
+                if f.slit != nil || want["fente"] != nil { got["fente"] = f.slit.flatMap { y in let m = CGAffineTransform(translationX: box.midX, y: box.midY).rotated(by: n(p, "angle") * .pi / 180); return flat([0.0, 100, 0].enumerated().map { CGPoint(x: $0.element, y: y + ($0.offset == 2 ? 100 : 0)).applying(m) }) } }
                 // Hors de l'écran, le site ne dessine plus : ni le papier, ni le sol.
                 if want["haut"] != nil { got["haut"] = [f.top + paperEdge] } else { precondition(f.top <= -30, "échec : papier à \(want["ms"]!) ms") }
                 if want["sol"] != nil || f.ground == nil { got["sol"] = left(f.ground) } else { precondition(f.ground!.y >= high + 40, "échec : sol à \(want["ms"]!) ms") }

@@ -32,6 +32,8 @@ struct IntroScore {
     struct Frame: Equatable {
         var top = 0.0, ground: Paper?, strips: [Paper?] = [nil, nil], sparks: String?
         var bean: Bean?, sheet: Paper?, cut = 0.0, curl = 0.0
+        /// Le petit grain posé sur la photo ne se voit que sous cette ligne, comptée depuis le milieu de la photo, dans son biais : la déchirure.
+        var slit: Double?
     }
 
     let json: Fields, first: Bool, move: String, size: CGSize, place: Place
@@ -151,7 +153,9 @@ struct IntroScore {
         }
         // La déchirure ne devance jamais la page qui se découvre : rien de vide sous la photo.
         let free = (place.photo.maxY - f.top) / place.photo.height
-        f.cut = min(max(0, read(play("feuille")["coupe"], t)), max(0, free)) + uncovered * 1.06; f.curl = read(play("feuille")["coin"], t)
+        f.cut = min(max(0, read(play("feuille")["coupe"], t)), max(0, free)) + uncovered * 1.06
+        if over, out == 0, t >= number(play("grand"), "fin"), f.bean != nil, f.cut < 1 { let beyond = number(fields("papiers", "feuille"), "deborde"); f.slit = place.photo.height / 2 + beyond - f.cut * (place.photo.height + beyond + 6) }
+        f.curl = read(play("feuille")["coin"], t)
         return f
     }
 

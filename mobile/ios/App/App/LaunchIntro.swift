@@ -213,7 +213,7 @@ private final class IntroViewController: UIViewController {
     /// Le dos du coin qui rebique, et son ombre.
     private let corner = CAShapeLayer(), cornerShade = CAShapeLayer()
     /// Le grain, forme par forme, sur son papier ; l'ombre est ce même papier.
-    private let cut = CAShapeLayer(), beanFar = CAShapeLayer()
+    private let cut = CAShapeLayer(), beanFar = CAShapeLayer(), slit = CAShapeLayer()
     private var shapes: [CAShapeLayer] = []
     private var ready: (marks: IntroMarks.Now, proof: CGImage)?
     /// La lecture en cours : d'où elle est partie, et quand.
@@ -233,7 +233,7 @@ private final class IntroViewController: UIViewController {
         still {
             for layer in [paper, ground, stripShades[0], strips[0], stripShades[1], strips[1], beanShade, bean, sparks, farSparks, sheetShade, sheet] { layer.anchorPoint = .zero; root.addSublayer(layer) }
             for layer in root.sublayers ?? [] where layer !== paper { layer.opacity = 0 }
-            beanShade.addSublayer(beanFar); bean.addSublayer(cut); beanShade.opacity = 0.2
+            beanShade.addSublayer(beanFar); bean.addSublayer(cut); bean.mask = slit; beanShade.opacity = 0.2
             for layer in [cut, beanFar] { layer.lineJoin = .round }
             sheetOfPaper()
         }
@@ -497,6 +497,12 @@ private final class IntroViewController: UIViewController {
             for n in 0..<2 { for (layer, shade) in [(strips[n], false), (stripShades[n], true)] { place(layer, frames.map { $0.strips[n] }, anchor: CGPoint(x: layer.bounds.width / 2, y: layer.bounds.height / 2), shade: shade) } }
             set(sparks, "opacity", frames.map { $0.sparks == "longs" ? 1 : 0 }); set(farSparks, "opacity", frames.map { $0.sparks == "loin" ? 1 : 0 })
             grain(frames.map(\.bean), set)
+            let photo = score.place, whole = CGPath(rect: root.bounds.insetBy(dx: -screen.width, dy: -screen.height), transform: nil)
+            set(slit, "path", frames.map { f in
+                guard let y = f.slit else { return whole }
+                var tilt = CGAffineTransform(translationX: photo.photo.midX, y: photo.photo.midY).rotated(by: photo.tilt * .pi / 180)
+                return CGPath(rect: CGRect(x: -2 * screen.width, y: y, width: 4 * screen.width, height: 4 * screen.height), transform: &tilt)
+            })
             for (layer, shade) in [(sheet, false), (sheetShade, true)] { place(layer, frames.map { $0.cut >= 1.05 ? nil : $0.sheet }, anchor: .zero, shade: shade) }
             func shape(_ points: [CGPoint]) -> CGPath { let p = CGMutablePath(); p.addLines(between: points); p.closeSubpath(); return p }
             /// Le même tracé tant que rien ne bouge.

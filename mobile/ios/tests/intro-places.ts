@@ -17,7 +17,7 @@ function fausseToile() {
     save: () => pile.push([m, { ...e }]), restore: () => { const [a, b] = pile.pop(); m = a; Object.assign(e, b); }, setTransform: (...a: M) => { m = a; },
     translate: (x: number, y: number) => { m = fois(m, [1, 0, 0, 1, x, y]); }, scale: (x: number, y: number) => { m = fois(m, [x, 0, 0, y, 0, 0]); }, rotate: (a: number) => { m = fois(m, [Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), 0, 0]); },
     beginPath: () => { trait = []; }, lineTo: (x: number, y: number) => { trait.push([x, y]); },
-    clip: () => { if (vue && o) o.contour = trait.flat(); },
+    clip: () => { if (vue && o && trait.length) o.contour = trait.flat(); }, rect: (x: number, y: number) => { if (vue && o) o.fente = trois(fois(m, [1, 0, 0, 1, 0, y])); },
     fill: () => { if (!vue || !o) return; if (e.fillStyle === P.couleurs.crema) o.haut = [trait[2][1]]; else if (e.fillStyle === P.couleurs.clair && trait.length === 3) o.coin = trait.flat(); },
     drawImage: (image: any, x: number, y: number) => {
       if (!vue || !o) return;
