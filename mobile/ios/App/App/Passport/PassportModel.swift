@@ -18,12 +18,14 @@ final class PassportModel: ObservableObject {
     private var owner: String?
     private func save() {
         let today = traces.filter { $0.value.holds(Clock.now()) }
-        guard let owner, !today.isEmpty, let data = try? JSONEncoder().encode(Kept(compte: owner, traces: today)),
-              (try? data.write(to: Self.file, options: [.atomic, .completeFileProtection])) != nil else { try? FileManager.default.removeItem(at: Self.file); return }
+        if owner != nil, today.isEmpty, unread { return } // ce que le fichier garde n'a pas encore été lu
+        guard let owner, !today.isEmpty else { try? FileManager.default.removeItem(at: Self.file); return }
+        if let data = try? JSONEncoder().encode(Kept(compte: owner, traces: today)), (try? data.write(to: Self.file, options: [.atomic, .completeFileProtection])) != nil { unread = false }
     }
+    private var unread = false
     /// Illisible (téléphone verrouillé) : elle reste, sans se montrer.
     private func recall() {
-        guard let data = try? Data(contentsOf: Self.file) else { return }
+        guard let data = try? Data(contentsOf: Self.file) else { unread = FileManager.default.fileExists(atPath: Self.file.path); return }
         guard let kept = try? JSONDecoder().decode(Kept.self, from: data) else { return save() }
         owner = kept.compte; traces = kept.traces.filter { $0.value.holds(Clock.now()) }
         if traces.isEmpty { save() }
@@ -71,6 +73,9 @@ final class PassportModel: ObservableObject {
     /// La collection, sans les stickers qui attendent d'être collés.
     var stickers: [Passport.Sticker] { reveal.shown(heard.value?.stickers ?? []) }
 
+    /// Obtenu, même pas encore collé. Collection inconnue : oui, on ne promet pas un tampon que le site refuserait.
+    func holds(_ id: String) -> Bool { heard.value.map { $0.stickers.contains { $0.id == id } } ?? true }
+
     /// L'écran a changé : le Passeport se lit à sa première ouverture, et quand ce qu'il montre date.
     func shown() {
         guard onScreen, stale else { return }
@@ -87,7 +92,7 @@ final class PassportModel: ObservableObject {
     func forget() {
         life += 1; round += 1
         reading?.cancel(); again?.cancel(); reading = nil; again = nil
-        heard = Heard(); reveal = Reveal(); revealing = false; claim = Claim(); stale = true; asking = false; wanted = false; turn += 1; lost = nil; pocket = nil; telling = false; traces = [:]; owner = nil
+        heard = Heard(); reveal = Reveal(); revealing = false; claim = Claim(); stale = true; asking = false; wanted = false; turn += 1; lost = nil; pocket = nil; telling = false; owner = nil; traces = [:]; save()
         images.removeAllObjects()
         Task { shown() } // l'écran affiché se relit : invité, ou le nouveau membre
     }

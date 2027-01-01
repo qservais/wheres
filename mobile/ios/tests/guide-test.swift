@@ -380,6 +380,8 @@ import Foundation
         precondition(Stamp.act(nil, held: false, now: prise) == .stamp && Stamp.act(dayAt("declared"), held: false, now: prise) == .stamp, "pas de visite, ou seulement notée : elle se tamponne")
         precondition(Stamp.act(dayAt("confirmed"), held: false, now: prise.addingTimeInterval(60)) == .review && Stamp.act(dayAt("confirmed"), held: true, now: later) == .review, "déjà confirmée")
         precondition(Stamp.act(dayAt("confirmed"), held: false, now: later) == .again && Stamp.act(dayAt("confirmed"), held: false, now: prise.addingTimeInterval(86400)) == .stamp, "« Rebonjour ! » deux heures après ; le lendemain, un nouveau tampon")
+        let tokyo = Cafe.calendar(in: "Asia/Tokyo"), alors = Stamp.Trace(Stamp.Day(["signedIn": true, "today": ["id": "V", "confirmation": "confirmed", "confirmedAt": prise.timeIntervalSince1970 * 1000]]), now: prise, in: tokyo), minuit = prise.addingTimeInterval(6 * 3600)
+        precondition(Stamp.act(alors, held: true, now: prise) == .review && Stamp.act(alors, held: true, now: minuit) == .stamp && Stamp.act(dayAt("confirmed"), held: true, now: minuit) == .review, "le lendemain est celui de la ville du café : Tokyo avant Bruxelles")
         // La trace du jour, sur la fiche : elle ne vaut que ce jour-là, à Bruxelles, et seulement si le site a donné de quoi la dater.
         let noon = Date(timeIntervalSince1970: 1_798_450_000), mark = Stamp.Trace(stamped, now: noon)!
         precondition(stamped.visitedOn == "2026-12-28" && mark.confirmed && mark.id == "01JVISIT" && mark.text.hasPrefix("Passage confirmé aujourd’hui à 10") && mark.holds(noon) && !mark.holds(noon.addingTimeInterval(86400)), mark.text)

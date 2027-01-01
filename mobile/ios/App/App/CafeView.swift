@@ -147,7 +147,7 @@ struct CafeView: View {
 
     /// Une autre vue : elle reprend où on l'avait laissée (FicheScroll), et se montre.
     private func pick(_ new: FicheTab) {
-        guard new != tab else { return }
+        guard new != tab else { return uncover(from: scroll.y) } // « Voir ma visite », la fiche remontée en haut
         let y = positions.change(from: tab, to: new, y: scroll.y, pin: scroll.pin)
         picked = true; tab = new
         DispatchQueue.main.async { scroll.go(to: y); uncover(from: y) }
@@ -347,7 +347,7 @@ struct CafeView: View {
     @ViewBuilder private func act(_ cafe: Cafe) -> some View {
         // Ce qu'on sait d'aujourd'hui décide du bouton ; l'heure tourne : deux heures après, un second tampon redevient possible.
         FicheToday(passport: router.passport, cafe: cafe.id, journal: member.journal, zone: cafe.calendar) { trace, now in
-            let act = Stamp.act(trace, held: router.passport.stickers.contains { $0.id == "rebonjour" }, now: now)
+            let act = Stamp.act(trace, held: router.passport.holds("rebonjour"), now: now)
             // La panne se dit au-dessus des actions, avec l'état qu'elle met en doute : on la lit avant de toucher « Tamponner », pas après.
             if failed { FicheTrouble(stamps: act != .review) { await reload(force: true) }.padding(.top, Self.gap).transition(.unveil(.top)) }
             FicheActions(act: act, opening: router.opening == cafe.id, failed: failed, go: { Self.directions(to: cafe) }, stamp: { router.stamp(cafe) }, review: { pick(.journal) }, retry: { await reload(force: true) }).padding(.top, Self.gap)

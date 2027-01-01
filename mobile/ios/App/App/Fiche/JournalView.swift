@@ -10,10 +10,12 @@ struct FicheJournal: View {
     @State private var loading = false
 
     var body: some View {
-        if let journal = member.journal {
-            if journal.passages.isEmpty { empty } else { full(journal) }
-        } else if let today = passport.trace(cafe.id, now: Clock.now()) {
+        if let journal = member.journal, !journal.passages.isEmpty {
+            full(journal)
+        } else if let today = passport.trace(cafe.id, now: Clock.now()) { // un journal vide lu avant ce tampon ne le contredit pas
             kept(today)
+        } else if member.journal != nil {
+            empty
         } else if member.journalFailed {
             SceneState(tone: .praline, title: "Ton journal n’a pas pu être chargé", text: "Rien n’est perdu. \(Trouble.now.text)", pose: Trouble.now.pose, top: T.s5) {
                 Button("Réessayer") { Task { await member.retry() } }.buttonStyle(ActStyle())

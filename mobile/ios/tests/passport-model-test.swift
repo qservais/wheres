@@ -138,6 +138,12 @@ enum Clock { static func now() -> Date { Date(timeIntervalSince1970: 1_798_450_0
         _ = again(); let text = String(decoding: try! Data(contentsOf: file), as: UTF8.self)
         try! Data(text.replacingOccurrences(of: Heure.key(today), with: "2020-01-01").utf8).write(to: file)
         precondition(PassportModel(router: r).trace("cafe", now: today) == nil && !there(), "celle d'hier s'efface")
+        // Illisible au lancement (téléphone verrouillé) : elle reste pour la fois d'après, sauf si le membre s'en va.
+        func lock(_ on: Bool) { try! FileManager.default.setAttributes([.posixPermissions: on ? 0o000 : 0o600], ofItemAtPath: file.path) }
+        m.forget(); _ = again(); lock(true); let locked = PassportModel(router: r); locked.heard("camille1"); precondition(there(), "illisible n'est pas vide"); lock(false)
+        precondition(PassportModel(router: r).trace("cafe", now: today) != nil, "lisible à nouveau")
+        lock(true); let gone = PassportModel(router: r); gone.forget(); precondition(!there(), "déconnexion, même illisible")
+        precondition(m.holds("rebonjour"), "collection pas encore lue : pas de second tampon promis")
         m.forget()
         await settle()
         withExtendedLifetime((r, m)) {}

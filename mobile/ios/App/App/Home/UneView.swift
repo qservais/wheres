@@ -127,7 +127,7 @@ struct UneView: View {
             if let cafe = store.cafes.first(where: { $0.id == cover.cafe }) {
                 if big { // très grand texte : le nom et le bouton d'abord, entiers dès l'ouverture, bandeau « Pas de réseau » compris ; la photo ensuite
                     cafeName(cafe.shortName, cap: 34).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, T.s4).padding(.top, T.s5).accessibilityHidden(true).part(.command)
-                    see(cafe)
+                    see(cafe).accessibilityLabel("Voir le café, \(cafe.shortName)")
                 }
                 CafeDoor(cafe: cafe, status: cafe.status(at: now)) {
                     VStack(alignment: .leading, spacing: T.s2) {

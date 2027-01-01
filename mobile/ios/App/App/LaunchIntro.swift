@@ -74,7 +74,7 @@ import UIKit
                     // La photo n'est pas sur le téléphone : la feuille part sans elle, à pois. Un ticket, lui, ne se devine pas.
                     if marks.sheet.arrived || (!marks.sheet.own && left < 0.1) { await stage.prepare(marks, page: page) }
                     guard !Task.isCancelled else { return }
-                    if stage.prepared(for: marks), CACurrentMediaTime() - began >= stage.holds - 0.01 { return await reveal(stage) }
+                    if let now = IntroMarks.shared.now, stage.prepared(for: now), CACurrentMediaTime() - began >= stage.holds - 0.01 { return await reveal(stage) }
                 }
                 if left <= 0 { return leave() }
                 try? await Task.sleep(nanoseconds: 16_000_000)
