@@ -52,7 +52,7 @@ struct LivretView: View {
         VStack(spacing: 0) {
             Intercalaires(livret: livret, city: passport.active, page: $page)
             BookView(pages: livret.feuilles, selection: $page, ratio: wide / high, name: { title($0, stamps) }) {
-                LivretCover(stickers: Array(model.stickers.prefix(3)), side: min(108, (room + 24) / 3))
+                LivretCover(passport: passport, stickers: Array(model.stickers.prefix(3)), side: min(108, (room + 24) / 3))
             } page: { leaf($0, stamps, livret, room: room) }
             .environment(\.leafTotal, journal.heard.value?.next == nil)
         }
@@ -163,22 +163,50 @@ enum LivretMemory {
     }
 }
 
-/// La couverture du membre : le mot de la maison et ses derniers stickers, collés au bas.
-private struct LivretCover: View {
+/// La couverture du membre, la même sur le livret et sur le document : le titre, le timbre de sa ville collé dans le coin, et au bas un papier déchiré avec ses
+/// derniers cachets, ses stickers posés sur le bord. Rien n'y est inventé : sans tampon ni sticker, le mot de la maison garde la place.
+struct LivretCover: View {
+    let passport: Passport?
     let stickers: [Passport.Sticker]
     let side: CGFloat
+    /// Le titulaire, sur le document : « @lea », puis « Membre depuis octobre 2026 ».
+    var who: [String] = []
+    private var visits: [Passport.Visit] { Array((passport?.recent ?? []).prefix(4)) }
+
     var body: some View {
         BookCover {
             VStack(alignment: .leading, spacing: T.s3) {
-                Text("Where’s Coffee?").font(.subheadline.bold())
+                HStack(alignment: .top, spacing: T.s2) {
+                    VStack(alignment: .leading, spacing: 2) { Text("Where’s Coffee?"); Text("Passeport café") }.font(.subheadline.bold()).frame(maxWidth: .infinity, alignment: .leading)
+                    if let stamp = passport?.active?.stamp { Timbre(path: stamp).frame(width: 116).rotationEffect(.degrees(5)).padding(.trailing, -T.s1) }
+                }
                 PosterFit("Mon passeport", tone: .cobalt, cap: 58, lines: 2...2, slams: false).multilineTextAlignment(.leading)
+                if !who.isEmpty { VStack(alignment: .leading, spacing: 2) { ForEach(Array(who.enumerated()), id: \.offset) { Text($1).font($0 == 0 ? .title3.bold() : .subheadline).lineLimit(1).minimumScaleFactor(0.5) } } } // un pseudo ne se coupe pas
                 Spacer(minLength: T.s2)
-                Image(decorative: "WQuestion").resizable().scaledToFit().frame(maxWidth: 176, minHeight: 72, idealHeight: 88, maxHeight: 132).frame(maxWidth: .infinity) // il cède sa place : la couverture n'allonge pas le livret
-                Spacer(minLength: T.s2)
-                HStack(spacing: -T.s3) { ForEach(stickers) { s in StickerView(art: s.art, id: s.id, side: side) } } // ils se chevauchent, collés à la main
-                    .frame(maxWidth: .infinity, minHeight: stickers.isEmpty ? 0 : side)
+                if visits.isEmpty { Image(decorative: "WQuestion").resizable().scaledToFit().frame(maxWidth: 176, minHeight: 72, idealHeight: 88, maxHeight: 132).frame(maxWidth: .infinity); Spacer(minLength: T.s2) }
+                collage
             }
-            .padding(.vertical, T.s2)
+            .multilineTextAlignment(.leading).padding(.vertical, T.s2)
+        }
+    }
+    /// Le papier va d'un bord du cadre à l'autre ; les stickers le tiennent.
+    @ViewBuilder private var collage: some View {
+        let row = HStack(spacing: -T.s3) { ForEach(stickers) { s in StickerView(art: s.art, id: s.id, side: side) } } // ils se chevauchent, collés à la main
+        if visits.isEmpty { row.frame(maxWidth: .infinity, minHeight: stickers.isEmpty ? 0 : side) } else {
+            VStack(spacing: 0) {
+                if !stickers.isEmpty { row.padding(.bottom, -side * 0.4).zIndex(1) }
+                GeometryReader { g in
+                    let w = (g.size.width - T.s4 * 2 - T.s3) / 2
+                    LazyVGrid(columns: [GridItem(.fixed(w), spacing: T.s3), GridItem(.fixed(w))], spacing: T.s3) {
+                        ForEach(visits) { v in CachetView(id: v.id, day: v.day, side: w, pale: v.status != .confirmed) }
+                    }
+                    .padding(.horizontal, T.s4).padding(.top, stickers.isEmpty ? T.s5 : side * 0.4 + T.s3)
+                }
+                .frame(height: (stickers.isEmpty ? T.s5 : side * 0.4 + T.s3) + CGFloat((visits.count + 1) / 2) * 88 + T.s3)
+                .background { T.crema.torn([.top, .bottom], seed: TornEdge.seed("couverture")) }
+                .rotationEffect(.degrees(-1.2)).padding(.horizontal, -T.s3)
+            }
+            .frame(maxWidth: .infinity)
         }
     }
 }
