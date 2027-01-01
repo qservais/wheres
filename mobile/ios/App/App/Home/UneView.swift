@@ -12,12 +12,12 @@ struct UneHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 0) {
-                if !type.isAccessibilitySize { city }
-                Spacer(minLength: T.s2)
-                icons
-            }
-            if type.isAccessibilitySize { city }
+            if type.isAccessibilitySize { // un nom court reste à côté des commandes : sur un petit écran, cette ligne est celle du bouton « Voir le café »
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 0) { city.dynamicTypeSize(...DynamicTypeSize.accessibility3); Spacer(minLength: 0); icons }
+                    VStack(alignment: .leading, spacing: 4) { icons.frame(maxWidth: .infinity, alignment: .trailing); city }
+                }
+            } else { HStack(spacing: 0) { city; Spacer(minLength: T.s2); icons } }
             Rectangle().fill(tone.ink).frame(height: T.stroke).padding(.top, 2)
         }
         .foregroundStyle(tone.ink).padding(.horizontal, T.s4).padding(.top, T.s1)
@@ -114,15 +114,21 @@ struct UneView: View {
                 Color.clear.aspectRatio(698.6 / 96, contentMode: .fit).overlay { AmeArt.enseigne.image.resizable().scaledToFill().scaleEffect(720 / 698.6) }.frame(maxWidth: .infinity).accessibilityElement().accessibilityLabel("Where’s Coffee ?").accessibilityAddTraits(.isHeader).accessibilityFocused($titled)
                 VStack(spacing: 6) {
                     Rectangle().fill(T.cobalt).frame(height: T.stroke)
-                    SideBySide(alignment: .firstTextBaseline) {
-                        Surtitre(text: "Le guide des cafés indépendants").minimumScaleFactor(0.7).lineLimit(big ? nil : 1).frame(maxWidth: .infinity, alignment: .leading).dynamicTypeSize(...DynamicTypeSize.accessibility1) // un ornement : la place va au café
-                        if !big { Text("N° \(String(format: "%02d", model.edition?.issue ?? Parution.issue(now, in: model.calendar)))").font(.footnote.weight(.bold)).tracking(1.2).fixedSize().accessibilityLabel("Numéro \(model.edition?.issue ?? Parution.issue(now, in: model.calendar))") }
+                    if !big { // un ornement : en très grand texte, la place va au café
+                        SideBySide(alignment: .firstTextBaseline) {
+                            Surtitre(text: "Le guide des cafés indépendants").minimumScaleFactor(0.7).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                            Text("N° \(String(format: "%02d", model.edition?.issue ?? Parution.issue(now, in: model.calendar)))").font(.footnote.weight(.bold)).tracking(1.2).fixedSize().accessibilityLabel("Numéro \(model.edition?.issue ?? Parution.issue(now, in: model.calendar))")
+                        }
+                        Rectangle().fill(T.cobalt).frame(height: T.stroke)
                     }
-                    Rectangle().fill(T.cobalt).frame(height: T.stroke)
                 }
             }
             .padding(.horizontal, T.s4).padding(.top, model.masks(on: now) && !big ? T.s2 : T.s4)
             if let cafe = store.cafes.first(where: { $0.id == cover.cafe }) {
+                if big { // très grand texte : le nom et le bouton d'abord, entiers dès l'ouverture, bandeau « Pas de réseau » compris ; la photo ensuite
+                    cafeName(cafe.shortName, cap: 34).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, T.s4).padding(.top, T.s5).accessibilityHidden(true).part(.command)
+                    see(cafe)
+                }
                 CafeDoor(cafe: cafe, status: cafe.status(at: now)) {
                     VStack(alignment: .leading, spacing: T.s2) {
                         UnePhoto(cafe: cafe, ratio: big ? 1.5 : short ? 1.42 : 1.04, widest: big ? nil : 1.95, tilt: -1.2, front: true)
@@ -130,18 +136,18 @@ struct UneView: View {
                             .overlay(alignment: .bottomLeading) { if !big { name(cafe).padding(.trailing, short ? 108 : 124).offset(x: 4, y: 6).introGlue() } }
                             .overlay(alignment: .bottomTrailing) { if !big { UneGrain(.photo, side: short ? 124 : 152).offset(x: 8, y: 20) } }
                             .padding(.horizontal, 14).padding(.top, T.s2)
-                        if big { NameTag(cafe.shortName, size: 26).padding(.horizontal, T.s4) }
                         facts(cafe, angle: cover.angle).fixedSize(horizontal: false, vertical: true).padding(.horizontal, T.s4).padding(.top, T.s3)
                     }
                 }
                 .accessibilityValue(store.distance(to: cafe) ?? cover.angle ?? "")
                 .padding(.top, T.s3).part(.photo)
-                UneMain(title: "Voir le café") { HomeDoor.cafe(cafe.route) }.padding(.horizontal, T.s4).padding(.top, T.s3).part(.command)
+                if !big { see(cafe) }
             }
             doors.padding(.top, T.s3).part(.command)
             if model.masks(on: now), big { undo.padding(.horizontal, T.s4).padding(.top, T.s3).part(.command) } // en très grand texte, elle prendrait la place de la une
         }
     }
+    private func see(_ cafe: Cafe) -> some View { UneMain(title: "Voir le café") { HomeDoor.cafe(cafe.route) }.padding(.horizontal, T.s4).padding(.top, T.s3).part(.command) }
     /// La suggestion est masquée : le dire, et pouvoir revenir dessus toute la journée, comme sur le site.
     private var undo: some View {
         SideBySide(alignment: .center) {
@@ -239,10 +245,7 @@ struct UneView: View {
             .padding(.horizontal, T.s4).padding(.top, short && !big ? T.s2 : T.s4).padding(.bottom, short ? T.s3 : T.s4).frame(maxWidth: .infinity, alignment: .leading).background(T.cobalt)
             CafeDoor(cafe: cafe, status: cafe.status(at: now), opened: opened) {
                 VStack(alignment: .leading, spacing: short ? T.s2 : T.s5) {
-                    UnePhoto(cafe: cafe, ratio: big ? 2.1 : 1.25, widest: big ? nil : short ? 2.5 : 2.2, tilt: -1.6, front: true) // haute, elle rend sa place aux commandes (UneColumn)
-                        .overlay(alignment: .topLeading) { Scotch(width: 78, tilt: -9).offset(x: 18, y: -5).introGlue() }
-                        .overlay(alignment: .bottomTrailing) { Scotch(width: 64, tilt: -9).offset(x: -16, y: 5).introGlue() }
-                        .padding(.horizontal, 14).background { VStack(spacing: 0) { T.cobalt.topTitle(); T.crema } }
+                    if !big { photo(cafe) }
                     VStack(alignment: .leading, spacing: short ? 5 : 10) {
                         SideBySide(alignment: .center, gap: T.s4, stacked: T.s4) {
                             ZStack(alignment: .leading) { cafeName(cafe.shortName, cap: 34).frame(maxWidth: .infinity, alignment: .leading).background(T.crema).id(cafe.id).transition(.identity) }.animation(nil, value: cafe.id)
@@ -255,11 +258,18 @@ struct UneView: View {
                         }
                         .animation(nil, value: cafe.id) // les mots changent ensemble, d'un coup ; seule la photo se découvre
                     }
-                    .fixedSize(horizontal: false, vertical: true).padding(.horizontal, T.s4).padding(.top, short ? T.s2 : 0)
+                    .fixedSize(horizontal: false, vertical: true).padding(.horizontal, T.s4).padding(.top, big ? T.s5 : short ? T.s2 : 0)
+                    if big { photo(cafe) } // le nom et le bouton d'abord, entiers dès l'ouverture
                 }
             }
             .accessibilityValue([reason, meters.map(Cafes.label) ?? store.distance(to: cafe)].compactMap { $0 }.joined(separator: " ")).accessibilityInputLabels(["Voir le café", cafe.shortName])
             .part(.photo)
+    }
+    private func photo(_ cafe: Cafe) -> some View {
+        UnePhoto(cafe: cafe, ratio: big ? 2.1 : 1.25, widest: big ? nil : short ? 2.5 : 2.2, tilt: -1.6, front: true) // haute, elle rend sa place aux commandes (UneColumn)
+            .overlay(alignment: .topLeading) { Scotch(width: 78, tilt: -9).offset(x: 18, y: -5).introGlue() }
+            .overlay(alignment: .bottomTrailing) { Scotch(width: 64, tilt: -9).offset(x: -16, y: 5).introGlue() }
+            .padding(.horizontal, 14).background { if !big { VStack(spacing: 0) { T.cobalt.topTitle(); T.crema } } }
     }
     /// Pourquoi lui, puis l'horaire et la distance.
     private func said(_ reason: String, _ cafe: Cafe, _ meters: Double?) -> some View {
