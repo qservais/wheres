@@ -242,6 +242,27 @@ extension Cafe {
     }
 }
 
+/// « Y aller avec… » : les apps d'itinéraire du site (src/lib/directions.ts), en liens universels. Sans l'app, le lien s'ouvre dans Safari.
+enum Directions: String, CaseIterable {
+    case google, apple, waze, citymapper
+    var label: String { switch self { case .google: "Google Maps"; case .apple: "Plans"; case .waze: "Waze"; case .citymapper: "Citymapper" } }
+    func url(_ cafe: Cafe) -> URL {
+        let at = "\(cafe.lat),\(cafe.lon)"
+        let (base, query): (String, [(String, String)]) = switch self {
+        case .google: ("https://www.google.com/maps/dir/", [("api", "1"), ("destination", at)])
+        case .apple: ("https://maps.apple.com/", [("daddr", at), ("q", cafe.shortName)])
+        case .waze: ("https://waze.com/ul", [("ll", at), ("navigate", "yes")])
+        case .citymapper: ("https://citymapper.com/directions", [("endcoord", at), ("endname", cafe.shortName)])
+        }
+        var c = URLComponents(string: base)!
+        c.queryItems = query.map { URLQueryItem(name: $0.0, value: $0.1) }
+        c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B") // « Café + Pain » : un « + » s'y lirait comme une espace
+        return c.url!
+    }
+    /// La dernière choisie d'abord, les autres dans l'ordre du site.
+    static func ordered(last: String?) -> [Directions] { allCases.filter { $0.rawValue == last } + allCases.filter { $0.rawValue != last } }
+}
+
 /// Ce que la pile de navigation retient d'une fiche : assez pour la retrouver après un passage en arrière-plan.
 struct CafeRoute: Hashable, Codable { var city: String; var slug: String }
 

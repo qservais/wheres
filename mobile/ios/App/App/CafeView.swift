@@ -1,5 +1,4 @@
 import Combine
-import MapKit
 import SwiftUI
 
 /// La fiche d'un café, l'affiche déchirée sur une photo. L'ordre est celui où l'on décide devant la porte : le lieu, son nom, s'il est ouvert, où il
@@ -18,6 +17,7 @@ struct CafeView: View {
     @State private var detail: CafeDetail?
     /// Le détail ne répond pas : la fiche tient avec la liste, et les horaires affichés sont ceux gardés.
     @State private var failed = false
+    @State private var going = false
     /// Le détail a été relu depuis l'ouverture de cet écran : son état d'ouverture vaut d'être montré même s'il vieillit entre deux relectures.
     @State private var checked = false
     @State private var page = 0
@@ -350,8 +350,12 @@ struct CafeView: View {
             let act = Stamp.act(trace, held: router.passport.holds("rebonjour"), now: now)
             // La panne se dit au-dessus des actions, avec l'état qu'elle met en doute : on la lit avant de toucher « Tamponner », pas après.
             if failed { FicheTrouble(stamps: act != .review) { await reload(force: true) }.padding(.top, Self.gap).transition(.unveil(.top)) }
-            FicheActions(act: act, opening: router.opening == cafe.id, failed: failed, go: { Self.directions(to: cafe) }, stamp: { router.stamp(cafe) }, review: { pick(.journal) }, retry: { await reload(force: true) }).padding(.top, Self.gap)
+            FicheActions(act: act, opening: router.opening == cafe.id, failed: failed, go: { going = true }, stamp: { router.stamp(cafe) }, review: { pick(.journal) }, retry: { await reload(force: true) }).padding(.top, Self.gap)
         }
+        Color.clear.frame(height: 0).sheet(isPresented: $going) { GoSheet(cafe: cafe) }
+            #if DEBUG
+            .onAppear { if UserDefaults.standard.bool(forKey: "WCGo") { going = true } } // les captures, sans toucher l'écran
+            #endif
         TodayStamp(passport: router.passport, cafe: cafe.id, journal: member.journal, zone: cafe.calendar, above: Self.gap) { pick(.journal) }.modifier(WholeOrBelow())
         TimelineView(.everyMinute) { tick in // passé minuit, un bon expiré s'en va
             if let bon = member.bon, bon.valid(on: Heure.key(Clock.now(tick.date))) { ticket(bon).padding(.top, Self.gap).modifier(WholeOrBelow()).transition(.unveil(.top)) }
@@ -380,12 +384,6 @@ struct CafeView: View {
         return FicheBon(title: bon.title, until: until, bon: id) { present(bon) }
     }
 
-    /// Plans, directement : pas de feuille de choix.
-    private static func directions(to cafe: Cafe) {
-        let item = MKMapItem(placemark: MKPlacemark(coordinate: cafe.coordinate))
-        item.name = cafe.shortName
-        item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
-    }
 }
 
 /// Les cafés dont la dernière carte lue n'avait aucun prix : leur intercalaire dit « Au menu » avant même le détail, donc aussi hors ligne.

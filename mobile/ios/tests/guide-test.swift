@@ -155,6 +155,11 @@ import Foundation
         precondition(peristyle(#"{"date":"2027-01-01","closed":true,"opens":null,"closes":null}"#, "published") == "Fermé")
         precondition(peristyle(#"{"date":"2027-01-01","closed":true,"opens":null,"closes":null,"unconfirmed":true}"#, "published") == "À confirmer")
         precondition(peristyle(#"{"date":"2027-01-01","closed":false,"opens":"12:00","closes":"16:00"}"#, "published") == "12h–16h" && peristyle("", "temp_closed") == "Fermé")
+        // « Y aller avec… » : les liens du site, et la dernière app choisie en tête.
+        let la = cafe(name: "Café & Co + Pain")
+        precondition(Directions.allCases.map { $0.url(la).absoluteString } == ["https://www.google.com/maps/dir/?api=1&destination=50.64,5.57", "https://maps.apple.com/?daddr=50.64,5.57&q=Caf%C3%A9%20%26%20Co%20%2B%20Pain",
+                     "https://waze.com/ul?ll=50.64,5.57&navigate=yes", "https://citymapper.com/directions?endcoord=50.64,5.57&endname=Caf%C3%A9%20%26%20Co%20%2B%20Pain"], "\(Directions.allCases.map { $0.url(la) })")
+        precondition(Directions.ordered(last: "waze") == [.waze, .google, .apple, .citymapper] && Directions.ordered(last: "") == Directions.allCases)
         // Les heures du site perdent leurs espaces ; VoiceOver lit les mots.
         precondition(Heure.tight("jusqu’à 18\u{202F}h\u{202F}30, puis 2 h et 24 h/24, 8 hommes") == "jusqu’à 18h30, puis 2h et 24h/24, 8 hommes")
         precondition(Heure.spoken("8h30–18h, 1h, 01h15, 2h") == "8 heures 30–18 heures, 1 heure, 01 heure 15, 2 heures", Heure.spoken("8h30–18h, 1h, 01h15, 2h"))

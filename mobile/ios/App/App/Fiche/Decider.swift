@@ -120,6 +120,37 @@ struct AddressLine: View {
     }
 }
 
+/// « Y aller avec… » : l'app d'itinéraire de son choix, la dernière choisie en tête.
+struct GoSheet: View {
+    let cafe: Cafe
+    @AppStorage("wc.directions") private var last = ""
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var open
+    @Environment(\.dynamicTypeSize) private var size
+    /// L'ordre se fixe à l'ouverture : rien ne bouge sous le doigt.
+    @State private var apps: [Directions] = []
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Affiche(tone: .miel, title: "Y aller avec…", lines: 1...2, pose: .orient, place: .beside, top: 64, side: 108, cap: 40)
+                VStack(spacing: 0) {
+                    ForEach(apps, id: \.self) { app in
+                        Button { last = app.rawValue; open(app.url(cafe)); dismiss() } label: { NavRow(title: app.label) }
+                            .buttonStyle(PressStyle()).accessibilityHint("Ouvre l’itinéraire vers \(cafe.shortName)")
+                    }
+                }
+                .padding(.horizontal, T.s4).padding(.vertical, T.s3)
+            }
+        }
+        .onAppear { if apps.isEmpty { apps = Directions.ordered(last: last) } }
+        .overlay(alignment: .topTrailing) { CloseDisc { dismiss() }.padding(.top, T.s4).padding(.trailing, T.s4) }
+        .background(T.crema.ignoresSafeArea())
+        .overlay(alignment: .top) { SheetHandle().padding(.top, T.s2) }
+        .presentationDetents(size.isAccessibilitySize ? [.large] : [.height(500)]).presentationDragIndicator(.hidden).squareSheet()
+        .tint(T.cobalt)
+    }
+}
+
 /// Y aller, et tamponner : la seule action Miel de l'écran. Sans réseau, tamponner est impossible : « Réessayer » prend sa place, à sa taille, sans le
 /// Miel. Le service seul répond mal : l'essai reste permis, l'avertissement est juste au-dessus (FicheTrouble). Visite du jour déjà confirmée : « Voir ma
 /// visite » à la place, avec ou sans réseau, jusqu'à ce qu'un autre tampon soit possible (Stamp.act).
@@ -156,7 +187,7 @@ struct FicheActions: View {
         Button { Haptic.action(); go() } label: {
             Group { if drawn { Label("Y aller", kit: .route) } else { Text("Y aller") } }.fixedSize(horizontal: !size.isAccessibilitySize, vertical: false)
         }
-        .buttonStyle(ActStyle()).accessibilityHint("Ouvre l’itinéraire dans Plans")
+        .buttonStyle(ActStyle()).accessibilityHint("Choisis ton app d’itinéraire")
     }
     @ViewBuilder private var main: some View {
         if act == .review { reviewing.transition(.unveil(.bottom)) } else if cut { again.transition(.unveil(.bottom)) } else { stamping.transition(.unveil(.bottom)) }
