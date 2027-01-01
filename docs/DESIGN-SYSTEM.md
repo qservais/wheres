@@ -166,7 +166,7 @@ Tout est sous `public/brand/`, sauf mention contraire. La correspondance entre u
 - Café partenaire : un seul SVG signature, tiré d'un élément réel du lieu, pour l'offre, le bon et la planche. Le déposer tel quel dans `public/brand/stickers/partenaires/` et ajouter une ligne à `PARTNER_STICKERS` (`src/lib/stickers.ts`) ; sans ligne, l'offre ne promet pas de sticker. Le sticker s'acquiert au premier échange et ne se perd jamais. Pourcentages affichés via `offerText` : « −5% », sans espace.
 ## Recevoir un asset de ChatGPT
 
-**Demander et répondre** : sur GitHub, `AGENTS.md`, « ChatGPT et Claude, sans passer par Quentin ».
+**Demander et répondre** : sur GitHub, `docs/DESIGN-HANDOFF.md`.
 
 **Livrer** : une branche `assets/<nom>` avec une PR, ou le fichier donné à Quentin, qui le dépose dans une conversation avec Claude. Un lien de téléchargement ChatGPT expire : il ne compte pas comme livraison.
 

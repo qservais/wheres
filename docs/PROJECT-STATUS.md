@@ -16,7 +16,7 @@ Relevé le 02/01/2027. Ce fichier donne l'essentiel ; l'état à la minute vient
 |---|---|---|
 | Accueil dynamique, site et iPhone | issue 219, PR 257 | site en ligne, build 42 en test. Reste : l'essai de Quentin sur son iPhone, puis son accord pour l'App Store |
 | Gestion du guide en discutant | `docs/gestion.md` | lots 0 à 4 en service : fiches, photos, nouveaux cafés, offres, contrôle qualité, stickers et notifications. Reste : les limites des quartiers, à montrer sur une carte |
-| Collaboration ChatGPT, Claude, Quentin | `AGENTS.md`, branche `audit/captures` | en service depuis le 02/01/2027 : échanges dans l'issue du chantier |
+| Collaboration ChatGPT, Claude, Quentin | `docs/DESIGN-HANDOFF.md`, branche `audit/captures` | en service depuis le 02/01/2027 : échanges dans l'issue du chantier |
 | King du comptoir | PR 85 | prêt, éteint, attend la validation des règles. En conflit avec `main` |
 | Une seule échelle de texte | PR 89 | prêt, attend l'avis sur les captures |
 | Envoi iPhone depuis le Mac | PR 80 | fusionné. Aucun envoi TestFlight sans demande de Quentin |
