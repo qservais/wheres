@@ -375,6 +375,7 @@ struct UneView: View {
     private var wonSide: CGFloat { short && !big ? 100 : 116 }
     private func carnet(_ stamp: Accueil.Stamp) -> some View {
         let route = CafeRoute(city: model.city, slug: stamp.cafe.slug)
+        let tight = short && !big && stamp.cafe.name.count > 12 // un nom sur deux lignes poussait « Revoir ma visite » sous la barre du petit iPhone
         return column {
             VStack(alignment: .leading, spacing: big ? T.s6 : short ? T.s2 : T.s4) {
             UneTitle(spoken: "Dans ton carnet", lines: [.init(text: "Dans ton", cap: 38), .init(text: "carnet", cap: 46)], underline: true, lit: lit) { UneGrain(.celebrate, side: short ? 108 : 128) }.padding(.horizontal, T.s4)
@@ -385,7 +386,7 @@ struct UneView: View {
                             SideBySide(alignment: .firstTextBaseline) { Surtitre(text: "Visite confirmée").frame(maxWidth: .infinity, alignment: .leading); Text(Heure.minutes(stamp.time).map(Heure.label) ?? stamp.time).font(.subheadline.weight(.bold)) }
                             Rectangle().fill(T.cobalt).frame(height: T.stroke)
                         }
-                        cafeName(stamp.cafe.name, cap: short && !big && stamp.cafe.name.count > 12 ? 26 : 36).modifier(EncreUsee())
+                        cafeName(stamp.cafe.name, cap: tight ? 26 : 36).modifier(EncreUsee())
                         Text([stamp.cafe.quartier.map(QuartierNom.colle), model.name].compactMap { $0 }.joined(separator: " · ")).font(.body).fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -398,7 +399,7 @@ struct UneView: View {
                         if !short || big { Text(stamp.first ? "Premier passage chez \(stamp.cafe.name)." : "\(stamp.count)e passage chez \(stamp.cafe.name).").font(.subheadline).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true).padding(.top, T.s3) } // petit écran : le bouton du passeport tient au premier regard
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    if let won = stamp.stickers.first { StickerView(art: won.art, id: won.name, side: wonSide, label: "Sticker gagné : \(won.name)") } else if let stamp = model.ville?.stamp { TirageUne(tilt: 4, border: 6, perforated: true) { Timbre(path: stamp) }.frame(width: 124) } // jamais un sticker qu'on n'a pas
+                    if let won = stamp.stickers.first { StickerView(art: won.art, id: won.name, side: wonSide, label: "Sticker gagné : \(won.name)") } else if let stamp = model.ville?.stamp { TirageUne(tilt: 4, border: 6, perforated: true) { Timbre(path: stamp) }.frame(width: tight ? 92 : 124) } // jamais un sticker qu'on n'a pas
                 }
                 .padding(.horizontal, 6).padding(.top, short ? 0 : T.s3)
             }
