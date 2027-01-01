@@ -59,7 +59,9 @@ struct ExchangeSheet: View {
     private var handle: Color { if case .sticker? = model.shop?.item(id) ?? last { T.crema } else { T.cobalt } }
 
     /// Le même côté avant et après : il se colle à sa place, et c'est lui qu'on regarde. En très grand texte, la place va aux mots et à l'action.
-    private func art(_ room: CGFloat) -> CGFloat { size.isAccessibilitySize ? 120 : min(290, max(150, room * (room < 700 ? 0.32 : 0.37))) }
+    private func art(_ room: CGFloat) -> CGFloat { size.isAccessibilitySize ? 120 : min(276, max(150, room * (room < 700 ? 0.31 : 0.35))) }
+    /// Entre le sticker et le titre : penché de 6° au plus, il descend d'un vingtième de sa taille sous son cadre, et il reste 16 pt d'air.
+    private static func clear(_ side: CGFloat) -> CGFloat { T.s2 + side * 0.06 }
 
     // MARK: Avant
 
@@ -97,7 +99,7 @@ struct ExchangeSheet: View {
     /// Le sticker, seul et entier sur le Cobalt de sa série, tel qu'il sera dans la planche.
     private func stickerHead(_ s: Shop.Sticker, _ side: CGFloat) -> some View {
         SheetHead(tone: .cobalt, seed: s.id, fills: true) {
-            ShopSticker(sticker: s, side: side, guest: s.state == .guest, leans: true).frame(maxWidth: .infinity)
+            ShopSticker(sticker: s, side: side, guest: s.state == .guest, leans: true).frame(maxWidth: .infinity).padding(.bottom, Self.clear(side))
             PosterFit(s.name, tone: .cobalt, cap: 52, lines: 1...2, slams: false)
             if let line = s.line { Text(line).font(.body).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true) }
         }
@@ -199,7 +201,7 @@ struct ExchangeSheet: View {
     /// Au même endroit que tout à l'heure, il se colle pour de bon.
     private func stuck(_ s: Shop.Sticker, _ got: ShopModel.Got, _ side: CGFloat) -> some View {
         SheetHead(tone: .cobalt, seed: s.id, fills: true) {
-            StickDown(id: got.sticker?.id ?? s.id, art: got.sticker?.art ?? s.art, side: side).frame(maxWidth: .infinity)
+            StickDown(id: got.sticker?.id ?? s.id, art: got.sticker?.art ?? s.art, side: side).frame(maxWidth: .infinity).padding(.bottom, Self.clear(side) + T.s2) // et l'accent du À
             PosterFit("Il est à toi", tone: .cobalt, cap: 60, lines: 1...2, slams: false)
             Text("\(s.name) a rejoint ta collection.").font(.body).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true)
         }

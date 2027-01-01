@@ -124,6 +124,9 @@ struct LivretView: View {
     /// La première fois après la connexion : le passeport arrive fermé, puis sa couverture se tourne. Un doigt plus rapide l'emporte.
     private func firstTime(_ livret: Livret) async {
         guard active, !opened else { return }
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "WCFerme") { return } // une capture de la couverture
+        #endif
         try? await Task.sleep(nanoseconds: 450_000_000)
         guard !Task.isCancelled else { return }
         opened = true; LivretMemory.opened = true
@@ -195,7 +198,7 @@ struct LivretCover: View {
         }
     }
     /// Ils se chevauchent, collés à la main.
-    private func row(_ side: CGFloat) -> some View { HStack(spacing: -T.s3) { ForEach(stickers) { s in StickerView(art: s.art, id: s.id, side: side) } } }
+    private func row(_ side: CGFloat) -> some View { HStack(spacing: -T.s3) { ForEach(stickers) { CoverSticker(sticker: $0, side: side) } } }
 
     /// Le papier va d'un bord du cadre à l'autre ; les stickers le tiennent. Il prend la place qui reste et n'allonge jamais le livret : deux rangées de
     /// cachets, une seule, ou les stickers seuls.
@@ -215,6 +218,33 @@ struct LivretCover: View {
                 .rotationEffect(.degrees(-1.2)).padding(.horizontal, -T.s3)
             }
         }
+    }
+}
+
+/// Un sticker de la couverture : rien tant que son dessin n'est pas prêt, puis il se colle. Déjà lu, il est posé d'emblée.
+private struct CoverSticker: View {
+    let sticker: Passport.Sticker
+    let side: CGFloat
+    @State private var known: Bool
+    @State private var ready = false
+    init(sticker: Passport.Sticker, side: CGFloat) {
+        self.sticker = sticker; self.side = side
+        _known = State(initialValue: StickerPress.known(sticker.art, side: StickerGauge(sticker.art, side).side) != nil)
+    }
+    var body: some View {
+        let gauge = StickerGauge(sticker.art, side)
+        ZStack {
+            if ready { StickDown(id: sticker.id, art: sticker.art, side: side, quiet: true).transition(.identity) }
+            else if known { StickerView(art: sticker.art, id: sticker.id, side: side).transition(.identity) }
+        }
+        .frame(width: gauge.size.width, height: gauge.size.height)
+        .task(id: StickerPress.key(sticker.art, gauge.side, .sticker)) {
+            guard !known, !ready else { return }
+            _ = await StickerPress.cut(sticker.art, side: gauge.side)
+            // Sans réseau, la découpe rend le jeton de la maison : la couverture s'en passe.
+            if !Task.isCancelled, StickerPress.isPrivate(sticker.art) || StickerPress.known(sticker.art, side: gauge.side) != nil { ready = true }
+        }
+        .accessibilityHidden(true)
     }
 }
 

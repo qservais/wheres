@@ -214,7 +214,10 @@ private struct CrownRows: View {
         ForEach(crowns, id: \.url) { c in
             Button { router.go(c.url) } label: {
                 HStack(spacing: T.s3) {
-                    if let art = c.art { StickerArt(path: art, side: 48) }
+                    if let art = c.art { StickerArt(path: art, side: 64) }
+                    else if let cafe = router.store.cafes.first(where: { $0.url.absoluteString.hasSuffix(c.url) }), cafe.photo != nil {
+                        PrintedPhoto(cafe.photo, key: cafe.slug, width: 320, ratio: PhotoFrame.portrait).frame(width: 56, height: 70).padding(.vertical, T.s2)
+                    }
                     NavRow(title: c.name, detail: "\(c.address), \(c.cityName)")
                 }
             }
@@ -231,7 +234,7 @@ struct CrownsView: View {
     @EnvironmentObject private var router: AppRouter
     private var path: String? { model.me?.profileUrl.map { "/api" + $0.replacingOccurrences(of: "/fr/membres/", with: "/members/") } }
     var body: some View {
-        MePage(screen: .crowns, title: "Mes couronnes", parts: [.me]) {
+        MePage(screen: .crowns, title: "Mes couronnes", cut: "Mes\ncouronnes", parts: [.me], art: .tasseCouronnee) {
             MeData(part: .me, value: model.me, guest: "Connecte-toi pour retrouver tes couronnes.", model: model) { _ in
                 if path == nil || desk.absent {
                     StateMessage(title: "Ton profil est privé", text: "Rends-le public pour lire tes couronnes ici.", pose: .locked) { Button("Ouvrir les réglages") { router.open(.settings) }.buttonStyle(ActStyle(main: true)) }.padding(.horizontal, -T.s4)
