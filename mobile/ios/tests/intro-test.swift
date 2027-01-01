@@ -73,12 +73,19 @@ import Foundation
             func at(_ share: Double) -> CGPath { book.drawing(name, at: from + long * share, flies: flies).whole }
             precondition(at(0.3) == at(0) && at(0.7) == at(1), "échec : \(name) mélange deux dessins à \(g.times[n]) ms")
         } } }
-        // Il change de place sans saut, et une coupure part de là où il est.
-        func score(_ h: Double) -> IntroScore { IntroScore(json, first: false, move: "photo", screen: CGSize(width: 375, height: 667), top: 20, place: .init(photo: CGRect(x: 14, y: 190, width: 347, height: h), tilt: -1.5, little: nil)) }
-        let old = score(220), new = score(330), start = 300.0
-        func gap(_ a: IntroScore.Bean?, _ b: IntroScore.Bean?) -> Double { abs(a!.x - b!.x) + abs(a!.y - b!.y) + abs(a!.side - b!.side) }
-        precondition(gap(old.frame(start).bean, new.frame(start).bean) > 10 && gap(old.frame(start).bean, new.frame(start, from: old, since: start).bean) < 0.01 && gap(new.frame(start + 100).bean, new.frame(start + 100, from: old, since: start).bean) < 0.01)
-        for k in [0.0, 50, 90] { precondition(gap(new.frame(start + k, from: old, since: start).bean, new.frame(start + k, out: 0.001, from: old, since: start).bean) < 1, "échec : coupé à \(k) ms, il saute") }
+        // La scène se mesure une fois : ni la première image, ni une page qui bouge après, ne change la taille du grain ou la hauteur du sol.
+        func spot(_ h: Double) -> IntroScore.Place { .init(photo: CGRect(x: 14, y: 190, width: 347, height: h), tilt: -1.5, little: nil) }
+        var cue = IntroCue(hold: 0.35, patience: 0.35)
+        precondition(cue.step(0, page: nil, fits: true, printed: false) == .wait, "échec : il entre avant que la page soit connue")
+        precondition(cue.step(0.02, page: spot(220), fits: true, printed: false) == .wait && cue.step(0.04, page: spot(330), fits: true, printed: false) == .wait && cue.step(0.06, page: spot(330), fits: true, printed: false) == .enter && cue.place == spot(330), "échec : il entre sur une page qui n'est pas posée")
+        precondition(cue.step(0.2, page: spot(330.4), fits: true, printed: true) == .wait && cue.step(0.41, page: spot(330), fits: true, printed: true) == .reveal && cue.place == spot(330))
+        var moved = cue; precondition(moved.step(0.2, page: spot(220), fits: true, printed: true) == .leave, "échec : la page bouge, la scène se remesure")
+        var late = IntroCue(hold: 0.35, patience: 0.35); precondition(late.step(0.36, page: nil, fits: true, printed: false) == .leave, "échec : il attend la page")
+        var daily = IntroCue(hold: 0, patience: 0.35); precondition(daily.step(0, page: spot(330), fits: true, printed: true) == .wait && daily.step(0.02, page: spot(330), fits: true, printed: false) == .wait && daily.step(0.04, page: spot(330), fits: true, printed: true) == .reveal)
+        for first in [true, false] { // le sol et le grain, à chaque image : une fois le papier posé (340 ms), sa hauteur ne change plus
+            let s = IntroScore(json, first: first, move: "photo", screen: CGSize(width: 375, height: 667), top: 20, place: spot(220)), sol = s.v["sol"]!, out = (((json[first ? "premiere" : "quotidienne"] as! [String: Any])["sol"] as! [String: Any])["sort"] as! [String: Any])["de"] as! NSNumber
+            precondition(stride(from: 340, to: out.doubleValue, by: 4).allSatisfy { abs(s.frame($0).ground!.y - sol) < 0.01 }, "échec : le sol bouge en cours de scène")
+        }
         // Tant qu'on le voit en grand, sa taille ne change pas ; le petit ne paraît qu'une fois le grand caché.
         for first in [true, false] { let s = IntroScore(json, first: first, move: "photo", screen: CGSize(width: 390, height: 844), top: 47, place: .init(photo: CGRect(x: 14, y: 216, width: 362, height: 350), tilt: -1.5, little: CGRect(x: 232, y: 470, width: 152, height: 152)))
             let sides = stride(from: 0, to: s.length, by: 4).compactMap { s.frame($0).bean }.map(\.side)

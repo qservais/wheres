@@ -385,7 +385,7 @@ struct UneView: View {
                             SideBySide(alignment: .firstTextBaseline) { Surtitre(text: "Visite confirmée").frame(maxWidth: .infinity, alignment: .leading); Text(Heure.minutes(stamp.time).map(Heure.label) ?? stamp.time).font(.subheadline.weight(.bold)) }
                             Rectangle().fill(T.cobalt).frame(height: T.stroke)
                         }
-                        cafeName(stamp.cafe.name, cap: 36).modifier(EncreUsee())
+                        cafeName(stamp.cafe.name, cap: short && !big && stamp.cafe.name.count > 12 ? 26 : 36).modifier(EncreUsee())
                         Text([stamp.cafe.quartier.map(QuartierNom.colle), model.name].compactMap { $0 }.joined(separator: " · ")).font(.body).fixedSize(horizontal: false, vertical: true)
                     }
                 }

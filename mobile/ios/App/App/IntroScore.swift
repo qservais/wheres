@@ -1,13 +1,42 @@
 import CoreGraphics
 import Foundation
 
+/// Quand l'introduction entre, colle et renonce. La scène se mesure une seule fois, avant que le grain ne soit vu : sol, personnage et feuille gardent leur taille jusqu'au bout.
+struct IntroCue {
+    enum Step: Equatable { case wait, enter, reveal, leave }
+    /// Le guet avant la feuille, puis le temps laissé à la page pour se poser et à sa feuille pour s'imprimer. En secondes.
+    let hold: Double, patience: Double
+    private(set) var place: IntroScore.Place?
+    private var seen: IntroScore.Place?, entered = 0.0
+
+    init(hold: Double, patience: Double) { self.hold = hold; self.patience = patience }
+
+    /// `page` : où la scène finit, nil tant que la page n'est pas dessinée. Rien de connu à temps, ou la page bouge sous la scène : l'Accueil paraît, sans elle.
+    mutating func step(_ now: Double, page: IntroScore.Place?, fits: Bool, printed: Bool) -> Step {
+        if page != nil, !fits { return .leave }
+        if let place {
+            guard let page, page.near(place) else { return .leave }
+            guard now - entered >= hold - 0.01 else { return .wait }
+            return printed ? .reveal : now - entered >= hold + 0.05 ? .leave : .wait
+        }
+        defer { seen = page }
+        if let page, seen == page, hold == 0 ? printed : true { place = page; entered = now; return hold == 0 ? .reveal : .enter } // deux lectures pareilles : la page est posée
+        return now >= patience ? .leave : .wait
+    }
+}
+
 /// La partition de l'introduction, commune au site et à l'app : `public/motion/intro/poses.json`, lue telle quelle. Aucun temps, aucune place ici.
 /// Même lecture que le site (`src/scripts/intro-scene.ts`), comparée dans `ios/tests/intro-test.swift`. Deux jeux entiers : la première ouverture, et tous les jours.
 /// L'app reste debout sur un iPhone : les règles « large » (la photo loin à droite) ne servent qu'au site.
 struct IntroScore {
     typealias Fields = [String: Any]
     /// Ce que la page montre : la photo (droite), son angle, et le petit grain. Sans grain, `little` est nil.
-    struct Place: Equatable { var photo: CGRect, tilt: Double, little: CGRect? }
+    struct Place: Equatable { var photo: CGRect, tilt: Double, little: CGRect?
+        func near(_ o: Place) -> Bool {
+            func close(_ a: CGRect, _ b: CGRect) -> Bool { max(abs(a.minX - b.minX), abs(a.minY - b.minY), abs(a.width - b.width), abs(a.height - b.height)) < 1 }
+            return close(photo, o.photo) && tilt == o.tilt && (little == nil) == (o.little == nil) && close(little ?? .zero, o.little ?? .zero)
+        }
+    }
 
     struct Paper: Equatable { var x = 0.0, y = 0.0, turn = 0.0, size = 1.0, shade = 0.0 }
     /// Le grain, d'un bloc, et l'instant de son geste. `x`, `y` : ses pieds. `side` : la taille de son dessin. `stretch` : sa hauteur, autour des pieds (sa largeur : l'inverse).
@@ -17,12 +46,6 @@ struct IntroScore {
         /// La feuille passe devant lui, tout entier.
         var behind = false
         /// D'une place à l'autre, sans à-coup : `k` de 0 (`old`) à 1 (la sienne).
-        func coming(from old: Bean?, _ k: Double) -> Bean {
-            guard let old else { return self }
-            let e = k * k * (3 - 2 * k); var b = self
-            b.x = old.x + (x - old.x) * e; b.y = old.y + (y - old.y) * e; b.side = old.side + (side - old.side) * e
-            return b
-        }
         /// Du dessin (`box` de côté, les pieds à `foot`) à l'écran.
         func place(box: Double, foot: Double) -> CGAffineTransform {
             CGAffineTransform(translationX: x, y: y).rotated(by: turn * .pi / 180).scaledBy(x: side / box / stretch, y: side / box * stretch).translatedBy(x: -box / 2, y: -foot)
@@ -156,13 +179,6 @@ struct IntroScore {
         f.cut = min(max(0, read(play("feuille")["coupe"], t)), max(0, free)) + uncovered * 1.06
         if over, out == 0, t >= number(play("grand"), "fin"), f.bean != nil, f.cut < 1 { let beyond = number(fields("papiers", "feuille"), "deborde"); f.slit = place.photo.height / 2 + beyond - f.cut * (place.photo.height + beyond + 6) }
         f.curl = read(play("feuille")["coin"], t)
-        return f
-    }
-
-    /// La même image pendant qu'il change de place : la vraie photo le veut plus grand, plus petit ou plus loin que la partition d'avant (`was`), et il y va en 100 ms.
-    func frame(_ ms: Double, out: Double = 0, from was: IntroScore?, since: Double) -> Frame {
-        var f = frame(ms, out: out); let k = max(0, (ms - since) / 100)
-        if let was, k < 1 { f.bean = f.bean?.coming(from: was.frame(ms, out: out).bean, k) }
         return f
     }
 

@@ -57,12 +57,12 @@ struct HomePage: View {
     let last: Montree
     let up: () -> Void
     @Environment(\.accessibilityReduceMotion) private var still
-    /// L'intro est partie : le trait de feutre peut se tracer.
-    @State private var lit = !LaunchIntro.shared.isUp
     @State private var head: CGFloat = 0
     /// L'en-tête sans le bandeau « Hors ligne ».
     @State private var calm: CGFloat = 0
     @ObservedObject private var intro = IntroMarks.shared
+    /// La page est découverte : le trait de feutre se trace avec l'étiquette.
+    private var lit: Bool { intro.tagged }
     /// Lu seul : observer toute la barre recalculerait la page à chaque repli.
     @State private var online = true
 
@@ -97,10 +97,6 @@ struct HomePage: View {
         }
         .onReceive(AppRouter.shared.dock.$online.removeDuplicates()) { online = $0 }
         .task(id: model.due(after: Clock.now())) { await model.wait() } // un tampon de deux heures, un bon qui finit : à l'instant, pas à la minute suivante
-        .task {
-            while LaunchIntro.shared.isUp { do { try await Task.sleep(nanoseconds: 100_000_000) } catch { return } }
-            lit = true
-        }
     }
 
     /// Du bas de la une au premier mot de ce qui suit : l'écart du bloc, et sa marge.

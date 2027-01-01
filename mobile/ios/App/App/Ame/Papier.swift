@@ -316,10 +316,10 @@ struct Scribble: View {
         }
         .frame(width: width, height: width * kind.box.height / kind.box.width).scaleEffect(x: flip ? -1 : 1)
         .allowsHitTesting(false).accessibilityHidden(true)
-        .onSight { seen = $0; draw(seen: $0, when: when) }
-        .onChange(of: when) { draw(seen: seen, when: $0) }
+        .onSight { seen = $0; draw(seen: $0, when: when, after: delay) }
+        .onChange(of: when) { draw(seen: seen, when: $0, after: 0) } // l'attente est finie : il part tout de suite
     }
-    private func draw(seen: Bool, when: Bool) {
+    private func draw(seen: Bool, when: Bool, after delay: Double) {
         guard seen, when, p == 0 else { return }
         withAnimation(still ? nil : Motion.scene(kind.seconds).delay(delay)) { p = 1 }
     }
