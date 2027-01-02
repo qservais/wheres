@@ -87,6 +87,9 @@ struct CafeView: View {
     @State private var segRoom: CGFloat = 56
     /// La hauteur de la tête et de ce qui se décide (HeroHeight.fold).
     @State private var natural: CGFloat = 0
+    /// L'empreinte du jour et le bon, à leur place dans la page (HeroHeight.rests).
+    @State private var stampAt = CGRect.zero
+    @State private var bonAt = CGRect.zero
 
     /// `force` : demandée au doigt, ou le réseau vient de changer ; on relit même une fiche encore fraîche.
     private func reload(force: Bool = false) async {
@@ -209,7 +212,7 @@ struct CafeView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             hero(cafe, d, photos, screen)
                                 .background(GeometryReader { g in Color.clear.onAppear { scroll.edge = g.size.height }.onChange(of: g.size.height) { scroll.edge = $0 } })
-                            decide(cafe, d, proxy).padding(.horizontal, T.s4).padding(.top, T.s1).padding(.bottom, T.s4)
+                            decide(cafe, d, proxy, screen).padding(.horizontal, T.s4).padding(.top, T.s1).padding(.bottom, T.s4)
                         }
                         .background(GeometryReader { g in Color.clear.onAppear { natural = g.size.height }.onChange(of: g.size.height) { natural = $0 } })
                         // Un bon, une empreinte du jour, une panne : ce qui se décide s'allonge, et la barre tomberait au milieu des intercalaires. Ils
@@ -265,9 +268,16 @@ struct CafeView: View {
         return FirstScreen(room: space.room, below: space.below)
     }
     /// Ce dont les intercalaires descendent à l'ouverture, quand la barre les couperait.
-    private func folded(_ screen: GeometryProxy) -> CGFloat {
+    private func folded(_ screen: GeometryProxy) -> CGFloat { rests(screen)[2] }
+    /// L'empreinte du jour, le bon, les intercalaires : ce que la barre couperait descend, et remonte avec eux au premier geste.
+    private func rests(_ screen: GeometryProxy) -> [CGFloat] {
         let space = first(screen)
-        return HeroHeight.fold(block: natural, strip: segRoom, room: space.room, below: space.below).map { max(0, $0 - natural) } ?? 0 // déjà sous l'écran : rien à descendre
+        return HeroHeight.rests([stampAt, bonAt].map { ($0.minY, $0.height) }, block: natural, strip: segRoom, room: space.room, below: space.below)
+    }
+    /// Une pièce du premier écran : mesurée hors du décalage, à sa place.
+    private func piece<V: View>(_ rest: CGFloat, at spot: Binding<CGRect>, @ViewBuilder _ content: () -> V) -> some View {
+        content().modifier(RisesWithScroll(start: scroll.start, rest: rest))
+            .background(GeometryReader { g in let at = g.frame(in: .named(FirstScreen.page)); Color.clear.onAppear { spot.wrappedValue = at }.onDisappear { spot.wrappedValue = .zero }.onChange(of: at) { spot.wrappedValue = $0 } })
     }
     /// Ce dont le contenu descend : avec les intercalaires, ou seul quand la barre couperait la première rangée d'Infos (son écart, une pastille, un peu d'air).
     private func rest(_ screen: GeometryProxy, strip: Bool, infos: Bool) -> CGFloat {
@@ -327,7 +337,7 @@ struct CafeView: View {
     // MARK: Décider
 
     /// Ouvert ou non, où, et ce qu'on fait : tout tient avant le premier défilement. Très grand texte : l'état et les actions d'abord.
-    private func decide(_ cafe: Cafe, _ d: CafeDetail?, _ proxy: ScrollViewProxy) -> some View {
+    private func decide(_ cafe: Cafe, _ d: CafeDetail?, _ proxy: ScrollViewProxy, _ screen: GeometryProxy) -> some View {
         let closed = cafe.status == "closed", huge = size.isAccessibilitySize
         return VStack(alignment: .leading, spacing: 0) { // chaque pièce apporte son écart : un tampon ou un bon absent n'en laisse pas
             VStack(alignment: .leading, spacing: 2) {
@@ -337,7 +347,7 @@ struct CafeView: View {
                 }
                 if !huge { place(cafe) }
             }
-            if closed { ClosedNote(kept: member.journal?.passages.isEmpty == false).padding(.top, Self.gap) } else { act(cafe) } // fermé pour de bon : ni itinéraire, ni tampon, ni bon
+            if closed { ClosedNote(kept: member.journal?.passages.isEmpty == false).padding(.top, Self.gap) } else { act(cafe, screen) } // fermé pour de bon : ni itinéraire, ni tampon, ni bon
             if huge {
                 VStack(alignment: .leading, spacing: Self.gap) {
                     place(cafe)
@@ -352,7 +362,8 @@ struct CafeView: View {
         .animation(still ? nil : Motion.change, value: failed)
     }
     private static let gap: CGFloat = 10
-    @ViewBuilder private func act(_ cafe: Cafe) -> some View {
+    @ViewBuilder private func act(_ cafe: Cafe, _ screen: GeometryProxy) -> some View {
+        let rest = rests(screen)
         // Ce qu'on sait d'aujourd'hui décide du bouton ; l'heure tourne : deux heures après, un second tampon redevient possible.
         FicheToday(passport: router.passport, cafe: cafe.id, journal: member.journal, zone: cafe.calendar) { trace, now in
             let act = Stamp.act(trace, held: router.passport.holds("rebonjour"), now: now)
@@ -364,9 +375,9 @@ struct CafeView: View {
             #if DEBUG
             .onAppear { if UserDefaults.standard.bool(forKey: "WCGo") { going = true } } // les captures, sans toucher l'écran
             #endif
-        TodayStamp(passport: router.passport, cafe: cafe.id, journal: member.journal, zone: cafe.calendar, above: Self.gap) { pick(.journal) }.modifier(WholeOrBelow())
+        piece(rest[0], at: $stampAt) { TodayStamp(passport: router.passport, cafe: cafe.id, journal: member.journal, zone: cafe.calendar, above: Self.gap) { pick(.journal) } }
         TimelineView(.everyMinute) { tick in // passé minuit, un bon expiré s'en va
-            if let bon = member.bon, bon.valid(on: Heure.key(Clock.now(tick.date))) { ticket(bon).padding(.top, Self.gap).modifier(WholeOrBelow()).transition(.unveil(.top)) }
+            if let bon = member.bon, bon.valid(on: Heure.key(Clock.now(tick.date))) { piece(rest[1], at: $bonAt) { ticket(bon).padding(.top, Self.gap) }.transition(.unveil(.top)) }
         }
     }
     /// Les notes précisent l'état : elles se lisent avant l'adresse.

@@ -109,6 +109,12 @@ import Foundation
         precondition(HeroHeight.push(top: 594, height: 83, room: 627, below: 102) == 135, "un bon que la barre couperait : il descend au bord de l'écran")
         precondition(HeroHeight.push(top: 540, height: 83, room: 627, below: 102) == 0 && HeroHeight.push(top: 700, height: 83, room: 627, below: 102) == 0, "entier au-dessus, ou déjà dessous : il ne bouge pas")
         precondition(HeroHeight.push(top: 852 - 123 - HeroHeight.dock - 83, height: 83, room: 627, below: 102) == 0, "là où la photo le pose (visible) : il reste")
+        // L'empreinte du jour, le bon, les intercalaires : la première pièce coupée emporte la suite, du même pas, sans ajouter de hauteur à la page.
+        let rests = { (stamp: CGFloat, bon: CGFloat, block: CGFloat) in HeroHeight.rests([(480, stamp), (480 + stamp, bon)], block: block, strip: 56, room: 627, below: 102) }
+        precondition(rests(0, 0, 496) == [0, 0, 0] && rests(78, 0, 574) == [0, 0, 0], "tout tient : rien ne bouge")
+        precondition(rests(78, 93, 667) == [0, 171, 171], "l'empreinte tient, le bon non : il part au bord de l'écran, les intercalaires le suivent")
+        precondition(rests(200, 93, 789) == [249, 249, 249], "l'empreinte ne tient pas : le bon et les intercalaires descendent avec elle")
+        precondition(rests(120, 0, 616) == [0, 0, 113] && rests(0, 0, 760) == [0, 0, 0], "seuls les intercalaires seraient coupés, ou sont déjà dessous")
         // Hors de la fiche (Réglages, Moi, Mes bons, À visiter, Boutique) : la ligne est le bas de la zone sûre, au-dessus du sommet du tampon.
         precondition(HeroHeight.push(top: 580, height: 60, room: 627, below: 102, clear: true) == 149, "une ligne que le tampon couperait : elle commence sous l'écran")
         precondition(HeroHeight.push(top: 560, height: 60, room: 627, below: 102, clear: true) == 0, "entière dans la zone sûre : elle reste")

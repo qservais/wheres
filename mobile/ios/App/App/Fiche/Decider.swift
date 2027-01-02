@@ -345,13 +345,11 @@ struct FirstScreen: Equatable {
 }
 extension EnvironmentValues { @Entry var firstScreen = FirstScreen() }
 
-/// Le bon ou l'empreinte du jour arrivent après la photo, et en très grand texte ils sont hauts : la barre les couperait en deux. La pièce tient
-/// entière au-dessus du tampon, ou elle descend sous le premier écran (HeroHeight.push). Le repère est pris au-dessus de l'écart : il ne bouge pas
-/// quand la pièce descend.
-/// `clear` : hors de la fiche (`wholeAboveDock`). La ligne est alors le bas de la zone sûre, au-dessus du sommet du tampon : rien ne se lit entre la
-/// capsule et le bord. En très grand texte, la barre a sa bande de papier (`dockApart`) et rien ne passe dessous : la pièce reste où elle est.
+/// Hors de la fiche (`wholeAboveDock`), une pièce que la barre couperait en deux tient entière au-dessus du tampon, ou elle descend sous le premier écran
+/// (HeroHeight.push). Le repère est pris au-dessus de l'écart : il ne bouge pas quand la pièce descend. La ligne est le bas de la zone sûre : rien ne se
+/// lit entre la capsule et le bord. En très grand texte, la barre a sa bande de papier (`dockApart`) et rien ne passe dessous : la pièce reste où elle est.
+/// La fiche, elle, décale ses pièces sans ajouter de hauteur, et les remonte au premier geste (HeroHeight.rests).
 struct WholeOrBelow: ViewModifier {
-    var clear = false
     /// Ce qui doit tenir avec la pièce : un intertitre ne reste pas seul au-dessus de la barre, sa première ligne partie dessous.
     var next: CGFloat = 0
     /// La hauteur de la tête qui doit tenir, quand la pièce est plus longue que l'écran (une rubrique : son titre et sa phrase). nil : la pièce entière.
@@ -363,7 +361,7 @@ struct WholeOrBelow: ViewModifier {
     func body(content: Content) -> some View {
         let tall = only ?? height
         return VStack(alignment: .leading, spacing: 0) {
-            Color.clear.frame(height: clear && apart ? 0 : HeroHeight.push(top: top, height: tall > 0 ? tall + next : 0, room: screen.room, below: screen.below, clear: clear))
+            Color.clear.frame(height: apart ? 0 : HeroHeight.push(top: top, height: tall > 0 ? tall + next : 0, room: screen.room, below: screen.below, clear: true))
                 .background(alignment: .top) {
                     GeometryReader { g in
                         let y = g.frame(in: .named(FirstScreen.page)).minY
@@ -402,9 +400,9 @@ extension View {
     func firstScreen() -> some View { modifier(FirstScreenRoom()) }
     func firstScreenPage() -> some View { coordinateSpace(name: FirstScreen.page) }
     /// `next` : la hauteur de ce qui suit et doit rester avec (la première ligne sous un intertitre).
-    func wholeAboveDock(next: CGFloat = 0) -> some View { modifier(WholeOrBelow(clear: true, next: next)) }
+    func wholeAboveDock(next: CGFloat = 0) -> some View { modifier(WholeOrBelow(next: next)) }
     /// La même règle pour une pièce plus longue que l'écran : seule sa tête, haute de `head`, doit tenir. Sinon la pièce entière commence dessous.
-    func headAboveDock(_ head: CGFloat) -> some View { modifier(WholeOrBelow(clear: true, only: head)) }
+    func headAboveDock(_ head: CGFloat) -> some View { modifier(WholeOrBelow(only: head)) }
 }
 
 // MARK: Le bon

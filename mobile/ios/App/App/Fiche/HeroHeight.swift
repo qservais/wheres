@@ -76,6 +76,16 @@ struct HeroHeight: Equatable {
         guard block > 0, strip > 0, block + strip > room + air else { return nil }
         return room + below
     }
+    /// Ce dont chaque pièce descend à l'ouverture, puis, en dernier, les intercalaires : la première que la barre couperait emporte tout ce qui la suit,
+    /// d'un même pas. `pieces` : leur haut et leur hauteur à leur place, sans décalage.
+    static func rests(_ pieces: [(top: CGFloat, height: CGFloat)], block: CGFloat, strip: CGFloat, room: CGFloat, below: CGFloat) -> [CGFloat] {
+        var rest: CGFloat = 0
+        let each = pieces.map { piece -> CGFloat in
+            if rest == 0 { rest = push(top: piece.top, height: piece.height, room: room, below: below) }
+            return rest
+        }
+        return each + [rest > 0 ? rest : fold(block: block, strip: strip, room: room, below: below).map { max(0, $0 - block) } ?? 0] // déjà sous l'écran : rien à descendre
+    }
     /// Une pièce du premier écran (le bon, l'empreinte du jour) : entière au-dessus du tampon, ou sous l'écran, jamais coupée par la barre. `top` : son
     /// haut, compté depuis celui de la page. Rend ce dont elle doit descendre ; 0 : elle tient, ou elle est déjà dessous.
     /// `clear` : hors de la fiche, la ligne est le bas de la zone sûre (`room`), au-dessus du sommet du tampon.
