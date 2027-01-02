@@ -8,7 +8,7 @@
 
 ## À reprendre en premier : « À bientôt ! », en bas de la fiche d'un café
 
-Quentin n'aime pas ce dessin. Image : `iphone-se/00-fiche-bas-a-bientot.png` (la version 390 suit).
+Quentin n'aime pas ce dessin. Images : `iphone-390/00-fiche-bas-a-bientot.png` et `iphone-se/00-fiche-bas-a-bientot.png`.
 
 - Dessin dans l'app : `mobile/ios/App/App/Assets.xcassets/Ame/Mascotte/GrainPose-welcome.imageset/grainpose-welcome.svg`.
 - Le même sur le site : `public/brand/mascots/12-welcome.svg`.
@@ -20,7 +20,7 @@ Quentin n'aime pas ce dessin. Image : `iphone-se/00-fiche-bas-a-bientot.png` (la
 
 | Fichier | Écran | 390 | SE |
 |---|---|---|---|
-| `00-fiche-bas-a-bientot` | Bas de la fiche, « À bientôt ! » | à venir | oui |
+| `00-fiche-bas-a-bientot` | Bas de la fiche, « À bientôt ! » | oui | oui |
 | `01-accueil` | Accueil | oui | |
 | `02-ou-es-tu-le-plus-proche` | Tampon : « Où es-tu ? », le café le plus proche en tête | oui | |
 | `02b-tampon-sur-place` | Tampon : tout près d'un seul café | oui | |
@@ -43,7 +43,7 @@ Quentin n'aime pas ce dessin. Image : `iphone-se/00-fiche-bas-a-bientot.png` (la
 
 - `videos/tamponner-un-cafe.mp4` : de l'Accueil au ticket « Tamponné ! ».
 - `videos/fiche-puis-y-aller.mp4` : Accueil, fiche, puis « Y aller ».
-- L'échange d'un sticker suit.
+- `videos/echanger-un-sticker.mp4` : planche, échange, confirmation, « Il est à toi ». Le film s'arrête pendant que le solde descend de 370 à 310.
 
 ## Ce qui n'est pas montré
 
