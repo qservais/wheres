@@ -356,6 +356,7 @@ struct CafeView: View {
                     if !marks.isEmpty { DistinctionLine(labels: marks, ink: T.cobalt, spoken: "Distinctions : \(marks.joined(separator: ", "))") }
                 }
                 .padding(.top, Self.gap)
+                .modifier(RisesWithScroll(start: scroll.start, rest: rests(screen)[1])) // sous l'empreinte ou le bon descendus : il les suit
             }
         }
         .animation(still ? nil : Motion.change, value: member.bon)
