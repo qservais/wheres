@@ -1,6 +1,6 @@
 import CoreGraphics
 
-// La photo en tête d'une fiche : un 4:3 pleine largeur, le même pour tous les cafés (Quentin, 02/01/2027), et ce qui se range dessous au premier
+// La photo en tête d'une fiche : debout, en 3:4 pleine largeur, la même pour tous les cafés (Quentin, 02/01/2027), et ce qui se range dessous au premier
 // écran. Aucune interface ici : le calcul se vérifie seul (mobile/ios/tests/fiche-test.swift).
 
 struct HeroHeight: Equatable {
@@ -14,7 +14,7 @@ struct HeroHeight: Equatable {
 
     /// Ce que les commandes du haut réservent sous l'heure (`screenTop`) : la photo passe dessous, elles flottent sur elle.
     static let bar: CGFloat = 64
-    /// La déchirure du bandeau mord d'autant sur le bas du cadre : il est plus haut d'autant, et le 4:3 reste entier au-dessus.
+    /// La déchirure du bandeau mord d'autant sur le bas du cadre : il est plus haut d'autant, et le 3:4 reste entier au-dessus.
     static let tear: CGFloat = 12
     /// Le Cobalt sous le nom.
     static let foot: CGFloat = 12
@@ -22,15 +22,22 @@ struct HeroHeight: Equatable {
     static let line: CGFloat = 92
     /// La barre basse et ce qui la porte.
     static let dock: CGFloat = 85
-    /// Ce qu'on voit de la photo, sous la bande de l'heure : quatre tiers entiers, plus ce que la déchirure mord. Ni le format d'origine, ni un bon, ni
-    /// la taille du texte n'y changent rien : ce qui ne tient plus au premier écran passe dessous (`rests`).
-    static func visible(width: CGFloat, screen: CGFloat) -> CGFloat {
-        min((width * 0.75).rounded() + tear, max(120, (screen / 2).rounded())) // un écran large et bas : jamais plus de la moitié
-    }
+    /// Le bandeau sans le nom : le quartier et les commandes (46), le Cobalt du pied, et un peu d'air avant la barre.
+    private static let band: CGFloat = 46 + foot + 4
+    /// Le moins qu'on laisse au nom : deux lignes se lisent encore.
+    private static let least: CGFloat = 74
 
-    /// La hauteur que le nom peut prendre : deux lignes, ou une pour un seul mot. Un petit écran (SE) le resserre : la photo ne cède rien, et « Y aller »
-    /// et « Tamponner » restent au-dessus de la barre, même avec une ligne d'horaire en plus.
-    static func budget(words: Bool, screen: CGFloat) -> CGFloat { screen < 700 ? (words ? 60 : 74) : words ? 126 : line }
+    /// Ce qu'on voit de la photo, sous la bande de l'heure (`clock`) : le 3:4 entier, plus ce que la déchirure mord, tant que le nom tient au-dessus de la
+    /// barre ; sur un petit écran elle cède juste ce qu'il faut, jamais sous un 4:3. Ni le format d'origine, ni le nom, ni un bon n'y changent rien.
+    /// `huge` : très grand texte, le 4:3, pour que l'état et les actions ne partent pas trop loin.
+    static func visible(width: CGFloat, screen: CGFloat, clock: CGFloat, huge: Bool = false) -> CGFloat {
+        let low = min((width * 0.75).rounded() + tear, max(120, (screen / 2).rounded())) // un écran large et bas : jamais plus de la moitié
+        return huge ? low : max(low, min((width * 4 / 3).rounded() + tear, screen - clock - dock - band - least))
+    }
+    /// La hauteur que le nom peut prendre sous cette photo, sans passer derrière la barre : deux lignes, ou une pour un seul mot.
+    static func budget(words: Bool, photo: CGFloat, screen: CGFloat, clock: CGFloat) -> CGFloat {
+        min(words ? 126 : line, max(least, screen - clock - dock - band - photo))
+    }
 
     /// Ce qu'une photo debout peut perdre par le haut, en part de sa hauteur : l'enseigne d'une façade est sous cette ligne, le rez-de-chaussée dessous.
     private static let sign: CGFloat = 0.29

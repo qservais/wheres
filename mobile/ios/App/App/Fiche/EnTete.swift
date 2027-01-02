@@ -9,8 +9,8 @@ struct FicheHero: View {
     let detail: CafeDetail?
     let route: CafeRoute
     let photos: [FichePhoto]
-    /// La hauteur de l'écran, d'où vient la place du nom.
-    let screen: CGFloat
+    /// La hauteur que le nom peut prendre (HeroHeight.budget).
+    let budget: CGFloat
     /// Ce qu'on voit de la photo, décidé une fois (HeroHeight).
     let height: CGFloat
     /// Où tombe la première photo dans cette hauteur (HeroHeight.focus).
@@ -90,7 +90,7 @@ struct FicheHero: View {
     /// Il est là avec le bandeau : on l'a lu sur la une, il ne se découvre pas une seconde fois. Découvert, il manquait le temps que la fiche se compose.
     @ViewBuilder private var name: some View {
         let said = detail?.cafe.shortName ?? cafe.shortName
-        let title = PosterFit(said, tone: .cobalt, budget: HeroHeight.budget(words: cafe.shortName.contains(" "), screen: screen), slams: false)
+        let title = PosterFit(said, tone: .cobalt, budget: budget, slams: false)
         if huge, !said.contains(" ") { title.dynamicTypeSize(.large) } else { title }
     }
     /// Les distinctions que l'étiquette ne dit pas.

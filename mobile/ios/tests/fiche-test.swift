@@ -50,27 +50,31 @@ import Foundation
         precondition(Heure.day(at("2026-12-20T12:00:00Z"), now: now) == "20 décembre" && Heure.day(at("2025-03-01T12:00:00Z"), now: now) == "1er mars 2025")
     }
 
-    /// La photo de tête : un 4:3 entier sous l'heure, le même pour tous ; ce qui ne tient plus au premier écran passe dessous.
+    /// La photo de tête : un 3:4 entier sous l'heure, le même pour tous ; ce qui ne tient plus au premier écran passe dessous.
     static func hero() {
-        for (width, screen) in [(320, 568), (375, 667), (375, 812), (393, 852), (402, 874), (430, 932), (440, 956)] as [(CGFloat, CGFloat)] {
-            precondition(HeroHeight.visible(width: width, screen: screen) - HeroHeight.tear == (width * 0.75).rounded(), "4:3 entier au-dessus de la déchirure, à \(width)")
+        let phones: [(CGFloat, CGFloat, CGFloat)] = [(320, 568, 20), (375, 667, 20), (375, 812, 50), (390, 844, 47), (393, 852, 59), (402, 874, 62), (430, 932, 59), (440, 956, 62)]
+        for (width, screen, clock) in phones {
+            let photo = HeroHeight.visible(width: width, screen: screen, clock: clock), whole = (width * 4 / 3).rounded() + HeroHeight.tear
+            precondition(photo == whole || screen < 700 && photo < whole, "3:4 entier au-dessus de la déchirure, à \(width) x \(screen)")
+            precondition(photo >= (width * 0.75).rounded() + HeroHeight.tear, "jamais moins que le 4:3, à \(width)")
+            for words in [true, false] { // le nom entier au-dessus de la barre, d'une ligne ou de deux
+                let name = HeroHeight.budget(words: words, photo: photo, screen: screen, clock: clock)
+                precondition(name >= 74 && clock + photo + 46 + name + HeroHeight.foot <= screen - HeroHeight.dock, "le nom tient, à \(width) x \(screen)")
+            }
         }
-        precondition(HeroHeight.visible(width: 852, screen: 393) <= 197, "couché : jamais plus de la moitié")
-        // Le nom, l'état et l'adresse tiennent au-dessus de la barre, même sur un SE avec un nom de deux lignes.
-        for (width, screen, clock) in [(375, 667, 20), (393, 852, 59), (440, 956, 62)] as [(CGFloat, CGFloat, CGFloat)] {
-            let told = clock + HeroHeight.visible(width: width, screen: screen) + 46 + HeroHeight.budget(words: true, screen: screen) + HeroHeight.foot + 4 + 44 + 2 + 22
-            precondition(told <= screen - HeroHeight.dock, "ce qu'on lit tient, à \(width) (\(told))")
+        precondition(HeroHeight.visible(width: 375, screen: 667, clock: 20) == 426, "SE : elle ne cède que la place du nom")
+        precondition(HeroHeight.visible(width: 393, screen: 852, clock: 59, huge: true) == 307, "très grand texte : le 4:3")
+        precondition(HeroHeight.visible(width: 852, screen: 393, clock: 0) <= 197, "couché : jamais plus de la moitié")
+        // L'état, l'adresse, les actions sous la photo debout, à 393 (729 jusqu'au bord, mesures) : la première coupée emporte la suite, aucune tranchée.
+        let under = { (name: CGFloat) -> [CGFloat] in
+            let top = 536 - 64 + 46 + name + HeroHeight.foot + 4
+            return HeroHeight.rests([(top, 44), (top + 46, 22), (top + 68, 62), (top + 130, 0), (top + 130, 0)], block: top + 138, strip: 56, room: 627, below: 102)
         }
-        // État, adresse et les deux actions au premier écran avec un nom d'une ligne ; le SE compris (mesures : 62 pour les actions et leur écart).
-        for (width, screen, clock) in [(375, 667, 20), (375, 812, 50), (393, 852, 59), (440, 956, 62)] as [(CGFloat, CGFloat, CGFloat)] {
-            let top = HeroHeight.visible(width: width, screen: screen) + 46 + HeroHeight.budget(words: false, screen: screen) + HeroHeight.foot + 4 + 44 + 2 + 22, below: CGFloat = 102, room = screen - clock - below
-            precondition(HeroHeight.push(top: top, height: 62, room: room, below: below) == 0, "les actions tiennent, à \(width) x \(screen)")
-        }
-        let noted = HeroHeight.visible(width: 375, screen: 667) + 46 + HeroHeight.budget(words: true, screen: 667) + HeroHeight.foot + 4 + 44 + 2 + 22 + 13
-        precondition(HeroHeight.push(top: noted, height: 62, room: 667 - 20 - 102, below: 102) == 0, "SE, deux mots et un jour particulier : les actions tiennent encore")
+        precondition(under(56)[0] == 0 && under(56)[1] == 729 - 636 && Set(under(56)[1...]).count == 1, "nom d'une ligne : « Ouvert » entier, le reste dessous")
+        precondition(Set(under(110)) == [729 - 644], "nom de deux lignes : tout commence au bord de l'écran")
         let up = HeroHeight(ratio: 0.75), square = HeroHeight(ratio: 1.1), wide = HeroHeight(ratio: 1.5)
         // Le cadrage de la première photo : une façade debout descend vers la rue sans passer son enseigne ; le reste est centré.
-        let window = HeroHeight.visible(width: 393, screen: 852), cut = up.focus(width: 393, visible: window), tall393: CGFloat = 393 / 0.75
+        let window = HeroHeight.visible(width: 393, screen: 852, clock: 59, huge: true), cut = up.focus(width: 393, visible: window), tall393: CGFloat = 393 / 0.75
         precondition(cut > 0.6 && cut <= 2 / 3, "debout, à 393 : la fenêtre descend, deux tiers au plus (\(cut))")
         precondition((tall393 - window) * cut <= tall393 * 0.3, "l'enseigne, à 30 % du haut, reste dans la fenêtre")
         precondition(up.focus(width: 375, visible: 172) == 0.5, "fenêtre trop basse pour l'enseigne et le trottoir : centrée")
@@ -80,7 +84,7 @@ import Foundation
         // Sans point focal, le décalage reste léger et ne coupe jamais plus de 29 % du haut, quels que soient la photo debout et l'écran.
         for ratio in stride(from: CGFloat(0.5), through: 0.94, by: 0.04) {
             for (w, h) in [(CGFloat(320), CGFloat(568)), (375, 667), (393, 852), (430, 932), (744, 1133)] {
-                let shape = HeroHeight(ratio: ratio), seen = HeroHeight.visible(width: w, screen: h), at = shape.focus(width: w, visible: seen)
+                let shape = HeroHeight(ratio: ratio), seen = HeroHeight.visible(width: w, screen: h, clock: 20, huge: true), at = shape.focus(width: w, visible: seen)
                 let whole = w / ratio, top = max(0, whole - seen) * at / whole
                 precondition((0.5...2 / 3).contains(at), "centrée ou un peu plus bas, jamais plus haut (\(ratio), \(w) : \(at))")
                 precondition(at == 0.5 || top <= 0.29 + 0.0001, "elle ne descend que si le haut coupé reste sous 29 % (\(ratio), \(w) : \(top))")
