@@ -1,0 +1,11 @@
+{
+  "lot": "WC-20270102-Essai-canal",
+  "sha256": "8c1510f18375f5d8640d682b09f69c24fedff7763009c9942e1f4234874562cc",
+  "octets": 248,
+  "morceaux": [
+    {
+      "nom": "lot.zip.age.001",
+      "sha256": "ee729aef8e3c63ce32a28479ae613a37bc8809006f372fb9436f5f71eeb387b8"
+    }
+  ]
+}
