@@ -11,6 +11,8 @@ import UIKit
     /// Le bas du bandeau : passé sous la barre, le nom du café y prend sa place. Lu sur la vue qui défile : un saut d'un bout à l'autre ne le manque pas.
     var edge = 0.0 { didSet { look() } }
     var passed: (Bool) -> Void = { _ in }
+    /// Le début du défilement, pour `RisesWithScroll`.
+    let start = ScrollStart()
     private var past = false
     private var watch: [NSKeyValueObservation] = []
     fileprivate func follow(_ found: UIScrollView?) {
@@ -23,6 +25,7 @@ import UIKit
     }
     /// À relire après un déplacement demandé par le code : rien ne change si l'état est déjà le bon.
     func look() {
+        start.follow(CGFloat(y))
         let now = edge > 0 && y > edge - 4
         guard now != past else { return }
         past = now
@@ -33,6 +36,33 @@ import UIKit
         guard let view else { return }
         view.layoutIfNeeded()
         view.setContentOffset(CGPoint(x: 0, y: y - view.adjustedContentInset.top), animated: animated)
+    }
+}
+
+/// Les premiers points du défilement, et rien au-delà : une fois passés, plus aucune vue ne se recalcule.
+@MainActor final class ScrollStart: ObservableObject {
+    /// Plus que la hauteur de la barre et d'une rangée : la plus longue course de `HeroHeight.drop`.
+    static let reach: CGFloat = 240
+    @Published private(set) var y: CGFloat = 0
+    private var last: CGFloat = 0
+    fileprivate func follow(_ now: CGFloat) {
+        let next = min(Self.reach, max(0, now))
+        guard next != last else { return }
+        last = next
+        DispatchQueue.main.async { if self.y != self.last { self.y = self.last } } // jamais pendant une mise en page
+    }
+}
+
+/// Le contenu des intercalaires, posé sous l'écran tant que sa première rangée serait coupée par la barre ; il rejoint sa place sous le doigt (HeroHeight.drop).
+struct RisesWithScroll: ViewModifier {
+    @ObservedObject var start: ScrollStart
+    /// Le bas des intercalaires ; 0 : pas encore mesuré, ou rien à décaler.
+    let top: CGFloat
+    let space: FirstScreen
+    @Environment(\.dockApart) private var apart
+    func body(content: Content) -> some View {
+        // L'écart du haut d'Infos, une pastille, et un peu d'air avant la barre.
+        content.offset(y: apart ? 0 : HeroHeight.drop(top: top, need: T.s5 + T.tap + T.s2, y: start.y, room: space.room, below: space.below))
     }
 }
 

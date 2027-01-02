@@ -217,6 +217,7 @@ struct CafeView: View {
                         .background(GeometryReader { g in Color.clear.onAppear { scroll.pin = g.size.height }.onChange(of: g.size.height) { scroll.pin = $0 } })
                         Section {
                             view(on, cafe, d, photos, proxy).id(on).modifier(Unrolled(plays: picked))
+                                .modifier(RisesWithScroll(start: scroll.start, top: on == .infos && natural > 0 ? (fold(screen) ?? natural) + (tabs.count > 1 ? segRoom : 0) : 0, space: first(screen)))
                                 .frame(maxWidth: .infinity, minHeight: tabs.count > 1 ? max(0, screen.size.height - segRoom) : nil, alignment: .topLeading) // une vue courte garde les intercalaires en haut
                         } header: {
                             if tabs.count > 1 { strip(tabs, on, priced: d.map { Self.priced($0) } ?? !SansPrix.has(cafe.id)) }

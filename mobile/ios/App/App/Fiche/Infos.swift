@@ -50,7 +50,6 @@ struct FicheInfos: View {
                 if let call { OutChip(title: "Appeler", icon: .phone, url: call).accessibilityLabel("Appeler le \(Phone.label(phone))") }
             }
             .padding(.horizontal, T.s4)
-            .wholeAboveDock(next: T.s2) // à l'ouverture : entière avec un peu d'air, ou sous l'écran ; jamais une pastille coupée par la barre
         }
     }
 

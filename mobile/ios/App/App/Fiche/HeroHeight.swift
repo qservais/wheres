@@ -85,6 +85,13 @@ struct HeroHeight: Equatable {
         guard height > 0, room > 0, top < (clear ? room + below : limit), top + height > limit + 0.01 else { return 0 } // le même bas, additionné dans un autre ordre, dépasse d’un arrondi
         return room + below - top
     }
+    /// Le contenu sous les intercalaires : à l'ouverture, sa première rangée (`need`, avec ses marges) est entière au-dessus de la barre, ou tout commence
+    /// sous l'écran. Ce qu'on défile (`y`) le ramène d'autant à sa place : aucun vide ne reste sous les intercalaires. Un décalage à l'image, jamais de la
+    /// hauteur en plus. `top` : le bas des intercalaires, compté depuis le haut de la page.
+    static func drop(top: CGFloat, need: CGFloat, y: CGFloat, room: CGFloat, below: CGFloat) -> CGFloat {
+        guard top > 0 else { return 0 }
+        return max(0, push(top: top, height: need, room: room, below: below, clear: true) - max(0, y))
+    }
     /// Une pièce de la une de l'Accueil. `least` : la photo, et ce qu'elle garde au moins. `command` : ce qui se touche ; `minor` : pour elle, la photo ne cède rien.
     struct Row: Equatable { var height: CGFloat, least: CGFloat? = nil, command = false, minor = false }
     /// La une posée sous l'en-tête (`from`, sa hauteur) : la photo rend d'abord de la place à autant de commandes qu'elle peut ; celle qui ne tient
