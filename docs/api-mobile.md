@@ -209,10 +209,10 @@ S'y ajoute la lecture de la session, commune à toutes les routes. Le détail pu
 ### Mes couronnes
 
 ```json
-{ "signedIn": true, "listed": true, "crowns": [{ "name": "Kawa", "address": "Rue 1", "cityName": "Liège", "url": "/fr/belgique/liege/kawa/", "art": null }] }
+{ "signedIn": true, "listed": true, "hasHandle": true, "crowns": [{ "name": "Kawa", "address": "Rue 1", "cityName": "Liège", "url": "/fr/belgique/liege/kawa/", "art": null }] }
 ```
 
-Même forme que `crowns` sur la page publique d'un membre. `listed` : faux sans pseudo, ou sans profil public ni participation au classement ; on ne peut alors pas en porter.
+Même forme que `crowns` sur la page publique d'un membre. `listed` : faux sans pseudo, ou sans profil public ni participation au classement ; on ne peut alors pas en porter. `hasHandle` : faux sans pseudo, la première chose à régler.
 
 ### Passeport
 

@@ -241,7 +241,7 @@ struct CrownsView: View {
                     if !mine.crowns.isEmpty {
                         MeGroup(note: mine.crowns.count == 1 ? "Tu as le plus de visites confirmées dans ce café." : "Tu as le plus de visites confirmées dans ces \(mine.crowns.count) cafés.") { CrownRows(crowns: mine.crowns) }
                     } else if !mine.listed {
-                        StateMessage(title: "Tu n’es pas dans la course", text: "Pour porter une couronne, participe au classement ou rends ton profil public.", pose: .locked) { Button("Ouvrir les réglages") { router.open(.settings) }.buttonStyle(ActStyle(main: true)) }.padding(.horizontal, -T.s4)
+                        StateMessage(title: "Tu n’es pas dans la course", text: mine.missing, pose: .locked) { Button("Ouvrir les réglages") { router.open(.settings) }.buttonStyle(ActStyle(main: true)) }.padding(.horizontal, -T.s4)
                     } else {
                         StateMessage(title: "Pas encore de couronne", text: "Elle va au membre qui a le plus de visites confirmées dans un café.", pose: .empty) { EmptyView() }.padding(.horizontal, -T.s4)
                     }

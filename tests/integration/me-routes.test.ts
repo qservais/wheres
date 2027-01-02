@@ -203,10 +203,12 @@ describe('Boutique et bons', () => {
 
 describe('mes couronnes', () => {
   it('un profil privé qui participe au classement lit les siennes ; ni public ni classé : aucune, et l’app sait pourquoi', async () => {
-    expect((await call('couronnes', ada)).body).toEqual({ signedIn: true, listed: false, crowns: [] });
-    await db.update(s.user).set({ handle: 'ada', profilePublic: false, rankingOptIn: true }).where(eq(s.user.id, 'ada'));
+    expect((await call('couronnes', ada)).body).toEqual({ signedIn: true, listed: false, hasHandle: false, crowns: [] });
+    await db.update(s.user).set({ handle: 'ada', profilePublic: false, rankingOptIn: false }).where(eq(s.user.id, 'ada'));
+    expect((await call('couronnes', ada)).body).toEqual({ signedIn: true, listed: false, hasHandle: true, crowns: [] });
+    await db.update(s.user).set({ rankingOptIn: true }).where(eq(s.user.id, 'ada'));
     const { res, body } = await call('couronnes', ada);
-    expect(body).toEqual({ signedIn: true, listed: true, crowns: [{ name: expect.any(String), address: 'Rue 1', cityName: 'Liège', url: expect.stringMatching(/^\/fr\/belgique\/liege\/[^/]+\/$/), art: null }] });
+    expect(body).toEqual({ signedIn: true, listed: true, hasHandle: true, crowns: [{ name: expect.any(String), address: 'Rue 1', cityName: 'Liège', url: expect.stringMatching(/^\/fr\/belgique\/liege\/[^/]+\/$/), art: null }] });
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     expect((await call('couronnes', zoe)).body.crowns).toEqual([]);
   });

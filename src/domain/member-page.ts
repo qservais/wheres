@@ -28,10 +28,10 @@ const crownRow = (c: Awaited<ReturnType<typeof crownsOf>>[number], country: stri
   return { name: c.name, address: c.address, cityName: c.cityName, url: `/fr/${country}/${c.citySlug}/${c.slug}/`, art: src.includes('/stickers/') ? art(src) : null };
 };
 
-/** GET /api/me/crowns/ : mes couronnes, profil public ou non. `listed` : faux sans pseudo, ou ni public ni au classement ; on ne peut alors pas en porter. */
+/** GET /api/me/crowns/ : mes couronnes, profil public ou non. `listed` : faux sans pseudo, ou ni public ni au classement ; on ne peut alors pas en porter. `hasHandle` dit lequel des deux manque. */
 export async function myCrownsView(db: Db, me: SessionUser) {
   const [{ crowns, partnerOffers }, cities, u] = await Promise.all([loadCrowns(db, me.id), listCities(db), db.select({ handle: users.handle, pub: users.profilePublic, opt: users.rankingOptIn }).from(users).where(eq(users.id, me.id)).get()]);
-  return { listed: !!u?.handle && (u.pub || u.opt), crowns: crowns.map((c) => crownRow(c, countryOf(cities, c.citySlug), partnerOffers)) };
+  return { listed: !!u?.handle && (u.pub || u.opt), hasHandle: !!u?.handle, crowns: crowns.map((c) => crownRow(c, countryOf(cities, c.citySlug), partnerOffers)) };
 }
 
 /** Un profil public, vu par `viewerId` ou un invité. null : privé ou inconnu, même réponse. Les avis d'un membre bloqué par le visiteur restent cachés ici aussi. */
