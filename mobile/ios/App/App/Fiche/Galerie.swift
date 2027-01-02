@@ -53,13 +53,13 @@ struct Galerie: View {
         .tabViewStyle(.page(indexDisplayMode: .never))
         .modifier(Lens(space: space, still: still))
         .contentShape(Rectangle()).onTapGesture { look(page) }
-        .task(id: page) { if page + 1 < photos.count { _ = await RemoteImage.load(photos[page + 1].url) } } // la suivante est prête avant le doigt
+        .task(id: [page, photos.count]) { if page + 1 < photos.count { _ = await RemoteImage.load(photos[page + 1].url) } } // la suivante est prête avant le doigt, y compris quand le détail arrive après la photo de la liste
         .clipped().accessibilityHidden(true)
     }
     @ViewBuilder private func face(_ i: Int, _ photo: FichePhoto) -> some View {
         if duo { DuoPhoto(photo: photo, key: key) } else if i == 0 {
             PrintedPhoto(urls: [photo.url] + photo.others, key: key, focus: UnitPoint(x: photo.focal?.x ?? 0.5, y: lead), ratio: nil).landing(for: route, ready: page == 0)
-        } else { PrintedPhoto(urls: [photo.url] + photo.others, key: key, focus: photo.focal ?? .center, ratio: nil) }
+        } else { PrintedPhoto(urls: [photo.url] + photo.others, key: key, focus: photo.focal ?? .center, ratio: nil).quiet() }
     }
 
     /// La photo passe sous le bouton retour, son élément VoiceOver non : il le recouvrait, et le doigt posé dessus lisait « Photos ».

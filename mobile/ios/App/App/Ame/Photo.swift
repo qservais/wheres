@@ -186,6 +186,7 @@ struct PrintedPhoto: View {
     fileprivate var tape: Tape?
     /// Sans photo, la tasse couronnée : la page a déjà son grain, un deuxième ferait double.
     var cup = false
+    private var hushed = false
 
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var image: UIImage?
@@ -222,6 +223,9 @@ struct PrintedPhoto: View {
     /// Un tirage : bord de papier, ombre à plat, un bout de scotch. Un seul par vue. L'aspect donné est celui de la photo, le bord s'ajoute autour.
     /// `when` : faux, sa place reste vide ; il se pose quand il devient vrai. Déjà vrai à l'ouverture, il est posé.
     func taped(_ tilt: Double = 5, when: Bool = true) -> PrintedPhoto { var copy = self; copy.tape = Tape(tilt: tilt, when: when); return copy }
+
+    /// Sans impression : une photo qu'on amène du doigt est là tout de suite, elle ne se déroule pas en glissant.
+    func quiet() -> PrintedPhoto { var copy = self; copy.hushed = true; return copy }
 
     func withCup() -> PrintedPhoto { var copy = self; copy.cup = true; return copy }
 
@@ -273,7 +277,7 @@ struct PrintedPhoto: View {
     }
     private func show(_ arrived: UIImage) async {
         image = arrived; missing = false
-        if shown == 0 { withAnimation(still || LaunchIntro.shared.isUp ? nil : Motion.print) { shown = 1 } } // une vignette devenue grande photo ne se réimprime pas
+        if shown == 0 { withAnimation(still || hushed || LaunchIntro.shared.isUp ? nil : Motion.print) { shown = 1 } } // une vignette devenue grande photo ne se réimprime pas
         if !dry {
             try? await Task.sleep(nanoseconds: 400_000_000)
             if !Task.isCancelled { dry = true } // interrompue en pleine impression, elle garde son papier : la lecture suivante l'ôtera

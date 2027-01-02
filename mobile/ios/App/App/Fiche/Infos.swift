@@ -65,7 +65,14 @@ struct FicheInfos: View {
             let said = ExploreFilter.fold(more), length = said.split(separator: " ").count
             return !names.contains { (said + " ").hasPrefix($0 + " ") && length <= $0.split(separator: " ").count + 1 }
         }
-        if !items.isEmpty || !found.isEmpty { FoundList(items: items, found: found, cited: cited(found)) }
+        let sticker = size.isAccessibilitySize ? nil : detail?.stickerURL
+        if !items.isEmpty || !found.isEmpty {
+            // Le sticker du café partenaire, dans le blanc à droite de l'intertitre : lisible, et la photo de tête reste nue.
+            FoundList(items: items, found: found, cited: cited(found)).overlay(alignment: .topTrailing) { if let sticker { partner(sticker).offset(y: -28) } }
+        } else if let sticker { partner(sticker).frame(maxWidth: .infinity, alignment: .trailing) }
+    }
+    private func partner(_ url: URL) -> some View {
+        PartnerSticker(url: url).frame(width: 104, height: 104).rotationEffect(.degrees(5)).padding(.trailing, T.s5).accessibilityHidden(true).allowsHitTesting(false)
     }
     /// Le premier de ces mots que la rédaction emploie aussi.
     private func cited(_ found: [String]) -> String? {
