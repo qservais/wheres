@@ -20,6 +20,10 @@ Le [registre #271](https://github.com/qservais/wheres/issues/271) porte une lign
 - Jamais en public : texte exact, capture ou recadrage d'un testeur, identifiant Apple, nom, lieu, distance, condition d'un sticker secret. Une vue utile se refait avec des données de démonstration, sur `audit/captures`.
 - Quentin décide d'une orientation stratégique, d'une ambiguïté que personne ne lève, et de chaque soumission à l'App Store. Le site et TestFlight partent sans lui demander, contrôles réussis.
 
+## Photos
+
+Les lots de photos validées par Quentin passent chiffrés par une branche `depot/photos/…` : mode d'emploi, règles de tri et de couverture dans [photos.md](photos.md). Claude relève les lots à chaque passage, publie, puis demande le contrôle du rendu.
+
 ## Décisions à conserver
 
 Le [système graphique](DESIGN-SYSTEM.md), les [décisions de Quentin](DECISIONS.md), le [produit](PRODUCT.md) et le [suivi des versions](PROJECT-STATUS.md) restent les références. Garder leur vocabulaire et les valeurs des jetons du projet.

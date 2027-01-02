@@ -113,6 +113,8 @@ Elles se gèrent sur le site, pas avec `wc` : Moi, Club, Gestion, Sélections. S
 
 ## Les photos
 
+Un lot de photos validées de Quentin suit `docs/photos.md` (réception, tri, couverture, vérification).
+
 - `--fichier` accepte JPEG, PNG, WebP et HEIC (iPhone). La position GPS est effacée. L'original est gardé dans le stockage, jamais servi ; le site reçoit une version WebP et ses tailles. `--empreinte` se calcule toute seule.
 - Le même fichier ajouté deux fois au même café ne crée pas de doublon. Une coupure se rattrape en relançant la commande, qui renvoie aussi un fichier manquant.
 - Droits inconnus : pas de publication. `--source` est requis, sauf pour une photo de Quentin.

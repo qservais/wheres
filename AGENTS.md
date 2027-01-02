@@ -6,6 +6,7 @@ Guide de cafés de spécialité, ville par ville, avec un passeport à remplir. 
 |---|---|
 | Ce que fait le produit, woffees, récompenses | `docs/PRODUCT.md` |
 | Direction artistique, assets | `docs/DESIGN-SYSTEM.md` |
+| Les photos de Quentin : lots, tri, couvertures | `docs/photos.md` |
 | Ce que Quentin a décidé | `docs/DECISIONS.md` |
 | Où en est le projet | `docs/PROJECT-STATUS.md`, puis `node scripts/sync.mjs` pour l'état du moment |
 
