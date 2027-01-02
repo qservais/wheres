@@ -186,6 +186,7 @@ Deux écritures communes au site ont lieu avant la route, dans `src/middleware.t
 | `GET /api/me/month/?m=` | Mes petites manies d'un mois | 0, 1 |
 | `POST /api/me/stickers/` | Attribue les stickers mérités en attente | |
 | `GET /api/me/secrets/{id}.png` | L'image d'un sticker secret que j'ai | 0, 1 |
+| `GET /api/me/crowns/` | Mes couronnes, même avec un profil privé | 0, 3 (4 si une couronne est chez un café partenaire) |
 | `GET /api/me/woffees/` | Mon relevé de woffees | 0, 10 |
 | `GET /api/me/friends/` | Mes amis | 0, 5 |
 | `GET /api/me/contributions/` | Mes contributions | 0, 1 |
@@ -204,6 +205,14 @@ S'y ajoute la lecture de la session, commune à toutes les routes. Le détail pu
 `headerInitial` : l'initiale de l'en-tête, comme sur le site. `null` sans nom public : l'en-tête montre la casquette. `initial` retombe, elle, sur le pseudo ou l'adresse.
 
 `profileUrl` : `null` si le profil est privé. `manager` et `admin` disent quoi montrer ; chaque page vérifie elle-même les droits. `counts.stickers` ne compte pas les stickers secrets, comme la page Moi.
+
+### Mes couronnes
+
+```json
+{ "signedIn": true, "listed": true, "hasHandle": true, "crowns": [{ "name": "Kawa", "address": "Rue 1", "cityName": "Liège", "url": "/fr/belgique/liege/kawa/", "art": null }] }
+```
+
+Même forme que `crowns` sur la page publique d'un membre. `listed` : faux sans pseudo, ou sans profil public ni participation au classement ; on ne peut alors pas en porter. `hasHandle` : faux sans pseudo, la première chose à régler.
 
 ### Passeport
 

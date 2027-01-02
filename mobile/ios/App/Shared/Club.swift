@@ -68,6 +68,16 @@ struct ClubMember: Decodable, Equatable {
     let reviews: [Review]
 }
 
+/// GET /api/me/crowns/ : mes couronnes, profil public ou non.
+struct MyCrowns: Decodable, Equatable {
+    /// Faux : sans pseudo, ou ni profil public ni classement. On ne peut pas en porter.
+    let listed: Bool
+    let hasHandle: Bool
+    let crowns: [ClubMember.Crown]
+    /// Ce qui manque pour en porter une, quand `listed` est faux. Le pseudo d'abord : le reste en dépend.
+    var missing: String { hasHandle ? "Pour porter une couronne, participe au classement ou rends ton profil public." : "Choisis un pseudo dans les réglages pour participer." }
+}
+
 /// GET /api/leaderboard/ : une vue à la fois.
 struct Ranking: Decodable, Equatable {
     struct City: Decodable, Equatable { let slug, name: String }

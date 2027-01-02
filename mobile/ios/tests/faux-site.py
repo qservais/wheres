@@ -138,7 +138,7 @@ def me_route(name, s):
     new = s == "neuf"
     if name == "":
         saved = [i for i, _, _ in SAVED if ("/api/favorites/", i) in toggled]
-        return {"name": "Essai" if new else "@essai-fictif", "initial": "C", "image": None, "woffees": 0 if new else faux_passeport.state["woffees"], "profileUrl": None if new else "/fr/membres/essai-fictif/", "manager": s in ("gerant", "vieux", "concurrent", "attend"), "admin": s in ("gerant", "vieux"),
+        return {"name": "Essai" if new else "@essai-fictif", "initial": "C", "image": None, "woffees": 0 if new else faux_passeport.state["woffees"], "profileUrl": None if new or s in ("prive", "horscourse") else "/fr/membres/essai-fictif/", "manager": s in ("gerant", "vieux", "concurrent", "attend"), "admin": s in ("gerant", "vieux"),
                 "counts": {"passages": 0, "cafes": 0, "stickers": 0, "toVisit": 0 if new else len(saved), "friendRequests": 0 if new else len(incoming), "gestion": 3 if s == "gerant" else 0}}
     if name == "friends":
         board = [] if new or not friends else [{"rank": 1, "name": "noe-fictif", "cafes": 4, "me": False}, {"rank": 2, "name": "essai-fictif", "cafes": 3, "me": True}]
@@ -156,7 +156,7 @@ def me_route(name, s):
             balance -= amount
         return {"woffees": 0 if new else faux_passeport.state["woffees"], "entries": lines}
     if name == "settings":
-        return {**settings, **({"handle": None, "publicName": None, "profilePublic": False, "rankingOptIn": False, "blocked": []} if new else {})}
+        return {**settings, **({"handle": None, "publicName": None, "profilePublic": False, "rankingOptIn": False, "blocked": []} if new else {"profilePublic": False, "rankingOptIn": s == "prive"} if s in ("prive", "horscourse") else {})}
     if name == "favorites":
         return {"toVisit": [] if new else [{"id": i, "slug": g, "name": n, "citySlug": "liege", "cityName": "Liège", "countrySlug": "belgique", "address": "Rue de l’Exemple 1", "cafeStatus": "closed" if g == "cafe-disparu" else "published", "status": "saved"} for i, g, n in SAVED if ("/api/favorites/", i) in toggled], "visited": []}
 

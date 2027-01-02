@@ -5,7 +5,7 @@ import Foundation
 
 @main struct ClubTest {
     static func main() {
-        adresses(); reponses(); membre(); classement(); textes(); ouverts(); semaine(); gerant(); gestion(); essais(); latest(); faitDeVille(); avisRepondu()
+        adresses(); reponses(); membre(); couronnes(); classement(); textes(); ouverts(); semaine(); gerant(); gestion(); essais(); latest(); faitDeVille(); avisRepondu()
         print("club, textes, gérant et Gestion : ok")
     }
 
@@ -55,6 +55,15 @@ import Foundation
         var guest = body; guest["friend"] = NSNull()
         precondition((decoded(guest) as ClubMember?)?.friend == nil, "invité : pas d'amitié à montrer")
         precondition((decoded(["handle": "x"]) as ClubMember?) == nil, "une réponse incomplète est une panne, pas une page vide")
+    }
+
+    static func couronnes() {
+        let m: MyCrowns? = decoded(["signedIn": true, "listed": true, "hasHandle": true, "crowns": [["name": "Kawa", "address": "Rue 1", "cityName": "Liège", "url": "/fr/belgique/liege/kawa/", "art": NSNull()]]])
+        precondition(m?.listed == true && m?.crowns.first?.name == "Kawa" && m?.crowns.first?.art == nil)
+        let out = { (handle: Bool) in (decoded(["signedIn": true, "listed": false, "hasHandle": handle, "crowns": []]) as MyCrowns?)?.missing }
+        precondition(out(false) == "Choisis un pseudo dans les réglages pour participer.", "sans pseudo, ni classement ni profil public à proposer")
+        precondition(out(true) == "Pour porter une couronne, participe au classement ou rends ton profil public.")
+        precondition((decoded(["signedIn": false]) as MyCrowns?) == nil, "un invité n'a pas de couronnes à lire")
     }
 
     static func classement() {

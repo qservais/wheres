@@ -228,29 +228,28 @@ private struct CrownRows: View {
     }
 }
 
-/// Mes couronnes : les cafés où je suis en tête des habitués. Lues sur ma page publique, la seule à les donner.
-/// shortcut: un profil privé qui participe au classement peut porter une couronne sans la lire ici ; à lever quand le site la dira dans /api/me/.
+/// Mes couronnes : les cafés où je suis en tête des habitués, même avec un profil privé.
 struct CrownsView: View {
     @ObservedObject var model: MeModel
-    @StateObject private var desk = Desk<ClubMember>()
+    @StateObject private var desk = Desk<MyCrowns>()
     @EnvironmentObject private var router: AppRouter
-    private var path: String? { model.me?.profileUrl.map { "/api" + $0.replacingOccurrences(of: "/fr/membres/", with: "/members/") } }
     var body: some View {
         MePage(screen: .crowns, title: "Mes couronnes", cut: "Mes\ncouronnes", parts: [.me], art: .tasseCouronnee) {
             MeData(part: .me, value: model.me, guest: "Connecte-toi pour retrouver tes couronnes.", model: model) { _ in
-                if path == nil || desk.absent {
-                    StateMessage(title: "Ton profil est privé", text: "Rends-le public pour lire tes couronnes ici.", pose: .locked) { Button("Ouvrir les réglages") { router.open(.settings) }.buttonStyle(ActStyle(main: true)) }.padding(.horizontal, -T.s4)
-                } else if let crowns = desk.heard.value?.crowns {
+                if let mine = desk.heard.value {
                     if desk.heard.late { OfflineBanner(text: "\(Trouble.now.title). Ce que tu vois peut dater. Tire vers le bas pour réessayer.") }
-                    if crowns.isEmpty {
-                        StateMessage(title: "Pas encore de couronne", text: "Elle va au membre qui a le plus de visites confirmées dans un café.", pose: .empty) { EmptyView() }.padding(.horizontal, -T.s4)
+                    if !mine.crowns.isEmpty {
+                        MeGroup(note: mine.crowns.count == 1 ? "Tu as le plus de visites confirmées dans ce café." : "Tu as le plus de visites confirmées dans ces \(mine.crowns.count) cafés.") { CrownRows(crowns: mine.crowns) }
+                    } else if !mine.listed {
+                        StateMessage(title: "Tu n’es pas dans la course", text: mine.missing, pose: .locked) { Button("Ouvrir les réglages") { router.open(.settings) }.buttonStyle(ActStyle(main: true)) }.padding(.horizontal, -T.s4)
                     } else {
-                        MeGroup(note: crowns.count == 1 ? "Tu as le plus de visites confirmées dans ce café." : "Tu as le plus de visites confirmées dans ces \(crowns.count) cafés.") { CrownRows(crowns: crowns) }
+                        StateMessage(title: "Pas encore de couronne", text: "Elle va au membre qui a le plus de visites confirmées dans un café.", pose: .empty) { EmptyView() }.padding(.horizontal, -T.s4)
                     }
-                } else if desk.heard.shown == .failed { Unavailable(kept: "Rien n’est perdu.") { desk.retry() }.padding(.horizontal, -T.s4) } else { MeShape() }
+                } else if desk.absent || desk.heard.shown == .failed { Unavailable(kept: "Rien n’est perdu.") { desk.retry() }.padding(.horizontal, -T.s4) } else { MeShape() }
             }
         }
-        .task(id: [path, router.path.last == .me(.crowns), router.rereads] as [AnyHashable]) { if let path, router.path.last == .me(.crowns) { await desk.follow(path) } }
+        // un invité ne lit rien : sa réponse cacherait ensuite une panne, une fois connecté
+        .task(id: [router.path.last == .me(.crowns), router.rereads, router.signedIn] as [AnyHashable]) { if router.path.last == .me(.crowns), router.signedIn != false { await desk.follow("/api/me/crowns/") } }
     }
 }
 

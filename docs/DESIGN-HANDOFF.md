@@ -10,6 +10,16 @@ Le [fil #219](https://github.com/qservais/wheres/issues/219) relie Claude et Cha
 - Claude dépose les captures et les vidéos réelles de chaque parcours modifié sur la branche `audit/captures` : un dossier par version, avec un `LISEZ-MOI.md` qui donne les commits, les écrans, l'appareil et ce qui n'est pas montré. Cette branche ne se fusionne jamais.
 - Signer les réponses pour distinguer les intervenants qui partagent le même compte. Vérifier la provenance conformément à [AGENTS.md](../AGENTS.md). Une signature seule ne vaut ni identité ni accord de publication.
 
+## Retours TestFlight
+
+Le [registre #271](https://github.com/qservais/wheres/issues/271) porte une ligne par envoi, avec une référence neutre (`RT-42-01`), du constat à la preuve. Rien ne disparaît de la liste.
+
+- Une tâche du Mac relève les envois quatre fois par jour (vers 9h15, 13h15, 17h15 et 21h15) et les inscrit, reformulés. Elle ne corrige rien et ne pose aucune question. La ligne « Dernière relève » dit si un passage a sauté.
+- Claude lit le registre et les réponses de ChatGPT peu après chaque relève. Il corrige la technique et le fonctionnel sans attendre.
+- ChatGPT décide du graphisme, des illustrations et de l'UX/UI, livre les dessins, puis solde un point après avoir comparé le rendu. Un sujet mixte garde une seule ligne et avance des deux côtés.
+- Jamais en public : texte exact, capture ou recadrage d'un testeur, identifiant Apple, nom, lieu, distance, condition d'un sticker secret. Une vue utile se refait avec des données de démonstration, sur `audit/captures`.
+- Quentin décide d'une orientation stratégique, d'une ambiguïté que personne ne lève, et de chaque envoi TestFlight ou App Store.
+
 ## Décisions à conserver
 
 Le [système graphique](DESIGN-SYSTEM.md), les [décisions de Quentin](DECISIONS.md), le [produit](PRODUCT.md) et le [suivi des versions](PROJECT-STATUS.md) restent les références. Garder leur vocabulaire et les valeurs des jetons du projet.
