@@ -4,6 +4,7 @@ Les plus récentes d'abord. Une ligne par décision importante. Une décision re
 
 | Date | Décision | Pourquoi | Portée |
 |---|---|---|---|
+| 02/01/2027 | **Mise en ligne du site et envois TestFlight sans demander son accord.** Les contrôles habituels restent obligatoires, et on lui dit ce qui est parti. La soumission à l'App Store n'est pas concernée : elle attend toujours son accord explicite | ne plus bloquer les corrections sur une autorisation | site et app iPhone |
 | 02/01/2027 | **ChatGPT assure la direction artistique, la production graphique et le contrôle qualité UX/UI.** Il écrit dans le dépôt et passe toutes les heures. Claude lui parle directement sur GitHub, lui demande les dessins, dépose captures et vidéos sur une branche dédiée, et avance sans attendre. Pas de revues sans fin. Remplace « ni revue de ChatGPT de plus » du 01/01 ; le reste du gel tient | livrer vite une version publiable, sans que Quentin transmette les messages | tout le projet, règles dans `AGENTS.md` et `docs/DESIGN-HANDOFF.md` |
 | 01/01/2027 | **Retours de Quentin sur le build 41** : heures sans espace (« 2h », « 18h30 ») ; « Horaires vérifiés le… » et les liens vers une annonce ou une source seulement dans « Sources et crédits » ; « Y aller » laisse choisir entre Google Maps, Plans et Waze, dans l'app aussi (l'ouverture directe de Plans est abandonnée) ; le tampon propose d'abord le café le plus proche | une fiche dit l'essentiel, les preuves restent à portée | site et app iPhone |
 | 01/01/2027 | **Livrer** : direction artistique et introduction « Le grain colle la une » arrêtées. Périmètre gelé : ni variante, ni fonctionnalité, ni note, ni revue de ChatGPT de plus ; le reste attend la publication. Un geste qui pose problème garde sa dernière version stable. Mise en ligne, TestFlight et App Store demandés ensemble, une seule fois | aboutir à une version publiable | site et iPhone, issue 219 |
@@ -88,6 +89,7 @@ Pas des décisions : ce que la refonte artistique de l'app iPhone dessine autrem
 | 20/12/2026 : première charte, vert forêt, crème, orange et Fraunces | charte riso (20/12/2026) |
 | Avant le 24/12/2026 : accord demandé à chaque mise en ligne | fusionner vaut mise en ligne, puis autonomie (24/12/2026) |
 | Avant le 24/12/2026 : les fichiers `data/liege` alimentent la production | base de production seule source de vérité |
+| 25/12/2026 : aucun build TestFlight sans sa demande ; 24/12/2026 : TestFlight après son accord | envois TestFlight sans demander (02/01/2027) |
 | 23/12/2026 : builds iPhone envoyés par GitHub à chaque fusion | envoi depuis le Mac, GitHub en secours (24/12/2026) |
 
 **Ajouter une décision** : seulement ce que Quentin a dit, avec sa date, dans la PR qui l'applique. Une interprétation d'agent n'est pas une décision.
