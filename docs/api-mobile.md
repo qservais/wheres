@@ -186,7 +186,7 @@ Deux écritures communes au site ont lieu avant la route, dans `src/middleware.t
 | `GET /api/me/month/?m=` | Mes petites manies d'un mois | 0, 1 |
 | `POST /api/me/stickers/` | Attribue les stickers mérités en attente | |
 | `GET /api/me/secrets/{id}.png` | L'image d'un sticker secret que j'ai | 0, 1 |
-| `GET /api/me/crowns/` | Mes couronnes, même avec un profil privé | 0, 3 |
+| `GET /api/me/crowns/` | Mes couronnes, même avec un profil privé | 0, 3 (4 si une couronne est chez un café partenaire) |
 | `GET /api/me/woffees/` | Mon relevé de woffees | 0, 10 |
 | `GET /api/me/friends/` | Mes amis | 0, 5 |
 | `GET /api/me/contributions/` | Mes contributions | 0, 1 |

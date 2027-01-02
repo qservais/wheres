@@ -248,7 +248,8 @@ struct CrownsView: View {
                 } else if desk.absent || desk.heard.shown == .failed { Unavailable(kept: "Rien n’est perdu.") { desk.retry() }.padding(.horizontal, -T.s4) } else { MeShape() }
             }
         }
-        .task(id: [router.path.last == .me(.crowns), router.rereads] as [AnyHashable]) { if router.path.last == .me(.crowns) { await desk.follow("/api/me/crowns/") } }
+        // un invité ne lit rien : sa réponse cacherait ensuite une panne, une fois connecté
+        .task(id: [router.path.last == .me(.crowns), router.rereads, router.signedIn] as [AnyHashable]) { if router.path.last == .me(.crowns), router.signedIn != false { await desk.follow("/api/me/crowns/") } }
     }
 }
 
