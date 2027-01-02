@@ -167,7 +167,9 @@ export async function accueilMembre(db: Db, me: SessionUser, e: Edition, r: Regl
   })();
   // Une adresse n'apparaît qu'une fois : le magazine laisse au rappel le café qui manque ; une envie, déjà choisie pour ce membre, passe avant lui.
   const manquant = rappel?.kind === 'objectif' ? rappel.cafe?.id : undefined, autre = (c: AccueilCafe) => c.id !== manquant;
-  const couverture = couvertures(e, (c) => autre(c) && !seen.has(c.id)).find((x) => autre(x.cafe) && !seen.has(x.cafe.id)) ?? couvertures(e, autre)[0] ?? null;
+  // Une photo de Quentin à la une ce jour-là l'est pour tout le monde, adresse déjà visitée ou non ; à défaut, une adresse inédite.
+  const jour = couvertures(e, autre)[0] ?? null, inedite = (c: AccueilCafe) => autre(c) && !c.photo?.maison && !seen.has(c.id);
+  const couverture = jour?.cafe.photo?.maison ? jour : couvertures(e, inedite).find((x) => inedite(x.cafe)) ?? jour;
   const haut = une === 'dhab' ? [envies!.dhab.cafeId, envies!.different?.cafeId, envies!.surprise?.cafeId] : une === 'carnet' ? [dernier.cafeId] : [couverture?.cafe.id];
   if (rappel?.kind === 'objectif' && rappel.cafe) { if (haut.includes(rappel.cafe.id)) rappel.cafe = null; else haut.push(rappel.cafe.id); }
 
