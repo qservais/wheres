@@ -45,12 +45,14 @@ test('un lot conforme passe ; photo en attente, image en trop, empreinte ou lot 
   const dit = async (nom: string, change?: Parameters<typeof zip>[1], extra?: string) => (await ouvrir(await zip(nom, change, extra))).problemes.join(' ');
   assert.match(await dit('attente', (m) => { m.photos[0].statut = 'en attente'; }), /n’avait pas à être transmise/);
   assert.match(await dit('trop', undefined, '07.jpg'), /à ne pas publier : photos\/07\.jpg/);
+  assert.match(await dit('note', undefined, 'notes.tif'), /notes\.tif/);
   assert.match(await dit('sha', (m) => { m.photos[0].sha256 = '0'; }), /empreinte différente/);
   assert.match(await dit('lot', (m) => { m.lot = 'WC-20270101-X'; }), /parle du lot/);
 });
 
-test('un chemin qui sort du dossier est refusé', () => {
+test('un chemin qui sort du dossier ou un faux ZIP est refusé', () => {
   const f = path.join(dir, 'piege.zip');
   execFileSync('python3', ['-c', `import zipfile\nz=zipfile.ZipFile(${JSON.stringify(f)},'w')\nz.writestr('../dehors.jpg','x')\nz.close()`]);
   assert.throws(() => extraire(readFileSync(f), mkdtempSync(path.join(dir, 'p-'))), /Nom de fichier refusé/);
+  assert.throws(() => extraire(Buffer.from('rien'), mkdtempSync(path.join(dir, 'v-'))), /ZIP vide ou illisible/);
 });
