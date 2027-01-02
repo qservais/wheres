@@ -50,37 +50,31 @@ import Foundation
         precondition(Heure.day(at("2026-12-20T12:00:00Z"), now: now) == "20 décembre" && Heure.day(at("2025-03-01T12:00:00Z"), now: now) == "1er mars 2025")
     }
 
-    /// La photo de tête : son format et l'écran la décident, et ce qui se décide reste au-dessus de la barre.
+    /// La photo de tête : un 3:4 entier sous l'heure, le même pour tous ; ce qui ne tient plus au premier écran passe dessous.
     static func hero() {
-        let tall = { (shape: HeroHeight, width: CGFloat, screen: CGFloat, name: CGFloat) in shape.visible(width: width, screen: screen, clock: 59, name: name) }
-        let up = HeroHeight(ratio: 0.75), square = HeroHeight(ratio: 1.1), wide = HeroHeight(ratio: 1.5)
-        precondition(tall(up, 393, 852, 77) == 307 && tall(square, 393, 852, 77) == 271 && tall(wide, 393, 852, 77) == 233, "debout, presque carrée, couchée")
-        precondition(tall(HeroHeight(), 393, 852, 77) == 307, "format inconnu : comme une photo debout, et elle n'en change pas ensuite")
-        precondition(tall(HeroHeight(bare: true), 393, 852, 77) == 231 && tall(HeroHeight(bare: true, closed: true), 393, 852, 77) == 241, "sans photo ; fermé pour de bon")
-        precondition(tall(up, 375, 812, 77) < 307 && tall(up, 440, 956, 77) > 307, "elle suit la largeur de l'écran")
-        for shape in [up, square, wide] {
-            for name in [77, 120, 126] as [CGFloat] { precondition(tall(shape, 393, 852, name) == tall(shape, 393, 852, 77), "sans bon, le nom ne lui prend rien") }
-            var held = shape
-            held.bon = true
-            precondition(tall(held, 393, 852, 77) == tall(shape, 393, 852, 77), "un bon, un nom d'une ligne : rien ne change")
-            precondition(tall(held, 393, 852, 126) == min(tall(shape, 393, 852, 126), 321 - 59), "un bon, un nom de plusieurs lignes : la photo rend ce qui manque")
-            precondition(tall(held, 393, 852, 300) == 240 - 59, "jamais sous 240")
-            for (width, screen) in [(375, 812), (393, 852), (440, 956)] as [(CGFloat, CGFloat)] {
-                for name in [77, 126] as [CGFloat] {
-                    let seam = 59 + tall(held, width, screen, name) - HeroHeight.tear
-                    let band = HeroHeight.tear + 46 + name + HeroHeight.foot, decide: CGFloat = 4 + 44 + 2 + 22 + 10 + 55 // l'état, l'adresse, les deux actions
-                    precondition(seam + band + decide < screen - 82 - 34, "les deux actions tiennent au-dessus de la barre, à \(width)")
-                    precondition(seam + band + decide + 2 + 18 + 10 + 73 <= screen - HeroHeight.dock + 1, "la note et le bon aussi, à \(width)")
-                }
+        let phones: [(CGFloat, CGFloat, CGFloat)] = [(320, 568, 20), (375, 667, 20), (375, 812, 50), (390, 844, 47), (393, 852, 59), (402, 874, 62), (430, 932, 59), (440, 956, 62)]
+        for (width, screen, clock) in phones {
+            let photo = HeroHeight.visible(width: width, screen: screen, clock: clock), whole = (width * 4 / 3).rounded() + HeroHeight.tear
+            precondition(photo == whole || screen < 700 && photo < whole, "3:4 entier au-dessus de la déchirure, à \(width) x \(screen)")
+            precondition(photo >= (width * 0.75).rounded() + HeroHeight.tear, "jamais moins que le 4:3, à \(width)")
+            for words in [true, false] { // le nom entier au-dessus de la barre, d'une ligne ou de deux
+                let name = HeroHeight.budget(words: words, photo: photo, screen: screen, clock: clock)
+                precondition(name >= 74 && clock + photo + 46 + name + HeroHeight.foot <= screen - HeroHeight.dock, "le nom tient, à \(width) x \(screen)")
             }
         }
-        precondition(up.visible(width: 375, screen: 667, clock: 20, name: 77) < 280, "un petit écran : elle se tasse")
-        precondition(up.visible(width: 393, screen: 852, clock: 59, name: 300, huge: true) == 293, "très grand texte : un cadre de 1,34 au plus large, la page défile")
-        precondition(393 / up.visible(width: 393, screen: 852, clock: 59, name: 300, huge: true) <= 1.345 && up.visible(width: 375, screen: 667, clock: 20, name: 300, huge: true) == 280)
-        precondition(up.visible(width: 852, screen: 393, clock: 0, name: 77, huge: true) == 176, "couché, très grand texte : jamais moins que la bande d'avant")
-        precondition(up.visible(width: 852, screen: 393, clock: 0, name: 77) <= 197, "couché : jamais plus de la moitié")
+        precondition(HeroHeight.visible(width: 375, screen: 667, clock: 20) == 426, "SE : elle ne cède que la place du nom")
+        precondition(HeroHeight.visible(width: 393, screen: 852, clock: 59, huge: true) == 307, "très grand texte : le 4:3")
+        precondition(HeroHeight.visible(width: 852, screen: 393, clock: 0) <= 197, "couché : jamais plus de la moitié")
+        // L'état, l'adresse, les actions sous la photo debout, à 393 (729 jusqu'au bord, mesures) : la première coupée emporte la suite, aucune tranchée.
+        let under = { (name: CGFloat) -> [CGFloat] in
+            let top = 536 - 64 + 46 + name + HeroHeight.foot + 4
+            return HeroHeight.rests([(top, 44), (top + 46, 22), (top + 68, 62), (top + 130, 0), (top + 130, 0)], block: top + 138, strip: 56, room: 627, below: 102)
+        }
+        precondition(under(56)[0] == 0 && under(56)[1] == 729 - 636 && Set(under(56)[1...]).count == 1, "nom d'une ligne : « Ouvert » entier, le reste dessous")
+        precondition(Set(under(110)) == [729 - 644], "nom de deux lignes : tout commence au bord de l'écran")
+        let up = HeroHeight(ratio: 0.75), square = HeroHeight(ratio: 1.1), wide = HeroHeight(ratio: 1.5)
         // Le cadrage de la première photo : une façade debout descend vers la rue sans passer son enseigne ; le reste est centré.
-        let window = up.visible(width: 393, screen: 852, clock: 59, name: 92), cut = up.focus(width: 393, visible: window), tall393: CGFloat = 393 / 0.75
+        let window = HeroHeight.visible(width: 393, screen: 852, clock: 59, huge: true), cut = up.focus(width: 393, visible: window), tall393: CGFloat = 393 / 0.75
         precondition(cut > 0.6 && cut <= 2 / 3, "debout, à 393 : la fenêtre descend, deux tiers au plus (\(cut))")
         precondition((tall393 - window) * cut <= tall393 * 0.3, "l'enseigne, à 30 % du haut, reste dans la fenêtre")
         precondition(up.focus(width: 375, visible: 172) == 0.5, "fenêtre trop basse pour l'enseigne et le trottoir : centrée")
@@ -90,7 +84,7 @@ import Foundation
         // Sans point focal, le décalage reste léger et ne coupe jamais plus de 29 % du haut, quels que soient la photo debout et l'écran.
         for ratio in stride(from: CGFloat(0.5), through: 0.94, by: 0.04) {
             for (w, h) in [(CGFloat(320), CGFloat(568)), (375, 667), (393, 852), (430, 932), (744, 1133)] {
-                let shape = HeroHeight(ratio: ratio), seen = shape.visible(width: w, screen: h, clock: 59, name: 92), at = shape.focus(width: w, visible: seen)
+                let shape = HeroHeight(ratio: ratio), seen = HeroHeight.visible(width: w, screen: h, clock: 20, huge: true), at = shape.focus(width: w, visible: seen)
                 let whole = w / ratio, top = max(0, whole - seen) * at / whole
                 precondition((0.5...2 / 3).contains(at), "centrée ou un peu plus bas, jamais plus haut (\(ratio), \(w) : \(at))")
                 precondition(at == 0.5 || top <= 0.29 + 0.0001, "elle ne descend que si le haut coupé reste sous 29 % (\(ratio), \(w) : \(top))")
@@ -107,14 +101,17 @@ import Foundation
         precondition(HeroHeight.fold(block: 588, strip: 56, room: 627, below: 102) == 729, "un point de plus : ils commencent au bord de l'écran")
         precondition(HeroHeight.fold(block: 643, strip: 56, room: 627, below: 102) == 729, "avec un bon : sous le premier écran")
         precondition(HeroHeight.push(top: 594, height: 83, room: 627, below: 102) == 135, "un bon que la barre couperait : il descend au bord de l'écran")
-        precondition(HeroHeight.push(top: 540, height: 83, room: 627, below: 102) == 0 && HeroHeight.push(top: 700, height: 83, room: 627, below: 102) == 0, "entier au-dessus, ou déjà dessous : il ne bouge pas")
-        precondition(HeroHeight.push(top: 852 - 123 - HeroHeight.dock - 83, height: 83, room: 627, below: 102) == 0, "là où la photo le pose (visible) : il reste")
+        precondition(HeroHeight.push(top: 540, height: 83, room: 627, below: 102) == 0 && HeroHeight.push(top: 729, height: 83, room: 627, below: 102) == 0, "entier au-dessus, ou déjà dessous : il ne bouge pas")
+        precondition(HeroHeight.push(top: 700, height: 83, room: 627, below: 102) == 29 && HeroHeight.push(top: 502, height: 65, room: 485, below: 98) == 81, "il commence derrière la barre : il descend aussi, jamais tranché")
+        precondition(HeroHeight.push(top: 852 - 123 - HeroHeight.dock - 83, height: 83, room: 627, below: 102) == 0, "juste au-dessus de la barre : il reste")
         // L'empreinte du jour, le bon, les intercalaires : la première pièce coupée emporte la suite, du même pas, sans ajouter de hauteur à la page.
         let rests = { (stamp: CGFloat, bon: CGFloat, block: CGFloat) in HeroHeight.rests([(480, stamp), (480 + stamp, bon)], block: block, strip: 56, room: 627, below: 102) }
         precondition(rests(0, 0, 496) == [0, 0, 0] && rests(78, 0, 574) == [0, 0, 0], "tout tient : rien ne bouge")
         precondition(rests(78, 93, 667) == [0, 171, 171], "l'empreinte tient, le bon non : il part au bord de l'écran, les intercalaires le suivent")
         precondition(rests(200, 93, 789) == [249, 249, 249], "l'empreinte ne tient pas : le bon et les intercalaires descendent avec elle")
         precondition(rests(120, 0, 616) == [0, 0, 113] && rests(0, 0, 760) == [0, 0, 0], "seuls les intercalaires seraient coupés, ou sont déjà dessous")
+        // Un SE, un nom de deux lignes : les deux actions seraient coupées par la barre, elles descendent entières et la suite avec elles.
+        precondition(HeroHeight.rests([(441, 65), (506, 0), (506, 93)], block: 615, strip: 56, room: 485, below: 98) == [142, 142, 142, 142], "les actions emportent le bon et les intercalaires")
         // Hors de la fiche (Réglages, Moi, Mes bons, À visiter, Boutique) : la ligne est le bas de la zone sûre, au-dessus du sommet du tampon.
         precondition(HeroHeight.push(top: 580, height: 60, room: 627, below: 102, clear: true) == 149, "une ligne que le tampon couperait : elle commence sous l'écran")
         precondition(HeroHeight.push(top: 560, height: 60, room: 627, below: 102, clear: true) == 0, "entière dans la zone sûre : elle reste")

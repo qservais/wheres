@@ -8,11 +8,19 @@ struct FoundList: View {
     let found: [String]
     /// Celui de ces mots que le texte de la rédaction reprend.
     let cited: String?
+    /// Le sticker du café partenaire, à droite de l'intertitre : il a sa place, il ne couvre aucun mot.
+    var sticker: URL? = nil
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.s4) {
-            TapedTitle("On y trouve", tilt: -2)
+            HStack(alignment: .bottom, spacing: T.s2) {
+                TapedTitle("On y trouve", tilt: -2)
+                if let sticker, !size.isAccessibilitySize {
+                    Spacer(minLength: 0)
+                    PartnerSticker(url: sticker).frame(width: 96, height: 96).rotationEffect(.degrees(5)).padding(.trailing, T.s2).padding(.top, -28).accessibilityHidden(true) // il monte dans le blanc au-dessus
+                }
+            }
             if !items.isEmpty { list.accessibilityElement(children: .contain).accessibilityLabel("Services") }
             if !found.isEmpty { more }
         }

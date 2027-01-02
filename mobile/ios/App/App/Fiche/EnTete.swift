@@ -2,13 +2,15 @@ import SwiftUI
 import UIKit
 
 // La tête de la fiche : l'affiche déchirée sur une photo. Le bandeau Cobalt mord sur le bas de la photo, le nom y prend toute la largeur ; ce que le
-// détail apporte (tirage, étiquette, sticker) se pose ensuite à cheval sur la déchirure, chacun à sa place : rien ne se décale.
+// détail apporte (rang, étiquette) se pose ensuite à cheval sur la déchirure, chacun à sa place : rien ne se décale.
 
 struct FicheHero: View {
     let cafe: Cafe
     let detail: CafeDetail?
     let route: CafeRoute
     let photos: [FichePhoto]
+    /// La hauteur que le nom peut prendre (HeroHeight.budget).
+    let budget: CGFloat
     /// Ce qu'on voit de la photo, décidé une fois (HeroHeight).
     let height: CGFloat
     /// Où tombe la première photo dans cette hauteur (HeroHeight.focus).
@@ -25,11 +27,10 @@ struct FicheHero: View {
 
     private var closed: Bool { cafe.status == "closed" }
     private var huge: Bool { size.isAccessibilitySize }
-    private var sticker: URL? { huge ? nil : detail?.stickerURL }
     private var labels: [String] { detail?.cafe.distinctions?.map(\.label).filter { !$0.isEmpty } ?? [] }
-    /// L'étiquette sur la déchirure : la première distinction, si cette version sait la dessiner et si le sticker n'y est pas déjà.
+    /// L'étiquette sur la déchirure : la première distinction, si cette version sait la dessiner.
     private var tag: PhotoMark? {
-        guard !huge, sticker == nil, let first = detail?.cafe.distinctions?.first else { return nil }
+        guard !huge, let first = detail?.cafe.distinctions?.first else { return nil }
         return PhotoMark(rawValue: first.kind ?? "")
     }
 
@@ -48,22 +49,15 @@ struct FicheHero: View {
             if let tag {
                 DistinctionTag(mark: tag, label: labels.first ?? tag.label).accessibilityElement(children: .ignore).accessibilityLabel(spoken)
                     .modifier(PaperDrop(delay: 0.62, done: settled))
-                    .padding(.leading, 14).padding(.trailing, photos.count > 1 ? 122 : T.s4) // jamais sous le tirage
+                    .padding(.leading, 14).padding(.trailing, photos.count > 1 ? 72 : T.s4) // jamais sous le rang
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .offset(y: height - 38)
+                    .offset(y: height - 32)
             }
-            if let sticker {
-                PartnerSticker(url: sticker).frame(width: 112, height: 112).rotationEffect(.degrees(-6))
-                    .modifier(PaperDrop(delay: 0.62, done: settled))
-                    .padding(.leading, 10).frame(maxWidth: .infinity, alignment: .leading)
-                    .offset(y: height - 108)
-                    .accessibilityHidden(true).allowsHitTesting(false)
-            }
-            if photos.count > 1, !huge {
-                TapedPrint(photo: photos[1], key: cafe.slug, more: photos.count - 1) { look(1) }
+            if photos.count > 1 {
+                CountTag(page: min(page, photos.count - 1), count: photos.count) { look(page) }
                     .modifier(PaperDrop(delay: 0.56, done: settled))
-                    .padding(.trailing, 20).frame(maxWidth: .infinity, alignment: .trailing)
-                    .offset(y: height - 114) // le « +4 » reste au-dessus du partage
+                    .padding(.trailing, T.s3).frame(maxWidth: .infinity, alignment: .trailing)
+                    .offset(y: height - HeroHeight.tear - 30) // à cheval sur la couture, au-dessus du partage
             }
         }
     }
@@ -96,12 +90,12 @@ struct FicheHero: View {
     /// Il est là avec le bandeau : on l'a lu sur la une, il ne se découvre pas une seconde fois. Découvert, il manquait le temps que la fiche se compose.
     @ViewBuilder private var name: some View {
         let said = detail?.cafe.shortName ?? cafe.shortName
-        let title = PosterFit(said, tone: .cobalt, budget: Self.budget(cafe.shortName), slams: false)
+        let title = PosterFit(said, tone: .cobalt, budget: written.isEmpty || huge ? budget : max(46, budget - 28), slams: false) // la ligne des distinctions prend sa part
         if huge, !said.contains(" ") { title.dynamicTypeSize(.large) } else { title }
     }
     /// Les distinctions que l'étiquette ne dit pas.
+    private var written: [String] { tag == nil ? labels : Array(labels.dropFirst()) }
     @ViewBuilder private var extras: some View {
-        let written = tag == nil ? labels : Array(labels.dropFirst())
         if !written.isEmpty {
             DistinctionLine(labels: written, ink: T.miel, spoken: tag == nil ? spoken : nil).padding(.bottom, T.s2).accessibilitySortPriority(1.5)
         }
@@ -112,15 +106,6 @@ struct FicheHero: View {
             ShareButton(cafe: cafe, ink: T.crema)
         }
         .padding(.trailing, -10) // le dessin s'aligne sur la marge, le doigt garde ses 44
-    }
-
-    /// La hauteur du nom ne dépasse pas ce budget : une ligne de moins pour un seul mot.
-    static func budget(_ name: String) -> CGFloat { name.contains(" ") ? 126 : HeroHeight.line }
-    /// La hauteur que prendra le nom, pour décider de celle de la photo avant de rien dessiner.
-    @MainActor static func room(_ name: String, width: CGFloat) -> CGFloat {
-        let em: CGFloat = 100, font = UIFont(name: "BowlbyOne-Regular", size: em) ?? .systemFont(ofSize: em, weight: .black)
-        let lines = PosterCut.lines(name, width: width, budget: budget(name), cap: 104) { ($0 as NSString).size(withAttributes: [.font: font]).width / em }
-        return PosterCut.height(lines)
     }
 }
 
@@ -182,8 +167,12 @@ struct PlaceLine: View {
     let branch: String?, quartier: String?, ink: Color
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
+        // Le nom de l'adresse ne se coupe pas : quand il ne tient pas à côté du quartier, le quartier suffit, la rue se lit juste dessous.
+        if branch != nil, quartier?.isEmpty == false, !size.isAccessibilitySize { ViewThatFits(in: .horizontal) { row(branch); row(nil) } } else { row(branch) }
+    }
+    private func row(_ branch: String?) -> some View {
         let area = quartier.flatMap { $0.isEmpty ? nil : $0 }, huge = size.isAccessibilitySize
-        SideBySide(alignment: .center, gap: 6, stacked: 0) {
+        return SideBySide(alignment: .center, gap: 6, stacked: 0) {
             if let branch { Text(area == nil || huge ? branch : "\(branch) ·").lineLimit(huge ? nil : 1) }
             if let area {
                 // Le quartier mène à ses cafés : une liste poussée sur la pile, d'où l'on revient à cette fiche.
@@ -202,22 +191,21 @@ struct PlaceLine: View {
     }
 }
 
-/// Le deuxième cliché, scotché sur la couture : il dit qu'il y en a d'autres. Un raccourci de l'œil ; VoiceOver a la galerie.
-private struct TapedPrint: View {
-    let photo: FichePhoto, key: String, more: Int
+/// Le rang de la photo sur un papier posé à cheval sur la couture : il suit le doigt, et ouvre la galerie.
+private struct CountTag: View {
+    let page: Int, count: Int
     let open: () -> Void
     var body: some View {
         Button(action: open) {
-            PrintedPhoto(urls: photo.small, key: key, focus: photo.focal ?? .center, ratio: nil).taped(5).frame(width: 86, height: 108)
-                .overlay(alignment: .bottomTrailing) { MielTag(text: "+\(more)", font: .fiche(17), tilt: -2).fixedSize().offset(x: 10, y: 12) }
-                .contentShape(Rectangle())
+            MielTag(text: "\(page + 1)/\(count)", font: .fiche(17), tilt: -3).fixedSize().frame(minWidth: T.tap, minHeight: T.tap).contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle()).dynamicTypeSize(...DynamicTypeSize.xxLarge).accessibilityHidden(true)
+        .buttonStyle(PressStyle()).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityLabel("Voir les \(count) photos").accessibilityInputLabels(["Photos", "Voir les \(count) photos"])
     }
 }
 
 /// Le sticker du café partenaire : ses proportions et sa transparence, sans fond de remplacement.
-private struct PartnerSticker: View {
+struct PartnerSticker: View {
     let url: URL
     @State private var image: UIImage?
     var body: some View {

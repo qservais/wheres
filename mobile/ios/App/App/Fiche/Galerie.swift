@@ -53,13 +53,13 @@ struct Galerie: View {
         .tabViewStyle(.page(indexDisplayMode: .never))
         .modifier(Lens(space: space, still: still))
         .contentShape(Rectangle()).onTapGesture { look(page) }
-        .task(id: page) { if page + 1 < photos.count { _ = await RemoteImage.load(photos[page + 1].url) } } // la suivante est prête avant le doigt
+        .task(id: [page, photos.count]) { if page + 1 < photos.count { _ = await RemoteImage.load(photos[page + 1].url) } } // la suivante est prête avant le doigt, y compris quand le détail arrive après la photo de la liste
         .clipped().accessibilityHidden(true)
     }
     @ViewBuilder private func face(_ i: Int, _ photo: FichePhoto) -> some View {
-        if duo { DuoPhoto(photo: photo, key: key) } else if i == 0 {
+        if duo { DuoPhoto(photo: photo, key: key, quiet: i > 0) } else if i == 0 {
             PrintedPhoto(urls: [photo.url] + photo.others, key: key, focus: UnitPoint(x: photo.focal?.x ?? 0.5, y: lead), ratio: nil).landing(for: route, ready: page == 0)
-        } else { PrintedPhoto(urls: [photo.url] + photo.others, key: key, focus: photo.focal ?? .center, ratio: nil) }
+        } else { PrintedPhoto(urls: [photo.url] + photo.others, key: key, focus: photo.focal ?? .center, ratio: nil).quiet() }
     }
 
     /// La photo passe sous le bouton retour, son élément VoiceOver non : il le recouvrait, et le doigt posé dessus lisait « Photos ».
@@ -79,12 +79,12 @@ struct Galerie: View {
 
 /// Une photo tirée en Cobalt et Crema, comme une archive. Calculée une fois, hors du fil principal.
 private struct DuoPhoto: View {
-    let photo: FichePhoto, key: String
+    let photo: FichePhoto, key: String, quiet: Bool
     @State private var image: UIImage?
     @State private var missing = false
-    init(photo: FichePhoto, key: String) { self.photo = photo; self.key = key; _image = State(initialValue: Duotone.cache.object(forKey: photo.url as NSURL)) }
+    init(photo: FichePhoto, key: String, quiet: Bool) { self.photo = photo; self.key = key; self.quiet = quiet; _image = State(initialValue: Duotone.cache.object(forKey: photo.url as NSURL)) }
     var body: some View {
-        Group { if missing { PhotoFallback(key: key) } else { PrintedPhoto(image: image, focus: photo.focal ?? .center, ratio: nil) } }
+        Group { if missing { PhotoFallback(key: key) } else { PrintedPhoto(image: image, focus: photo.focal ?? .center, ratio: nil).quiet(quiet) } }
             .task(id: photo.url) {
                 guard image == nil else { return }
                 for url in [photo.url] + photo.others {

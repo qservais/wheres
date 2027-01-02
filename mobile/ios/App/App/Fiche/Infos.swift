@@ -65,7 +65,7 @@ struct FicheInfos: View {
             let said = ExploreFilter.fold(more), length = said.split(separator: " ").count
             return !names.contains { (said + " ").hasPrefix($0 + " ") && length <= $0.split(separator: " ").count + 1 }
         }
-        if !items.isEmpty || !found.isEmpty { FoundList(items: items, found: found, cited: cited(found)) }
+        if !items.isEmpty || !found.isEmpty { FoundList(items: items, found: found, cited: cited(found), sticker: detail?.stickerURL) }
     }
     /// Le premier de ces mots que la rédaction emploie aussi.
     private func cited(_ found: [String]) -> String? {
