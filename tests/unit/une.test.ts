@@ -28,6 +28,31 @@ it('magazine : jamais la même adresse deux jours de suite, même avec un jour d
     expect(jours.filter((id, i) => id === jours[i - 1])).toEqual([]);
   }
 });
+const le = (i: number) => new Date(Date.UTC(2027, 0, 2 + i)).toISOString().slice(0, 10), ferme = (...jours: number[]) => ({ h: toujours.h.filter(([d]) => !jours.includes(d)), x: [] });
+it('magazine : les photos de Quentin d’abord, à tour de rôle ; les autres à défaut', () => {
+  const maison = { maison: true }, list = [...['a', 'b', 'c', 'd', 'e', 'f'].map((id) => cafe(id)), ...['q1', 'q2', 'q3'].map((id) => cafe(id, { photo: maison, times: ferme(6) }))];
+  const jours = Array.from({ length: 60 }, (_, i) => magazine(list, le(i)));
+  for (const [i, l] of jours.entries()) expect(l[0].id.startsWith('q')).toBe(new Date(le(i)).getUTCDay() !== 0); // le dimanche, les trois sont fermés
+  expect(new Set(jours.slice(0, 7).map((l) => l[0].id).filter((id) => id.startsWith('q'))).size).toBe(3);
+  expect(jours[0].slice(0, 3).every((c) => c.id.startsWith('q'))).toBe(true);
+  expect(jours.every((l) => new Set(l).size === list.length)).toBe(true); // chaque adresse une fois
+});
+it('magazine : jamais deux jours de suite, même avec une ou deux photos de Quentin et des fermetures', () => {
+  for (const n of [1, 2, 3, 5]) for (let f = 0; f < 7; f++) {
+    const list = [...['a', 'b', 'c'].map((id) => cafe(id)), ...Array.from({ length: n }, (_, i) => cafe(`q${i}`, { photo: { maison: true }, times: ferme((f + i) % 7, 6) }))];
+    const jours = Array.from({ length: 90 }, (_, i) => magazine(list, le(i))[0].id);
+    expect(jours.filter((id, i) => id === jours[i - 1])).toEqual([]);
+  }
+  // Sur un an. Avec une fermeture exceptionnelle, à partir de trois : à une ou deux, une seule redite reste possible au changement de bloc.
+  for (const n of [1, 2, 3, 5]) {
+    const list = [cafe('a'), cafe('b'), ...Array.from({ length: n }, (_, i) => cafe(`q${i}`, { photo: { maison: true }, times: { h: toujours.h, x: i || n < 3 ? [] : [['2027-03-13', '', '']] } }))];
+    const jours = Array.from({ length: 365 }, (_, i) => magazine(list, le(i))[0].id);
+    expect(jours.filter((id, i) => id === jours[i - 1])).toEqual([]);
+  }
+  const seul = [cafe('a', { times: ferme(0, 1, 2, 3, 4, 5) }), cafe('b')]; // un seul ouvert : il reste, plutôt qu'un café fermé
+  expect(magazine(seul, '2027-01-05')[0].id).toBe('b');
+  expect(magazine(seul, '2027-01-06')[0].id).toBe('b');
+});
 it('magazine : ni sans photo, ni fermé pour un temps ; ce qui n’ouvre pas ce jour-là passe derrière', () => {
   const list = [cafe('a', { photo: null }), cafe('b', { status: 'temp_closed' }), cafe('c', { times: { h: [[0, '08:00', '18:00']], x: [] } }), cafe('d')];
   expect(magazine(list, '2026-12-30').map((c) => c.id)).toEqual(['d', 'c']);
