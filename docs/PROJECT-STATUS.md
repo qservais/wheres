@@ -7,14 +7,14 @@ Relevé le 02/01/2027. Ce fichier donne l'essentiel ; l'état à la minute vient
 | Canal | État |
 |---|---|
 | Web | en ligne sur wheres.coffee, à jour avec `main` (`node scripts/sync.mjs` dit ce qui reste à déployer). Migrations appliquées jusqu'à 0023 |
-| iPhone | 1.0.0, build 43 chez les testeurs (TestFlight) depuis le 02/01/2027, commit `79df2197` : couronnes avec un profil privé, fiche café (issue 271). Fiche App Store remplie avec le build 41, **pas soumise**. Réglée sur une sortie automatique : l'app paraît dès qu'Apple la valide |
+| iPhone | 1.0.0, build 44 chez les testeurs (TestFlight) depuis le 02/01/2027, commit `c8c6420b` : grands vides retirés de la fiche et de l'Accueil, alertes vers des cafés ouverts (issue 271). Fiche App Store remplie avec le build 41, **pas soumise**. Réglée sur une sortie automatique : l'app paraît dès qu'Apple la valide |
 | Android | compile et passe les tests automatiques. Pas publié : pas encore de compte Google Play |
 
 ## Chantiers
 
 | Chantier | Référence | État |
 |---|---|---|
-| Accueil dynamique, site et iPhone | issue 219, PR 257 | site en ligne, build 43 en test. Reste : l'essai de Quentin sur son iPhone, puis son accord pour l'App Store |
+| Accueil dynamique, site et iPhone | issue 219, PR 257 | site en ligne, build 44 en test. Reste : l'essai de Quentin sur son iPhone, puis son accord pour l'App Store |
 | Gestion du guide en discutant | `docs/gestion.md` | lots 0 à 4 en service : fiches, photos, nouveaux cafés, offres, contrôle qualité, stickers et notifications. Reste : les limites des quartiers, à montrer sur une carte |
 | Collaboration ChatGPT, Claude, Quentin | `docs/DESIGN-HANDOFF.md`, branche `audit/captures` | en service depuis le 02/01/2027 : échanges dans l'issue du chantier |
 | King du comptoir | PR 85 | prêt, éteint, attend la validation des règles. En conflit avec `main` |
@@ -28,6 +28,7 @@ Relevé le 02/01/2027. Ce fichier donne l'essentiel ; l'état à la minute vient
 - Un outil de tampon rond, comme son empreinte.
 - iPhone, liste des cafés impossible à charger : l'Accueil écrit « LIEGE » sans accent.
 - iPhone, grand texte à 375 points : un quartier sur deux lignes touche le nom du café.
+- iPhone, un bon qui arrive plusieurs secondes après l'ouverture d'une fiche à 375 points : les onglets disparaissent d'une image à l'autre (PR 276). Garder la position de lecture si la personne a déjà défilé.
 - Supprimer un compte créé avec Apple : révoquer l'accès tout seul. Aujourd'hui, l'app explique comment le retirer dans les réglages de l'iPhone.
 - Avant d'ouvrir une ville dans un autre fuseau : séries, quêtes, classement, bons et une partie des stickers sont encore à l'heure de Bruxelles.
 
