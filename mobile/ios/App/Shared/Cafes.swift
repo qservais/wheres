@@ -115,8 +115,9 @@ struct Cafe: Decodable {
             || slots(on: eve).contains { $0.closes <= $0.opens && now < $0.closes }
     }
 
-    /// Ouvre-t-il dans les 24 heures ? iOS ne nous redonne pas la main au moment de sonner : on écarte au moins les cafés fermés tout le jour.
-    func opensSoon(after date: Date) -> Bool { (0..<48).contains { isOpen(at: date.addingTimeInterval(Double($0) * 1800)) } }
+    /// Ouvert maintenant, et encore dans une heure ? iOS ne nous redonne pas la main au moment de sonner : on ne surveille que ce qui a toutes les
+    /// chances d'être ouvert au passage. « Ouvre dans la journée » envoyait vers une porte close (RT-42-02).
+    func staysOpen(from date: Date) -> Bool { isOpen(at: date) && isOpen(at: date.addingTimeInterval(3600)) }
 
     /// Un férié sans annonce du café arrive du serveur comme une date fermée (appTimes, src/domain/cafes.ts) : pas de calendrier des fériés ici.
     private func slots(on date: Date) -> [(opens: String, closes: String)] {
@@ -166,7 +167,7 @@ extension Cafe {
         if let goal = hint?.goal, let left = hint?.left {
             return (left == 1 ? "Plus qu’un café pour « \(goal) »" : "Encore \(left) cafés pour « \(goal) »", where_)
         }
-        return (hint == nil ? "Arrête-toi pour un café" : "Un café à découvrir", where_)
+        return ("Un café à découvrir", where_)
     }
 }
 
@@ -191,10 +192,10 @@ enum Cafes {
     /// Le widget se tait au-delà : hors des villes du guide, « pas loin » serait faux.
     static let reach = 10_000.0
 
-    /// Les cafés à surveiller : jamais visités, ouverts dans la journée, loin de ceux qui ont sonné ; d'abord ceux qui complètent un sticker, puis les plus proches.
+    /// Les cafés à surveiller : jamais visités, ouverts en ce moment, loin de ceux qui ont sonné ; d'abord ceux qui complètent un sticker, puis les plus proches.
     static func watchList(_ cafes: [Cafe], around here: CLLocation, hints: [String: Hint], rang: Set<String>, now: Date) -> [Cafe] {
         let quiet = cafes.filter { rang.contains($0.id) }.map { CLLocation(latitude: $0.lat, longitude: $0.lon) }
-        let near = cafes.filter { cafe in hints[cafe.id]?.seen != true && cafe.opensSoon(after: now) && quiet.allSatisfy { cafe.meters(from: $0) >= hush } }
+        let near = cafes.filter { cafe in hints[cafe.id]?.seen != true && cafe.staysOpen(from: now) && quiet.allSatisfy { cafe.meters(from: $0) >= hush } }
             .sorted { $0.meters(from: here) < $1.meters(from: here) }.prefix(zoneMax * 2)
         let hasGoal = { (c: Cafe) in hints[c.id]?.goal != nil }
         var kept: [Cafe] = []

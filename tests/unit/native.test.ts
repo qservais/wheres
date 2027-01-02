@@ -268,18 +268,18 @@ describe('arrête-toi pour un café', () => {
     expect(await setNearby(true)).toBe(false);
     expect(nearbyOn()).toBe(false);
   });
-  it('réarmé en silence une fois par heure au plus, jamais s’il est coupé ; aussitôt après une visite confirmée', async () => {
+  it('réarmé en silence une fois par quart d’heure au plus, jamais s’il est coupé ; aussitôt après une visite confirmée', async () => {
     fakeStorage();
     const calls = withNearby(true);
     fakePage('ios');
     initNative();
     expect(armed(calls)).toEqual([]);
-    localStorage.setItem('wc:app:nearby', String(Date.now() - 2 * 36e5));
+    localStorage.setItem('wc:app:nearby', String(Date.now() - 16 * 6e4));
     const { on } = fakePage('ios');
     initNative();
     await vi.waitFor(() => expect(armed(calls)).toEqual([['Nearby.arm', { ask: false }]]));
     await new Promise((r) => setTimeout(r));
-    on.visibilitychange({}); // de retour dans l'app moins d'une heure après
+    on.visibilitychange({}); // de retour dans l'app moins d'un quart d'heure après
     await new Promise((r) => setTimeout(r));
     expect(armed(calls)).toHaveLength(1);
     on['wc:haptic']({ detail: 'checkin', preventDefault: () => {} });

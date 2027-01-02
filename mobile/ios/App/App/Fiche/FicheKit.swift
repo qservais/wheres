@@ -11,7 +11,7 @@ import UIKit
     /// Le bas du bandeau : passé sous la barre, le nom du café y prend sa place. Lu sur la vue qui défile : un saut d'un bout à l'autre ne le manque pas.
     var edge = 0.0 { didSet { look() } }
     var passed: (Bool) -> Void = { _ in }
-    /// Le début du défilement, pour `RisesWithScroll`.
+    /// La page a-t-elle bougé, pour `RisesWithScroll`.
     let start = ScrollStart()
     private var past = false
     private var watch: [NSKeyValueObservation] = []
@@ -25,7 +25,8 @@ import UIKit
     }
     /// À relire après un déplacement demandé par le code : rien ne change si l'état est déjà le bon.
     func look() {
-        start.follow(CGFloat(y))
+        // Relu au tour suivant : pendant la première mise en page, la marge peut arriver avant la position, et la page semble défilée sans geste.
+        if start.turns(at: y) { DispatchQueue.main.async { if self.start.turns(at: self.y) { self.start.turn() } } }
         let now = edge > 0 && y > edge - 4
         guard now != past else { return }
         past = now
@@ -39,25 +40,22 @@ import UIKit
     }
 }
 
-/// Les premiers points du défilement, et rien au-delà : une fois passés, plus aucune vue ne se recalcule.
+/// La page est-elle quittée par le haut ? Elle ne le dit qu'en partant et en revenant : entre les deux, aucune vue ne se recalcule.
 @MainActor final class ScrollStart: ObservableObject {
-    /// Plus que la barre et les intercalaires en très grand texte : la plus longue course de `RisesWithScroll`.
-    static let reach: CGFloat = 400
-    @Published private(set) var y: CGFloat = 0
-    private var last: CGFloat = 0
-    fileprivate func follow(_ now: CGFloat) {
-        let next = min(Self.reach, max(0, now))
-        guard next != last else { return }
-        last = next
-        DispatchQueue.main.async { if self.y != self.last { self.y = self.last } } // jamais pendant une mise en page
-    }
+    @Published private(set) var moved = false
+    /// Partir demande deux points, revenir le haut exact : rien ne bat entre les deux, et tirer vers le bas n'est pas avancer.
+    fileprivate func turns(at y: Double) -> Bool { moved ? y <= 0.5 : y > 2 }
+    fileprivate func turn() { moved.toggle() }
 }
 
-/// Une pièce de la fiche que la barre couperait à l'ouverture : posée sous l'écran (`rest`), elle rejoint sa place sous le doigt (HeroHeight.risen).
+/// Une pièce de la fiche que la barre couperait à l'ouverture : posée sous l'écran (`rest`), elle monte d'un trait à sa place dès que la page bouge,
+/// et redescend de même quand on revient tout en haut : la barre n'y coupe rien.
+/// Un décalage à l'image, jamais de la hauteur en plus. Ramenée point par point avec le doigt, elle laissait voir un grand vide à mi-course (RT-43-01).
 struct RisesWithScroll: ViewModifier {
     @ObservedObject var start: ScrollStart
     let rest: CGFloat
-    func body(content: Content) -> some View { content.offset(y: HeroHeight.risen(rest, y: start.y)) }
+    @Environment(\.accessibilityReduceMotion) private var still
+    func body(content: Content) -> some View { content.offset(y: start.moved ? 0 : rest).animation(still ? nil : Motion.change, value: start.moved) }
 }
 
 /// À poser en fond du contenu : trouve la vue qui défile autour.

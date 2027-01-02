@@ -26,6 +26,8 @@ final class Reminders: ObservableObject {
 
     private var center: UNUserNotificationCenter { .current() }
     private static let hour: Double = 3_600_000
+    /// La sélection ne garde que les cafés ouverts : elle se refait plus souvent que les bons (NEARBY_FRESH, src/scripts/native.ts).
+    private static let quarter: Double = 900_000
     private struct Failed: Error { let text: String }
 
     // MARK: Lire
@@ -208,7 +210,7 @@ final class Reminders: ObservableObject {
                 if let last = f[Rappel.nearby.flag] {
                     let moved = dropped.contains(.nearby) || router.who.map { $0 != f[Self.nearbyMe] ?? "" } ?? false
                     if moved { await NearbyPlugin.disarm() } // si l'armement échoue, rien de l'autre compte ne reste
-                    if moved || now - (Double(last) ?? 0) >= Self.hour { await again(.nearby) }
+                    if moved || now - (Double(last) ?? 0) >= Self.quarter { await again(.nearby) }
                 }
             }
         }

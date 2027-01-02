@@ -120,7 +120,7 @@ test('le téléphone ne répond jamais : on n’est pas bloqué', async ({ page 
 
 for (const [name, fake, message, retry] of [
   ['réseau coupé', { offline: true }, 'Impossible de vérifier les cafés pour le moment.', true],
-  ['aucun café', { cafes: 0 }, 'Aucun café à proximité pour le moment.', false],
+  ['aucun café', { cafes: 0 }, 'Aucun café à signaler pour le moment.', false],
   ['position approximative', { precise: false }, 'Active « Position exacte »', true],
 ] as const) test(`alertes, ${name} : l’état réel, jamais un faux succès`, async ({ page }) => {
   await phone(page, { ...fake, granted: true });

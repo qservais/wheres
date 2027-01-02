@@ -59,14 +59,14 @@ export async function queteVoir(db: Db, args: Args, now: Date) {
   return { semaine, pour: args.membre ? 'ce membre' : 'un passeport vide', quete: q && { texte: q.label, lien: q.href, ...(args.membre ? { reussie: q.done } : {}) }, prime: WOFFEE_RULES.quest };
 }
 
-/** `opensSoon` de Cafes.swift, à l'identique : 48 demi-heures, sur ce que l'app reçoit (`appTimes` : un férié sans annonce y est une date sans ouverture). */
-function appOuvreSous24h(t: Times, now: Date) {
+/** `staysOpen` de Cafes.swift, à l'identique : ouvert maintenant et dans une heure, sur ce que l'app reçoit (`appTimes` : un férié sans annonce y est une date sans ouverture). */
+function appResteOuvert(t: Times, now: Date) {
   const slots = (day: string) => {
     const x = t.x.filter(([d]) => d === day);
     if (!x.length) return t.h.filter(([w]) => w === (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7).map(([, o, c]) => [o, c]);
     return x.some(([, o]) => o === '') ? [] : x.flatMap(([, o, c]) => (o && c ? [[o, c]] : []));
   };
-  return Array.from({ length: 48 }, (_, i) => local(new Date(+now + i * 1_800_000), t.tz)).some(({ day, min }) => {
+  return [now, new Date(+now + 3_600_000)].map((at) => local(at, t.tz)).every(({ day, min }) => {
     const at = `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
     return slots(day).some(([o, c]) => o <= at && (at < c || c <= o)) || slots(addDays(day, -1)).some(([o, c]) => c <= o && at < c);
   });
@@ -77,10 +77,10 @@ export async function notificationVoir(db: Db, args: Args, now: Date) {
   const cafe = await resolveCafe(db, need(args.cafe, 'cafe')), o = await openings(db, now);
   const place = (await db.select({ ville: cities.slug, pays: countries.slug, statut: cities.status, timezone: cities.timezone }).from(cities).innerJoin(countries, eq(countries.id, cities.countryId)).where(eq(cities.id, cafe.cityId)).get())!;
   const ici = { ...cafe, timezone: place.timezone, countrySlug: place.pays }, t = o.times(ici), s = o.status(ici), today = local(now, place.timezone).day, demain = addDays(today, 1);
-  const recu = packTimes(appTimes((await openingTimes(db, now))(cafe.id), now, place.pays), ici), ouvre = !!t && appOuvreSous24h(recu, now);
+  const recu = packTimes(appTimes((await openingTimes(db, now))(cafe.id), now, place.pays), ici), ouvre = !!t && appResteOuvert(recu, now);
   const muet = [
     ...(cafe.status !== 'published' ? [`café « ${cafe.status} » : seul un café publié est surveillé`] : []), ...(place.statut !== 'published' ? ['ville pas encore publiée'] : []),
-    ...(t && !t.h.length && !t.x.length ? ['aucun horaire connu : l’app l’écarte'] : t && !ouvre ? ['n’ouvre pas dans les 24 heures'] : []),
+    ...(t && !t.h.length && !t.x.length ? ['aucun horaire connu : l’app l’écarte'] : t && !ouvre ? ['fermé en ce moment, ou dans l’heure qui vient'] : []),
   ];
   return {
     cafe: cafe.slug, position: [cafe.lat, cafe.lon], statut: s.text, horairesHabituels: t?.h.length ?? 0, datesParticulieres: t?.x.map(([d]) => d) ?? [], lien: `/fr/${place.pays}/${place.ville}/${cafe.slug}/`, surveillable: !muet.length, muet,

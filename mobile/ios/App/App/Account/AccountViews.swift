@@ -197,7 +197,7 @@ struct RemindersView: View {
                 if router.signedIn == true { row(.bons, "Fin de mes bons", "Trois jours avant la fin d’un bon à utiliser. Une seule fois par bon.") }
             }
             MeGroup(title: "Tout près") {
-                row(.nearby, "Arrête-toi pour un café", "Près d’un café du guide à découvrir, ou qui complète un sticker. Jamais un café déjà visité, jamais deux fois le même dans la semaine. Ouvre l’app de temps en temps\u{00A0}: la sélection te suit. Ta position ne nous est pas envoyée.")
+                row(.nearby, "Arrête-toi pour un café", "Près d’un café du guide à découvrir, ou qui complète un sticker. Jamais un café déjà visité, jamais deux fois le même dans la semaine. La sélection se refait quand tu ouvres l’app, avec les cafés ouverts à ce moment-là. Ta position ne nous est pas envoyée.")
                 if let watch = reminders.watch {
                     VStack(alignment: .leading, spacing: T.s2) {
                         Text(watch).font(.subheadline.bold()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)

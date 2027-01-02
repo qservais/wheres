@@ -68,10 +68,10 @@ describe('stickers et progression', () => {
 describe('notification de proximité : pourquoi un café se tairait', () => {
   const hours = (weekday: number, opens = '08:00', closes = '18:00') => db.insert(s.openingHours).values({ cafeId: 'k1', weekday, opens, closes, source: 'x', verifiedAt: T });
   const voir = (at: Date) => notificationVoir(db, { cafe: 'cafe-1' }, at);
-  it('sans horaire, fermé pour 24 heures, en pause, ou surveillé', async () => {
+  it('sans horaire, fermé, en pause, ou surveillé', async () => {
     expect((await voir(T)).muet.join()).toMatch(/aucun horaire/);
     await hours(3); // jeudi
-    expect((await voir(T)).muet.join()).toMatch(/24 heures/);
+    expect((await voir(T)).muet.join()).toMatch(/fermé en ce moment/);
     await hours(0);
     expect(await voir(T)).toMatchObject({ surveillable: true, muet: [], lien: '/fr/belgique/liege/cafe-1/' });
     await db.update(s.cafes).set({ status: 'temp_closed' }).where(eq(s.cafes.id, 'k1'));
@@ -88,14 +88,19 @@ describe('notification de proximité : pourquoi un café se tairait', () => {
     await db.update(s.openingExceptions).set({ closed: true, opens: null, closes: null });
     expect((await voir(noel)).surveillable).toBe(false);
   });
-  it('le lendemain ouvert garde le café surveillé, sans le dire ouvert le jour férié', async () => {
+  it('ouvert le lendemain d’un férié : ni surveillé ni dit ouvert le jour même', async () => {
     await hours(4);
     await hours(5); // samedi 26
-    expect(await voir(new Date('2026-12-25T10:00:00Z'))).toMatchObject({ surveillable: true, statut: 'Horaires à confirmer', attention: expect.stringContaining('férié') });
+    expect(await voir(new Date('2026-12-25T10:00:00Z'))).toMatchObject({ surveillable: false, statut: 'Horaires à confirmer', attention: expect.stringContaining('férié') });
   });
-  it('même réponse que l’iPhone autour d’un férié : 48 demi-heures, nuit comprise', async () => {
+  it('même réponse que l’iPhone : ouvert maintenant et encore dans une heure (RT-42-02)', async () => {
+    await hours(0, '13:00', '18:00');
+    const a = async (h: string) => (await voir(new Date(`2026-12-21T${h}:00Z`))).surveillable; // une heure de moins qu'à Bruxelles
+    expect([await a('08:30'), await a('11:30'), await a('12:00'), await a('15:50'), await a('16:10'), await a('19:00')]).toEqual([false, false, true, true, false, false]);
+  });
+  it('autour d’un férié, nuit comprise', async () => {
     await hours(4, '14:00');
-    expect((await voir(new Date('2026-12-24T09:00:00Z'))).surveillable).toBe(false); // 10 h : l'ouverture est dans 28 heures
+    expect((await voir(new Date('2026-12-24T09:00:00Z'))).surveillable).toBe(false); // 10 h : il n'ouvre que le lendemain
     expect((await voir(new Date('2026-12-25T19:00:00Z'))).surveillable).toBe(false); // déjà fermé, samedi aussi
     await db.update(s.openingHours).set({ opens: '18:00', closes: '02:00' }).where(eq(s.openingHours.cafeId, 'k1'));
     expect(await voir(new Date('2026-12-25T23:30:00Z'))).toMatchObject({ surveillable: false, attention: expect.stringContaining('férié') }); // 0 h 30 : le créneau du férié n'est pas établi, sa nuit non plus

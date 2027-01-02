@@ -69,12 +69,22 @@ struct HeroHeight: Equatable {
         return min(Self.lowest, max(0.5, Self.sign / (1 - share)))
     }
 
-    /// Les intercalaires au premier écran : entiers au-dessus du tampon de la barre, ou pas du tout. `block` : la photo, le nom et ce qui se décide ;
+    /// Les intercalaires au premier écran : entiers au-dessus de la barre, ou pas du tout. `block` : la photo, le nom et ce qui se décide ;
     /// `strip` : les intercalaires ; `room` : la place entre les commandes du haut et la réserve de la barre ; `below` : cette réserve, jusqu'au bord.
     /// Rend où les intercalaires doivent commencer pour être sous l'écran ; nil : ils tiennent, rien ne bouge.
     static func fold(block: CGFloat, strip: CGFloat, room: CGFloat, below: CGFloat) -> CGFloat? {
         guard block > 0, strip > 0, block + strip > room + air else { return nil }
         return room + below
+    }
+    /// Ce dont chaque pièce descend à l'ouverture, puis, en dernier, les intercalaires : la première que la barre couperait emporte tout ce qui la suit,
+    /// d'un même pas. `pieces` : leur haut et leur hauteur à leur place, sans décalage.
+    static func rests(_ pieces: [(top: CGFloat, height: CGFloat)], block: CGFloat, strip: CGFloat, room: CGFloat, below: CGFloat) -> [CGFloat] {
+        var rest: CGFloat = 0
+        let each = pieces.map { piece -> CGFloat in
+            if rest == 0 { rest = push(top: piece.top, height: piece.height, room: room, below: below) }
+            return rest
+        }
+        return each + [rest > 0 ? rest : fold(block: block, strip: strip, room: room, below: below).map { max(0, $0 - block) } ?? 0] // déjà sous l'écran : rien à descendre
     }
     /// Une pièce du premier écran (le bon, l'empreinte du jour) : entière au-dessus du tampon, ou sous l'écran, jamais coupée par la barre. `top` : son
     /// haut, compté depuis celui de la page. Rend ce dont elle doit descendre ; 0 : elle tient, ou elle est déjà dessous.
@@ -85,9 +95,6 @@ struct HeroHeight: Equatable {
         guard height > 0, room > 0, top < (clear ? room + below : limit), top + height > limit + 0.01 else { return 0 } // le même bas, additionné dans un autre ordre, dépasse d’un arrondi
         return room + below - top
     }
-    /// Ce qui attend sous l'écran à l'ouverture (`rest`, rendu par `fold` ou `push`) revient à sa place d'autant que l'on défile (`y`) : aucun vide ne reste
-    /// dans la page. Un décalage à l'image, jamais de la hauteur en plus.
-    static func risen(_ rest: CGFloat, y: CGFloat) -> CGFloat { max(0, rest - max(0, y)) }
     /// Une pièce de la une de l'Accueil. `least` : la photo, et ce qu'elle garde au moins. `command` : ce qui se touche ; `minor` : pour elle, la photo ne cède rien.
     struct Row: Equatable { var height: CGFloat, least: CGFloat? = nil, command = false, minor = false }
     /// La une posée sous l'en-tête (`from`, sa hauteur) : la photo rend d'abord de la place à autant de commandes qu'elle peut ; celle qui ne tient
@@ -118,12 +125,7 @@ struct HeroHeight: Equatable {
     }
     /// Du bas de la zone sûre au milieu de la capsule.
     static let capsule: CGFloat = 42
-    /// Le bas de la une, pour que la barre ne coupe jamais le premier mot du bloc suivant : sa tête (`head`) se lit entière au-dessus, ou elle commence
-    /// sous l'écran, et l'on ne voit que sa couleur. `end` : où finit la une ; `tail` : de là au premier mot.
-    static func foot(end: CGFloat, from: CGFloat, room: CGFloat, below: CGFloat, tail: CGFloat, head: CGFloat = 64) -> CGFloat {
-        let word = from + end + tail
-        return room > 0 && word + head > room && word < room + below ? room + below - from - tail : end
-    }
-    /// Ce dont les intercalaires peuvent mordre sur la réserve de la barre sans toucher le sommet du tampon.
-    static let air: CGFloat = 6
+    /// Ce dont les intercalaires peuvent mordre sur la réserve de la barre : leur pied s'arrête au-dessus de la capsule (17 pt sous la réserve), et seul le
+    /// dôme du tampon passe devant lui, sous les mots. À 6, un point de trop à 430 de large ouvrait 179 pt de vide sous l'empreinte du jour (RT-43-01).
+    static let air: CGFloat = 16
 }
