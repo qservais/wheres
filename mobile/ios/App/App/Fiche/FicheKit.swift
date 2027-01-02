@@ -25,7 +25,8 @@ import UIKit
     }
     /// À relire après un déplacement demandé par le code : rien ne change si l'état est déjà le bon.
     func look() {
-        start.follow(CGFloat(y))
+        // Relu au tour suivant : pendant la première mise en page, la marge peut arriver avant la position, et la page semble défilée sans geste.
+        if !start.moved, y > 2 { DispatchQueue.main.async { if self.y > 2 { self.start.go() } } } // tirer vers le bas n'est pas avancer
         let now = edge > 0 && y > edge - 4
         guard now != past else { return }
         past = now
@@ -42,12 +43,7 @@ import UIKit
 /// Le premier geste sur la page, une fois pour toutes : revenir en haut ne rouvre aucun vide, et plus aucune vue ne se recalcule.
 @MainActor final class ScrollStart: ObservableObject {
     @Published private(set) var moved = false
-    private var seen = false
-    fileprivate func follow(_ y: CGFloat) {
-        guard !seen, y > 2 else { return } // tirer vers le bas n'est pas avancer
-        seen = true
-        DispatchQueue.main.async { self.moved = true } // jamais pendant une mise en page
-    }
+    fileprivate func go() { if !moved { moved = true } }
 }
 
 /// Une pièce de la fiche que la barre couperait à l'ouverture : posée sous l'écran (`rest`), elle monte d'un trait à sa place dès que la page bouge.

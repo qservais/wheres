@@ -194,7 +194,7 @@ export async function testNotification(url = 'https://wheres.coffee/fr/explore/'
 const NEARBY_KEY = 'wc:app:nearby'; // absent = coupé ; sinon, date (ms) du dernier armement
 const NEARBY_REFUSED = 'Impossible de l’activer. Dans Réglages, autorise les notifications et la position exacte de Where’s Coffee?, puis réessaie.';
 const NEARBY_ME = 'wc:app:nearby-me'; // compte pour lequel les messages ont été écrits
-const NEARBY_FRESH = 36e5;
+const NEARBY_FRESH = 9e5; // un quart d'heure : la sélection ne garde que les cafés ouverts
 const whoami = () => document.querySelector<HTMLMetaElement>('meta[name="wc-me"]')?.content ?? '';
 export interface NearbyStatus { notifications: boolean; lockScreen: boolean; location: boolean; precise: boolean; armedAt: number; failed: number; quiet: number; cafes: { name: string; url: string }[] }
 /** Ce qui empêche la surveillance, dit au membre avec le geste à faire ; vide si tout va bien. */
@@ -204,7 +204,7 @@ export const nearbyProblem = (s: NearbyStatus) =>
   : !s.precise ? 'La position est approximative : active « Position exacte » dans Réglages, Where’s Coffee?.'
   : !s.lockScreen ? 'Les notifications n’apparaissent pas sur l’écran verrouillé : change-le dans Réglages, Where’s Coffee?.'
   : s.failed ? `Ton iPhone a refusé ${s.failed} café${s.failed > 1 ? 's' : ''} sur ${s.failed + s.cafes.length}. Touche Actualiser.`
-  : !s.cafes.length ? 'Aucun café à surveiller autour de toi pour l’instant.' : '';
+  : !s.cafes.length ? 'Aucun café ouvert à surveiller autour de toi pour l’instant.' : '';
 export const nearbyOn = () => localStorage.getItem(NEARBY_KEY) !== null;
 /** « Arrête-toi pour un café » (iPhone, NearbyPlugin.swift) : arme les abords des cafés proches ou les oublie ; renvoie l'état réel. */
 export async function setNearby(on: boolean, ask = true): Promise<boolean> {
@@ -270,7 +270,7 @@ function loadGuide() {
     .catch(() => { delete document.documentElement.dataset.guide; document.dispatchEvent(new Event('wc:guide-end')); });
 }
 
-/** Les cafés surveillés suivent le membre : à l'ouverture et au retour dans l'app (une fois par heure au plus), après un passage, au changement de compte. */
+/** Les cafés surveillés suivent le membre : à l'ouverture et au retour dans l'app (une fois par quart d’heure au plus), après un passage, au changement de compte. */
 function keepNearby() {
   let busy = false;
   const refresh = async (force = false) => {

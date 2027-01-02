@@ -14,7 +14,7 @@ Contrepartie, qui explique toutes les limites ci-dessous : **aucun code à nous 
 |---|---|
 | Écart de 500 m et rayon de 150 m : en partant du centre, 11 cafés couverts sur les 32 de Liège aux horaires connus | Rayon 200 m, écart 400 m : 20 sur 32. Les zones ne se chevauchent pas |
 | Refus d'iOS ignorés | Comptés, affichés dans Paramètres |
-| Réarmement une fois par jour, et seulement au chargement complet : une app gardée en mémoire ne se réactualisait plus | À l'ouverture et au retour dans l'app (une fois par heure au plus), après une visite confirmée, au changement de compte |
+| Réarmement une fois par jour, et seulement au chargement complet : une app gardée en mémoire ne se réactualisait plus | À l'ouverture et au retour dans l'app (une fois par quart d'heure au plus), après une visite confirmée, au changement de compte |
 | Le même café pouvait sonner chaque jour | Un café qui a sonné se tait 7 jours, et les autres à moins de 1 km aussi, dès la réouverture de l'app |
 | Cafés déjà visités, ou fermés, signalés | Écartés : il faut qu'ils soient ouverts au moment d'armer, et encore une heure après (02/01/2027, RT-42-02 ; avant, « ouvre dans les 24 heures » suffisait). Horaires inconnus : écartés aussi |
 | Autorisation retirée : interrupteur éteint sans explication | Le choix est gardé, Paramètres dit ce qui bloque, la surveillance reprend seule |
@@ -41,7 +41,7 @@ Un férié belge des 30 jours à venir, sans annonce du café un jour où il ouv
 Lever les trois premières demande l'autorisation « Toujours » : iOS réveillerait l'app, qui vérifierait l'heure et la fréquence avant de sonner. **Avis : pas maintenant.** La demande fait peur, Apple la questionne à la validation, et le gain ne se justifie que si les essais réels montrent trop de cafés fermés.
 
 ### Batterie
-iOS surveille les zones lui-même. L'app ne garde pas le GPS allumé : une position à 100 m près, une fois par heure au plus, seulement quand on l'ouvre. Consommation attendue faible, **pas mesurée** : voir l'essai réel.
+iOS surveille les zones lui-même. L'app ne garde pas le GPS allumé : une position à 100 m près, une fois par quart d'heure au plus, seulement quand on l'ouvre. Consommation attendue faible, **pas mesurée** : voir l'essai réel.
 
 ### Android
 Faisable, pas fait. 100 zones au lieu de 20, et notre code tourne au moment du passage : l'heure, la fréquence et le stock seraient vérifiables. En échange : autorisation « Toujours » (`ACCESS_BACKGROUND_LOCATION`), déclaration à Google, zones à reposer après chaque redémarrage, délai de 2 à 3 minutes. À faire après l'ouverture du compte Google Play. « Tester mes notifications » y fonctionne déjà.
