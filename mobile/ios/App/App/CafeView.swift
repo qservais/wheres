@@ -38,6 +38,7 @@ struct CafeView: View {
     @State private var frame = HeroMemo()
     @Namespace private var lens
     @Environment(\.photoFlight) private var flight
+    @Environment(\.dockApart) private var apart
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -84,7 +85,7 @@ struct CafeView: View {
 
     /// La hauteur des intercalaires collés sous le bandeau.
     @State private var segRoom: CGFloat = 56
-    /// La hauteur de la tête et de ce qui se décide, avant qu'on ne l'allonge (HeroHeight.fold).
+    /// La hauteur de la tête et de ce qui se décide (HeroHeight.fold).
     @State private var natural: CGFloat = 0
 
     /// `force` : demandée au doigt, ou le réseau vient de changer ; on relit même une fiche encore fraîche.
@@ -212,15 +213,14 @@ struct CafeView: View {
                         }
                         .background(GeometryReader { g in Color.clear.onAppear { natural = g.size.height }.onChange(of: g.size.height) { natural = $0 } })
                         // Un bon, une empreinte du jour, une panne : ce qui se décide s'allonge, et la barre tomberait au milieu des intercalaires. Ils
-                        // tiennent entiers au-dessus du tampon, ou ils commencent sous le premier écran.
-                        .frame(minHeight: tabs.count > 1 ? fold(screen) : nil, alignment: .top)
+                        // tiennent entiers au-dessus du tampon, ou ils commencent sous le premier écran : décalés à l'image, et ramenés par le défilement.
                         .background(GeometryReader { g in Color.clear.onAppear { scroll.pin = g.size.height }.onChange(of: g.size.height) { scroll.pin = $0 } })
                         Section {
                             view(on, cafe, d, photos, proxy).id(on).modifier(Unrolled(plays: picked))
-                                .modifier(RisesWithScroll(start: scroll.start, top: on == .infos && natural > 0 ? (fold(screen) ?? natural) + (tabs.count > 1 ? segRoom : 0) : 0, space: first(screen)))
+                                .modifier(RisesWithScroll(start: scroll.start, rest: rest(screen, strip: tabs.count > 1, infos: on == .infos)))
                                 .frame(maxWidth: .infinity, minHeight: tabs.count > 1 ? max(0, screen.size.height - segRoom) : nil, alignment: .topLeading) // une vue courte garde les intercalaires en haut
                         } header: {
-                            if tabs.count > 1 { strip(tabs, on, priced: d.map { Self.priced($0) } ?? !SansPrix.has(cafe.id)) }
+                            if tabs.count > 1 { strip(tabs, on, priced: d.map { Self.priced($0) } ?? !SansPrix.has(cafe.id)).modifier(RisesWithScroll(start: scroll.start, rest: folded(screen))) }
                         }
                     }
                     .coordinateSpace(name: FirstScreen.page).environment(\.firstScreen, first(screen))
@@ -264,9 +264,16 @@ struct CafeView: View {
         let space = frame.space(room: screen.size.height, below: screen.safeAreaInsets.bottom)
         return FirstScreen(room: space.room, below: space.below)
     }
-    private func fold(_ screen: GeometryProxy) -> CGFloat? {
+    /// Ce dont les intercalaires descendent à l'ouverture, quand la barre les couperait.
+    private func folded(_ screen: GeometryProxy) -> CGFloat {
         let space = first(screen)
-        return HeroHeight.fold(block: natural, strip: segRoom, room: space.room, below: space.below)
+        return HeroHeight.fold(block: natural, strip: segRoom, room: space.room, below: space.below).map { max(0, $0 - natural) } ?? 0 // déjà sous l'écran : rien à descendre
+    }
+    /// Ce dont le contenu descend : avec les intercalaires, ou seul quand la barre couperait la première rangée d'Infos (son écart, une pastille, un peu d'air).
+    private func rest(_ screen: GeometryProxy, strip: Bool, infos: Bool) -> CGFloat {
+        let along = strip ? folded(screen) : 0, space = first(screen)
+        guard along == 0, infos, natural > 0, !apart else { return along }
+        return HeroHeight.push(top: natural + (strip ? segRoom : 0), height: T.s5 + T.tap + T.s2, room: space.room, below: space.below, clear: true)
     }
 
     private static func priced(_ d: CafeDetail) -> Bool { d.cafe.menu.map { $0.priced == true } ?? true }

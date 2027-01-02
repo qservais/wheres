@@ -41,8 +41,8 @@ import UIKit
 
 /// Les premiers points du défilement, et rien au-delà : une fois passés, plus aucune vue ne se recalcule.
 @MainActor final class ScrollStart: ObservableObject {
-    /// Plus que la hauteur de la barre et d'une rangée : la plus longue course de `HeroHeight.drop`.
-    static let reach: CGFloat = 240
+    /// Plus que la barre et les intercalaires en très grand texte : la plus longue course de `RisesWithScroll`.
+    static let reach: CGFloat = 400
     @Published private(set) var y: CGFloat = 0
     private var last: CGFloat = 0
     fileprivate func follow(_ now: CGFloat) {
@@ -53,17 +53,11 @@ import UIKit
     }
 }
 
-/// Le contenu des intercalaires, posé sous l'écran tant que sa première rangée serait coupée par la barre ; il rejoint sa place sous le doigt (HeroHeight.drop).
+/// Une pièce de la fiche que la barre couperait à l'ouverture : posée sous l'écran (`rest`), elle rejoint sa place sous le doigt (HeroHeight.risen).
 struct RisesWithScroll: ViewModifier {
     @ObservedObject var start: ScrollStart
-    /// Le bas des intercalaires ; 0 : pas encore mesuré, ou rien à décaler.
-    let top: CGFloat
-    let space: FirstScreen
-    @Environment(\.dockApart) private var apart
-    func body(content: Content) -> some View {
-        // L'écart du haut d'Infos, une pastille, et un peu d'air avant la barre.
-        content.offset(y: apart ? 0 : HeroHeight.drop(top: top, need: T.s5 + T.tap + T.s2, y: start.y, room: space.room, below: space.below))
-    }
+    let rest: CGFloat
+    func body(content: Content) -> some View { content.offset(y: HeroHeight.risen(rest, y: start.y)) }
 }
 
 /// À poser en fond du contenu : trouve la vue qui défile autour.

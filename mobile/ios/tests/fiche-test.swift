@@ -115,10 +115,10 @@ import Foundation
         precondition(HeroHeight.push(top: 640, height: 60, room: 627, below: 102, clear: true) == 89, "son haut dépasserait de la capsule : elle descend aussi")
         precondition(HeroHeight.push(top: 729, height: 60, room: 627, below: 102, clear: true) == 0, "déjà sous l'écran : elle ne bouge pas")
         // Instagram en tête d'Infos (RT-41-09) : 24 d'écart, 44 de pastille, 8 d'air.
-        let drop = { (top: CGFloat, y: CGFloat) in HeroHeight.drop(top: top, need: 24 + 44 + 8, y: y, room: 627, below: 102) }
-        precondition(drop(551, 0) == 0 && drop(552, 0) == 177, "entière au-dessus de la barre, ou tout commence au bord de l'écran")
-        precondition(drop(600, 0) == 129 && drop(600, 40) == 89 && drop(600, 129) == 0 && drop(600, 900) == 0, "ce qu'on défile la ramène à sa place : aucun vide ne reste")
-        precondition(drop(600, -50) == 129 && drop(0, 0) == 0 && drop(740, 0) == 0, "tirée vers le bas, pas encore mesurée, déjà sous l'écran")
+        let contact = { (top: CGFloat) in HeroHeight.push(top: top, height: 24 + 44 + 8, room: 627, below: 102, clear: true) }
+        precondition(contact(551) == 0 && contact(552) == 177 && contact(740) == 0, "entière au-dessus de la barre, ou tout commence au bord de l'écran ; déjà dessous, rien ne bouge")
+        precondition(HeroHeight.risen(129, y: 0) == 129 && HeroHeight.risen(129, y: 40) == 89 && HeroHeight.risen(129, y: 129) == 0 && HeroHeight.risen(129, y: 900) == 0, "ce qu'on défile la ramène à sa place : aucun vide ne reste")
+        precondition(HeroHeight.risen(129, y: -50) == 129 && HeroHeight.risen(0, y: 0) == 0, "tirée vers le bas, elle attend ; à sa place, elle y reste")
         precondition(HeroHeight.push(top: 594, height: 0, room: 627, below: 102) == 0 && HeroHeight.push(top: 594, height: 83, room: 0, below: 0) == 0, "pas de pièce, ou pas encore de mesure")
         // La une de l'Accueil : la photo cède d'abord, puis la ligne passe entière sous l'écran. Titre, photo, action, liens.
         let une = { (photo: CGFloat, from: CGFloat, room: CGFloat) in HeroHeight.column([.init(height: 80), .init(height: photo, least: 150), .init(height: 60, command: true), .init(height: 56, command: true)], from: from, room: room, below: 92) }
