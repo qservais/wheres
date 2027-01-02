@@ -248,6 +248,29 @@ describe('membre', () => {
     await visite('a2', 'lea', 'l1', new Date(+T0 + 23 * 36e5));
     expect((await accueilMembre(db, me, await edition('liege', h(24)), ON)).tampon).toMatchObject({ premier: false, passages: 2, progres: { visited: 1, total: 6 } });
   });
+  it('les cafés photographiés par Quentin passent devant, pour l’invité, l’app et un membre qui les a déjà vus', async () => {
+    await db.update(s.cafeMedia).set({ rights: 'quentin' }).where(eq(s.cafeMedia.cafeId, 'l4'));
+    await db.update(s.cafeMedia).set({ rights: 'quentin' }).where(eq(s.cafeMedia.cafeId, 'l5'));
+    // Une photo de Quentin plus loin dans la galerie ne compte pas : c'est la couverture qu'on voit à la une.
+    await db.insert(s.cafeMedia).values({ id: 'm-l1b', cafeId: 'l1', r2Key: 'cafes/l1/2.webp', sourceUrl: 'https://x.test', author: 'X', platform: 'x', retrievedAt: NOW, position: 2, rights: 'quentin' });
+    const me = await seedUser(db, 'zoe');
+    for (const i of [1, 4, 5]) await visite(`z${i}`, 'zoe', `l${i}`, new Date(+T0 - 40 * 864e5 - i * 864e5), false);
+    const vus: string[] = [];
+    for (let d = 5; d < 11; d++) { // après le Nouvel An, férié sans horaires confirmés
+      const e = await edition('liege', h(24 * d)), une = accueilPublic(e).une[0].cafe.id;
+      expect((await accueilMembre(db, me, e, { dhab: false, pres: false })).couverture!.cafe.id).toBe(une);
+      vus.push(une);
+    }
+    expect(vus).toEqual(vus.map((_, i) => vus[i % 2]));
+    expect(new Set(vus)).toEqual(new Set(['l4', 'l5']));
+    // Une seule photo de Quentin, les autres adresses déjà visitées : le membre ne la revoit pas deux jours de suite.
+    await db.update(s.cafeMedia).set({ rights: null }).where(eq(s.cafeMedia.cafeId, 'l5'));
+    for (const i of [2, 3, 6]) await visite(`z${i}`, 'zoe', `l${i}`, new Date(+T0 - 50 * 864e5 - i * 864e5), false);
+    const seule: string[] = [];
+    for (let d = 5; d < 11; d++) seule.push((await accueilMembre(db, me, await edition('liege', h(24 * d)), { dhab: false, pres: false })).couverture!.cafe.id);
+    expect(seule.filter((id) => id === 'l4')).toHaveLength(3);
+    expect(seule.filter((id, i) => id === seule[i - 1])).toEqual([]);
+  });
   it('objectif : le café qui manque au quartier, jamais un sticker montré comme acquis', async () => {
     const me = await seedUser(db, 'tom');
     await db.insert(s.collections).values({ id: 'ref-lg', slug: 'liege-reference', kind: 'city_reference', cityId: 'lg', version: 1, titleFr: 'Liège' }).onConflictDoNothing();

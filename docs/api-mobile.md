@@ -450,7 +450,7 @@ Trois lectures, une seule logique (`src/domain/accueil.ts`) : le site mobile, le
 | Champ | Sens |
 |---|---|
 | `issue` | Le « N° » du magazine, semaine ISO. |
-| `covers` | Cinq adresses au plus, la première est la une. `angle` : un fait de la fiche. |
+| `covers` | Cinq adresses au plus, la première est la une : une adresse ouverte ce jour-là, d'abord celles dont la couverture est une photo de Quentin, à tour de rôle. `angle` : un fait de la fiche. |
 | `selection` | `title`, `intro` (le mot de la rédaction, sinon une ligne propre au thème ; `null` seulement pour un dossier libre sans texte), `cafes` (les deux adresses de l'aperçu), `count`, `url` (`null` : deux liens directs ; une page de thème porte `?dabord=` et commence par les deux adresses de l'aperçu), `featured` (à placer avant le rappel), `until`, `list` (tous les cafés dans l'ordre de la page, `count` éléments, quand `url` est une page `selections/{id}/` ; `null` sinon), `pose` (le dessin du grain selon le thème, sans extension : `/brand/mascots/{pose}.svg`). `notes` : `[{ cafe, text }]`, un mot par café dans l'ordre de `list` (de `cafes` si `list` est `null`), la première phrase de la rédaction, comme sur la page du site ; un café sans texte n'y est pas, sa ligne disparaît. `null` : la rubrique disparaît. |
 | `quartier` | `name`, `url`, `cafeCount`, `tourMeters` (à vol d'oiseau), `sticker`, `cafe`. Peut être `null`. |
 | `until` | Prochain changement de sélection. Une réponse gardée au-delà se relit avant d'afficher la sélection. |
@@ -460,7 +460,7 @@ Trois lectures, une seule logique (`src/domain/accueil.ts`) : le site mobile, le
 | Champ | Sens |
 |---|---|
 | `front` | `escale`, `carnet` (tampon confirmé depuis moins de deux heures dans cette ville), `dhab` ou `magazine`. |
-| `cover` | L'adresse du magazine pour ce membre, inédite s'il en reste. |
+| `cover` | L'adresse du magazine pour ce membre : la même règle que `covers`, et inédite quand aucune photo de Quentin n'est disponible. |
 | `suggestion` | `usual` (`line` : « Ton café du mercredi matin. », `reason`, `drink`, `closed`), `different`, `surprise`. Une envie `null` ne s'affiche pas. Dès qu'elle est à l'écran, l'app envoie `action=vue` à `POST /api/comme-dhab/` ; un appui sur une envie, `action=touche` : sans eux, la mise en silence après trois jours ignorés ne joue pas. Le même `POST` sans `action` la masque jusqu'à minuit dans la ville consultée ; `action=annuler` la ramène (204). Ni l'un ni l'autre ne touche au réglage durable. |
 | `stamp` | La visite : `cafe`, `time` (heure de la ville), `first`, `count`, `until` (fin de « Dans ton carnet », deux heures après le tampon), `progress`, `stickers` gagnés depuis. L'heure est celle du premier tampon du jour : un second passage le même jour ne rouvre pas cette une. |
 | `reminder` | Un seul : `bon` (finit dans la semaine ; écrire « Jusqu'au » avec `lastDay`, `endsAt` est une fin exclue), `objectif` (`left`, `cafe` quand une seule adresse manque ; `sticker` : celui qu'on vise, en couleurs) ou `premier`. Avec `front: carnet`, seul un `bon` se rappelle : sinon `null`, et rien ne le remplace. |

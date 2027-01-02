@@ -12,7 +12,7 @@ export const LISTED_STATUS = ['published', 'temp_closed'] as const;
 /** Statuts dont la fiche répond (404 sinon). */
 export const VISIBLE_STATUS = ['published', 'temp_closed', 'closed'] as const;
 
-export interface Photo { key: string; alt: string; author: string; platform: string; sourceUrl: string; retrievedAt: Date; focal?: { x: number; y: number } }
+export interface Photo { key: string; alt: string; author: string; platform: string; sourceUrl: string; retrievedAt: Date; focal?: { x: number; y: number }; /** Une photo de Quentin : elle passe devant à la une. */ maison?: true }
 
 export interface CafeSummary {
   id: string; slug: string; name: string; address: string; postalCode: string | null;
@@ -81,7 +81,7 @@ export async function photosFor(db: Db, ids: string[]): Promise<Map<string, Phot
     .orderBy(asc(cafeMedia.position), asc(cafeMedia.id))))).flat();
   for (const m of rows) {
     const list = map.get(m.cafeId) ?? [];
-    list.push({ key: m.r2Key, alt: m.altFr ?? '', author: m.author, platform: m.platform, sourceUrl: m.sourceUrl, retrievedAt: m.retrievedAt, ...(m.focalX === null || m.focalY === null ? {} : { focal: { x: m.focalX, y: m.focalY } }) });
+    list.push({ key: m.r2Key, alt: m.altFr ?? '', author: m.author, platform: m.platform, sourceUrl: m.sourceUrl, retrievedAt: m.retrievedAt, ...(m.focalX === null || m.focalY === null ? {} : { focal: { x: m.focalX, y: m.focalY } }), ...(m.rights === 'quentin' ? { maison: true as const } : {}) });
     map.set(m.cafeId, list);
   }
   return map;
