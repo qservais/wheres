@@ -79,7 +79,7 @@ const CHECK = `JSON.stringify({
 })`;
 
 let horsLigne = 0; // nombre de fois où l'app a montré sa page hors ligne (réseau de l'émulateur pas encore prêt au lancement)
-async function evaluate(expression = CHECK) {
+async function evaluate(expression = CHECK, awaitPromise = false) {
   const pages = (await (await fetch('http://127.0.0.1:9222/json')).json()).filter((p) => p.type === 'page');
   const page = pages.find((p) => p.url.includes('wheres.coffee')) ?? pages[0];
   if (!page) throw new Error('aucune page dans la webview');
@@ -93,7 +93,7 @@ async function evaluate(expression = CHECK) {
       await call('Runtime.evaluate', { expression: "document.getElementById('retry')?.click()" });
       throw new Error(`page hors ligne affichée (${page.url}), nouvel essai`);
     }
-    const { result: r } = await call('Runtime.evaluate', { expression, returnByValue: true });
+    const { result: r } = await call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise });
     return JSON.parse(r.result.value);
   } finally { ws.close(); }
 }
@@ -148,6 +148,15 @@ const list = (await (await fetch('https://wheres.coffee/api/cafes.json?city=lieg
 const linked = list.find((c) => c.photo && c.hours.length) ?? list[0];
 const link = `https://wheres.coffee/fr/${linked.countrySlug}/${linked.citySlug}/${linked.slug}/`;
 log(`${list.length} cafés dans le contrat ; fiche de test : ${link}`);
+// Pour les vues de la fiche : un café dont le contrat donne une carte, un quartier et un attribut que l'app sait filtrer.
+const ENVIES = { specialty: 'Café de spécialité', torrefaction: 'Torréfie sur place', matcha: 'Matcha', brunch: 'Brunch', patisserie: 'Pâtisserie', terrasse: 'Terrasse', teletravail: 'Wi-Fi annoncé', filtre: 'Café filtre', chiens: 'Chiens admis' };
+let rich;
+for (const c of list.slice(0, 20)) {
+  const d = (await (await fetch(`https://wheres.coffee/api/cafes/${c.citySlug}/${c.slug}.json`)).json()).cafe;
+  const tag = d?.tags?.find((t) => ENVIES[t.tag]);
+  if (d?.status === 'published' && d.quartier && tag && d.menu?.sections?.some((x) => x.items?.length)) { rich = { ...d, attr: tag.label ?? ENVIES[tag.tag], prix: d.menu.priced ? 'Les prix' : 'Au menu' }; break; }
+}
+log(rich ? `fiche à onglets : ${rich.slug} (${rich.prix}, attribut « ${rich.attr} », quartier « ${rich.quartier} »)` : 'aucun café avec carte, attribut et quartier dans les vingt premiers');
 
 // 1. Lancement à froid : Explorer natif, sans webview à l'écran.
 sh('settings put global hide_error_dialogs 1'); // pas de fenêtre « le lanceur ne répond pas » par-dessus l'app
@@ -291,6 +300,101 @@ sh(`am start -W -a android.intent.action.VIEW -d 'https://exemple.org/fr/belgiqu
 await sleep(2500);
 nodes = await ui();
 assert.ok(has(nodes, 'wc-explore') && !has(nodes, 'wc-fiche') && !webview(nodes), 'un lien étranger a changé d’écran');
+
+// 5b. Lot 1c : vues de la fiche, listes filtrées, signet d'un invité, tampon central, barre du haut. Aucun POST, aucune session.
+if (rich) {
+  const richLink = `https://wheres.coffee/fr/${rich.countrySlug}/${rich.citySlug}/${rich.slug}/`, richPath = new URL(richLink).pathname;
+  const text = (n, t) => n.find((x) => x.text === t);
+  const up = async () => { for (let i = 0; i < 4; i++) sh('input swipe 540 700 540 2000 200'); await sleep(1200); };
+  open(richLink);
+  nodes = await until('fiche avec ses vues', (n) => has(n, 'wc-fiche') && has(n, 'wc-vues') && text(n, 'Infos') && text(n, rich.prix), 40);
+  await sleep(3000);
+  shot('20-fiche-onglets');
+  assert.ok(!text(nodes, 'Journal'), 'onglet Journal proposé à un invité');
+  assert.ok(has(nodes, 'wc-coeur') && has(nodes, 'wc-signet'), 'cœur ou signet absent du haut de la fiche');
+  assert.equal(has(nodes, 'wc-barre-opaque'), false, 'barre opaque alors que la photo est en haut');
+
+  // Un attribut : la liste de ses cafés, une autre fiche, et retour pas à pas à la fiche, au même endroit.
+  sh('input swipe 540 1700 540 1100 400');
+  nodes = await until('pastille de l’attribut à l’écran', (n) => text(n, rich.attr), 15);
+  const avant = names(nodes);
+  tap(text(nodes, rich.attr));
+  nodes = await until('liste filtrée par l’attribut', (n) => has(n, 'wc-liste') && text(n, rich.attr.toUpperCase()) && rows(n).length >= 1, 20);
+  await sleep(1500);
+  shot('21-liste-attribut');
+  tap(rows(nodes).at(-1));
+  await until('autre fiche depuis la liste', (n) => has(n, 'wc-fiche') && !has(n, 'wc-liste') && text(n, 'Tamponner'), 20);
+  await backTo('retour à la liste filtrée', (n) => has(n, 'wc-liste') && text(n, rich.attr.toUpperCase()), 20);
+  await backTo('retour à la fiche de départ', (n) => has(n, 'wc-fiche') && !has(n, 'wc-liste') && text(n, rich.attr), 20);
+  await sleep(1200);
+  nodes = await ui();
+  assert.equal(names(nodes), avant, 'la fiche n’a pas retrouvé sa position après la liste filtrée');
+  shot('22-retour-fiche-meme-position');
+
+  // « Les prix », à une touche. Le quartier du bandeau mène à sa liste ; au retour, la vue choisie est toujours là.
+  await up();
+  nodes = await ui();
+  tap(text(nodes, rich.prix));
+  nodes = await until('la vue des prix', (n) => text(n, rich.prix.toUpperCase()), 15);
+  await sleep(800);
+  shot('23-prix');
+  tap(nodes.find((n) => n.id === 'wc-quartier'));
+  nodes = await until('liste du quartier', (n) => has(n, 'wc-liste') && text(n, rich.quartier.toUpperCase()), 20);
+  await sleep(1500);
+  shot('24-liste-quartier');
+  await backTo('retour à la fiche, vue des prix gardée', (n) => has(n, 'wc-fiche') && !has(n, 'wc-liste') && text(n, rich.prix.toUpperCase()), 20);
+
+  // On défile : la photo passée, la barre du haut est opaque et porte le nom du café.
+  sh('input swipe 540 1800 540 500 400');
+  nodes = await until('barre opaque au défilement', (n) => has(n, 'wc-barre-opaque'), 15);
+  await sleep(1000);
+  shot('25-barre-opaque');
+  const prixAvant = names(nodes);
+  // Mort du processus : la pile, la vue et la position reviennent.
+  sh('input keyevent 3');
+  await sleep(2500);
+  sh(`am kill ${APP}`);
+  await sleep(1500);
+  assert.equal(pid(), '', 'am kill n’a pas tué le processus (vues de la fiche)');
+  launch();
+  await until('la fiche revient sur les prix', (n) => has(n, 'wc-fiche') && has(n, 'wc-barre-opaque'), 40);
+  await sleep(2500);
+  nodes = await ui();
+  assert.equal(names(nodes), prixAvant, 'vue ou position perdues après la mort du processus');
+  shot('26-prix-apres-mort-du-processus');
+
+  // Signet d'un invité : la connexion du site (aucune écriture), puis retour à la fiche.
+  await up();
+  // Garde-fou : ce script ne doit jamais pouvoir écrire en production. Le signet n'est touché que si le site lui-même répond, à l'instant,
+  // qu'aucune session n'est ouverte (lecture réelle de /api/favorites/). Sinon on s'arrête là, sans toucher.
+  adb('forward', '--remove-all');
+  adb('forward', 'tcp:9222', `localabstract:webview_devtools_remote_${pid()}`);
+  const session = await evaluate(`fetch('/api/favorites/?ids=x', { headers: { accept: 'application/json' } }).then((r) => r.json()).then((j) => JSON.stringify({ signedIn: j.signedIn }))`, true);
+  log('avant le signet, /api/favorites/ répond', session);
+  assert.strictEqual(session.signedIn, false, 'une session est ouverte (ou le site ne dit pas le contraire) : le signet n’est pas touché');
+  nodes = await ui();
+  tap(nodes.find((n) => n.id === 'wc-signet'));
+  await until('la connexion du site', (n) => webview(n) && !has(n, 'wc-native-bar'), 30);
+  let login;
+  for (let i = 0; i < 10 && !(login?.url ?? '').includes('/fr/connexion/'); i++) { login = await webNow('signet sans session', `{ url: location.href }`); await sleep(1500); }
+  assert.ok(new URL(login.url).pathname.startsWith('/fr/connexion/') && new URL(login.url).searchParams.get('next') === richPath, `le signet d’un invité n’a pas mené à la connexion : ${login.url}`);
+  await sleep(1500);
+  shot('27-signet-invite-connexion');
+  await backTo('retour de la connexion à la fiche', (n) => has(n, 'wc-fiche') && !webview(n) && has(n, 'wc-signet'), 20);
+  shot('28-retour-de-la-connexion');
+
+  // Tampon central depuis la fiche : le tampon de ce café, pas le sélecteur général.
+  nodes = await ui();
+  tap(nodes.find((n) => n.desc === 'Enregistrer un passage'));
+  await until('le tampon de ce café', (n) => webview(n) && !has(n, 'wc-native-bar'), 30);
+  const central = await checkWeb('tampon central depuis la fiche', richPath);
+  assert.ok(central.url.includes('tampon=1'), `le tampon central n’a pas ouvert le tampon du café : ${central.url}`);
+  await sleep(2000);
+  shot('29-tampon-central-depuis-la-fiche');
+  await backTo('retour du tampon central à la fiche', (n) => has(n, 'wc-fiche') && !webview(n), 20);
+  back();
+  await until('Explorer après le lot 1c', (n) => has(n, 'wc-explore') && !has(n, 'wc-fiche'), 20);
+}
 
 // 6. Passeport : le site, une seule barre.
 tap(nodes.find((n) => n.text === 'Passeport'));

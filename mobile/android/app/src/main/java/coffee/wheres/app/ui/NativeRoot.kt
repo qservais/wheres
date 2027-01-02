@@ -1,7 +1,9 @@
 package coffee.wheres.app.ui
 
 import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -47,6 +49,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -67,12 +70,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coffee.wheres.app.AppRouter
 import coffee.wheres.app.guide.ExploreStore
 import coffee.wheres.app.guide.Grain
+import coffee.wheres.app.guide.Screen
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.delay
 
 /**
  * Le grain du site, en natif : la barre se replie quand on descend franchement, se rouvre dès qu'on remonte un peu, en haut de page
@@ -100,29 +106,38 @@ class BarState {
     fun open(at: Double = y) { y = at; grain.open(); collapsed = false }
 }
 
-/** Explorer, la fiche par-dessus, la barre basse native. Rien d'autre : dès que le site est à l'écran, cette couche s'efface (AppRouter). */
+/** Explorer, la pile d'écrans par-dessus (fiches, listes filtrées), la barre basse native. Dès que le site est à l'écran, cette couche s'efface (AppRouter). */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun NativeRoot(router: AppRouter) {
     WcTheme {
         val list = rememberLazyListState() // gardée par Compose : la liste retrouve sa place au retour de la fiche et après une recréation
+        // L'état de chaque écran de la pile (onglet, position) : gardé quand un autre écran le recouvre, quand le site prend l'écran,
+        // en arrière-plan et après la mort du processus. Un écran dépilé perd le sien.
+        val states = rememberSaveableStateHolder()
         val bar = remember { BarState() }.also { it.density = LocalDensity.current.density }
-        val route = router.path.lastOrNull()
+        val path = router.path
+        val top = path.lastOrNull()
+        val keys = path.mapIndexed { i, s -> "$i ${s.encode()}" }
+        val known = remember { mutableSetOf<String>() }
+        SideEffect { known.addAll(keys) }
+        // Une fois sa sortie animée finie, l'écran dépilé rend son état : rouvert plus tard, il repart de zéro.
+        LaunchedEffect(keys) { delay(600); (known - keys.toSet()).forEach { states.removeState(it) }; known.retainAll(keys.toSet()) }
         if (router.store.phase != ExploreStore.Phase.LOADING) SideEffect { router.ready() }
-        // En haut de la liste, la barre est toujours ouverte ; un nouvel écran l'ouvre aussi. La fiche part de son haut, la liste d'où elle est.
+        // En haut de la liste, la barre est toujours ouverte ; un nouvel écran l'ouvre aussi. Un écran part de son haut, la liste d'où elle est.
         val atTop by remember { derivedStateOf { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < 80 * bar.density } }
-        LaunchedEffect(route) { bar.open(if (route != null || atTop) 0.0 else 1000.0) }
-        LaunchedEffect(atTop) { if (atTop && route == null) bar.open(0.0) }
+        LaunchedEffect(keys.lastOrNull()) { bar.open(if (top != null || atTop) 0.0 else 1000.0) }
+        LaunchedEffect(atTop) { if (atTop && top == null) bar.open(0.0) }
         // Clavier ouvert : la barre s'efface et le grain ne se replie pas, comme sur l'iPhone.
         val typing = WindowInsets.isImeVisible
         bar.held = typing
         val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val bottom = inset + T.tabbarH + 28.dp // ce que la barre flottante recouvre en bas d'un écran
 
-        // Retour prédictif : la fiche suit le doigt, Explorer apparaît dessous.
+        // Retour prédictif : l'écran du dessus suit le doigt.
         var swipe by remember { mutableFloatStateOf(0f) }
-        LaunchedEffect(route) { if (route != null) swipe = 0f }
-        PredictiveBackHandler(enabled = route != null && !router.showsWeb) { progress ->
+        LaunchedEffect(keys.lastOrNull()) { swipe = 0f }
+        PredictiveBackHandler(enabled = top != null && !router.showsWeb) { progress ->
             try {
                 progress.collect { swipe = it.progress }
                 router.back()
@@ -144,13 +159,34 @@ fun NativeRoot(router: AppRouter) {
         Box(Modifier.fillMaxSize().background(T.crema).pointerInput(Unit) {}.semantics { testTagsAsResourceId = true }) {
             // Sous le voile d'attente, rien n'est atteignable par TalkBack.
             Box(if (router.settling) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
-                ExploreScreen(router, list, bar, if (typing) 0.dp else bottom, if (route != null) Modifier.clearAndSetSemantics {} else Modifier)
-                val last = remember { arrayOf(route) } // la fiche qui sort reste dessinée le temps de son départ
-                if (route != null) last[0] = route
-                AnimatedVisibility(route != null, enter = slideInHorizontally(tween(260)) { it }, exit = slideOutHorizontally(tween(220)) { it }) {
-                    last[0]?.let { shown -> key(shown) { CafeScreen(shown, router, bar, bottom, Modifier.graphicsLayer { translationX = swipe * size.width * .3f }) } }
+                states.SaveableStateProvider("explorer") {
+                    ExploreScreen(router, list, bar, if (typing) 0.dp else bottom, if (top != null) Modifier.clearAndSetSemantics {} else Modifier)
                 }
-                if (!typing) NativeTabBar(bar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 12.dp), router::select)
+                // Un seul écran de la pile est composé, celui du dessus ; les autres attendent, leur état gardé.
+                AnimatedContent(
+                    targetState = if (top == null) null else keys.last() to top,
+                    transitionSpec = {
+                        val deeper = (targetState?.first?.substringBefore(' ')?.toIntOrNull() ?: -1) > (initialState?.first?.substringBefore(' ')?.toIntOrNull() ?: -1)
+                        if (deeper) slideInHorizontally(tween(260)) { it } togetherWith slideOutHorizontally(tween(260)) { -it / 4 }
+                        else slideInHorizontally(tween(220)) { -it / 4 } togetherWith slideOutHorizontally(tween(220)) { it }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                    label = "pile",
+                ) { shown ->
+                    // Sans écran au-dessus : une boîte vide de la même taille, qui laisse passer les touchers vers Explorer.
+                    if (shown == null) Box(Modifier.fillMaxSize()) else states.SaveableStateProvider(shown.first) {
+                        val follow = Modifier.graphicsLayer { if (shown.first == keys.lastOrNull()) translationX = swipe * size.width * .3f }
+                        when (val screen = shown.second) {
+                            is Screen.Fiche -> CafeScreen(screen.route, router, bar, bottom, follow)
+                            is Screen.Liste -> FilteredListScreen(screen.list, router, bar, bottom, follow)
+                        }
+                    }
+                }
+                Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(T.s2)) {
+                    // Une action qui n'a pas abouti : dite brièvement ici, et déjà annoncée à TalkBack (AppRouter.say).
+                    router.notice?.let { Label(it, T.sub, T.crema, FontWeight.Bold, Modifier.clip(CircleShape).background(T.espresso).padding(horizontal = T.s4, vertical = T.s3).clearAndSetSemantics {}.testTag("wc-avis"), TextAlign.Center) }
+                    if (!typing) NativeTabBar(bar, Modifier, router::select)
+                }
             }
             if (router.settling) Box(Modifier.fillMaxSize().background(T.crema).pointerInput(Unit) {}, contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(Modifier.semantics { contentDescription = "Chargement" }, color = T.cobalt)

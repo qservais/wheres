@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -48,6 +50,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -149,10 +152,15 @@ fun FilterChip(label: String, on: Boolean, toggle: () -> Unit) {
     }
 }
 
-/** `AttrChip` : pastille à contour fin, sans action. */
+/** `AttrChip` : pastille à contour fin. Avec `onClick`, elle mène quelque part : 48 dp de haut pour le doigt. */
 @Composable
-fun AttrChip(label: String) =
-    Label(label, T.sub, weight = FontWeight.SemiBold, modifier = Modifier.clip(CircleShape).background(T.paperHi).border(1.5.dp, T.hairline, CircleShape).padding(horizontal = 14.dp, vertical = 8.dp))
+fun AttrChip(label: String, hint: String? = null, onClick: (() -> Unit)? = null) {
+    val shape = Modifier.clip(CircleShape).background(T.paperHi).border(1.5.dp, T.hairline, CircleShape)
+    if (onClick == null) Label(label, T.sub, weight = FontWeight.SemiBold, modifier = shape.padding(horizontal = 14.dp, vertical = 8.dp))
+    else Box(shape.heightIn(min = T.tap).clickable(onClickLabel = hint, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        Label(label, T.sub, weight = FontWeight.SemiBold)
+    }
+}
 
 /** « Ouvert jusqu’à 18 h », « Fermé Rouvre demain à 8 h 30 », « Horaires à confirmer » : le texte dit l'état, le point l'accompagne. */
 @Composable
@@ -193,3 +201,23 @@ fun RemoteImage(url: String?, px: Int, modifier: Modifier = Modifier, scale: Con
         else if (placeholder && (missing || url == null)) Icon(Icons.coffee, null, Modifier.size(28.dp), T.muted)
     }
 }
+
+/** `Seg` du site : les vues d'un même écran. Piste papier foncé, segment actif en pilule Cobalt, 48 dp. */
+@Composable
+fun <K> Seg(label: String, items: List<Pair<K, String>>, on: K, modifier: Modifier = Modifier, pick: (K) -> Unit) {
+    Row(modifier.fillMaxWidth().clip(CircleShape).background(T.paperLo).selectableGroup().semantics { contentDescription = label }) {
+        items.forEach { (id, text) ->
+            val active = id == on
+            Box(
+                Modifier.weight(1f).heightIn(min = T.tap).clip(CircleShape).background(if (active) T.cobalt else Color.Transparent)
+                    .selectable(selected = active, role = Role.Tab) { pick(id) }.padding(horizontal = 4.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) { Label(text, T.sub, if (active) T.crema else T.cobalt, FontWeight.Bold, align = TextAlign.Center) }
+        }
+    }
+}
+
+/** Un titre d'écran compact, en capitales : Explorer, une liste filtrée, le nom d'un café quand sa photo est passée. */
+@Composable
+fun ScreenTitle(text: String, modifier: Modifier = Modifier, size: TextUnit = 20.sp, align: TextAlign = TextAlign.Center) =
+    Text(text.uppercase(Locale.FRENCH), modifier, color = T.cobalt, fontSize = size, fontFamily = T.display, textAlign = align, maxLines = 1, overflow = TextOverflow.Ellipsis)
