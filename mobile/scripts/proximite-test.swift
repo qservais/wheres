@@ -37,7 +37,7 @@ import Foundation
         precondition(!cafe("g", north: 0, hours: both, exceptions: ferie).isOpen(at: monday), "ouvert le lendemain : pas ouvert aujourd'hui")
         precondition(ids((0..<40).map { cafe("n\($0)", north: Double($0) * 410) }).count == 20, "20 zones au plus")
 
-        precondition(row[0].notice(nil).title == "Arrête-toi pour un café")
+        precondition(row[0].notice(nil).title == "Un café à découvrir", "l'heure du passage est inconnue : on n'invite pas à s'arrêter")
         precondition(row[0].notice(Hint()).title == "Un café à découvrir")
         precondition(row[0].notice(Hint(goal: "Outremeuse", left: 1)).title == "Plus qu’un café pour « Outremeuse »")
         precondition(row[0].notice(Hint(goal: "Outremeuse", left: 3)).title == "Encore 3 cafés pour « Outremeuse »")

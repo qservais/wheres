@@ -23,8 +23,7 @@ Contrepartie, qui explique toutes les limites ci-dessous : **aucun code à nous 
 
 ### Messages
 1. « Plus qu'un café pour « Outremeuse » » : quartier ou thème entamé, trois cafés restants au plus. Seul message avec un son.
-2. « Un café à découvrir » : jamais visité. Sans son.
-3. « Arrête-toi pour un café » : sans compte. Sans son.
+2. « Un café à découvrir » : jamais visité, ou sans compte. Sans son. L'heure du passage est inconnue : le message invite à regarder, pas à s'arrêter.
 
 Les stickers secrets n'apparaissent jamais.
 

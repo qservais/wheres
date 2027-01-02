@@ -91,7 +91,7 @@ enum Rappel: String, CaseIterable, Hashable {
         if !is_("precise") { return "La position est approximative\u{00A0}: active «\u{00A0}Position exacte\u{00A0}» dans Réglages, à la ligne «\u{00A0}Where’s?\u{00A0}»." }
         if !is_("lockScreen") { return "Les notifications n’apparaissent pas sur l’écran verrouillé\u{00A0}: change-le dans Réglages, à la ligne «\u{00A0}Where’s?\u{00A0}»." }
         if failed > 0 { return "Ton iPhone a refusé \(failed) café\(failed > 1 ? "s" : "") sur \(failed + n). Touche Actualiser." }
-        return n == 0 ? "Aucun café ouvert à surveiller autour de toi pour l’instant." : "\(n) café\(n > 1 ? "s" : "") sous surveillance."
+        return n == 0 ? "Aucun café à signaler pour le moment." : "\(n) café\(n > 1 ? "s" : "") sous surveillance."
     }
 
     /// Un bon de GET /api/shop/ (`redemptions`).

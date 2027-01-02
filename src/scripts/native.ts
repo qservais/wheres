@@ -204,7 +204,7 @@ export const nearbyProblem = (s: NearbyStatus) =>
   : !s.precise ? 'La position est approximative : active « Position exacte » dans Réglages, Where’s Coffee?.'
   : !s.lockScreen ? 'Les notifications n’apparaissent pas sur l’écran verrouillé : change-le dans Réglages, Where’s Coffee?.'
   : s.failed ? `Ton iPhone a refusé ${s.failed} café${s.failed > 1 ? 's' : ''} sur ${s.failed + s.cafes.length}. Touche Actualiser.`
-  : !s.cafes.length ? 'Aucun café ouvert à surveiller autour de toi pour l’instant.' : '';
+  : !s.cafes.length ? 'Aucun café à signaler pour le moment.' : '';
 export const nearbyOn = () => localStorage.getItem(NEARBY_KEY) !== null;
 /** « Arrête-toi pour un café » (iPhone, NearbyPlugin.swift) : arme les abords des cafés proches ou les oublie ; renvoie l'état réel. */
 export async function setNearby(on: boolean, ask = true): Promise<boolean> {

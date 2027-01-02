@@ -26,7 +26,7 @@ import UIKit
     /// À relire après un déplacement demandé par le code : rien ne change si l'état est déjà le bon.
     func look() {
         // Relu au tour suivant : pendant la première mise en page, la marge peut arriver avant la position, et la page semble défilée sans geste.
-        if !start.moved, y > 2 { DispatchQueue.main.async { if self.y > 2 { self.start.go() } } } // tirer vers le bas n'est pas avancer
+        if start.turns(at: y) { DispatchQueue.main.async { if self.start.turns(at: self.y) { self.start.turn() } } }
         let now = edge > 0 && y > edge - 4
         guard now != past else { return }
         past = now
@@ -40,13 +40,16 @@ import UIKit
     }
 }
 
-/// Le premier geste sur la page, une fois pour toutes : revenir en haut ne rouvre aucun vide, et plus aucune vue ne se recalcule.
+/// La page est-elle quittée par le haut ? Elle ne le dit qu'en partant et en revenant : entre les deux, aucune vue ne se recalcule.
 @MainActor final class ScrollStart: ObservableObject {
     @Published private(set) var moved = false
-    fileprivate func go() { if !moved { moved = true } }
+    /// Partir demande deux points, revenir le haut exact : rien ne bat entre les deux, et tirer vers le bas n'est pas avancer.
+    fileprivate func turns(at y: Double) -> Bool { moved ? y <= 0.5 : y > 2 }
+    fileprivate func turn() { moved.toggle() }
 }
 
-/// Une pièce de la fiche que la barre couperait à l'ouverture : posée sous l'écran (`rest`), elle monte d'un trait à sa place dès que la page bouge.
+/// Une pièce de la fiche que la barre couperait à l'ouverture : posée sous l'écran (`rest`), elle monte d'un trait à sa place dès que la page bouge,
+/// et redescend de même quand on revient tout en haut : la barre n'y coupe rien.
 /// Un décalage à l'image, jamais de la hauteur en plus. Ramenée point par point avec le doigt, elle laissait voir un grand vide à mi-course (RT-43-01).
 struct RisesWithScroll: ViewModifier {
     @ObservedObject var start: ScrollStart

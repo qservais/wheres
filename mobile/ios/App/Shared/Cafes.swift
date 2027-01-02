@@ -167,7 +167,7 @@ extension Cafe {
         if let goal = hint?.goal, let left = hint?.left {
             return (left == 1 ? "Plus qu’un café pour « \(goal) »" : "Encore \(left) cafés pour « \(goal) »", where_)
         }
-        return (hint == nil ? "Arrête-toi pour un café" : "Un café à découvrir", where_)
+        return ("Un café à découvrir", where_)
     }
 }
 
