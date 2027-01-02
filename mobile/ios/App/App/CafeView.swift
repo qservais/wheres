@@ -256,7 +256,7 @@ struct CafeView: View {
     private func hero(_ cafe: Cafe, _ d: CafeDetail?, _ photos: [FichePhoto], _ screen: GeometryProxy) -> some View {
         let width = screen.size.width, whole = screen.size.height + screen.safeAreaInsets.top + screen.safeAreaInsets.bottom
         let shape = frame.shape(photos: photos), height = HeroHeight.visible(width: width, screen: whole)
-        return FicheHero(cafe: cafe, detail: d, route: route, photos: photos, height: height, focus: shape.focus(width: width, visible: height), member: member, signedIn: router.signedIn, page: $page, space: lens, settled: frame.settled, look: look)
+        return FicheHero(cafe: cafe, detail: d, route: route, photos: photos, screen: whole, height: height, focus: shape.focus(width: width, visible: height), member: member, signedIn: router.signedIn, page: $page, space: lens, settled: frame.settled, look: look)
             .padding(.top, -HeroHeight.bar)
             .onDisappear { frame.settled = true }
     }
@@ -334,7 +334,7 @@ struct CafeView: View {
 
     // MARK: Décider
 
-    /// Ouvert ou non, où, et ce qu'on fait : tout tient avant le premier défilement. Très grand texte : l'état et les actions d'abord.
+    /// Ouvert ou non, où, et ce qu'on fait : au premier écran tant que la photo en laisse la place, sinon entier dessous (`rests`). Très grand texte : l'état et les actions d'abord.
     private func decide(_ cafe: Cafe, _ d: CafeDetail?, _ proxy: ScrollViewProxy, _ screen: GeometryProxy) -> some View {
         let closed = cafe.status == "closed", huge = size.isAccessibilitySize
         return VStack(alignment: .leading, spacing: 0) { // chaque pièce apporte son écart : un tampon ou un bon absent n'en laisse pas

@@ -225,7 +225,7 @@ struct PrintedPhoto: View {
     func taped(_ tilt: Double = 5, when: Bool = true) -> PrintedPhoto { var copy = self; copy.tape = Tape(tilt: tilt, when: when); return copy }
 
     /// Sans impression : une photo qu'on amène du doigt est là tout de suite, elle ne se déroule pas en glissant.
-    func quiet() -> PrintedPhoto { var copy = self; copy.hushed = true; return copy }
+    func quiet(_ on: Bool = true) -> PrintedPhoto { var copy = self; copy.hushed = on; return copy }
 
     func withCup() -> PrintedPhoto { var copy = self; copy.cup = true; return copy }
 

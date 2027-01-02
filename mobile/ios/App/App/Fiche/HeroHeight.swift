@@ -28,6 +28,10 @@ struct HeroHeight: Equatable {
         min((width * 0.75).rounded() + tear, max(120, (screen / 2).rounded())) // un écran large et bas : jamais plus de la moitié
     }
 
+    /// La hauteur que le nom peut prendre : deux lignes, ou une pour un seul mot. Un petit écran (SE) le resserre : la photo ne cède rien, et « Y aller »
+    /// et « Tamponner » restent au-dessus de la barre, même avec une ligne d'horaire en plus.
+    static func budget(words: Bool, screen: CGFloat) -> CGFloat { screen < 700 ? (words ? 60 : 74) : words ? 126 : line }
+
     /// Ce qu'une photo debout peut perdre par le haut, en part de sa hauteur : l'enseigne d'une façade est sous cette ligne, le rez-de-chaussée dessous.
     private static let sign: CGFloat = 0.29
     /// Le plus bas que la fenêtre descend sans point focal : deux tiers, un décalage léger (38 pt sur une photo de 524 à 393 de large).
@@ -67,8 +71,8 @@ struct HeroHeight: Equatable {
     /// `clear` : hors de la fiche, la ligne est le bas de la zone sûre (`room`), au-dessus du sommet du tampon.
     static func push(top: CGFloat, height: CGFloat, room: CGFloat, below: CGFloat, clear: Bool = false) -> CGFloat {
         let limit = clear ? room : room + below - dock + 1 // sur la fiche : le sommet de la barre
-        // Hors de la fiche, une pièce qui commence dans la bande de la barre descend aussi : son haut dépasserait de la capsule.
-        guard height > 0, room > 0, top < (clear ? room + below : limit), top + height > limit + 0.01 else { return 0 } // le même bas, additionné dans un autre ordre, dépasse d’un arrondi
+        // Une pièce qui commence dans la bande de la barre descend aussi : son haut dépasserait de la capsule.
+        guard height > 0, room > 0, top < room + below, top + height > limit + 0.01 else { return 0 } // le même bas, additionné dans un autre ordre, dépasse d’un arrondi
         return room + below - top
     }
     /// Une pièce de la une de l'Accueil. `least` : la photo, et ce qu'elle garde au moins. `command` : ce qui se touche ; `minor` : pour elle, la photo ne cède rien.

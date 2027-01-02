@@ -475,7 +475,7 @@ private struct Escape: ViewModifier {
 /// La rangée suit le grain : elle seule observe la barre, jamais l'écran.
 private struct TopCompactKey: EnvironmentKey { static let defaultValue = false }
 extension EnvironmentValues {
-    /// Vrai quand l'écran a déjà son bandeau en haut (la fiche passée sous sa photo) : le retour se range en rond. À poser après `screenTop`.
+    /// Vrai sur la fiche, dont la photo passe sous les commandes : le retour se range en rond pour ne pas couvrir l'enseigne. À poser après `screenTop`.
     var topCompact: Bool { get { self[TopCompactKey.self] } set { self[TopCompactKey.self] = newValue } }
 }
 

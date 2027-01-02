@@ -58,9 +58,16 @@ import Foundation
         precondition(HeroHeight.visible(width: 852, screen: 393) <= 197, "couché : jamais plus de la moitié")
         // Le nom, l'état et l'adresse tiennent au-dessus de la barre, même sur un SE avec un nom de deux lignes.
         for (width, screen, clock) in [(375, 667, 20), (393, 852, 59), (440, 956, 62)] as [(CGFloat, CGFloat, CGFloat)] {
-            let told = clock + HeroHeight.visible(width: width, screen: screen) + 46 + 126 + HeroHeight.foot + 4 + 44 + 2 + 22
+            let told = clock + HeroHeight.visible(width: width, screen: screen) + 46 + HeroHeight.budget(words: true, screen: screen) + HeroHeight.foot + 4 + 44 + 2 + 22
             precondition(told <= screen - HeroHeight.dock, "ce qu'on lit tient, à \(width) (\(told))")
         }
+        // État, adresse et les deux actions au premier écran avec un nom d'une ligne ; le SE compris (mesures : 62 pour les actions et leur écart).
+        for (width, screen, clock) in [(375, 667, 20), (375, 812, 50), (393, 852, 59), (440, 956, 62)] as [(CGFloat, CGFloat, CGFloat)] {
+            let top = HeroHeight.visible(width: width, screen: screen) + 46 + HeroHeight.budget(words: false, screen: screen) + HeroHeight.foot + 4 + 44 + 2 + 22, below: CGFloat = 102, room = screen - clock - below
+            precondition(HeroHeight.push(top: top, height: 62, room: room, below: below) == 0, "les actions tiennent, à \(width) x \(screen)")
+        }
+        let noted = HeroHeight.visible(width: 375, screen: 667) + 46 + HeroHeight.budget(words: true, screen: 667) + HeroHeight.foot + 4 + 44 + 2 + 22 + 13
+        precondition(HeroHeight.push(top: noted, height: 62, room: 667 - 20 - 102, below: 102) == 0, "SE, deux mots et un jour particulier : les actions tiennent encore")
         let up = HeroHeight(ratio: 0.75), square = HeroHeight(ratio: 1.1), wide = HeroHeight(ratio: 1.5)
         // Le cadrage de la première photo : une façade debout descend vers la rue sans passer son enseigne ; le reste est centré.
         let window = HeroHeight.visible(width: 393, screen: 852), cut = up.focus(width: 393, visible: window), tall393: CGFloat = 393 / 0.75
@@ -90,7 +97,8 @@ import Foundation
         precondition(HeroHeight.fold(block: 588, strip: 56, room: 627, below: 102) == 729, "un point de plus : ils commencent au bord de l'écran")
         precondition(HeroHeight.fold(block: 643, strip: 56, room: 627, below: 102) == 729, "avec un bon : sous le premier écran")
         precondition(HeroHeight.push(top: 594, height: 83, room: 627, below: 102) == 135, "un bon que la barre couperait : il descend au bord de l'écran")
-        precondition(HeroHeight.push(top: 540, height: 83, room: 627, below: 102) == 0 && HeroHeight.push(top: 700, height: 83, room: 627, below: 102) == 0, "entier au-dessus, ou déjà dessous : il ne bouge pas")
+        precondition(HeroHeight.push(top: 540, height: 83, room: 627, below: 102) == 0 && HeroHeight.push(top: 729, height: 83, room: 627, below: 102) == 0, "entier au-dessus, ou déjà dessous : il ne bouge pas")
+        precondition(HeroHeight.push(top: 700, height: 83, room: 627, below: 102) == 29 && HeroHeight.push(top: 502, height: 65, room: 485, below: 98) == 81, "il commence derrière la barre : il descend aussi, jamais tranché")
         precondition(HeroHeight.push(top: 852 - 123 - HeroHeight.dock - 83, height: 83, room: 627, below: 102) == 0, "juste au-dessus de la barre : il reste")
         // L'empreinte du jour, le bon, les intercalaires : la première pièce coupée emporte la suite, du même pas, sans ajouter de hauteur à la page.
         let rests = { (stamp: CGFloat, bon: CGFloat, block: CGFloat) in HeroHeight.rests([(480, stamp), (480 + stamp, bon)], block: block, strip: 56, room: 627, below: 102) }
