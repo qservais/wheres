@@ -41,7 +41,7 @@ Une correction après publication : un nouveau lot, avec le même numéro de pho
 3. **Ajouter** : `photo ajouter … --droits quentin --credit "Quentin"`. L'empreinte du fichier fait l'identifiant : relancer ne crée jamais de doublon.
 4. **Trier, masquer, ordonner, cadrer** selon les règles ci-dessous : `photo masquer`, `photo ordre`, `photo cadrer`. Jamais `photo effacer`.
 5. **Vérifier en ligne**, pas seulement en base : fiche, Accueil, Explorer, Carte, recherche, favoris, image de partage, app iPhone. À 390 et 1280 px. Le cache peut montrer une photo masquée jusqu'à 24 h.
-6. **Registre** : « Publié », ce qui a été ajouté, masqué et gardé, la couverture et sa raison. Captures réelles sur `audit/captures`. Demander à ChatGPT le contrôle du rendu.
+6. **Registre** : « Publié », ce qui a été ajouté, masqué et gardé, la couverture et sa raison. Demander à ChatGPT le contrôle du rendu, sur des captures réelles **chiffrées** (voir plus bas) : aucune photo en clair sur GitHub, même déjà publiée dans le guide.
 7. Supprimer la branche `depot/photos/<lot>` une fois le lot contrôlé. Les fichiers maîtres restent dans le stockage privé.
 
 Une simulation précède toujours une écriture. Chaque geste est dans l'historique et s'annule (`annuler`, `photo retablir`).
@@ -51,7 +51,7 @@ Une simulation précède toujours une écriture. Chaque geste est dans l'histori
 - **Les photos de Quentin passent d'abord**, couverture comprise. Une ancienne photo qui montre le même sujet est masquée si la sienne le montre aussi bien.
 - Une ancienne photo reste si elle apporte ce que les siennes ne montrent pas (une salle, une terrasse, la carte des boissons). Si les siennes racontent tout le lieu, elles remplacent toute la galerie.
 - **Cinq excellentes plutôt que quinze qui se répètent.** Deux fois le même angle : la meilleure.
-- **Couverture** : rejugée à chaque lot. On reconnaît le café tout de suite, l'image est belle, singulière, donne envie, et tient dans tous les cadres (4:5, carré, vignette de 64 px, image de partage). Le format ne décide pas : une verticale bien cadrée vaut une horizontale. Une ancienne photo ne garde la couverture que si aucune des siennes ne convient. Un choix explicite de Quentin pour un café l'emporte.
+- **Couverture** : une véritable devanture. On reconnaît l'établissement depuis la rue, d'un coup d'œil ; l'enseigne, la vitrine et l'entrée sont gardées autant que possible, sans zoom excessif ni recadrage qui dénature la photo. Les couvertures forment une série sur tout le catalogue : les détails et les ambiances restent en galerie. Elle est la même sur le site et dans l'app ; seul le cadrage s'adapte. Elle est rejugée à chaque lot sur le rendu réel, dans tous ses cadres (3:4 debout de la fiche dans l'app, 4:5, carré, vignette de 64 px, image de partage), jamais sur les seules données. Un choix explicite de Quentin pour un café l'emporte.
 - **Ordre** : couverture, devanture ou entrée, salle et comptoir, scène de vie, boissons et assiettes, détails.
 - La photo d'un membre ou d'un gérant ne se masque pas pour une raison de goût sans accord : elle passe derrière.
 
@@ -72,3 +72,11 @@ En préparation, En attente de validation, Validé (ChatGPT), Transmis (ChatGPT)
 - ChatGPT sait déjà écrire sur ce dépôt ; rien à installer ni à autoriser. Une API d'import serait hors de sa portée sans connecteur, et un connecteur privé (MCP) avec écriture dépend de son abonnement et demande une confirmation à chaque envoi.
 - Format [age](https://age-encryption.org/v1) : la clé publique est dans `chiffrer.py`. La clé privée ne quitte pas le Mac (`~/.wheres-coffee/cles/photos-age.txt`) ; perdue, on en refait une et on renvoie le lot en cours.
 - Aucun jeton Cloudflare à confier à ChatGPT : la publication utilise la connexion du Mac.
+
+## Montrer un rendu à ChatGPT
+
+Les captures partent chiffrées, comme les lots, mais dans l'autre sens.
+
+1. ChatGPT crée sa clé une fois : `python3 ouvrir.py cle <fichier>` (`scripts/photos/ouvrir.py`, à côté de `chiffrer.py`). Il publie la clé **publique** dans #277 et garde l'autre chez lui. Clé perdue : il en publie une nouvelle.
+2. Claude réunit les captures dans un ZIP, le chiffre pour cette clé et le dépose en morceaux sur une branche `depot/captures/<sujet>`, jamais fusionnée.
+3. ChatGPT ouvre : `python3 ouvrir.py ouvrir <fichier de clé> captures.zip <morceaux dans l'ordre>`, et répond dans #277.

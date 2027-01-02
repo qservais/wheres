@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
-import { generateX25519Identity, identityToRecipient } from 'age-encryption';
+import { Encrypter, generateX25519Identity, identityToRecipient } from 'age-encryption';
 import sharp from 'sharp';
 import { controler, dechiffrer, extraire } from '../../scripts/photos/lot';
 
@@ -38,6 +38,23 @@ test('chiffré en Python, déchiffré ici, en plusieurs morceaux', { skip: !pyth
   await assert.rejects(dechiffrer(LOT, lire, await generateX25519Identity()), /pas chiffré pour la clé/);
   await assert.rejects(dechiffrer('WC-20270102-Autre', lire, cle), /annonce/);
   await assert.rejects(dechiffrer(LOT, (n) => (n.endsWith('.002') ? Buffer.from('x') : lire(n)), cle), /\.002 est abîmé/);
+});
+
+test('captures chiffrées ici, ouvertes par le script de ChatGPT (Python) avec sa propre clé', { skip: !python && 'module Python cryptography absent' }, async () => {
+  const py = (...args: string[]) => execFileSync('python3', [path.resolve('scripts/photos/ouvrir.py'), ...args], { encoding: 'utf8', stdio: 'pipe', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  const cle = path.join(dir, 'cle-chatgpt'), sortie = path.join(dir, 'captures.zip'), clair = Buffer.alloc(150_000, 'photo');
+  const publique = py('cle', cle).trim().split(' ').at(-1)!;
+  assert.throws(() => py('cle', cle), /FileExistsError/, 'une clé existante n’est jamais écrasée');
+  const e = new Encrypter();
+  e.addRecipient(await identityToRecipient(await generateX25519Identity())); // un autre destinataire d'abord
+  e.addRecipient(publique);
+  const chiffre = await e.encrypt(clair), moitie = [1, 2].map((n) => path.join(dir, `captures.zip.age.00${n}`));
+  writeFileSync(moitie[0], chiffre.subarray(0, 70_000)); writeFileSync(moitie[1], chiffre.subarray(70_000));
+  py('ouvrir', cle, sortie, ...moitie);
+  assert.deepEqual(readFileSync(sortie), clair);
+  assert.throws(() => py('ouvrir', cle, sortie, moitie[0]), /morceau manquant/);
+  py('cle', `${cle}-autre`);
+  assert.throws(() => py('ouvrir', `${cle}-autre`, sortie, ...moitie), /pas chiffré pour cette clé/);
 });
 
 test('un lot conforme passe ; photo en attente, image en trop, empreinte ou lot différents sont signalés', async () => {
