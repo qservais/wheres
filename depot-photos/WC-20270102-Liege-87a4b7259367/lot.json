@@ -1,0 +1,71 @@
+{
+  "lot": "WC-20270102-Liege-87a4b7259367",
+  "sha256": "87a4b72593676f52df1bc1cb7206794bff422c24c71bd0f8ea4295661b1b261f",
+  "octets": 15943849,
+  "morceaux": [
+    {
+      "nom": "lot.zip.age.001",
+      "sha256": "4e2cdb00d5e2cded58ccad8cf2a7cf30974bc83d912dedaabe7248d78614e5f0"
+    },
+    {
+      "nom": "lot.zip.age.002",
+      "sha256": "5b5aece599a6de971445c7c47a19e3fd50104ea1f8e5f39b622a7fa1fa2ced19"
+    },
+    {
+      "nom": "lot.zip.age.003",
+      "sha256": "2045bb6d9293e01484ef115bbd733214a70770847c0473e271e812db62b12f0c"
+    },
+    {
+      "nom": "lot.zip.age.004",
+      "sha256": "b0649f719fa9fe9c70c97c7a6125ad4371e6c7e74d8ba101a32ddd59c8211881"
+    },
+    {
+      "nom": "lot.zip.age.005",
+      "sha256": "0de2dae34f149ca21848643877256843ba38bf621ec814752ec95628e0020e37"
+    },
+    {
+      "nom": "lot.zip.age.006",
+      "sha256": "13f0e1f9d69ee99729294a4fb01b4a5effc21f178eeb3f247c03ee7a1accea5d"
+    },
+    {
+      "nom": "lot.zip.age.007",
+      "sha256": "56d58bdfd1c0e253697b9473091315babfab9640d6ba5268fb1ed5240e7bec2a"
+    },
+    {
+      "nom": "lot.zip.age.008",
+      "sha256": "74ceea7c7a10d5189fc7725ac8bbbb90d2e0151d1a1eadc6bb725e584c230a10"
+    },
+    {
+      "nom": "lot.zip.age.009",
+      "sha256": "9879d854d07523307ddc33e59839554cf750799ac1c2f0721ac840492807e7b1"
+    },
+    {
+      "nom": "lot.zip.age.010",
+      "sha256": "eb7e09d8c3b140411911bc9516d98af44e05105480cdaace322d213bc391f379"
+    },
+    {
+      "nom": "lot.zip.age.011",
+      "sha256": "78d3bb16477e082780100a11dd0aa1e84395497b835383f418409273dde8ae52"
+    },
+    {
+      "nom": "lot.zip.age.012",
+      "sha256": "8a126860043b44792886d30a45ac19d635e286e3849e891f427247a0eca12658"
+    },
+    {
+      "nom": "lot.zip.age.013",
+      "sha256": "9bff4535adbc07af9e811675412a3d3b508400724d622ae4a4a6eea80b161e52"
+    },
+    {
+      "nom": "lot.zip.age.014",
+      "sha256": "1bb2fe7e7e59a4fe414337e85243d99811f3ba00c8806da2732739c612cdd739"
+    },
+    {
+      "nom": "lot.zip.age.015",
+      "sha256": "6a51a6490d11596d949d78df4b2321c84fc45db1a9dc3b5f84c62ef80e420aaf"
+    },
+    {
+      "nom": "lot.zip.age.016",
+      "sha256": "573addbff2a56a273921edf76b36b2177433f109e20b6542b67ddf41e04c58ce"
+    }
+  ]
+}
