@@ -128,9 +128,8 @@ struct FicheFoot: View {
         .background(alignment: .top) { T.cobalt.padding(.top, 8).padding(.bottom, -900) } // jusque sous la barre basse, et sous le doigt qui tire trop loin
         .accessibilityHidden(true)
     }
+    /// Le salut est tout entier dans le dessin : ni papier dessous, ni mots posés dessus.
     private var card: some View {
-        GrainView(.welcome).frame(width: 140, height: 140)
-            .overlay { Text("À bientôt\u{00A0}!".poster).font(.custom("BowlbyOne-Regular", fixedSize: 13)).foregroundStyle(T.cobalt).rotationEffect(.degrees(-2)).offset(y: 23) } // sur la pancarte du grain
-            .padding(7).background(T.crema).rotationEffect(.degrees(size.isAccessibilitySize ? 0 : -3))
+        AmeArt.grainABientot.image.resizable().scaledToFit().frame(width: 140, height: 140).frame(width: 154, height: 154)
     }
 }

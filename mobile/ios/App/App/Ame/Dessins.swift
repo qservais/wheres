@@ -15,6 +15,8 @@ enum AmeArt: String, CaseIterable, Identifiable {
     /// Le jeton « ? ». Il ne dit rien d'un sticker secret : ni nombre, ni indice.
     case mystere = "Mystere"
     case tasseCouronnee = "TasseCouronnee"
+    /// Le grain découpé à la pancarte « À bientôt ! », penché et lettré dans le dessin : le pied d'une fiche, et là seulement (brand/originaux/2027-01-02-fiche-a-bientot).
+    case grainABientot = "GrainABientot"
     // Carte : à leur taille exacte (32 et 62 pt de large, 114 pour les rayons), car MapLibre veut des pixels.
     // La pointe touche le bas de l'image, à 1,3 pt près : ancre `bottom`, sans décalage.
     case pinUnvisited = "PinUnvisited", pinVisited = "PinVisited", pinSelected = "PinSelected"
