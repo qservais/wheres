@@ -275,7 +275,7 @@ struct CafeView: View {
     private func rests(_ screen: GeometryProxy) -> [CGFloat] {
         let space = first(screen)
         let told = size.isAccessibilitySize ? [.zero, .zero, .zero] : [stateAt, placeAt, actAt] // très grand texte : ils sont plus hauts que l'écran, la page défile
-        return HeroHeight.rests((told + [stampAt, bonAt]).map { ($0.minY, $0.height) }, block: natural, strip: segRoom, room: space.room, below: space.below)
+        return HeroHeight.rests((told + [stampAt, bonAt]).map { ($0.minY, $0.height) }, block: natural, strip: segRoom, room: space.room, below: space.below).map { $0 > 0 ? $0 + T.s2 : 0 } // un peu d'air : posé au ras du bord, le haut des lettres dépassait
     }
     /// Une pièce du premier écran : mesurée hors du décalage, à sa place.
     private func piece<V: View>(_ rest: CGFloat, at spot: Binding<CGRect>, @ViewBuilder _ content: () -> V) -> some View {

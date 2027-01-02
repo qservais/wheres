@@ -167,8 +167,12 @@ struct PlaceLine: View {
     let branch: String?, quartier: String?, ink: Color
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
+        // Le nom de l'adresse ne se coupe pas : quand il ne tient pas à côté du quartier, le quartier suffit, la rue se lit juste dessous.
+        if branch != nil, quartier?.isEmpty == false, !size.isAccessibilitySize { ViewThatFits(in: .horizontal) { row(branch); row(nil) } } else { row(branch) }
+    }
+    private func row(_ branch: String?) -> some View {
         let area = quartier.flatMap { $0.isEmpty ? nil : $0 }, huge = size.isAccessibilitySize
-        SideBySide(alignment: .center, gap: 6, stacked: 0) {
+        return SideBySide(alignment: .center, gap: 6, stacked: 0) {
             if let branch { Text(area == nil || huge ? branch : "\(branch) ·").lineLimit(huge ? nil : 1) }
             if let area {
                 // Le quartier mène à ses cafés : une liste poussée sur la pile, d'où l'on revient à cette fiche.
