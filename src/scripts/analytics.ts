@@ -83,7 +83,9 @@ export function initAnalytics() {
   if (choice()) start();
   const box = document.querySelector<HTMLElement>('[data-consent]')!;
   const ask = () => { box.hidden = choice() !== null; };
-  if (document.documentElement.dataset.guide !== undefined) document.addEventListener('wc:guide-end', ask, { once: true }); else ask(); // app : après le guide de première ouverture, une question à la fois
+  // Une question à la fois : après le guide de première ouverture (app) ou l'introduction de l'Accueil, jamais par-dessus.
+  const intro = (window as unknown as { __wcIntro?: { over?: boolean } }).__wcIntro, avant = document.documentElement.dataset.guide !== undefined ? 'wc:guide-end' : intro && !intro.over ? 'wc:intro-end' : null;
+  if (avant) document.addEventListener(avant, ask, { once: true }); else ask();
   document.addEventListener('click', (e) => {
     const t = e.target as Element, set = t.closest<HTMLElement>('[data-consent-set]');
     if (set) { choose(set.dataset.consentSet === 'oui'); ask(); states(); return; }

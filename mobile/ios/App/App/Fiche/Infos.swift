@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// « Infos », dans l'ordre où l'on se pose les questions devant un café : est-ce pour moi (ce qu'on y trouve), quand (horaires), qu'en dit-on
-/// (rédaction, habitués, avis), où sinon (autres adresses, alentours). Les liens et les crédits ferment la marche.
+/// (rédaction, habitués, avis), où sinon (autres adresses, alentours). Joindre le café vient avant tout ; les autres liens et les crédits ferment la marche.
 /// Une partie sans donnée n'existe pas : une fiche pauvre est courte, jamais trouée. Chaque partie a sa composition ; les aplats vont bord à bord.
 struct FicheInfos: View {
     let cafe: Cafe
@@ -26,6 +26,7 @@ struct FicheInfos: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.s6) {
+            contact
             services
             if !closed { hours }
             voices
@@ -34,6 +35,22 @@ struct FicheInfos: View {
             VStack(alignment: .leading, spacing: T.s4) { links; credits }.padding(.horizontal, T.s4)
         }
         .padding(.top, T.s5)
+    }
+
+    // MARK: Le joindre
+
+    /// Son Instagram, son site, son téléphone : sous le pouce dès l'ouverture de l'onglet, et nulle part ailleurs dans la page.
+    @ViewBuilder private var contact: some View {
+        let insta = OutRow.web(d?.links?.instagram), web = OutRow.web(d?.links?.website), phone = d?.links?.phone ?? ""
+        let call = phone.isEmpty ? nil : URL(string: "tel:" + phone.filter { $0.isNumber || $0 == "+" })
+        if insta != nil || web != nil || call != nil {
+            Flow(spacing: T.s2) {
+                if let insta { OutChip(title: "Instagram", icon: .instagram, url: insta) }
+                if let web { OutChip(title: "Site", icon: .website, url: web).accessibilityLabel("Site du café") }
+                if let call { OutChip(title: "Appeler", icon: .phone, url: call).accessibilityLabel("Appeler le \(Phone.label(phone))") }
+            }
+            .padding(.horizontal, T.s4)
+        }
     }
 
     // MARK: Est-ce pour moi ?
@@ -60,7 +77,7 @@ struct FicheInfos: View {
     // MARK: Quand ?
 
     private var hours: some View {
-        let now = Clock.now(), today = Heure.jours[Heure.weekday(now)]
+        let now = Clock.now(), today = Heure.jours[Heure.weekday(now, in: cafe.calendar)]
         let all = cafe.specialDays(from: now), days = cafe.specialDays(from: now, changed: true)
         return VStack(alignment: .leading, spacing: T.s4) {
             TapedTitle("Horaires", tilt: 1.5).padding(.horizontal, T.s4)
@@ -71,7 +88,6 @@ struct FicheInfos: View {
                     if days.count < all.count { // relevés, et comme d'habitude : une phrase suffit
                         Text(days.isEmpty ? "Jours de fête\u{00A0}: heures habituelles." : "Les autres jours de fête\u{00A0}: heures habituelles.").font(.body).fixedSize(horizontal: false, vertical: true)
                     }
-                    if let url = (days + all).lazy.compactMap({ OutRow.web($0.source) }).first { source("Voir l’annonce", url).padding(.bottom, -T.s2) }
                 }
                 .foregroundStyle(T.cobalt).padding(.leading, T.s5).padding(.trailing, T.s4).padding(.vertical, T.s3)
                 .background { T.paperHi.torn(.leading, depth: 7, seed: TornEdge.seed(cafe.id)) }
@@ -81,13 +97,8 @@ struct FicheInfos: View {
                 Text("On ne les connaît pas encore. Vérifie auprès du café avant de partir.").font(.body).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true).padding(.horizontal, T.s4)
             } else {
                 VStack(spacing: 0) {
-                    ForEach(cafe.week, id: \.day) { day in WeekLine(day: Self.capital(day.day), text: day.text, today: day.day == today) }
+                    ForEach(cafe.week, id: \.day) { day in WeekLine(day: Self.capital(day.day), text: day.day == today ? cafe.hours(on: now) : day.text, today: day.day == today) }
                 }
-                VStack(alignment: .leading, spacing: 0) {
-                    if let on = Self.verified(d, now: now) { Text("Horaires vérifiés le \(on).").font(.footnote).foregroundStyle(T.muted) }
-                    if let url = OutRow.web(d?.hoursSource?.url) { source("Voir la source", url) }
-                }
-                .padding(.horizontal, T.s4)
             }
         }
         .background(alignment: .top) { Color.clear.frame(height: 1).id("horaires") }
@@ -96,6 +107,10 @@ struct FicheInfos: View {
 
     static func verified(_ d: CafeDetail.Body?, now: Date) -> String? { d?.hoursVerifiedAt.flatMap { Heure.date(String($0.prefix(10))) }.map { Heure.day($0, now: now) } }
 
+    /// Ce qui annonce les jours particuliers à venir, chaque page une fois.
+    private var notices: [URL] {
+        cafe.specialDays(from: Clock.now()).compactMap { OutRow.web($0.source) }.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+    }
     private func source(_ title: String, _ url: URL) -> some View {
         Link(destination: url) {
             HStack(spacing: T.s1) { Text(title); KitIcon(.arrowUpRight, size: 13, relativeTo: .footnote).accessibilityHidden(true) }
@@ -298,10 +313,7 @@ struct FicheInfos: View {
 
     private var links: some View {
         VStack(spacing: 0) {
-            if let url = OutRow.web(d?.links?.website) { OutRow(title: "Site du café", icon: .website, url: url) }
-            if let url = OutRow.web(d?.links?.instagram) { OutRow(title: "Instagram", icon: .instagram, url: url) }
             if let url = OutRow.web(d?.links?.facebook) { OutRow(title: "Facebook", icon: .facebook, url: url) }
-            if let phone = d?.links?.phone, let url = URL(string: "tel:" + phone.filter { $0.isNumber || $0 == "+" }) { OutRow(title: "Appeler le \(Phone.label(phone))", icon: .phone, url: url) }
             Button { router.visit(Site.base.appendingPathComponent("fr/contribuer/").appending(queryItems: [URLQueryItem(name: "cafe", value: cafe.id)])) } label: { NavRow(title: "Signaler une modification", kit: .edit) }
                 .buttonStyle(PressStyle())
             Button { router.visit(cafe.url.appendingPathComponent("revendiquer/")) } label: { NavRow(title: size.isAccessibilitySize ? "Tu tiens ce café\u{00A0}?" : "Tu tiens cet établissement\u{00A0}?", kit: .store) }
@@ -320,6 +332,11 @@ struct FicheInfos: View {
             if sources {
                 VStack(alignment: .leading, spacing: T.s2) {
                     ForEach(d?.photoCredits ?? [], id: \.self) { Text($0) }
+                    if !cafe.week.isEmpty, let on = Self.verified(d, now: Clock.now()) { Text("Horaires vérifiés le \(on).") }
+                    if !closed {
+                        if !cafe.week.isEmpty, let url = OutRow.web(d?.hoursSource?.url) { source("Voir la source des horaires", url) }
+                        ForEach(notices, id: \.self) { source(notices.count == 1 ? "Voir l’annonce des jours particuliers" : "Voir l’annonce, \($0.host ?? "")", $0) }
+                    }
                     Text("Emplacement\u{00A0}: © les contributeurs d’OpenStreetMap (ODbL).")
                     Button { router.visit(Site.base.appendingPathComponent("fr/methode/horaires/")) } label: { MoreText(text: "Comment on vérifie les horaires", font: .footnote.bold()) }
                         .buttonStyle(PressStyle())

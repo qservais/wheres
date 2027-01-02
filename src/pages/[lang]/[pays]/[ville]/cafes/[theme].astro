@@ -8,7 +8,10 @@ import { loadCityPages } from '../../../../../lib/linking';
 
 const { lang, pays, ville, theme } = Astro.params;
 const data = isPublishedLang(lang) && pays && ville ? await loadCityPages(getDb(env), pays, ville) : null;
-const page = data?.pages.find((p) => p.kind === 'cafes' && p.slug === theme);
+const found = data?.pages.find((p) => p.kind === 'cafes' && p.slug === theme);
+// Depuis l'Accueil : les deux adresses de l'aperçu d'abord. Même page, même adresse canonique.
+const tete = (Astro.url.searchParams.get('dabord') ?? '').split(',').slice(0, 2), rang = (slug: string) => (tete.indexOf(slug) + 3) % 3;
+const page = found && (tete[0] ? { ...found, cafes: [...found.cafes].sort((a, b) => rang(a.cafe.slug) - rang(b.cafe.slug)) } : found);
 if (!isPublishedLang(lang) || !data || !page) return new Response(null, { status: 404 });
 Astro.response.headers.set('Cache-Control', 'public, s-maxage=300');
 ---

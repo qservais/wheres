@@ -6,9 +6,10 @@ import { cafes, cities, collectionItems, collections, countries, favoriteAdds, f
 import { cafeStatuses, isVisited } from '../lib/cafe-status';
 import { haversineMeters, MAX_ACCURACY_M, VISIT_RADIUS_M } from '../lib/geo';
 import { ulid } from '../lib/id';
+import { local } from '../lib/open-status';
 import { REBONJOUR_GAP_MS } from '../lib/rebonjour';
 import { evaluateBadges } from './badges';
-import { todayInBrussels } from './secret-stickers';
+import { jourDuCafe } from './cafes';
 import { stripGps } from '../lib/strip-gps';
 import { awardVisit, creditDeclared, reversalFor } from './woffees';
 
@@ -62,7 +63,7 @@ export async function toggleFavorite(db: Db, userId: string, cafeId: string): Pr
 
 export interface VisitInput {
   cafeId: string;
-  visitedOn: string; // AAAA-MM-JJ
+  visitedOn: string; // AAAA-MM-JJ, jour civil de la ville du café
   notePrivate?: string | null;
   photoR2Key?: string | null;
   position?: Position | null;
@@ -152,7 +153,7 @@ export async function setVisitDate(db: Db, userId: string, visitId: string, day:
   if (!v) throw new NotFoundError('visite introuvable');
   if (v.confirmation === 'confirmed') throw new InvalidVisitError('passage confirmé sur place');
   if (!PAST_DAY.test(day)) throw new InvalidVisitError(`date invalide : ${day}`);
-  const { visitedOn } = pastVisitDate(day, now);
+  const { visitedOn } = pastVisitDate(day, await jourDuCafe(db, v.cafeId, now));
   const twin = await db.select({ id: visits.id }).from(visits)
     .where(and(eq(visits.userId, userId), eq(visits.cafeId, v.cafeId), eq(visits.visitedOn, visitedOn), ne(visits.id, visitId))).get();
   if (twin) throw new InvalidVisitError('déjà un passage ce jour-là dans ce café');
@@ -172,9 +173,8 @@ async function keyedVisitId(userId: string, key: string, cafeId: string): Promis
   return [...new Uint8Array(h, 0, 16)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Date stockée et précision d'un souvenir. Jamais dans le futur, pas avant 2000. */
-export function pastVisitDate(raw: string | null | undefined, now = new Date()): { visitedOn: string; retro: NonNullable<Visit['retro']> } {
-  const today = todayInBrussels(now);
+/** Date stockée et précision d'un souvenir. Jamais après `today`, le jour qu'il est dans la ville du café, ni avant 2000. */
+export function pastVisitDate(raw: string | null | undefined, today = local(new Date()).day): { visitedOn: string; retro: NonNullable<Visit['retro']> } {
   if (!raw) return { visitedOn: today, retro: 'unknown' };
   if (PAST_MONTH.test(raw) && raw >= '2000-01' && raw <= today.slice(0, 7)) return { visitedOn: `${raw}-01`, retro: 'month' };
   if (PAST_DAY.test(raw) && raw >= '2000-01-01' && raw <= today && new Date(`${raw}T00:00:00Z`).toISOString().startsWith(raw)) return { visitedOn: raw, retro: 'day' };
@@ -193,13 +193,13 @@ export function pastVisitDate(raw: string | null | undefined, now = new Date()):
 export async function addPastVisits(db: Db, userId: string, items: PastVisitInput[], now = new Date(), key?: string): Promise<PastVisitsResult> {
   if (items.length > PAST_VISITS_MAX) throw new InvalidVisitError(`${PAST_VISITS_MAX} cafés au plus par envoi`);
   const unique = [...new Map(items.map((i) => [i.cafeId, i])).values()];
-  const dated = unique.map((i) => ({ cafeId: i.cafeId, ...pastVisitDate(i.visitedOn, now) }));
-  const ids = dated.map((d) => d.cafeId);
+  const ids = unique.map((i) => i.cafeId);
   if (!ids.length) return { added: [], woffees: 0, newBadges: [], completedCities: [] };
-  const found = await db.select({ id: cafes.id, cityId: cafes.cityId, citySlug: cities.slug }).from(cafes)
+  const found = await db.select({ id: cafes.id, cityId: cafes.cityId, citySlug: cities.slug, timezone: cities.timezone }).from(cafes)
     .innerJoin(cities, eq(cities.id, cafes.cityId))
     .where(and(inArray(cafes.id, ids), inArray(cafes.status, [...VISIBLE_CAFE_STATUS])));
   if (found.length !== ids.length) throw new NotFoundError('café introuvable');
+  const dated = unique.map((i) => ({ cafeId: i.cafeId, ...pastVisitDate(i.visitedOn, local(now, found.find((f) => f.id === i.cafeId)!.timezone).day) }));
 
   const before = new Set((await db.selectDistinct({ cafeId: visits.cafeId }).from(visits).where(eq(visits.userId, userId))).map((r) => r.cafeId));
   // Une requête par ligne, en un seul batch : D1 limite à 100 paramètres liés par requête.
@@ -227,7 +227,7 @@ export async function addPastVisits(db: Db, userId: string, items: PastVisitInpu
 
 const placeCols = {
   cafeId: cafes.id, cafeName: cafes.name, cafeSlug: cafes.slug, cafeAddress: cafes.address, cafeStatus: cafes.status,
-  citySlug: cities.slug, cityName: cities.nameFr, countrySlug: countries.slug, countryName: countries.nameFr,
+  citySlug: cities.slug, cityName: cities.nameFr, countrySlug: countries.slug, countryName: countries.nameFr, timezone: cities.timezone,
 };
 
 /** Historique complet de l'utilisateur (le sien uniquement : contient ses notes privées). */

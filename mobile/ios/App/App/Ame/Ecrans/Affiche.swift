@@ -10,21 +10,22 @@ import UIKit
 /// La coupe est choisie seule ; un retour à la ligne dans le texte l'impose. En taille d'accessibilité, le titre a une seule taille, 48 au plus, et passe à la ligne.
 /// Il se découvre une fois, à son arrivée (M7). `slams: false` : posé d'emblée, l'écran y met son propre effet.
 struct PosterFit: View {
-    private let text: String, tone: Tone, cap: CGFloat, budget: CGFloat?, lines: ClosedRange<Int>, ink: Color?, slams: Bool, even: Bool
+    private let text: String, tone: Tone, cap: CGFloat, budget: CGFloat?, lines: ClosedRange<Int>, ink: Color?, slams: Bool, even: Bool, roof: Bool, same: Bool
     @ScaledMetric(relativeTo: .largeTitle) private var large: CGFloat = 34
     @Environment(\.dynamicTypeSize) private var type
 
     /// `ink` : pour un chiffre, Miel sur Cobalt ou Espresso sur Miel ; sinon `tone.title`.
+    /// `roof` : faux, l'accent mord sur l'espace du dessus et la hauteur ne dépend pas du mot. `same` : toutes les lignes à la même taille.
     /// `even` : en très grand texte, sur trois lignes ou plus, le même interligne partout (`PosterCut.baselines`).
-    init(_ text: String, tone: Tone = .crema, cap: CGFloat = 104, budget: CGFloat? = nil, lines: ClosedRange<Int> = 1...3, ink: Color? = nil, slams: Bool = true, even: Bool = false) {
-        self.text = text; self.tone = tone; self.cap = cap; self.budget = budget; self.lines = lines; self.ink = ink; self.slams = slams; self.even = even
+    init(_ text: String, tone: Tone = .crema, cap: CGFloat = 104, budget: CGFloat? = nil, lines: ClosedRange<Int> = 1...3, ink: Color? = nil, slams: Bool = true, even: Bool = false, roof: Bool = true, same: Bool = false) {
+        self.text = text; self.tone = tone; self.cap = cap; self.budget = budget; self.lines = lines; self.ink = ink; self.slams = slams; self.even = even; self.roof = roof; self.same = same
     }
     var body: some View {
         if slams { title.slam(em: 60) } else { title }
     }
     private var title: some View {
         let big = type.isAccessibilitySize, chiffre = text.count <= 4 && text.allSatisfy(\.isNumber) // un total reste le plus gros de sa scène
-        return PosterPrint(plan: PosterPlan(text: text, mode: big ? .flow(size: chiffre ? min(cap, 96) : min(large, 48, cap), most: chiffre ? 1 : .max) : .fit(cap: cap, budget: budget, lines: lines), even: big && even), ink: ink ?? tone.title)
+        return PosterPrint(plan: PosterPlan(text: text, mode: big ? .flow(size: chiffre ? min(cap, 96) : min(large, 48, cap), most: chiffre ? 1 : .max) : same ? .flow(size: cap, most: lines.upperBound) : .fit(cap: cap, budget: budget, lines: lines), roof: roof, even: big && even), ink: ink ?? tone.title)
             .accessibilityElement(children: .ignore).accessibilityLabel(PosterCut.spoken(text)).accessibilityAddTraits(.isHeader)
     }
 }
@@ -33,17 +34,19 @@ struct PosterFit: View {
 /// Il mord de 12 à 26 pt sur le bas de la photo : `.overlay(alignment: .bottomLeading) { NameTag(…).offset(y: 14) }`. En très grand texte, le poser dessous.
 struct NameTag: View {
     private let name: String, size: CGFloat
+    /// Le papier laissé sous le nom, pour un trait de feutre.
+    private let foot: CGFloat
     @ScaledMetric private var scaled: CGFloat
 
-    init(_ name: String, size: CGFloat = 21) {
-        self.name = name; self.size = size
+    init(_ name: String, size: CGFloat = 21, foot: CGFloat = 0) {
+        self.name = name; self.size = size; self.foot = foot
         _scaled = ScaledMetric(wrappedValue: size, relativeTo: .title3)
     }
 
     var body: some View {
         let s = min(scaled, size * 1.85) // au-delà, l'étiquette couvrirait la photo
         PosterPrint(plan: PosterPlan(text: name, mode: .flow(size: s, most: 2), gap: 0.36, roof: false), ink: T.cobalt)
-            .padding(.top, 0.556 * s).padding(.horizontal, 0.62 * s).padding(.bottom, 0.52 * s)
+            .padding(.top, 0.556 * s).padding(.horizontal, 0.62 * s).padding(.bottom, 0.52 * s + foot)
             .background(T.paperHi).clipShape(TagEdge())
             .accessibilityElement(children: .ignore).accessibilityLabel(PosterCut.spoken(name))
     }
@@ -88,9 +91,11 @@ private final class PosterSheet {
         case .flow(let size, let most): made = PosterCut.flow(plan.text, width: width, size: size, most: most, measure: measure)
         }
         let gap = plan.gap.map { $0 * (made.first?.size ?? 0) } ?? PosterCut.gap
+        let tight: Bool // un nom d'une seule taille garde le jour de ses accents ; une étiquette et un titre calé restent serrés
+        if case .flow = plan.mode { tight = !plan.roof && plan.gap != nil } else { tight = !plan.roof }
         lines = made
-        baselines = PosterCut.baselines(made, gap: gap, roof: plan.roof, even: plan.even)
-        size = CGSize(width: made.map { $0.size * measure($0.text) }.max() ?? 0, height: PosterCut.height(made, gap: gap, roof: plan.roof, even: plan.even))
+        baselines = PosterCut.baselines(made, gap: gap, roof: plan.roof, even: plan.even, tight: tight)
+        size = CGSize(width: made.map { $0.size * measure($0.text) }.max() ?? 0, height: PosterCut.height(made, gap: gap, roof: plan.roof, even: plan.even, tight: tight))
     }
 }
 
@@ -153,9 +158,11 @@ private struct PosterSpace: Layout {
     private func room(_ proposal: ProposedViewSize) -> CGFloat { min(max(proposal.width ?? 4000, 0), 4000) } // sans largeur : tout sur une ligne
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { PosterPress.sheet(plan, room(proposal)).size }
-    /// Le dessin reçoit la largeur offerte, pas celle de sa plus longue ligne : il refait ainsi la même coupe.
+    /// Le dessin reçoit la largeur offerte, pas celle de sa plus longue ligne : il refait ainsi la même coupe. Un point de plus quand
+    /// il ne change rien : offerte au plus juste, elle est arrondie au pixel sous la longueur du mot, qui passerait à la ligne.
     func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: b.origin, anchor: .topLeading, proposal: ProposedViewSize(width: room(proposal), height: b.height))
+        let widths = [room(proposal) + 1, room(proposal)], width = widths.first { abs(PosterPress.sheet(plan, $0).size.height - b.height) < 1 } ?? widths[0]
+        subviews.first?.place(at: b.origin, anchor: .topLeading, proposal: ProposedViewSize(width: width, height: b.height))
     }
 }
 

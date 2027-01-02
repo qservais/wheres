@@ -131,7 +131,7 @@ test('carte des prix : les rubriques restent sous le titre de section, leurs heu
   const [title, name, detail] = [await size('.menu h2'), await size('.menu .s-name'), await size('.menu .s-name small')];
   expect(title).toBeGreaterThan(name);
   expect(name).toBeGreaterThan(detail);
-  await expect(page.locator('.menu .s-name').first()).toHaveText('Le matin8\u00a0h\u00a030 à 11\u00a0h\u00a030');
+  await expect(page.locator('.menu .s-name').first()).toHaveText('Le matin8h30 à 11h30');
 });
 
 // Exception du jour (issue 141) : dite avant « Y aller ». Le calcul est prouvé dans tests/unit/open-day.test.ts ; ici, ce que la fiche livre.
@@ -172,7 +172,7 @@ test.describe('jour annoncé par le café', () => {
     d1(jours.map((j, i) => `INSERT INTO opening_exceptions (id, cafe_id, date, closed, source, status) SELECT 'e2e-fiche-f${i}', id, '${j}', 1, '${source}', 'approved' FROM cafes WHERE slug='joie-social-club'`).join('; '));
     await page.goto('/fr/belgique/liege/joie-social-club/');
     const ligne = page.locator('.exceptions li', { has: page.locator(`time[datetime="${jours[0]}"]`) });
-    await expect(ligne).toHaveText(/^du \S+ \d+ \S+( \d{4})? au \S+ \d+ \S+ \d{4}\s*: fermé · source$/);
+    await expect(ligne).toHaveText(/^du \S+ \d+ \S+( \d{4})? au \S+ \d+ \S+ \d{4}\s*: fermé$/);
     await expect(ligne.locator('time').last()).toHaveAttribute('datetime', jours[2]);
     await expect(page.locator(`.exceptions time[datetime="${jours[1]}"]`)).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -188,11 +188,10 @@ test.describe('jour annoncé par le café', () => {
     const note = page.locator('[data-today]'), date = note.locator('[data-today-detail]'), more = note.locator('[data-today-more]');
     await expect(note.locator('strong')).toHaveText('Fermé aujourd’hui');
     await expect(date).not.toContainText('Rouvre');
-    await expect(more).toHaveText(/^Rouvre demain à 8\sh\s30$/);
-    const [d, m, a] = [(await date.boundingBox())!, (await more.boundingBox())!, (await note.locator('a').boundingBox())!];
+    await expect(more).toHaveText('Rouvre demain à 8h30');
+    const [d, m] = [(await date.boundingBox())!, (await more.boundingBox())!];
     expect(m.height).toBeLessThan(d.height * 1.5); // une seule ligne
-    expect(Math.abs(m.y - d.y - d.height)).toBeLessThanOrEqual(2); // juste sous la date, le lien n'écarte rien
-    expect(a.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(m.y - d.y - d.height)).toBeLessThanOrEqual(2); // juste sous la date
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 
@@ -203,9 +202,10 @@ test.describe('jour annoncé par le café', () => {
     expect(html).toMatch(/Horaires particuliers aujourd’hui/);
     await page.goto(JOIE);
     const note = page.locator('[data-today]');
-    await expect(note.locator('[data-today-more]')).toHaveText(/^07\sh\s00–08\sh\s00, 21\sh\s00–22\sh\s00$/);
-    await expect(note.locator('a')).toHaveAttribute('href', source);
-    expect((await note.locator('a').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(note.locator('[data-today-more]')).toHaveText('7h–8h, 21h–22h');
+    await expect(note.locator('a')).toHaveCount(0); // l'annonce est dans « Sources et crédits », et seulement là
+    await expect(page.locator(`a[href="${source}"]`)).toHaveCount(1);
+    await expect(page.locator(`details.sources a[href="${source}"]`)).toHaveCount(1);
     await expect(page.locator('.banner')).toHaveCount(0); // pas de bandeau de fermeture à côté
   });
 });

@@ -1,8 +1,9 @@
 // Contrôle qualité du guide : ce qui trompe un visiteur, bloque un membre ou manque à une fiche. Lecture seule, aucun membre nommé.
-import { feries } from '../../lib/jours-feries';
+import { BRUXELLES, isZone } from '../../lib/heure-ville';
+import { BELGIQUE, feries } from '../../lib/jours-feries';
 import { and, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client';
-import { auditLog, businessClaims, cafeGroupMembers, cafeMedia, cafes, cities, collectionItems, collections, contributions, editRequests, fieldSources, offers, openingExceptions, openingHours, redemptions, userBadges } from '../../db/schema';
+import { auditLog, businessClaims, cafeGroupMembers, cafeMedia, cafes, cities, collectionItems, collections, contributions, countries, editRequests, fieldSources, offers, openingExceptions, openingHours, redemptions, userBadges } from '../../db/schema';
 import { haversineMeters } from '../../lib/geo';
 import { badgeArtSrc } from '../../lib/stickers';
 import { BADGE_RULES, badgeKind } from '../badges';
@@ -31,6 +32,7 @@ export interface Anomalie {
 export const TYPES: Record<string, { quoi: string; faire: string; minutes: number }> = {
   reouverture: { quoi: 'fermeture temporaire terminée', faire: 'Vérifie si ces cafés ont rouvert', minutes: 5 },
   'horaires-impossibles': { quoi: 'horaires incohérents', faire: 'Corrige les horaires de ces cafés', minutes: 5 },
+  fuseau: { quoi: 'ville sans fuseau horaire à elle', faire: 'Règle le fuseau de cette ville', minutes: 2 },
   'offre-cafe-ferme': { quoi: 'offre active dans un café fermé', faire: 'Arrête ces offres', minutes: 3 },
   ferie: { quoi: 'jour férié proche sans information', faire: 'Cherche les horaires de ce jour férié', minutes: 3 },
   contribution: { quoi: 'proposition à traiter', faire: 'Montre-moi les propositions en attente', minutes: 5 },
@@ -70,6 +72,10 @@ export async function anomalies(db: Db, now: Date): Promise<Anomalie[]> {
   const of = <T extends { cafeId: string }>(rows: T[]) => Map.groupBy(rows, (r) => r.cafeId), hoursOf = of(hours), photosOf = of(photos), sourced = new Set(sources.map((s) => s.cafeId)), groupOf = new Map(groups.map((g) => [g.cafeId, g.groupId]));
   const listed = list.filter((c) => (LISTED_STATUS as readonly string[]).includes(c.status)), open = listed.filter((c) => c.status === 'published');
 
+  // Le fuseau de Bruxelles est la valeur par défaut : hors de Belgique, il a été oublié, et un nom mal écrit retombe dessus.
+  const pays = await db.select({ id: countries.id, slug: countries.slug }).from(countries);
+  for (const v of towns) if (!isZone(v.timezone) || (v.timezone === BRUXELLES && pays.find((p) => p.id === v.countryId)?.slug !== BELGIQUE)) add('fuseau', 1, v.slug, v.timezone);
+
   for (const r of reopen) add('reouverture', 1, r.cafe, `annoncée jusqu’au ${r.fin}`, r.cafe);
   for (const c of listed) {
     const h = hoursOf.get(c.id) ?? [], p = photosOf.get(c.id) ?? [], city = towns.find((t) => t.id === c.cityId)!;
@@ -94,12 +100,13 @@ export async function anomalies(db: Db, now: Date): Promise<Anomalie[]> {
   }
   for (const c of list) if (c.status === 'draft' && +now - +c.createdAt > BROUILLON_JOURS * DAY) add('brouillon', 5, c.slug, `créé le ${c.createdAt.toISOString().slice(0, 10)}`, c.slug);
 
-  const year = Number(today.slice(0, 4)), known = new Set(dates.map((d) => `${d.cafeId} ${d.date}`));
-  for (const [date, name] of [...feries(year), ...feries(year + 1)]) {
+  const year = Number(today.slice(0, 4)), known = new Set(dates.map((d) => `${d.cafeId} ${d.date}`)), chez = new Map(towns.map((t) => [t.id, t.countryId]));
+  // Chaque pays a ses fériés : le 27 avril se vérifie à Maastricht, pas à Liège.
+  for (const [date, name, country] of pays.flatMap((p) => [...feries(year, p.slug), ...feries(year + 1, p.slug)].map((f) => [...f, p.id] as const))) {
     if (date < today || date > addDays(today, FERIE_JOURS)) continue;
     const weekday = (new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7;
     // Un café déjà fermé ce jour de la semaine ne trompe personne.
-    const silent = open.filter((c) => !known.has(`${c.id} ${date}`) && hoursOf.get(c.id)?.some((h) => h.weekday === weekday));
+    const silent = open.filter((c) => chez.get(c.cityId) === country && !known.has(`${c.id} ${date}`) && hoursOf.get(c.id)?.some((h) => h.weekday === weekday));
     for (const c of silent) add('ferie', 1, `${date}:${c.slug}`, `${name}, ${date}`, c.slug);
   }
 

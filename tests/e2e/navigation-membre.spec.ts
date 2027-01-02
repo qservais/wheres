@@ -94,6 +94,7 @@ test('solde de woffees : l’en-tête suit l’écran lu après l’action', asy
   await page.evaluate(() => { document.cookie = 'wc_rev=achat; path=/'; });
   await tab(page, 'Moi').click();
   await expect(page.locator('.site-header [data-woffee-balance]')).toHaveText('12345');
+  await page.unrouteAll({ behavior: 'ignoreErrors' }); // une relecture encore en route ne doit pas finir après le test
 });
 
 test('retour de la fiche : son libellé dit d’où l’on vient, à chaque ouverture', async ({ page }) => {

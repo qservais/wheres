@@ -25,6 +25,12 @@ describe('suggest', () => {
     const c = suggest(data, 'constantin').filter((s) => s.kind === 'cafe');
     expect(c.map((s) => s.href)).toEqual(['/fr/belgique/liege/constantin-cathedrale/', '/fr/belgique/liege/constantin-mineurs/']);
   });
+  it('plusieurs villes : le café d’ailleurs mène à sa fiche, sa rue et son quartier ne vident pas la liste', () => {
+    const ailleurs: SuggestData = { ...data, cafes: [...data.cafes, { n: 'Café Jambois', a: 'Rue de Dave 4', d: 'Jambes', h: '/fr/belgique/namur/jambois/', v: 'Namur' }] };
+    expect(suggest(ailleurs, 'jamb')).toEqual([{ kind: 'cafe', label: 'Café Jambois', sub: 'Rue de Dave 4 · Namur', href: '/fr/belgique/namur/jambois/' }]);
+    expect(suggest(ailleurs, 'dave').map((s) => s.kind)).toEqual(['cafe']);
+    expect(suggest(ailleurs, '').map((s) => s.label)).not.toContain('Jambes');
+  });
   it('rue et quartier remplissent la recherche', () => {
     const r = suggest(data, 'cathedrale');
     expect(r.find((s) => s.kind === 'rue')).toMatchObject({ label: 'Rue de la Cathédrale', q: 'Rue de la Cathédrale', sub: 'Rue · 2 cafés' });
@@ -44,5 +50,6 @@ describe('suggest', () => {
   it('streetOf retire le numéro', () => {
     expect(streetOf('Rue Charles Magnette 2/A')).toBe('Rue Charles Magnette');
     expect(streetOf('Quai 3, 4000 Liège')).toBe('Quai');
+    expect(streetOf('Boulevard Raymond Poincaré 7 (Médiacité, rez), 4020 Liège')).toBe('Boulevard Raymond Poincaré');
   });
 });

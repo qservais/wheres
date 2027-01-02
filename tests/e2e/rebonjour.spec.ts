@@ -162,7 +162,7 @@ const sql = <T = Record<string, unknown>>(command: string) =>
 const unvisited = (project: string) => {
   const [me] = sql<{ id: string }>(`SELECT user_id AS id FROM session WHERE token = '${decodeURIComponent(cookie!).split('.')[0].replace(/[^\w-]/g, '')}'`);
   const [cafe] = sql<{ id: string; path: string }>(`SELECT c.id, '/fr/' || k.slug || '/' || v.slug || '/' || c.slug || '/' AS path FROM cafes c JOIN cities v ON v.id = c.city_id JOIN countries k ON k.id = v.country_id
-    WHERE c.status = 'published' AND c.slug <> '8grams-store' AND c.id NOT IN (SELECT cafe_id FROM visits WHERE user_id = '${me.id}') ORDER BY c.slug DESC LIMIT 1 OFFSET ${project === 'webkit' ? 1 : 0}`);
+    WHERE c.status = 'published' AND v.status = 'published' AND c.slug <> '8grams-store' AND c.id NOT IN (SELECT cafe_id FROM visits WHERE user_id = '${me.id}') ORDER BY c.slug DESC LIMIT 1 OFFSET ${project === 'webkit' ? 1 : 0}`);
   return { me, cafe };
 };
 

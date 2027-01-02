@@ -3,6 +3,7 @@
 import { FIXED_OPEN, isOpen, statusAt, statusParts } from '../lib/open-status';
 import { addressLabel, splitCafeName } from '../lib/names';
 import { cafeLinks } from '../lib/linking';
+import { tight } from '../lib/hours';
 import { menuPriced, splitSection } from '../lib/menu';
 import { attrLabel } from '../lib/explore-filters';
 import { partnerStickerOf, stickerPng, stickerSrc } from '../lib/stickers';
@@ -16,12 +17,12 @@ export const CONTRACT_VERSION = 1;
 export type OpenState = 'open' | 'closed' | 'unsure' | 'temp_closed' | 'closed_for_good';
 
 /** La ligne de disponibilité de la fiche web (OpenRow), mot pour mot. « Ferme dans 12 min » reste `open`. */
-export function openLine(cafe: Pick<CafeDetail, 'status' | 'hours' | 'exceptions'>, now: Date): { state: OpenState; lead: string; rest: string | null } {
+export function openLine(cafe: Pick<CafeDetail, 'status' | 'hours' | 'exceptions' | 'timezone' | 'countrySlug'>, now: Date): { state: OpenState; lead: string; rest: string | null } {
   if (cafe.status === 'temp_closed' || cafe.status === 'closed') {
     const { lead, rest } = FIXED_OPEN[cafe.status];
     return { state: cafe.status === 'closed' ? 'closed_for_good' : 'temp_closed', lead, rest };
   }
-  const s = statusAt(packTimes(cafe), now), [lead, rest] = statusParts(s);
+  const s = statusAt(packTimes(cafe, cafe), now), [lead, rest] = statusParts(s);
   return { state: isOpen(s) ? 'open' : (s.state as 'closed' | 'unsure'), lead, rest: rest || null };
 }
 
@@ -37,10 +38,10 @@ export function cafeContract(cafe: CafeDetail, { now, site, around }: { now: Dat
   const display = splitCafeName(cafe.name), sticker = partnerStickerOf(cafe.id);
   const links = cafeLinks(cafe, around.city), hoursUrl = cafe.hoursSource && publicSource(cafe.hoursSource.url), { crown } = around.regulars;
   return {
-    v: CONTRACT_VERSION, generatedAt: now.toISOString(), timezone: 'Europe/Brussels',
+    v: CONTRACT_VERSION, generatedAt: now.toISOString(), timezone: cafe.timezone,
     cafe: {
       id: cafe.id, slug: cafe.slug, name: cafe.name, shortName: display.main, branch: display.branch,
-      address: cafe.address, postalCode: cafe.postalCode, cityName: cafe.cityName, citySlug: cafe.citySlug, countrySlug: cafe.countrySlug,
+      address: cafe.address, postalCode: cafe.postalCode, cityName: cafe.cityName, citySlug: cafe.citySlug, countrySlug: cafe.countrySlug, timezone: cafe.timezone,
       quartier: cafe.quartier, lat: cafe.lat, lon: cafe.lon,
       status: cafe.status as 'published' | 'temp_closed' | 'closed', toConfirm: cafe.toConfirm,
       tags: cafe.tags.map((tag) => ({ tag, label: attrLabel(tag) })), // le libellé d'AttrChip : « Chiens admis »
@@ -58,7 +59,7 @@ export function cafeContract(cafe: CafeDetail, { now, site, around }: { now: Dat
       open: openLine(cafe, now),
       menu: cafe.menu ? {
         priced: menuPriced(cafe.menu), delivery: cafe.menu.source_type === 'livraison', // « Prix en livraison. »
-        sections: cafe.menu.sections.map((s) => { const { name, detail } = splitSection(s.name); return { name, detail: detail ?? null, items: s.items.map((i) => ({ name: i.name, price: i.price, note: i.note ?? null })) }; }),
+        sections: cafe.menu.sections.map((s) => { const { name, detail } = splitSection(s.name); return { name, detail: detail ?? null, items: s.items.map((i) => ({ name: i.name, price: i.price, note: i.note ? tight(i.note) : null })) }; }),
       } : null,
       links: { website: cafe.website, instagram: cafe.instagram, facebook: cafe.facebook, phone: cafe.phone },
       regulars: {

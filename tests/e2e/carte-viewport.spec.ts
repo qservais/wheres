@@ -44,6 +44,19 @@ test('filtres, remise à zéro et recherche vide ne recadrent pas la carte', asy
   same(await view(page), b);
 });
 
+test('appareil lent : le défilement du ruban qui suit un filtre arrive tard, la carte ne bouge pas ; la main sur le ruban choisit de nouveau', async ({ page }) => {
+  await ready(page);
+  await page.evaluate((b) => (window as unknown as { __carte: import('maplibre-gl').Map }).__carte.jumpTo(b), B);
+  await pick(page, 'matcha');
+  await page.waitForTimeout(700);
+  const b = await view(page), ribbon = page.locator('[data-ribbon]');
+  await ribbon.evaluate((r) => { r.scrollLeft += 600; });
+  await page.waitForTimeout(400);
+  same(await view(page), b);
+  await ribbon.evaluate((r) => { r.dispatchEvent(new PointerEvent('pointerdown')); r.scrollLeft += 300; });
+  await expect.poll(async () => (await view(page)).z).toBeGreaterThan(14.9);
+});
+
 test('« Voir tous les résultats » est la seule action qui recadre sur le filtre', async ({ page }) => {
   await ready(page);
   await page.evaluate(() => (window as unknown as { __carte: import('maplibre-gl').Map }).__carte.jumpTo({ center: [5.3, 50.9], zoom: 15 }));

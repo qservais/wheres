@@ -26,6 +26,8 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
     @State private var word = false
     /// Le papier accuse le coup, du choc à son retour : tout le billet s'enfonce, pas la seule empreinte.
     @State private var dent = InkTime.hit
+    /// Le grain est venu se poser debout sur le bord du billet, le tampon reparti.
+    @State private var perched = false
     @State private var rushed = false
     @State private var laid = false
     @State private var counted = 0.0
@@ -62,7 +64,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
                 page(VisitFit(g.size, around: around))
                 base
             }
-            .overlay(alignment: .bottom) { if word { StampedBand().padding(.bottom, g.size.height < 700 ? T.s4 : g.size.height * 0.09).transition(.flood(.leading, bleed: 40)) } }
+            .overlay(alignment: .bottom) { if word { StampedBand().padding(.bottom, g.size.height < 700 ? T.s4 : g.size.height * 0.03).transition(.flood(.leading, bleed: 40)) } }
             .accessibilityHidden(!shown.isEmpty)
         }
         .overlay {
@@ -75,7 +77,8 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
         .task(id: ticket?.visitId) { if let ticket, !inks(ticket) { lay() } } // rien à encrer : le ticket vient tout de suite
         #if DEBUG
         .onChange(of: router.anchor) { step in // pilote de debug : « scroll:feuille:passer », « scroll:feuille:detail », « scroll:feuille:suite », « scroll:feuille:souvenir », « scroll:feuille:stickers »
-            if step == "feuille:passer" { pass(); router.anchor = nil } else if step == "feuille:detail" { open = true; router.anchor = nil }
+            if step == "feuille:ranger", laid { router.anchor = nil; putAway() }
+            else if step == "feuille:passer" { pass(); router.anchor = nil } else if step == "feuille:detail" { open = true; router.anchor = nil }
             else if step == "feuille:souvenir", settled { keeping = true; router.anchor = nil } else if step == "feuille:stickers", settled { router.anchor = nil; again() }
             else if step == "feuille:suite", settled, let then = ticket?.then { router.anchor = nil; go(then) }
         }
@@ -90,12 +93,13 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
                         head.modifier(Tall { keep($0, $crown) }).modifier(Unveil(p: ticket == nil ? 1 : 0, from: .top)).animation(calm ? nil : Motion.sheetOut, value: ticket == nil)
                             .allowsHitTesting(ticket == nil).accessibilityHidden(ticket != nil).transition(.identity)
                     }
-                    card(fit).padding(.top, laid ? 30 : 0)
+                    card(fit).padding(.top, laid ? (perched ? Perche.side * 0.9 : 30) : 0)
                     if ticket == nil { under.padding(.top, T.s5).id("dessous") }
                     if settled, let ticket { after(ticket).padding(.top, T.s4).transition(.unveil(.top)) }
                 }
                 .padding(.horizontal, T.s4).padding(.bottom, T.s5).frame(maxWidth: .infinity).id("haut")
             }
+            .overflows(ticket != nil && !settled).preference(key: ToolUp.self, value: ticket != nil && !settled) // le tampon repart, et le grain saute, par le haut de l'écran, pas par une coupe
             .contentShape(Rectangle())
             .simultaneousGesture(TapGesture().onEnded { finish() }) // pas sur le bas : son bouton quitte la scène, il ne la finit pas
             // Défilée pour lire, sur un petit écran ou en très grand texte : le coup se voit, puis le ticket s'ouvre sur son titre.
@@ -119,14 +123,15 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
     private func card(_ fit: VisitFit) -> some View {
         VisitCard(cafe: cafe, place: place, fit: fit, ticket: ticket, laid: laid, rushed: rushed, counted: counted, open: $open, glued: glued, onStickers: again, onHit: hit, onPaper: { keep($0, $paper) })
             .modifier(PageDent(share: dent, settled: calm)).modifier(Unveil(p: away ? 0 : 1, from: .top, bleed: 40)).offset(y: away ? -10 : 0)
+            .overlay(alignment: .topTrailing) { if perched, !away { Perche(hops: staged).padding(.trailing, T.s4).offset(y: -Perche.over).transition(.asymmetric(insertion: .identity, removal: .unveil(.bottom, bleed: 20))) } }
             .zIndex(1)
     }
 
     /// Le bas de la page : une seule action principale à la fois.
     private var base: some View {
         VStack(spacing: 0) {
-            if ticket == nil { foot.modifier(Tall { keep($0, $feet) }).transition(.unveil(.top)) } else if laid {
-                Button("Ranger le ticket") { putAway() }.buttonStyle(ActStyle(main: true, on: .cobalt)).disabled(away).transition(.unveil(.bottom))
+            if ticket == nil { foot.modifier(Tall { keep($0, $feet) }).transition(.unveil(.top)) } else if laid, !away {
+                Button("Ranger le ticket") { putAway() }.buttonStyle(ActStyle(main: true, on: .cobalt)).transition(.unveil(.bottom))
             }
         }
         .padding(.horizontal, T.s4).padding(.top, T.s2).padding(.bottom, T.s3).frame(maxWidth: .infinity)
@@ -199,12 +204,19 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
     private func hit() {
         guard ticket != nil, !laid else { return }
         guard staged else { return lay() }
-        withAnimation(InkTime.pace(Motion.scene(0.22 * InkTime.strike))) { dent = InkTime.hit + 0.22 }
+        withAnimation(InkTime.pace(Motion.scene(0.25))) { dent = InkTime.hit + 3 / InkTime.poses }
         withAnimation(InkTime.pace(Ease.pose.over(0.24))) { word = true }
-        Task { await InkTime.pause(InkTime.ticket); lay() }
+        Task {
+            await InkTime.pause(6 / 12) // le tampon a quitté la page
+            guard !laid else { return }
+            perched = true
+            withAnimation(InkTime.pace(Ease.pose.over(0.16))) { word = false } // un seul « Tamponné ! » à la fois
+            await InkTime.pause(max(0.16, InkTime.ticket - 6 / 12)); lay()
+        }
     }
     private func lay() {
         guard ticket != nil, !laid else { return }
+        if ticket?.fresh == true { perched = true }
         withAnimation(still ? Motion.touch : InkTime.pace(Motion.land)) { laid = true; word = false }
         Task {
             if calm || rushed { counted = 1 } else {
@@ -216,20 +228,20 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
     }
     /// Le ticket se lit d'abord ; le sticker vient ensuite, s'il est prêt. Passé trois secondes, il ne coupe plus la parole : le Passeport le collera.
     private func follow() async {
-        await InkTime.pause(calm || rushed ? 0.35 : 0.2)
+        await InkTime.pause(calm || rushed ? 0.35 : 1.05) // le compte finit, puis se lit
         if ticket?.won.isEmpty == false {
             for _ in 0..<60 where won == nil && there && !away { try? await Task.sleep(nanoseconds: 50_000_000) }
             if let won, !won.isEmpty, there, !away { return withAnimation(still ? Motion.touch : InkTime.pace(Motion.flat)) { shown = won } }
         }
         settle()
     }
-    private func settle() { withAnimation(still ? Motion.touch : Motion.change) { settled = true } }
+    private func settle() { if !away { withAnimation(still ? Motion.touch : Motion.change) { settled = true } } }
 
     /// Un toucher : le tampon en l'air s'efface, le cachet est là, le ticket aussi. Le sticker, lui, garde sa scène.
     private func finish() {
         guard ticket != nil, !laid else { return }
         rushed = true // InkImpact pose tout, et appelle `hit` s'il n'avait pas encore touché
-        if word { lay() }
+        if dent != InkTime.hit { lay() }
     }
     /// Vu ici : le Passeport ne le révélera pas une seconde fois. Fermée avant, la feuille le lui laisse.
     private func stick(_ s: Passport.Sticker) {
@@ -254,6 +266,7 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
         withAnimation(still ? Motion.touch : InkTime.pace(Motion.flat)) { shown = glued }
     }
     private func putAway() {
+        guard !away else { return }
         Haptic.action()
         withAnimation(still ? nil : InkTime.pace(.easeIn(duration: InkTime.leaving))) { away = true; settled = false }
         Task { if !still { await InkTime.pause(InkTime.leaving) }; dismiss() }
@@ -263,6 +276,38 @@ struct StampMoment<Head: View, Under: View, Foot: View>: View {
         if shown.isEmpty { finish() } else { shown.forEach { passport.stuck($0.id) }; back() }
     }
     #endif
+}
+
+/// Le tampon et le grain passent sous l'heure : la bande Cobalt de `StampSheet` s'efface devant eux.
+struct ToolUp: PreferenceKey { static let defaultValue = false; static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() } }
+
+private extension View {
+    /// Avant iOS 17, il est coupé sous l'heure.
+    @ViewBuilder func overflows(_ on: Bool) -> some View { if #available(iOS 17, *) { scrollClipDisabled(on) } else { self } }
+}
+
+/// Le tampon reparti, le grain surgit de derrière le billet, bras levés, et retombe dessus. Temps et hauteurs de `src/scripts/grand-tampon.ts`.
+private struct Perche: View {
+    static let side: CGFloat = 92, over = side * 0.93
+    let hops: Bool
+    @State private var began = Date()
+    @State private var landed = false
+    var body: some View {
+        Group {
+            if hops, !landed { TimelineView(.animation) { now in Self.leap(now.date.timeIntervalSince(began) * 1000 / InkTime.slow) } } else { GrainDrawing(move: .celebrate, ms: GrainMove.celebrate.length, paper: true) }
+        }
+        .frame(width: Self.side, height: Self.side).allowsHitTesting(false).accessibilityHidden(true)
+        .task { began = Date(); await InkTime.pause(1.07); landed = true }
+    }
+    private static let rises: [GrainCurve.Key] = [(0, 1.02, false), (170, -0.2, false), (370, 0, true)]
+    private static let gesture: [GrainCurve.Key] = [(0, 150, false), (170, 334, false), (370, 520, false), (840, 1070, false)]
+    private static let squash: [GrainCurve.Key] = [(0, 1.05, false), (170, 1.05, false), (370, 0.92, true), (470, 1.02, false), (560, 1, false)]
+    private static func leap(_ ms: Double) -> some View {
+        let tall = GrainCurve.read(squash, ms)
+        return GrainDrawing(move: .celebrate, ms: GrainCurve.read(gesture, ms), paper: true)
+            .scaleEffect(x: 1 / tall, y: tall, anchor: UnitPoint(x: 0.5, y: 0.94)).offset(y: GrainCurve.read(rises, ms) * side)
+            .mask(alignment: .top) { Rectangle().padding(.horizontal, -side).padding(.top, -2 * side).frame(height: ms < 150 ? over : 4 * side, alignment: .top) } // derrière le billet, jusqu'à ce qu'il en passe le bord
+    }
 }
 
 /// « Tamponné ! » : une bande Miel de bord à bord, de travers, qui passe au choc et s'en va avec le ticket.

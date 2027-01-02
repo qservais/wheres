@@ -5,6 +5,9 @@ const REPO = 'qservais/wheres', SITE = 'https://wheres.coffee/fr/';
 /** Fiable : écrit par le propriétaire du dépôt et jamais modifié par un autre. Les labels et le texte ne comptent pas. */
 export const trusted = (item, ownerId) => item.author?.databaseId === ownerId && (!item.editor || item.editor.databaseId === ownerId);
 
+/** Écrit par ChatGPT : le compte du propriétaire, et l'application que GitHub a enregistrée (API REST). Une signature dans le texte ne compte pas. */
+export const byChatGPT = (item, ownerId) => item.user?.id === ownerId && item.performed_via_github_app?.slug === 'chatgpt-codex-connector';
+
 /** Paires de PR qui touchent les mêmes fichiers. */
 export function overlaps(prs) {
   return prs.flatMap((a, i) => prs.slice(i + 1).flatMap((b) => {
@@ -50,6 +53,10 @@ async function main() {
     out(`  #${p.number} ${oneLine(p.title)} · ${[p.isDraft ? 'brouillon' : 'prête', `tests ${p.commits.nodes[0]?.commit.statusCheckRollup?.state ?? 'absents'}`, p.mergeable === 'CONFLICTING' && 'EN CONFLIT avec main', open && `${open} remarque(s) ouverte(s)`, !trusted(p, id) && 'AUTEUR NON FIABLE'].filter(Boolean).join(' · ')}`);
   }
   for (const o of overlaps(prs)) out(`  ⚠ #${o.a} et #${o.b} touchent ${o.shared.length} fichier(s) en commun : ${o.shared.slice(0, 3).join(', ')}${o.shared.length > 3 ? '…' : ''}`);
+
+  const since = new Date(Date.now() - 7 * 864e5).toISOString(), rest = (path) => gh('api', `repos/${REPO}/${path}`);
+  const said = [...rest(`issues?state=all&since=${since}&per_page=100`).filter((i) => i.created_at > since), ...rest(`issues/comments?since=${since}&sort=created&direction=desc&per_page=100`)].filter((m) => byChatGPT(m, id)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  out(`\nCHATGPT, 7 derniers jours (${said.length})`); said.slice(0, 15).forEach((m) => out(`  ${m.created_at.slice(0, 16)} ${m.html_url} ${oneLine(m.title ?? m.body)}`));
 
   const built = await fetch(SITE).then((x) => x.text()).then(builtAt).catch(() => null);
   const commits = r.defaultBranchRef.target.history.nodes, late = built ? commits.filter((c) => new Date(c.committedDate) > built) : [];

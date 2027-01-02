@@ -126,7 +126,10 @@ test('hors ligne : les onglets lus s’ouvrent, une page inconnue le dit et lais
   await tab(page, 'Explorer').click();
   await expect(page).toHaveURL(/explore/);
   await page.locator('[data-results] > li a[href*="/belgique/liege/"]').first().click();
-  await expect(page.locator('[data-net]')).toHaveText(/Pas de connexion/);
+  // Le bandeau répond s'il est à l'écran, sinon l'avis : la page défile plus ou moins selon le navigateur. Un seul des deux, et on le lit.
+  const dit = page.locator('[data-net], [data-hors]').filter({ hasText: /Pas de connexion/ });
+  await expect(dit).toHaveCount(1);
+  await expect(dit).toBeInViewport({ ratio: 0.7 });
   await expect(page).toHaveURL(/explore/);
   await context.setOffline(false);
   await page.locator('[data-results] > li a[href*="/belgique/liege/"]').first().click();

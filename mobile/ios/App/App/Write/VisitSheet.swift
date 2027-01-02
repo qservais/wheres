@@ -39,7 +39,7 @@ struct VisitSheet: View {
     @ViewBuilder private func form(_ f: VisitFacts, _ d: VisitDraft) -> some View {
         WritePart(title: "Date", hint: f.confirmed ? "Passage confirmé sur place\u{00A0}: sa date ne change pas." : nil) {
             if f.confirmed { Text(Jour.full(f.day)).font(.body).foregroundStyle(T.cobalt) } else {
-                DayPick(label: d.day == nil ? Jour.full(f.day) : "Nouvelle date", day: Binding(get: { d.day ?? "" }, set: { v in put { $0.day = v.isEmpty ? nil : v } }), from: "2000-01-01", to: Heure.key(Clock.now()), start: f.day.map { $0.count == 7 ? $0 + "-01" : $0 })
+                DayPick(label: d.day == nil ? Jour.full(f.day) : "Nouvelle date", day: Binding(get: { d.day ?? "" }, set: { v in put { $0.day = v.isEmpty ? nil : v } }), from: "2000-01-01", to: Heure.key(Clock.now(), in: AppRouter.shared.store.cafes.first { $0.id == f.spot.id }?.calendar ?? Cafe.calendar), start: f.day.map { $0.count == 7 ? $0 + "-01" : $0 })
             }
         }
         WritePart(title: "Qu’as-tu pris\u{00A0}?", optional: true) {

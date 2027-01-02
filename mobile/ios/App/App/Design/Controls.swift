@@ -460,7 +460,7 @@ struct SearchField: View {
     }
 }
 
-/// « Ouvert jusqu’à 18 h », « Fermé · Rouvre demain à 8 h 30 », « Horaires à confirmer », « Horaire enregistré ouvert jusqu’à 18 h » : le texte dit
+/// « Ouvert jusqu’à 18h », « Fermé · Rouvre demain à 8h30 », « Horaires à confirmer », « Horaire enregistré : jusqu’à 18h » : le texte dit
 /// l'état, le signe l'accompagne par sa forme d'abord : disque plein, ouvert ; à moitié plein, ferme bientôt ; barré, fermé ; anneau, à confirmer ;
 /// horloge, enregistré hors ligne. Cobalt et Tomate sur le papier, Miel et Crema sur le Cobalt.
 struct OpenLine: View {
@@ -468,18 +468,16 @@ struct OpenLine: View {
     var font: Font = .subheadline
     /// Dans une carte étroite : l'heure passe sous l'état quand elle ne tient pas à côté.
     var stacked = false
-    /// Un corps un cran plus petit, essayé avant de casser la ligne : dans une colonne étroite, « Ouvert jusqu’à 17 h » reste d'un trait.
+    /// Un corps un cran plus petit, essayé avant de casser la ligne : dans une colonne étroite, « Ouvert jusqu’à 17h » reste d'un trait.
     var tight: Font?
     /// Posée sur le bandeau Cobalt.
     var onCobalt = false
+    /// Sur la une : toute la ligne du même gras, comme sur le site. `mark` : le point d'état devant.
+    var whole = false, mark = true
     @ScaledMetric(relativeTo: .subheadline) private var sign: CGFloat = 11
 
-    /// « Ouvert jusqu’à 18 h » se lit d'un trait. « Rouvre à 8 h », « Ferme dans 12 min » sont une autre phrase : un point les sépare.
-    private func words(_ space: String) -> Text {
-        let between = status.rest?.first?.isUppercase == true ? "\u{00A0}· " : space
-        return Text(status.lead).bold() + Text(status.rest.map { between + $0 } ?? "")
-    }
-    private var mark: (name: String, color: Color) {
+    private func words(_ space: String) -> Text { whole ? Text(status.line).fontWeight(.bold) : Text(status.lead).bold() + Text(status.rest.map { status.between(space) + $0 } ?? "") }
+    private var state: (name: String, color: Color) {
         if status.saved { return ("clock", onCobalt ? T.crema : T.cobalt) }
         switch status.state {
         case .open: return ("circle.fill", onCobalt ? T.miel : T.cobalt)
@@ -491,8 +489,8 @@ struct OpenLine: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: T.s2) {
-            Image(systemName: mark.name).resizable().scaledToFit().fontWeight(.bold).foregroundStyle(mark.color)
-                .frame(width: sign, height: sign).alignmentGuide(.firstTextBaseline) { $0[.bottom] }
+            if mark { Image(systemName: state.name).resizable().scaledToFit().fontWeight(.bold).foregroundStyle(state.color)
+                .frame(width: sign, height: sign).alignmentGuide(.firstTextBaseline) { $0[.bottom] } }
             Group { if stacked || status.saved { ViewThatFits(in: .horizontal) {
                 words(" ").lineLimit(1)
                 if let tight { words(" ").font(tight).lineLimit(1) }

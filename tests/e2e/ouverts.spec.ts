@@ -62,7 +62,7 @@ test.describe('jour annoncé par le café', () => {
     put(0);
     await page.goto(`${PATH}?jour=${day}`);
     const row = page.locator('[data-group="open"] > li').filter({ has: page.locator('a[href$="/tatily-cafe/"]') });
-    await expect(row.locator('.slot')).toHaveText(/^07\sh\s00–08\sh\s00$/);
+    await expect(row.locator('.slot')).toHaveText(/^7h–8h$/);
     await expect(row.locator('.proof')).toContainText('Annoncé par le café');
     await expect(row.locator('.proof a')).toHaveAttribute('href', source);
   });

@@ -11,6 +11,8 @@ import UIKit
     /// Le bas du bandeau : passé sous la barre, le nom du café y prend sa place. Lu sur la vue qui défile : un saut d'un bout à l'autre ne le manque pas.
     var edge = 0.0 { didSet { look() } }
     var passed: (Bool) -> Void = { _ in }
+    /// Le début du défilement, pour `RisesWithScroll`.
+    let start = ScrollStart()
     private var past = false
     private var watch: [NSKeyValueObservation] = []
     fileprivate func follow(_ found: UIScrollView?) {
@@ -23,6 +25,7 @@ import UIKit
     }
     /// À relire après un déplacement demandé par le code : rien ne change si l'état est déjà le bon.
     func look() {
+        start.follow(CGFloat(y))
         let now = edge > 0 && y > edge - 4
         guard now != past else { return }
         past = now
@@ -34,6 +37,27 @@ import UIKit
         view.layoutIfNeeded()
         view.setContentOffset(CGPoint(x: 0, y: y - view.adjustedContentInset.top), animated: animated)
     }
+}
+
+/// Les premiers points du défilement, et rien au-delà : une fois passés, plus aucune vue ne se recalcule.
+@MainActor final class ScrollStart: ObservableObject {
+    /// Plus que la barre et les intercalaires en très grand texte : la plus longue course de `RisesWithScroll`.
+    static let reach: CGFloat = 400
+    @Published private(set) var y: CGFloat = 0
+    private var last: CGFloat = 0
+    fileprivate func follow(_ now: CGFloat) {
+        let next = min(Self.reach, max(0, now))
+        guard next != last else { return }
+        last = next
+        DispatchQueue.main.async { if self.y != self.last { self.y = self.last } } // jamais pendant une mise en page
+    }
+}
+
+/// Une pièce de la fiche que la barre couperait à l'ouverture : posée sous l'écran (`rest`), elle rejoint sa place sous le doigt (HeroHeight.risen).
+struct RisesWithScroll: ViewModifier {
+    @ObservedObject var start: ScrollStart
+    let rest: CGFloat
+    func body(content: Content) -> some View { content.offset(y: HeroHeight.risen(rest, y: start.y)) }
 }
 
 /// À poser en fond du contenu : trouve la vue qui défile autour.
@@ -208,7 +232,7 @@ struct FicheLine: View {
         .font(.body.monospacedDigit()).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .ignore).accessibilityLabel("\(left) : \(Self.spoken(right))")
     }
-    static func spoken(_ s: String) -> String { s.replacingOccurrences(of: "–", with: " à ") }
+    static func spoken(_ s: String) -> String { Heure.spoken(s).replacingOccurrences(of: "–", with: " à ") }
 }
 
 /// Un pointillé d'imprimeur, entre deux lignes de la carte ou au talon d'un ticket.
@@ -250,6 +274,20 @@ struct OutRow: View {
     }
     /// Un lien du contrat n'ouvre qu'une page web : rien d'autre ne sort de la fiche.
     static func web(_ s: String?) -> URL? { s.flatMap(URL.init(string:)).flatMap { ["https", "http"].contains($0.scheme ?? "") ? $0 : nil } }
+}
+
+/// Le même lien en pastille, pour une rangée courte : l'allure d'`AttrChip`, 44 pt sous le doigt.
+struct OutChip: View {
+    let title: String, icon: KitIcon.Name
+    let url: URL
+    var body: some View {
+        Link(destination: url) {
+            HStack(spacing: 6) { KitIcon(icon, size: 20, relativeTo: .subheadline).accessibilityHidden(true); Text(title).font(.subheadline.weight(.semibold)) }
+                .foregroundStyle(T.cobalt).padding(.horizontal, 14).padding(.vertical, T.s1).frame(minHeight: T.tap)
+                .background(Capsule().fill(T.paperHi)).overlay(Capsule().strokeBorder(T.cobalt, lineWidth: T.stroke)).contentShape(Capsule())
+        }
+        .buttonStyle(PressStyle())
+    }
 }
 
 extension Font {

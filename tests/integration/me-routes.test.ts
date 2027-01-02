@@ -11,6 +11,7 @@ import { GET as bons } from '../../src/pages/api/me/bons';
 import { GET as bon } from '../../src/pages/api/me/bons/[id]';
 import { GET as amis } from '../../src/pages/api/me/friends';
 import { GET as contributions } from '../../src/pages/api/me/contributions';
+import { GET as couronnes } from '../../src/pages/api/me/crowns';
 import { GET as favorites } from '../../src/pages/api/me/favorites';
 import { GET as moi } from '../../src/pages/api/me/index';
 import { GET as journal } from '../../src/pages/api/me/journal';
@@ -29,7 +30,7 @@ import { apiCtx, seedUser, seedWorld } from '../helpers/fixtures';
 
 const DAY = 864e5, now = new Date(), soon = new Date(+now + 3 * DAY), later = new Date(+now + 20 * DAY), past = new Date(+now - DAY);
 const day = (n: number) => new Date(+now - n * DAY).toISOString().slice(0, 10);
-const ROUTES = { moi: [moi, ''], passport: [passport, ''], shop: [shop, ''], bons: [bons, '?cafeId=k1'], favorites: [favorites, ''], journal: [journal, '?cafeId=k1'], toutJournal: [journal, ''], annee: [year, ''], mois: [month, ''], releve: [woffees, ''], amis: [amis, ''], contributions: [contributions, ''], reglages: [settings, ''], document: [document, ''] } as const;
+const ROUTES = { moi: [moi, ''], passport: [passport, ''], shop: [shop, ''], bons: [bons, '?cafeId=k1'], favorites: [favorites, ''], journal: [journal, '?cafeId=k1'], toutJournal: [journal, ''], annee: [year, ''], mois: [month, ''], releve: [woffees, ''], amis: [amis, ''], contributions: [contributions, ''], reglages: [settings, ''], document: [document, ''], couronnes: [couronnes, ''] } as const;
 type User = Awaited<ReturnType<typeof seedUser>>;
 let db: Db, ada: User, zoe: User, vide: User;
 const call = async (name: keyof typeof ROUTES, user?: User, query: string = ROUTES[name][1], jar: Record<string, string> = {}) => {
@@ -105,15 +106,18 @@ describe('lectures de membre (/api/me/)', () => {
     const spy = vi.spyOn(env.DB, 'prepare'), n: Record<string, [number, number]> = {};
     for (const name of names) { spy.mockClear(); await call(name); const guest = spy.mock.calls.length; spy.mockClear(); await call(name, ada); n[name] = [guest, spy.mock.calls.length]; }
     spy.mockRestore();
-    expect(n).toEqual({ moi: [0, 16], passport: [0, 17], shop: [1, 4], bons: [0, 1], favorites: [0, 2], journal: [0, 3], toutJournal: [0, 3], annee: [0, 3], mois: [0, 1], releve: [0, 10], amis: [0, 5], contributions: [0, 1], reglages: [0, 2], document: [0, 12] });
+    expect(n).toEqual({ moi: [0, 16], passport: [0, 17], shop: [1, 4], bons: [0, 1], favorites: [0, 2], journal: [0, 3], toutJournal: [0, 3], annee: [0, 3], mois: [0, 1], releve: [0, 10], amis: [0, 5], contributions: [0, 1], reglages: [0, 2], document: [0, 12], couronnes: [0, 3] });
   });
 });
 
 describe('Moi', () => {
   it('membre : nom, solde, droits, compteurs', async () => {
     await db.insert(s.businessManagers).values({ userId: 'ada', cafeId: 'k3', grantedAt: now } as never);
-    expect((await call('moi', ada)).body).toMatchObject({ signedIn: true, name: 'ada', initial: 'A', image: null, woffees: 200, profileUrl: null, manager: true, admin: false, counts: { passages: 3, cafes: 2, toVisit: 1, friendRequests: 0, gestion: 0 } });
+    expect((await call('moi', ada)).body).toMatchObject({ signedIn: true, name: 'ada', initial: 'A', headerInitial: 'A', image: null, woffees: 200, profileUrl: null, manager: true, admin: false, counts: { passages: 3, cafes: 2, toVisit: 1, friendRequests: 0, gestion: 0 } });
     expect((await call('moi', { ...zoe, role: 'admin' })).body).toMatchObject({ admin: true, manager: false });
+  });
+  it('sans nom public, l’en-tête montre la casquette, comme sur le site', async () => {
+    expect((await call('moi', { ...vide, name: '', publicName: null } as never)).body).toMatchObject({ headerInitial: null, initial: expect.stringMatching(/./) });
   });
   it('membre sans rien : des zéros, jamais de champ absent', async () => {
     expect((await call('moi', vide)).body.counts).toEqual({ passages: 0, cafes: 0, stickers: 0, toVisit: 0, friendRequests: 0, gestion: 0 });
@@ -194,6 +198,19 @@ describe('Boutique et bons', () => {
     await db.update(s.redemptions).set({ usedAt: now });
     expect((await call('bons', ada)).body.bon).toBeNull();
     expect((await call('bons', ada, '')).res.status).toBe(400);
+  });
+});
+
+describe('mes couronnes', () => {
+  it('un profil privé qui participe au classement lit les siennes ; ni public ni classé : aucune, et l’app sait pourquoi', async () => {
+    expect((await call('couronnes', ada)).body).toEqual({ signedIn: true, listed: false, hasHandle: false, crowns: [] });
+    await db.update(s.user).set({ handle: 'ada', profilePublic: false, rankingOptIn: false }).where(eq(s.user.id, 'ada'));
+    expect((await call('couronnes', ada)).body).toEqual({ signedIn: true, listed: false, hasHandle: true, crowns: [] });
+    await db.update(s.user).set({ rankingOptIn: true }).where(eq(s.user.id, 'ada'));
+    const { res, body } = await call('couronnes', ada);
+    expect(body).toEqual({ signedIn: true, listed: true, hasHandle: true, crowns: [{ name: expect.any(String), address: 'Rue 1', cityName: 'Liège', url: expect.stringMatching(/^\/fr\/belgique\/liege\/[^/]+\/$/), art: null }] });
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    expect((await call('couronnes', zoe)).body.crowns).toEqual([]);
   });
 });
 

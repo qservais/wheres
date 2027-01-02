@@ -1,0 +1,27 @@
+---
+// Une sélection : la corriger, la programmer, la retirer, la dupliquer. L'adresse peut porter une saisie pas encore enregistrée. Les actions vont à /api/gestion/selections/.
+import { env } from 'cloudflare:workers';
+import Gestion from '../../../../../layouts/Gestion.astro';
+import SelectionEdit from '../../../../../components/gestion/SelectionEdit.astro';
+import { recentLogin, requireAdmin } from '../../../../../auth/guards';
+import { getDb } from '../../../../../db/client';
+import { villes } from '../../../../../domain/accueil';
+import { lireSelection } from '../../../../../domain/selections';
+import { ecranSelection } from '../../../../../domain/selections-gestion';
+import { clock } from '../../../../../lib/comme-dhab';
+import { FLASH, SELECTIONS_PATH, type Flash } from '../../../../../lib/gestion';
+
+if (Astro.params.lang !== 'fr') return new Response(null, { status: 404 });
+const me = requireAdmin(Astro), db = getDb(env), now = clock(Astro.cookies);
+const s = await lireSelection(db, Astro.params.id ?? '');
+if (!s) return new Response(null, { status: 404 });
+const all = await villes(db);
+// Ville retirée du guide depuis : ses sélections se lisent et se retirent encore, sur une liste de cafés vide.
+const ville = all.find((v) => v.id === s.row.cityId) ?? { id: s.row.cityId, slug: s.citySlug, name: s.cityName, countrySlug: s.countrySlug, countryName: '', lat: 0, lon: 0, timezone: s.timezone, cafes: 0 };
+const x = await ecranSelection(db, ville, s.row, Astro.url.searchParams, now);
+const flash = Astro.cookies.has(FLASH) ? (Astro.cookies.get(FLASH)!.json() as Flash) : null;
+if (flash) Astro.cookies.delete(FLASH, { path: SELECTIONS_PATH });
+---
+<Gestion title={s.row.title} current="selections" flash={flash} back={{ href: `${SELECTIONS_PATH}?ville=${ville.slug}`, label: 'Sélections' }}>
+  <SelectionEdit x={x} ville={ville} villes={all} row={s.row} me={me.id} fresh={recentLogin(Astro.locals)} now={now} />
+</Gestion>

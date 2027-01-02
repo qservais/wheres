@@ -117,7 +117,7 @@ struct OfflineBanner: View {
     let text: String
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            KitIcon(.offline, size: 18, relativeTo: .footnote)
+            KitIcon(Trouble.now == .offline ? .offline : .alert, size: 18, relativeTo: .footnote) // la cause vraie : le Wi-Fi barré ne dit que « pas de réseau »
             Text(text).fixedSize(horizontal: false, vertical: true)
         }
         .font(.footnote.weight(.semibold)).foregroundStyle(T.cobalt)

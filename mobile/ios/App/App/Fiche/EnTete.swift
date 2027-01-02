@@ -17,7 +17,7 @@ struct FicheHero: View {
     let signedIn: Bool?
     @Binding var page: Int
     let space: Namespace.ID
-    /// Cette tête a déjà été vue : au retour, ou quand la page remonte, rien ne se repose ni ne claque une seconde fois.
+    /// Cette tête a déjà été vue : au retour, ou quand la page remonte, rien ne se repose une seconde fois.
     let settled: Bool
     /// Ouvrir la photo de ce rang en grand.
     let look: (Int) -> Void
@@ -93,9 +93,10 @@ struct FicheHero: View {
         .accessibilityElement(children: .contain)
     }
     /// En très grand texte, un nom d'un seul mot reste un dessin, d'une marge à l'autre : il y est toujours plus grand qu'au fil du texte.
+    /// Il est là avec le bandeau : on l'a lu sur la une, il ne se découvre pas une seconde fois. Découvert, il manquait le temps que la fiche se compose.
     @ViewBuilder private var name: some View {
         let said = detail?.cafe.shortName ?? cafe.shortName
-        let title = PosterFit(said, tone: .cobalt, budget: Self.budget(cafe.shortName), slams: !settled)
+        let title = PosterFit(said, tone: .cobalt, budget: Self.budget(cafe.shortName), slams: false)
         if huge, !said.contains(" ") { title.dynamicTypeSize(.large) } else { title }
     }
     /// Les distinctions que l'étiquette ne dit pas.

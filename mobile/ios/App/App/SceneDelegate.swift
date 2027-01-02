@@ -9,6 +9,7 @@ import WidgetKit
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     // Lancement à froid depuis un raccourci.
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        LaunchIntro.shared.direct = !connectionOptions.urlContexts.isEmpty || !connectionOptions.userActivities.isEmpty || connectionOptions.shortcutItem != nil || connectionOptions.notificationResponse != nil
         if let item = connectionOptions.shortcutItem {
             open(item)
         }

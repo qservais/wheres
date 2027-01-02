@@ -4,7 +4,9 @@ import SwiftUI
 
 /// D'où viennent les données : le site, ou un dossier de fixtures en debug (`-WCAPIBase file:///…`, mobile/ios/tests/README.md).
 enum API {
-    static let city = "liege" // shortcut: une seule ville dans le guide ; un choix de ville le jour où une deuxième ouvre.
+    /// La ville consultée : le dernier choix (AccueilModel). Avant la première lecture de la liste des villes, celle par laquelle le guide a commencé.
+    static let cityKey = "wc.ville"
+    static var city: String { UserDefaults.standard.string(forKey: cityKey) ?? "liege" }
     static let base: URL = {
         #if DEBUG
         if let s = UserDefaults.standard.string(forKey: "WCAPIBase"), let url = URL(string: s) { return url }
@@ -59,33 +61,43 @@ final class ExploreStore: ObservableObject {
     @Published private(set) var refreshing = false
     /// Les cafés déjà au journal du membre, lus quand on demande « Pas encore visités » (AppRouter.readVisits) et d'avance par l'Accueil (JournalAhead). En mémoire seulement.
     @Published private(set) var visits = Heard<Set<String>>()
-    func learn(_ new: Heard<Set<String>>) { visits = new; cafes = marked(cafes) }
+    /// Mes passages par café, pour « Mes plus visités ». Oubliés avec les visites.
+    @Published var passages: [String: Int] = [:]
+    func learn(_ new: Heard<Set<String>>) { visits = new; if new.value == nil { passages = [:] }; cafes = marked(cafes) }
     private func marked(_ list: [Cafe]) -> [Cafe] { list.map { var c = $0; c.unvisited = visits.value.map { !$0.contains(c.id) }; return c } }
     private var details: [CafeRoute: CafeDetail] = [:]
     /// Les cafés que le site dit ne pas connaître (404). Une panne ou une coupure n'en fait pas partie.
     private(set) var absent: Set<CafeRoute> = []
     private var located = false
 
-    private static let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("explore-\(API.city).json")
+    private static var file: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("explore-\(API.city).json") }
     /// Dernière liste reçue du site. Dans les réglages de l'app, pas lue sur le fichier (API à raison déclarée).
-    private static let okKey = "wc.explore.ok"
+    private static var okKey: String { "wc.explore.ok.\(API.city)" }
     private(set) var lastSuccess: Date? {
         get { UserDefaults.standard.object(forKey: Self.okKey) as? Date }
         set { UserDefaults.standard.set(newValue, forKey: Self.okKey) }
     }
     private var isFresh: Bool { lastSuccess.map { Date().timeIntervalSince($0) < 300 } ?? false }
 
-    init() {
+    init() { recall() }
+    /// Une autre ville : sa dernière liste, tout de suite, puis le site. Ce qui était en route pour l'ancienne sera jeté (`read`).
+    func moved() {
+        reading.drop()
+        phase = .loading; staleSince = nil; cafes = []
+        recall()
+        Task { await refresh() }
+    }
+    private func recall() {
         // La dernière liste connue, lue avant la première image : pas d'écran vide au lancement, et une liste hors ligne.
         if let data = try? Data(contentsOf: Self.file), let page = try? JSONDecoder().decode(Cafes.Page.self, from: data), !page.cafes.isEmpty {
-            cafes = Self.listed(page.cafes); twins = Cafes.twins(cafes) // didSet se tait dans init
+            cafes = marked(Self.listed(page.cafes)); twins = Cafes.twins(cafes) // didSet se tait dans init
             phase = .ready
             if !isFresh { staleSince = lastSuccess ?? .distantPast } // plus de 5 minutes : à confirmer par le site
         }
     }
 
     private static func listed(_ all: [Cafe]) -> [Cafe] {
-        ClubScreen.countries = Set(all.map(\.countrySlug)); ClubScreen.cities = Set(all.map(\.citySlug))
+        ClubScreen.countries.formUnion(all.map(\.countrySlug)); ClubScreen.cities.formUnion(all.map(\.citySlug)) // celles des autres villes viennent de villes.json
         return all.filter { $0.status != "closed" }
     }
     func cafe(_ route: CafeRoute) -> Cafe? { cafes.first { $0.slug == route.slug && $0.citySlug == route.city } }
@@ -100,10 +112,12 @@ final class ExploreStore: ObservableObject {
     func refresh() async { _ = await reading.run(turn: AppRouter.shared.dock.online ? 1 : 0) { await self.read(); return true } }
     private let reading = Lecture()
     private func read() async {
+        let city = API.city
         refreshing = AppRouter.shared.dock.online // hors ligne, rien à attendre : le bandeau reste dit
-        defer { refreshing = false }
+        defer { if city == API.city { refreshing = false } }
         do {
             let data = try await API.get(API.list)
+            guard city == API.city else { return } // arrivée après un changement de ville : elle ne dit rien de celle-ci
             let fresh = Self.listed(try JSONDecoder().decode(Cafes.Page.self, from: data).cafes)
             guard !fresh.isEmpty else { throw URLError(.zeroByteResource) } // une liste vide en 200 est une panne : on garde ce qu'on a
             cafes = marked(fresh)
@@ -111,9 +125,10 @@ final class ExploreStore: ObservableObject {
             lastSuccess = Date()
             staleSince = nil
             phase = .ready
+            if !AppRouter.shared.dock.online { saved() } // une réponse partie avant la coupure : tant que le bandeau est là, l'horaire est celui du téléphone
             Task { await locate() } // à part : le geste de rafraîchissement n'attend pas le GPS
         } catch {
-            if Task.isCancelled || (error as? URLError)?.code == .cancelled { return } // l'écran est parti : ce n'est pas une panne
+            if city != API.city || Task.isCancelled || (error as? URLError)?.code == .cancelled { return } // l'écran est parti : ce n'est pas une panne
             if cafes.isEmpty { phase = .failed } else { saved() }
         }
     }
@@ -144,6 +159,9 @@ final class ExploreStore: ObservableObject {
         here = await firstAnswer(within: 10) { await reader.current() }
         return here
     }
+
+    /// Une position lue ailleurs, à la demande du membre. En mémoire seulement, comme les autres.
+    func found(_ place: CLLocation) { here = place }
 
     func meters(to cafe: Cafe) -> Double? { here.map(cafe.meters).flatMap { $0 <= Cafes.reach ? $0 : nil } }
     func distance(to cafe: Cafe) -> String? {
@@ -233,7 +251,7 @@ struct ExploreView: View {
     private func set(_ change: () -> Void) { reduceMotion ? change() : withAnimation(Motion.change, change) }
 
     private func count(_ n: Int) -> String {
-        let total = store.cafes.count, city = store.cafes.first?.cityName ?? "Liège"
+        let total = store.cafes.count, city = AppRouter.shared.accueil.name
         if filter.isEmpty { return total == 1 ? "1 café à \(city)" : "\(total) cafés à \(city)" }
         return n == 1 ? "1 café sur \(total)" : "\(n) cafés sur \(total)"
     }
@@ -410,6 +428,10 @@ struct CafeRow: View {
     var street = false
     /// Les résultats du catalogue : plus haute, plus grande, et une photo couchée reste couchée.
     var large = false
+    /// Une sélection : son rang, en Tomate devant le nom, et les attributs du café en pictos, comme sur le site.
+    var rank: Int?
+    /// Déjà au passeport : une coche sur la photo. Connue après coup, elle ne déplace aucune ligne.
+    var stamped = false
     @Environment(\.dynamicTypeSize) private var size
 
     /// Deux cafés du même nom : la rue, ou l'adresse dite dans le nom, s'écrit juste sous le nom, avant l'état. Jamais pour un café seul de son nom.
@@ -425,11 +447,12 @@ struct CafeRow: View {
         (size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.s2)) : AnyLayout(HStackLayout(alignment: large ? .center : .top, spacing: T.s3))) {
             if !after { photo }
             VStack(alignment: .leading, spacing: 4) {
-                if size.isAccessibilitySize { PosterFit(cafe.shortName, slams: false) } // sur deux lignes, la police laisserait un trou entre elles
-                else { Text(cafe.shortName.poster).font(.custom("BowlbyOne-Regular", size: large ? 21 : 17, relativeTo: large ? .title3 : .headline)).foregroundStyle(T.cobalt) }
+                if size.isAccessibilitySize { if let rank { PosterFit("\(rank)", cap: 44, ink: T.tomateText, slams: false) }; PosterFit(cafe.shortName, slams: false) } // sur deux lignes, la police laisserait un trou entre elles
+                else { (Text(rank.map { "\($0) " } ?? "").foregroundColor(T.tomateText) + Text(cafe.shortName.poster)).font(.custom("BowlbyOne-Regular", size: large ? 21 : 17, relativeTo: large ? .title3 : .headline)).foregroundStyle(T.cobalt) }
                 if let twin { Text(twin).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt) }
-                OpenLine(status: status, stacked: size.isAccessibilitySize)
+                OpenLine(status: status, stacked: size.isAccessibilitySize, whole: rank != nil)
                 if !place.isEmpty { WhereLine(place: place).font(.subheadline).foregroundStyle(T.muted) }
+                if rank != nil { Traits(tags: cafe.tags ?? []).dynamicTypeSize(...DynamicTypeSize.accessibility1) }
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             if after { photo }
@@ -440,7 +463,7 @@ struct CafeRow: View {
         .frame(maxWidth: .infinity, minHeight: large ? 124 : T.rowH, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([cafe.shortName, twin ?? "", place.replacingOccurrences(of: "\u{00A0}· ", with: ", "), status.spoken].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityLabel([rank.map { "\($0)" } ?? "", cafe.shortName, stamped ? "dans ton passeport" : "", twin ?? "", place.replacingOccurrences(of: "\u{00A0}· ", with: ", "), status.spoken, rank == nil ? "" : (cafe.tags ?? []).compactMap(Envies.label).joined(separator: ", ")].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
     }
     /// Un résultat en très grand texte : le nom et l'état d'abord, puis la photo entière. Au-dessus, elle les chassait de l'écran, ou n'était plus qu'une bande.
@@ -455,6 +478,27 @@ struct CafeRow: View {
         let full = size.isAccessibilitySize // une bande sur toute la largeur : une vignette flotterait au-dessus d'un nom géant
         return PrintedPhoto(cafe.photo, key: cafe.slug, width: full ? 1080 : large ? 640 : 320, ratio: after ? cafe.shape : full ? nil : wide / tall, framing: full && !large ? .edge : framing)
             .source(of: zoom ? cafe.route : nil).frame(width: full ? nil : wide, height: after ? nil : full ? 132 : tall).frame(maxWidth: full ? .infinity : nil)
+            .overlay(alignment: .bottomTrailing) {
+                if stamped {
+                    KitIcon(.check, size: 16).foregroundStyle(T.crema).frame(width: 26, height: 26).background(T.cobalt, in: Circle()).overlay { Circle().stroke(T.crema, lineWidth: 2) }
+                        .offset(x: full ? -T.s2 : 5, y: full ? -T.s2 : 5)
+                }
+            }
             .frame(width: large && !full ? Self.slot : nil, alignment: .leading)
     }
+}
+
+/// Les attributs d'un café en pictos : quatre au plus, puis « + », la liste entière est sur sa fiche. CafeRow les dit à VoiceOver.
+private struct Traits: View {
+    let tags: [String]
+    @ScaledMetric(relativeTo: .subheadline) private var side: CGFloat = 30
+    var body: some View {
+        let known = tags.filter { Envies.label($0) != nil }, shown = known.count > 4 ? Array(known.prefix(3)) : known
+        HStack(spacing: 4) {
+            ForEach(shown, id: \.self) { tag in box { KitIcon(ServiceRow.icon(tag), size: 20) } }
+            if known.count > shown.count { box { Text("+").font(.subheadline.weight(.bold)) } }
+        }
+        .foregroundStyle(T.cobalt).padding(.top, 2)
+    }
+    private func box<C: View>(@ViewBuilder _ content: () -> C) -> some View { content().frame(width: side, height: side).overlay(Rectangle().strokeBorder(T.cobalt.opacity(0.45), lineWidth: 1)) }
 }

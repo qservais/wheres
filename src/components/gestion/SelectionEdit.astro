@@ -1,0 +1,248 @@
+---
+// Écran d'édition d'une sélection. Un seul formulaire, lisible et complet sans JavaScript : les petits boutons (monter, écarter, actualiser)
+// rechargent la page avec ce qui est tapé dans l'adresse, sans rien écrire ; src/scripts/selection-edit.ts fait la même chose sur place.
+// `data-part` : ce que ce script remplace.
+import DateSelect from '../DateSelect.astro';
+import Icon from '../Icon.astro';
+import TimeField from '../TimeField.astro';
+import Selection from './Selection.astro';
+import Sommaire from './Sommaire.astro';
+import type { Ville } from '../../domain/accueil';
+import type { SelectionRow } from '../../domain/selections';
+import type { EcranSelection } from '../../domain/selections-gestion';
+import { confirmUrl } from '../../auth/guards';
+import { SELECTIONS_PATH, when } from '../../lib/gestion';
+import { actorName } from '../../lib/gestion-contributions';
+import { actionSelection, ETAT, fautesVues, fuseau, LECTEURS, LIBRE, periode } from '../../lib/gestion-selections';
+import { enClair, heureLocale } from '../../lib/heure-ville';
+import { longDate } from '../../lib/open-status';
+import { INTRO_MAX, themeOf, TITRE_MAX } from '../../lib/selections';
+
+interface Props { x: EcranSelection; ville: Ville; villes: Ville[]; row: SelectionRow | null; me: string; fresh: boolean; now: Date }
+const { x, ville, villes, row, me, fresh, now } = Astro.props;
+const { saisie: s, vue, fini, dates: d, tz, span, apercu } = x;
+const api = '/api/gestion/selections/', page = `${SELECTIONS_PATH}${row?.id ?? 'nouvelle'}/`, year = Number(heureLocale(now, tz).slice(0, 4));
+const libre = !s.theme, theme = themeOf(s.theme), live = vue === 'live', planned = vue === 'planned';
+const get = { formmethod: 'get', formaction: page, formnovalidate: true } as const;
+const fautes = fautesVues(d), c = x.conflit;
+const moments = [
+  { id: 'avant', label: 'Avant', a: apercu.avant, band: span && d.quand !== 'maintenant' ? `Jusqu’au ${enClair(span.startsAt, tz)}` : 'En ce moment' },
+  { id: 'pendant', label: 'Pendant', a: apercu.pendant, band: span ? periode(span, tz) : d.quand === 'maintenant' ? 'Dès maintenant' : 'Dates à choisir' },
+  { id: 'apres', label: 'Après', a: apercu.apres, band: span?.endsAt ? `Dès le ${enClair(span.endsAt, tz)}` : 'Pas de fin choisie' },
+];
+// Le moment et le lecteur choisis restent choisis quand la page se recharge avec la saisie.
+const vu = (k: string, ids: readonly string[], sinon: string) => ids.find((id) => id === Astro.url.searchParams.get(k)) ?? sinon;
+const moment = vu('moment', moments.map((m) => m.id), 'pendant'), lecteur = vu('lecteur', LECTEURS.map((l) => l.id), 'invite');
+const maj = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const source = (m: (typeof moments)[number]) => (!m.a?.selection?.id ? 'Choix automatique' : m.id === 'pendant' ? 'Ta sélection' : 'Autre sélection de la rédaction');
+---
+<header class="gst-head">
+  <p>{ville.name} · <span class="tag">{row ? ETAT[vue] : 'Nouvelle'}</span></p>
+  <h1>{row?.title ?? 'Nouvelle sélection'}</h1>
+  {row?.startsAt && <p class="who">{maj(periode({ startsAt: row.startsAt, endsAt: row.endsAt }, tz))}</p>}
+  {c && <p><a class="sel-jump" href="#quand">{c.propose ? 'Voir le créneau libre' : 'Changer les dates'}</a></p>}
+</header>
+
+<div class="gst-cols sel-cols">
+  {fini ? (
+    <section class="sel-form">
+      <h2>Le dossier</h2>
+      <p class="sel-p">{theme?.label ?? 'Dossier libre'}{s.intro && ` · ${s.intro}`}</p>
+      {x.epinglees.length > 0 && <ol class="gst-plain">{x.epinglees.map((a) => <li>{a.name}</li>)}</ol>}
+      <p class="sel-p">Cette sélection ne bouge plus. Pour la reprendre, duplique-la : tu repars d’un brouillon.</p>
+    </section>
+  ) : (
+    <form id="sel" class="sel-form" method="post" action={api} data-sel-form data-page={page}>
+      {/* « Entrée » dans un champ déclenche le premier bouton : celui-ci n'écrit rien. */}
+      <button class="visually-hidden" tabindex="-1" aria-hidden="true" {...get}>Actualiser</button>
+      {row && <><input type="hidden" name="id" value={row.id} /><input type="hidden" name="lu" value={+row.updatedAt} /></>}
+
+      <section aria-labelledby="h-dossier">
+        <h2 id="h-dossier">Le dossier</h2>
+        {!row && villes.length > 1 ? (
+          <><input type="hidden" name="etait" value={ville.slug} /><label class="field">Ville<select name="ville" data-tout>{villes.map((v) => <option value={v.slug} selected={v.slug === ville.slug}>{v.name}, {v.countryName}</option>)}</select></label></>
+        ) : <input type="hidden" name="ville" value={ville.slug} />}
+        <label class="field">Thème<select name="theme" data-tout>
+          {x.themes.map((t) => <option value={t.slug} selected={t.slug === s.theme}>{t.label} ({t.n})</option>)}
+          <option value={LIBRE} selected={libre}>Dossier libre, tes adresses seulement</option>
+        </select></label>
+        <div class="field">
+          <label for="titre">Titre</label>
+          <input id="titre" name="titre" value={x.titreTape} maxlength={TITRE_MAX} required={libre} placeholder={theme?.title ?? 'Le café du dimanche'} autocomplete="off" aria-describedby="titre-n" data-compte />
+          <small id="titre-n"><span data-reste>{TITRE_MAX} caractères au plus</span>{theme && '. Vide : le titre du thème.'}</small>
+        </div>
+        <label class="field"><span>Introduction <em>facultatif</em></span><textarea name="intro" rows="2" maxlength={INTRO_MAX}>{s.intro}</textarea></label>
+      </section>
+
+      <section aria-labelledby="h-adresses" data-part="adresses">
+        <h2 id="h-adresses">Les adresses</h2>
+        {x.epinglees.length > 0 && <h3>{libre ? 'Dans cet ordre' : 'Épinglées, en tête du dossier'}</h3>}
+        {x.epinglees.length > 0 && (
+          <ol class="sel-list">
+            {x.epinglees.map((a, i) => (
+              <li class:list={{ no: a.refus }} data-id={a.id}>
+                <input type="hidden" name="epingle" value={a.id} />
+                <span class="n" aria-hidden="true">{i + 1}</span>
+                <span class="who"><strong>{a.name}</strong>{a.refus && <small><Icon name="alert" size={16} />{a.refus} Retire-la pour continuer.</small>}</span>
+                <span class="tools">
+                  <button name="monter" value={a.id} aria-label={`Monter ${a.name}`} disabled={i === 0} {...get}><Icon name="chevron-down" size={20} class="up" /></button>
+                  <button name="descendre" value={a.id} aria-label={`Descendre ${a.name}`} disabled={i === x.epinglees.length - 1} {...get}><Icon name="chevron-down" size={20} /></button>
+                  <button name="oter" value={a.id} aria-label={`Retirer ${a.name}`} {...get}><Icon name="close" size={20} /></button>
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+        {x.epinglees.length < x.max && (
+          <div class="sel-add">
+            <label class="field">{libre ? 'Ajouter une adresse' : 'Épingler une adresse'}
+              <select name="epingle" data-tout><option value="">{x.epinglees.length || libre ? 'Choisir' : 'Aucune, le thème choisit'}</option>{x.libres.map((a) => <option value={a.id}>{a.name}{a.quartier && ` · ${a.quartier}`}</option>)}</select>
+            </label>
+            <button class="act act-sm sel-nojs" {...get}>Ajouter</button>
+          </div>
+        )}
+        <p class="hint">{libre ? 'De 2 à 12 adresses ouvertes de la ville. À partir de 3, le dossier a sa page.' : 'Deux au plus. Le thème complète la liste avec les autres fiches qui le portent.'}</p>
+        {!libre && (
+          <>
+            {x.ecartees.length > 0 && <h3>Écartées</h3>}
+            {x.ecartees.length > 0 && <div class="sel-out">{x.ecartees.map((a) => <span data-id={a.id}><input type="hidden" name="ecarte" value={a.id} /><button class="act act-sm" name="remettre" value={a.id} aria-label={`Ne plus écarter ${a.name}`} {...get}>{a.name}<Icon name="close" size={16} /></button></span>)}</div>}
+            <div class="sel-add">
+              <label class="field">Écarter une adresse<select name="ecarte" data-tout><option value="">{x.ecartees.length ? 'Choisir' : 'Aucune'}</option>{x.libres.map((a) => <option value={a.id}>{a.name}{a.quartier && ` · ${a.quartier}`}</option>)}</select></label>
+              <button class="act act-sm sel-nojs" {...get}>Écarter</button>
+            </div>
+          </>
+        )}
+      </section>
+      <div class="sel-avant">
+        <label class="check"><input type="checkbox" name="avant" checked={s.featured} aria-describedby="avant-n" /><span>Mettre en avant, juste sous la une</span></label>
+        <p class="hint" id="avant-n"><span class="non">Pour l’instant, elle suit le rappel du passeport.</span><span class="oui">Elle passe avant le rappel du passeport. Un bon qui finit reste devant.</span></p>
+        <a class="sel-jump" href="#h-apercu">Voir l’aperçu</a>
+      </div>
+
+      <section aria-labelledby="quand" class="sel-when">
+        <h2 id="quand">Quand ?</h2>
+        <p class="sel-p">{fuseau(ville)}</p>
+        <div class="sel-dates" data-part="dates">
+        {live ? <p class="sel-p">À l’affiche depuis le {enClair(row!.startsAt!, tz)}.</p> : (
+          <>
+            <fieldset class="sel-mode">
+              <legend class="visually-hidden">Début</legend>
+              <label class="check"><input type="radio" name="quand" value="date" checked={d.quand === 'date'} /><span>Programmer</span></label>
+              <label class="check"><input type="radio" name="quand" value="maintenant" checked={d.quand === 'maintenant'} /><span>Publier maintenant</span></label>
+            </fieldset>
+            <div class="sel-date sel-start">
+              <span class="t">Début</span>
+              <DateSelect name="debut" label="Jour du début" years={[year, year + 1]} year={year} value={d.debut.jour || null} />
+              <label>Heure<TimeField name="debut-heure" value={d.debut.heure} /></label>
+            </div>
+          </>
+        )}
+        <div class="sel-date">
+          <span class="t">Fin <em>facultatif</em></span>
+          <DateSelect name="fin" label="Jour de fin" years={[year, year + 1]} year={year} value={d.fin.jour || null} />
+          <label>Heure<TimeField name="fin-heure" value={d.fin.heure} /></label>
+          <p class="hint">Elle s’arrête à cette heure pile. Sans fin, elle reste jusqu’à ce que tu la retires.</p>
+        </div>
+        </div>
+        <div class="sel-dates" data-part="creneau" aria-live="polite">
+          {fautes.map((f) => (
+            <div class="msg err"><Icon name="alert" size={20} /><span>{f.text}</span></div>
+          ))}
+          {(['debut', 'fin'] as const).map((k) => {
+            const f = d.fautes.find((y) => y.champ === k && y.kind === 'double');
+            if (!f && !d[k].fois) return null;
+            return (
+              <fieldset class="sel-mode">
+                <legend>{k === 'debut' ? 'Début' : 'Fin'} : quel {d[k].heure}, le {longDate(d[k].jour)} ?</legend>
+                <label class="check"><input type="radio" name={`${k}-fois`} value="1" checked={d[k].fois === '1'} /><span>Le premier, encore à l’heure d’été</span></label>
+                <label class="check"><input type="radio" name={`${k}-fois`} value="2" checked={d[k].fois === '2'} /><span>Le second, déjà à l’heure d’hiver</span></label>
+              </fieldset>
+            );
+          })}
+          {c && (
+            <div class="sel-clash">
+              <p><strong>Créneau déjà pris.</strong> <a href={`${SELECTIONS_PATH}${c.id}/`}>« {c.title} »</a> l’occupe du {enClair(c.startsAt, tz)}{c.endsAt ? ` au ${enClair(c.endsAt, tz)}` : ', sans date de fin'}.</p>
+              {c.propose ? (
+                <><p>Libre : {periode(c.propose, tz)}.</p>
+                <button class="act act-sm" name="creneau" value={`${+c.propose.startsAt}-${c.propose.endsAt ? +c.propose.endsAt : ''}`} {...get}>Prendre ce créneau</button></>
+              ) : <p>Donne-lui une fin, retire-la, ou choisis des dates avant la sienne.</p>}
+            </div>
+          )}
+          {c && live && <p class="hint">Son début est déjà passé : la tienne peut seulement finir plus tôt.</p>}
+        </div>
+      </section>
+
+      <div class="sel-send">
+        {!fresh ? (
+          <div class="gst-lock"><p>Ta connexion date de plus de 24 h. Confirme que c’est toi avant d’enregistrer.</p><a class="act act-main" href={confirmUrl(Astro.url.pathname + Astro.url.search)}>Me reconnecter</a></div>
+        ) : live || planned ? (
+          <button class="act act-main" name="action" value="publish">Enregistrer</button>
+        ) : (
+          <>
+            <button class="act act-main" name="action" value="publish"><span class="when-date">Programmer</span><span class="when-now">Publier maintenant</span></button>
+            <button class="act" name="action" value="save">{row ? 'Enregistrer' : 'Garder en brouillon'}</button>
+          </>
+        )}
+        <button class="act sel-nojs" {...get}><Icon name="refresh" size={20} />Actualiser l’aperçu</button>
+        {live && <p class="hint">Un changement est visible tout de suite sur l’Accueil.</p>}
+      </div>
+    </form>
+  )}
+
+  <section class="sel-see" aria-labelledby="h-apercu" data-part="apercu">
+    <h2 id="h-apercu">Aperçu de l’Accueil</h2>
+    {x.modifie && <p class="hint">Pas encore enregistré.{row && <> <a href={page}>Revenir à la version enregistrée</a></>}</p>}
+    <fieldset class="sel-tabs">
+      <legend class="visually-hidden">Moment de l’aperçu</legend>
+      {moments.map((m) => <label><input type="radio" name="moment" value={m.id} form="sel" checked={m.id === moment} /><span>{m.label}</span></label>)}
+    </fieldset>
+    <fieldset class="sel-tabs sel-qui">
+      <legend class="visually-hidden">Qui ouvre l’Accueil</legend>
+      {LECTEURS.map((l) => <label><input type="radio" name="lecteur" value={l.id} form="sel" checked={l.id === lecteur} /><span>{l.label}</span></label>)}
+    </fieldset>
+    {moments.map((m) => (
+      <div class="sel-panel" data-moment={m.id}>
+        <p class="sel-band">{maj(m.band)}</p>
+        {m.id === 'apres' && !span?.endsAt ? <p class="lede">Elle reste à l’affiche jusqu’à ce que tu la retires. L’Accueil reprend alors son choix automatique.</p> : (
+          <>
+            <p class="sel-src">{source(m)}</p>
+            {m.id === 'pendant' && x.souci && <p class="msg"><Icon name="info" size={20} /><span>{x.souci}</span></p>}
+            {!(m.id === 'pendant' && x.souci) && <><Sommaire a={m.a!} ville={ville} /><h3>La rubrique en grand</h3><Selection s={m.a!.selection} ville={ville} id={`sel-${m.id}`} /></>}
+            {m.id === 'pendant' && m.a!.selection?.id && !x.souci && <details class="sel-all"><summary>Les {m.a!.selection.n} adresses, dans l’ordre<Icon name="chevron-down" size={20} /></summary><ol>{m.a!.selection.cafes.map((y) => <li>{y.name}</li>)}</ol></details>}
+          </>
+        )}
+      </div>
+    ))}
+  </section>
+</div>
+
+{row && (
+  <div class="gst-cols">
+    <section>
+      <h2>Historique</h2>
+      <ol class="gst-plain" role="list">{x.historique.map((h) => {
+        const p = h.payload as { startsAt?: string; endsAt?: string | null } | null;
+        return <li>{actionSelection(h)}{p?.startsAt && ` : ${periode({ startsAt: new Date(p.startsAt), endsAt: p.endsAt ? new Date(p.endsAt) : null }, tz)}`} <small>{when(h.at)}, par {actorName(h.actor, me)}</small></li>;
+      })}</ol>
+    </section>
+    {fresh && (
+      <section class="gst-do sel-more" aria-label="Autres gestes">
+        <form method="post" action={api}><input type="hidden" name="id" value={row.id} /><button class:list={['act', { 'act-main': fini }]} name="action" value="duplicate"><Icon name="copy" size={20} />Dupliquer</button></form>
+        {(live || planned) && (
+          <details>
+            <summary><Icon name="close" size={20} />{live ? 'Retirer de l’affiche' : 'Annuler la programmation'}</summary>
+            <form method="post" action={api}>
+              <input type="hidden" name="id" value={row.id} />
+              <p class="hint">{live ? `L’Accueil de ${ville.name} revient tout de suite à son choix automatique.` : `Rien ne sera affiché à ${ville.name} à ces dates.`} Tu pourras la dupliquer pour la reprendre.</p>
+              <button class="act act-danger" name="action" value="withdraw">{live ? 'Retirer maintenant' : 'Annuler la programmation'}</button>
+            </form>
+          </details>
+        )}
+      </section>
+    )}
+  </div>
+)}
+<p class="visually-hidden" role="status" data-dit></p>
+<script>
+  import '../../scripts/selection-edit';
+</script>

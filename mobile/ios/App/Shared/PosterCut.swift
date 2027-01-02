@@ -45,6 +45,7 @@ enum PosterCut {
         var sizes = wide.map { min(cap, width / $0) }
         // Un article seul s'efface devant ce qu'il annonce.
         for i in texts.indices.dropLast() where articles.contains(texts[i]) { sizes[i] = min(sizes[i], sizes[i + 1] * 0.8) }
+        for i in texts.indices.dropLast() where texts[i] == "ESCALE À" { sizes[i] = min(sizes[i], sizes[i + 1] * 0.86) } // un long nom de ville reste plus grand, comme sur le site
         func under(_ top: CGFloat) -> [Line] { set(texts, sizes.map { min($0, top) }, wide, accents) }
         var lines = under(cap)
         if let budget, height(lines) > budget { // un plafond commun : les lignes longues restent calées
@@ -112,23 +113,24 @@ enum PosterCut {
     // MARK: Les hauteurs
 
     /// Où poser chaque ligne, depuis le haut. `gap` : le jour entre deux lignes. `roof: false`, l'étiquette : le premier accent dépasse dans la marge du papier,
-    /// et une ligne accentuée ne s'écarte que de `step`.
+    /// et une ligne accentuée ne s'écarte que de `step`. `tight: false` : sans marge au-dessus, mais l'accent garde son jour entre deux lignes.
     /// `even` : un titre d'une seule taille sur trois lignes ou plus prend partout son plus grand interligne. Sinon l'accent d'une ligne écarte
     /// celle-là seule, et le titre semble troué (« CAFÉS / VISITÉS / SUR 38 »).
-    static func baselines(_ lines: [Line], gap: CGFloat = PosterCut.gap, roof: Bool = true, even: Bool = false) -> [CGFloat] {
+    static func baselines(_ lines: [Line], gap: CGFloat = PosterCut.gap, roof: Bool = true, even: Bool = false, tight: Bool? = nil) -> [CGFloat] {
+        let tight = tight ?? !roof
         var y: CGFloat = 0, foot: CGFloat = 0
         let set = lines.enumerated().map { n, line -> CGFloat in
             let accent = hasAccent(line.text) && !(n > 0 && line.clear)
             if n == 0 { y = (cap + (accent && roof ? lift : 0)) * line.size }
-            else { y += foot + max(gap + (cap + (accent && roof ? rise : 0)) * line.size, accent ? step * line.size : 0) }
+            else { y += foot + max(gap + (cap + (accent && !tight ? rise : 0)) * line.size, accent ? step * line.size : 0) }
             foot = drop(line.text) * line.size
             return y
         }
         guard even, set.count > 2, let size = lines.first?.size, lines.allSatisfy({ $0.size == size }), let step = zip(set.dropFirst(), set).map({ $0 - $1 }).max() else { return set }
         return set.indices.map { set[0] + CGFloat($0) * step }
     }
-    static func height(_ lines: [Line], gap: CGFloat = PosterCut.gap, roof: Bool = true, even: Bool = false) -> CGFloat {
-        guard let last = lines.last, let y = baselines(lines, gap: gap, roof: roof, even: even).last else { return 0 }
+    static func height(_ lines: [Line], gap: CGFloat = PosterCut.gap, roof: Bool = true, even: Bool = false, tight: Bool? = nil) -> CGFloat {
+        guard let last = lines.last, let y = baselines(lines, gap: gap, roof: roof, even: even, tight: tight).last else { return 0 }
         return y + (roof ? drop(last.text) * last.size : 0)
     }
     /// Un accent au-dessus d'une capitale. La cédille est dessous : elle ne compte pas.

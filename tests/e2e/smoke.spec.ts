@@ -4,7 +4,8 @@ test('smoke : /fr/ répond, logo et barre d’onglets basse', async ({ page }) =
   const res = await page.goto('/fr/');
   expect(res?.status()).toBe(200);
 
-  await expect(page.getByRole('link', { name: "Accueil Where's Coffee?" })).toBeVisible();
+  // Au téléphone, le nom du guide ouvre la page (l'en-tête du site laisse la place à la ville) ; ailleurs, le logo ramène ici.
+  await expect(page.getByRole('heading', { level: 1, name: /Where's Coffee\?/ })).toBeVisible();
 
   const nav = page.getByRole('navigation', { name: 'Navigation principale' });
   const links = nav.getByRole('link');

@@ -9,11 +9,12 @@ import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import { getPlatformProxy } from 'wrangler';
 import { getDb } from '../src/db/client';
-import { cafeMedia, cafes, favorites, offers, redemptions, session, stickerPurchases, user, visits, woffeeLedger } from '../src/db/schema';
+import { cafeMedia, cafes, cities, countries, favorites, offers, redemptions, session, stickerPurchases, user, visits, woffeeLedger } from '../src/db/schema';
 import { bonDates } from '../src/lib/offers';
 import { ogKey, openings, PHOTO_WIDTHS, variantKey } from '../src/domain/cafes';
 import { evaluateSecrets, markSecretsSeen } from '../src/domain/secret-stickers';
 import { appliquer, createOffer, publishCafe, setCafeStatus } from './ops/ops';
+import { villesDeTest } from './villes-test';
 
 if (existsSync('.dev.vars')) throw new Error('.dev.vars existe déjà : lancer ce script dans une copie neuve du dépôt.');
 const secret = randomBytes(32).toString('hex');
@@ -87,9 +88,11 @@ await db.insert(woffeeLedger).values({ id: 'e2e-caisse-solde', userId: 'e2e-cais
 await db.insert(redemptions).values({ id: 'e2eboncaisse', offerId: comptoir.id, userId: 'e2e-caisse', code: 'FFFF-7777', createdAt: new Date(+now - 864e5) });
 // « Comme d’hab ? » (comme-dhab.spec.ts) : trois mardis de suite dans un café ouvert pour sûr le mardi 22/12/2026 à 11 h, l'heure que le test fige.
 const mardi = new Date('2026-12-22T10:00:00Z'), ouvert = await openings(db, mardi);
-const habituel = (await db.select({ id: cafes.id, status: cafes.status }).from(cafes).where(eq(cafes.status, 'published')).orderBy(cafes.slug)).find((c) => ouvert.status(c).state === 'open')!;
+const habituel = (await db.select({ id: cafes.id, status: cafes.status, timezone: cities.timezone, countrySlug: countries.slug }).from(cafes).innerJoin(cities, eq(cities.id, cafes.cityId)).innerJoin(countries, eq(countries.id, cities.countryId)).where(eq(cafes.status, 'published')).orderBy(cafes.slug)).find((c) => ouvert.status(c).state === 'open')!;
 await db.insert(visits).values(['2026-12-01', '2026-12-08', '2026-12-15'].map((visitedOn, i) => ({ id: `e2edhab${i}`, userId: 'e2e-dhab', cafeId: habituel.id, visitedOn, confirmation: 'declared' as const, createdAt: new Date(`${visitedOn}T10:00:00Z`) })));
 // Le premier membre a déjà vu ses découvertes : leur annonce ne couvre pas l'écran d'un test pris au hasard.
 await evaluateSecrets(db, 'e2e-un');
 await markSecretsSeen(db, 'e2e-un');
+// Namur et Maastricht de test, en brouillon, après tous les tirages ci-dessus : ceux-ci ne prennent que des cafés de Liège.
+await villesDeTest(db, env.MEDIA, now);
 await dispose();

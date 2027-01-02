@@ -2,7 +2,7 @@
 
 Tout est inventé, l'état vit le temps du script, `/reset/` le remet à neuf. Scénarios : gerant (gère le Café Exemple, et administre : la Gestion répond 404 aux
 autres), vieux (gérant et admin, connexion de plus d'un jour : aucune décision ne passe), invite, panne et indispo (503), muet (l'envoi est enregistré,
-sa réponse n'arrive pas), neuf (rien), attend (gérant : un seul avis, sans réponse), concurrent (gérant : la fiche change entre la lecture et l'envoi, 409).
+sa réponse n'arrive pas), neuf (rien, pas de pseudo), prive (profil privé, classé, une couronne), sanscouronne (classé, aucune couronne), horscourse (un pseudo, ni public ni classé), attend (gérant : un seul avis, sans réponse), concurrent (gérant : la fiche change entre la lecture et l'envoi, 409).
 Bons au comptoir : K7MZ-3QXA passe une fois, DEJA-UTIL a servi, AILL-EURS est d'un autre café, ATTE-NDRE répond 429, le reste est inconnu.
 """
 import copy, time, urllib.parse
@@ -91,7 +91,7 @@ def member(handle, s, world):
     kind, id = ("self", None) if handle == "essai-fictif" else ("friends", None) if has(world["friends"]) else ("in", has(world["incoming"])) if has(world["incoming"]) else ("out", None) if has(world["outgoing"]) else ("none", None)
     place = {"name": CAFE["name"], "url": CAFE["url"]}
     return 200, {"signedIn": s != "invite", "handle": handle, "rank": {"lou-fictive": 1, "noe-fictif": 2}.get(handle), "cafes": known[handle], "stickerCount": 1, "friend": None if s == "invite" else {"state": kind, "id": id},
-                 "sees": SEES, "crowns": [{**place, "address": CAFE["address"], "cityName": "Liège", "art": None}] if handle == "lou-fictive" else [],
+                 "sees": SEES, "crowns": [{**place, "address": CAFE["address"], "cityName": "Liège", "art": None}] if handle in ("lou-fictive", "essai-fictif") else [],
                  "visas": [{"slug": "liege", "name": "Liège", "countryName": "Belgique", "cafes": known[handle], "complete": False, "stamp": None}],
                  "stickers": [{"id": "bronze:liege", "name": "Liège · Bronze", "description": "5 cafés de Liège.", "family": "ville", "art": "/brand/stickers/png/02-bronze-5.png"}],
                  "stamps": [place], "reviews": [{"id": "01AVISA", "body": "Un filtre très doux, et de la place pour lire.", "month": ago(20)[:7], "cafe": place}] if handle == "noe-fictif" else []}, {}
@@ -134,10 +134,16 @@ def seen():
 def get(path, query, s, world):
     """(statut, corps, en-têtes), ou None : pas une route d'ici. `world` : les amis et demandes de faux-site.py."""
     q, p = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}, path.strip("/").split("/")[1:]
-    if not p or p[0] not in ("members", "leaderboard", "cities", "pages", "owner", "claims", "gestion"):
+    crowns = p == ["me", "crowns"]
+    if not p or not crowns and p[0] not in ("members", "leaderboard", "cities", "pages", "owner", "claims", "gestion"):
         return None
     if s in ("panne", "indispo"):
         return DOWN
+    if crowns:
+        if s == "invite":
+            return 200, {"signedIn": False}, {}
+        one = {"name": CAFE["name"], "address": CAFE["address"], "cityName": "Liège", "url": CAFE["url"], "art": None}
+        return 200, {"signedIn": True, "listed": s not in ("neuf", "horscourse"), "hasHandle": s != "neuf", "crowns": [] if s in ("neuf", "sanscouronne", "horscourse") else [one]}, {}
     manager = s in ("gerant", "vieux", "concurrent", "attend")
     if p[0] == "members" and len(p) == 2:
         return member(p[1], s, world)

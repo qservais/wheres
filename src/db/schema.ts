@@ -10,6 +10,7 @@ const inList = (col: string, values: readonly string[]) => sql.raw(`${col} IN ($
 
 export const PUBLICATION_STATUS = ['draft', 'published'] as const;
 export const CAFE_STATUS = ['draft', 'to_verify', 'published', 'temp_closed', 'closed'] as const;
+export const SELECTION_STATUS = ['draft', 'published', 'withdrawn'] as const;
 export const MEDIA_STATUS = ['active', 'removed'] as const;
 export const MATCH_STATUS = ['proposed', 'confirmed', 'stale'] as const;
 export const EXCEPTION_STATUS = ['pending', 'approved'] as const;
@@ -49,6 +50,8 @@ export const cities = sqliteTable('cities', {
   status: text('status', { enum: PUBLICATION_STATUS }).notNull().default('draft'),
   introFr: text('intro_fr'),
   methodFr: text('method_fr'),
+  /** Fuseau IANA de la ville : heures d'ouverture et programmation des sélections. */
+  timezone: text('timezone').notNull().default('Europe/Brussels'),
   updatedAt: ts('updated_at').notNull(),
 }, (t) => [
   uniqueIndex('cities_country_slug').on(t.countryId, t.slug),
@@ -569,6 +572,31 @@ export const contributionPrompts = sqliteTable('contribution_prompts', {
   answer: text('answer'),
   askedAt: ts('asked_at').notNull(),
 }, (t) => [index('contribution_prompts_user').on(t.userId, t.askedAt)]);
+
+/** Sélections éditoriales de l'Accueil, par ville. Le thème automatique n'a pas de ligne : une ligne est une décision de la rédaction. */
+export const selections = sqliteTable('selections', {
+  id: text('id').primaryKey(),
+  cityId: text('city_id').notNull().references(() => cities.id),
+  /** Slug d'un thème de src/lib/selections.ts ; null : dossier libre, seulement les adresses épinglées. */
+  theme: text('theme'),
+  title: text('title').notNull(),
+  intro: text('intro'),
+  /** Identifiants de cafés : épinglés dans l'ordre voulu, et écartés. */
+  pinned: text('pinned', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
+  excluded: text('excluded', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
+  featured: integer('featured', { mode: 'boolean' }).notNull().default(false),
+  status: text('status', { enum: SELECTION_STATUS }).notNull().default('draft'),
+  /** Début inclus, fin exclue. Fin vide : jusqu'au retrait. */
+  startsAt: ts('starts_at'),
+  endsAt: ts('ends_at'),
+  createdBy: text('created_by'),
+  createdAt: ts('created_at').notNull(),
+  updatedAt: ts('updated_at').notNull(),
+}, (t) => [
+  index('selections_city').on(t.cityId, t.status, t.startsAt),
+  check('selections_status', inList('status', SELECTION_STATUS)),
+  check('selections_dates', sql`ends_at IS NULL OR (starts_at IS NOT NULL AND ends_at > starts_at)`),
+]);
 
 export const auditLog = sqliteTable('audit_log', {
   id: text('id').primaryKey(),

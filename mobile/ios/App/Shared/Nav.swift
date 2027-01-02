@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 // La navigation de la V3, sans interface : quatre onglets, une pile chacun, et ce que veut dire une adresse du site.
@@ -347,6 +348,8 @@ struct Account: Equatable {
     var signedIn: Bool?
     /// Un repère du compte, en mémoire seulement : jamais écrit ni journalisé.
     var who: String?
+    /// Son empreinte : ce qui s'écrit sur le téléphone à sa place, pour savoir à qui est une copie.
+    static func mark(_ who: String) -> String { SHA256.hash(data: Data(who.utf8)).map { String(format: "%02x", $0) }.joined() }
     /// Vrai : le membre d'avant est parti (déconnexion, autre compte), rien de lui ne doit rester à l'écran.
     mutating func learn(signedIn now: Bool?, who id: String? = nil) -> Bool {
         guard let now else { return false }

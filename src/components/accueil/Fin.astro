@@ -1,0 +1,12 @@
+---
+// La fin de la page : le guide complet, le hasard, et le chemin du retour vers la une.
+import Icon from '../Icon.astro';
+import { keepHyphens } from '../../lib/names';
+interface Props { ville: string; guide: string }
+const { ville, guide } = Astro.props;
+---
+<div class="fin">
+  <a class="act act-main fleche" href={guide}><span>Tous les cafés de {keepHyphens(ville)}</span><Icon name="arrow-right" size={24} /></a>
+  <a class="hasard" href={`${guide}?hasard`} rel="nofollow"><Icon name="dice" size={22} />Un café au hasard</a>
+  <a class="remonter" href="#une" data-remonter><span>Remonter à la une</span><Icon name="arrow-right" size={22} /></a>
+</div>

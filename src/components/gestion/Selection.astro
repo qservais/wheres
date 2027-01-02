@@ -1,0 +1,22 @@
+---
+// Une sélection telle que l'Accueil la montre : le même composant et les mêmes styles, dans la largeur de la colonne. Rien ne s'ouvre d'ici.
+import '../../styles/accueil.css';
+import LaSelection from '../accueil/LaSelection.astro';
+import type { AccueilCafe, Ville } from '../../domain/accueil';
+import type { Selection } from '../../lib/selections';
+
+interface Props { s: Selection<AccueilCafe> | null; ville: Ville; id?: string }
+const { s, ville, id } = Astro.props;
+---
+{s ? (
+  <div class="sel-card">
+    <div class="ac" inert><LaSelection lang="fr" ville={ville} selection={s} titreId={id} /></div>
+    <p class="more">{s.lien === 'paire' ? 'Deux liens directs vers les fiches' : `La page montre ${s.n} adresses`}</p>
+  </div>
+) : <p class="lede">Rubrique masquée : pas assez d’adresses à montrer.</p>}
+
+<style>
+  .sel-card { max-width: 28rem; min-width: 0; padding-top: var(--s-2); }
+  .sel-card :global(.selection) { width: 100%; margin: 0; }
+  .more { margin: var(--s-4) 0 0; font-size: var(--fs-sm); font-weight: 700; }
+</style>

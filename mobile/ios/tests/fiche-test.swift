@@ -31,7 +31,7 @@ import Foundation
             try! JSONDecoder().decode(Cafe.self, from: Data(#"{"id":"a","status":"published","slug":"a","name":"A","address":"Rue","lat":50,"lon":5,"citySlug":"liege","countrySlug":"belgique","exceptions":[\#(exceptions)]}"#.utf8))
         }
         let c = cafe(#"{"date":"2026-12-28","closed":true,"opens":null,"closes":null,"source":"https://s.example"},{"date":"2027-01-01","closed":true,"opens":null,"closes":null,"note":"Nouvel An"}"#)
-        precondition(c.comingUp(from: now) == "Aujourd’hui\u{00A0}: fermé" && c.specialDays(from: now).first?.source == "https://s.example")
+        precondition(c.comingUp(from: now) == "Vendredi 1er janvier\u{00A0}: fermé\u{00A0}· Nouvel An" /* « Fermé » dit déjà aujourd’hui */ && c.specialDays(from: now).first?.source == "https://s.example")
         precondition(c.comingUp(from: at("2026-12-29T09:00:00Z")) == "Vendredi 1er janvier\u{00A0}: fermé\u{00A0}· Nouvel An")
         // Un jour relevé aux heures de la semaine ne change rien : il ne cache pas la fermeture d'après.
         let feasts = Cafe(id: "a", status: "published", slug: "a", name: "A", address: "Rue", lat: 50, lon: 5, citySlug: "liege", countrySlug: "belgique",
@@ -114,7 +114,33 @@ import Foundation
         precondition(HeroHeight.push(top: 560, height: 60, room: 627, below: 102, clear: true) == 0, "entière dans la zone sûre : elle reste")
         precondition(HeroHeight.push(top: 640, height: 60, room: 627, below: 102, clear: true) == 89, "son haut dépasserait de la capsule : elle descend aussi")
         precondition(HeroHeight.push(top: 729, height: 60, room: 627, below: 102, clear: true) == 0, "déjà sous l'écran : elle ne bouge pas")
+        // Instagram en tête d'Infos (RT-41-09) : 24 d'écart, 44 de pastille, 8 d'air.
+        let contact = { (top: CGFloat) in HeroHeight.push(top: top, height: 24 + 44 + 8, room: 627, below: 102, clear: true) }
+        precondition(contact(551) == 0 && contact(552) == 177 && contact(740) == 0, "entière au-dessus de la barre, ou tout commence au bord de l'écran ; déjà dessous, rien ne bouge")
+        precondition(HeroHeight.risen(129, y: 0) == 129 && HeroHeight.risen(129, y: 40) == 89 && HeroHeight.risen(129, y: 129) == 0 && HeroHeight.risen(129, y: 900) == 0, "ce qu'on défile la ramène à sa place : aucun vide ne reste")
+        precondition(HeroHeight.risen(129, y: -50) == 129 && HeroHeight.risen(0, y: 0) == 0, "tirée vers le bas, elle attend ; à sa place, elle y reste")
         precondition(HeroHeight.push(top: 594, height: 0, room: 627, below: 102) == 0 && HeroHeight.push(top: 594, height: 83, room: 0, below: 0) == 0, "pas de pièce, ou pas encore de mesure")
+        // La une de l'Accueil : la photo cède d'abord, puis la ligne passe entière sous l'écran. Titre, photo, action, liens.
+        let une = { (photo: CGFloat, from: CGFloat, room: CGFloat) in HeroHeight.column([.init(height: 80), .init(height: photo, least: 150), .init(height: 60, command: true), .init(height: 56, command: true)], from: from, room: room, below: 92) }
+        precondition(une(240, 60, 520).map(\.height) == [80, 240, 60, 56] && une(240, 60, 520).map(\.top) == [0, 80, 320, 380], "tout tient : rien ne bouge")
+        precondition(une(240, 104, 520).map(\.height) == [80, 220, 60, 56] && une(240, 104, 520)[3].top + 56 + 104 == 520, "le bandeau de panne : la photo rend sa hauteur, la ligne finit à la barre")
+        precondition(une(240, 200, 520).map(\.height) == [80, 180, 60, 56] && une(240, 200, 520)[3].top + 200 == 612, "les liens ne tiennent pas : ils commencent sous l'écran, l'action tient")
+        precondition(une(240, 270, 520).map(\.height) == [80, 170, 60, 56] && une(240, 270, 520).map(\.top) == [0, 80, 342, 402], "aucune commande ne tient : la photo cède pour ce qu'elle porte, l'action part sous l'écran et la suite avec elle")
+        let hors = { (from: CGFloat) in HeroHeight.column([.init(height: 80), .init(height: 240, least: 150), .init(height: 60, command: true), .init(height: 56, command: true)], from: from, calm: 150, room: 520, below: 92)[1].height }
+        precondition(hors(150) == 174 && hors(200) == 174 && une(240, 200, 520)[1].height == 180, "le bandeau « Hors ligne » arrive : la photo ne grandit pas")
+        for k in 0..<3000 { // des tiers de point, comme à l'écran : une commande pour qui la photo a cédé reste au-dessus de la barre
+            let third = { (n: Int) in CGFloat(n) / 3 }, from = third(180 + k % 37), room = third(1700 + k % 53)
+            let rows = HeroHeight.column([.init(height: third(260 + k % 41)), .init(height: third(1240 + k % 97), least: 150), .init(height: third(180 + k % 7), command: true), .init(height: third(165 + k % 11), command: true)], from: from, room: room, below: 92)
+            precondition(rows[3].top + rows[3].height + from <= room + 0.01 && rows[3].top - rows[2].top - rows[2].height < 0.01, "arrondi : \(k)")
+        }
+        precondition(une(240, 300, 0).map(\.top) == [0, 80, 320, 380], "très grand texte : la barre a sa bande")
+        let minor = HeroHeight.column([.init(height: 80), .init(height: 300, least: 150), .init(height: 60, command: true), .init(height: 44, command: true, minor: true)], from: 100, room: 520, below: 92)
+        precondition(minor.map(\.height) == [80, 280, 60, 44] && minor[3].top + 100 + 22 == 520 + HeroHeight.capsule, "« Masquer » ne prend rien à la photo : elle attend, entière, derrière la capsule")
+        for from in stride(from: CGFloat(60), through: 900, by: 7) { // le premier mot du bloc d'après : entier au-dessus de la barre, ou sous l'écran
+            let word = from + HeroHeight.foot(end: 400, from: from, room: 575, below: 92, tail: 48) + 48
+            precondition(word + 64 <= 575 || word >= 667, "\(from) : la barre coupe le titre suivant")
+        }
+        precondition(HeroHeight.foot(end: 400, from: 100, room: 0, below: 0, tail: 48) == 400, "très grand texte : la barre a sa bande")
         precondition(HeroHeight.fold(block: 0, strip: 56, room: 627, below: 102) == nil && HeroHeight.fold(block: 900, strip: 0, room: 627, below: 102) == nil, "pas encore mesuré, ou pas d'intercalaires")
     }
 

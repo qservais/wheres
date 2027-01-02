@@ -40,7 +40,7 @@ struct NearbyCarte: View {
             switch format {
             case .ligne: Text(entry.spot.map { "\($0.name), \($0.distance)" } ?? entry.message.text).privacySensitive()
             case .rond: MedaillonVerrou(silhouette: "Silhouette-guet", texte: entry.spot?.distance)
-            case .bandeau: BandeauVerrou(silhouette: "Silhouette-guet", titre: entry.spot?.name ?? entry.message.text, ligne: entry.mention ?? entry.spot.map { "à \($0.distance)" }) // la distance reste au rond et sur la ligne
+            case .bandeau: BandeauVerrou(silhouette: "Silhouette-guet", titre: entry.spot?.name ?? entry.message.text, ligne: entry.mention ?? entry.spot.map { "\(Cafes.at(meters: $0.meters))" }) // la distance reste au rond et sur la ligne
             case .moyen: GeometryReader { moyen($0.size) }
             default: GeometryReader { petit($0.size) }
             }

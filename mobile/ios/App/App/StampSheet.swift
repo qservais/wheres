@@ -11,6 +11,7 @@ struct StampSheet: View {
     let before: Stamp.Day
     /// En plein écran (ShellView) : le Cobalt monte jusque sous l'heure.
     var whole = false
+    init(cafe: Cafe, before: Stamp.Day, whole: Bool = false) { self.cafe = cafe; self.before = before; self.whole = whole; _opened = State(initialValue: Heure.key(Date(), in: cafe.calendar)) }
     @EnvironmentObject private var router: AppRouter
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var size
@@ -19,7 +20,7 @@ struct StampSheet: View {
     @State private var ticket: Stamp.Ticket?
     /// nil tant que le membre n'a pas touché au calendrier : le serveur prend son jour (Stamp.visitedOn).
     @State private var day: Date?
-    @State private var opened = Heure.key(Date())
+    @State private var opened: String
     /// Ce qu'une relecture a appris après une réponse perdue : la visite du jour est notée.
     @State private var noted = false
     /// La réponse perdue portait sur un autre jour : c'est le journal du site qui dira si la visite y est.
@@ -30,6 +31,10 @@ struct StampSheet: View {
     @State private var picking = false
     /// L'aplat d'un sticker qui se révèle couvre toute la page, heure comprise.
     @State private var revealed = false
+    /// Le même, monté jusqu'à l'heure : d'ici là, elle reste claire sur le Cobalt.
+    @State private var flooded = false
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var flying = false
     /// Le réseau du téléphone (Dock.online). Lu à part : le repli de la barre ne redessine pas la feuille.
     @State private var online = AppRouter.shared.dock.online
     /// Un essai n'a pas pu partir. Avec `online`, les deux états de la fiche (FicheTrouble) : sans réseau, « Réessayer » prend la place de
@@ -61,8 +66,12 @@ struct StampSheet: View {
 
     var body: some View {
         StampMoment(ticket: ticket, cafe: cafe, place: place, passport: router.passport, news: told) { head } under: { below } foot: { foot }
-        .onPreferenceChange(RevealUp.self) { revealed = $0 }
-        .overlay(alignment: .top) { if whole, !revealed { StatusPaper(tone: .cobalt) } }
+        .onPreferenceChange(RevealUp.self) { revealed = $0 }.onPreferenceChange(ToolUp.self) { flying = $0 }
+        .overlay(alignment: .top) { if whole, !flooded { StatusPaper(tone: .cobalt).opacity(flying || revealed ? 0 : 1) } }
+        .task(id: revealed) {
+            if revealed, !still { do { try await Task.sleep(nanoseconds: 200_000_000) } catch { return } }
+            flooded = revealed
+        }
         .overlay(alignment: .topTrailing) { // hors du défilement : « Fermer » reste au même endroit, même en très grand texte
             if ticket == nil { CloseCut { dismiss() }.disabled(flow.busy).padding(.top, 18).padding(.trailing, T.s4).transition(.unveil(.top)) }
         }
@@ -79,7 +88,7 @@ struct StampSheet: View {
         .onChange(of: flow.busy || ticket != nil) { router.covers.keeps(Covers.sheet, $0) } // une demande venue d'ailleurs attend la fin de l'envoi, puis que le ticket soit fermé
         .onDisappear { router.stampBusy = false }
         .onReceive(router.dock.$online.removeDuplicates()) { up in if up != online { online = up; proved = false } } // le réseau revient ou s'en va : un papier remplace l'autre
-        .sheet(isPresented: $picking) { DayPage(day: $day) }
+        .sheet(isPresented: $picking) { DayPage(day: $day, zone: cafe.calendar) }
         .tint(T.cobalt)
         #if DEBUG
         .onChange(of: router.anchor) { step in // pilote de debug : « scroll:feuille:confirmer », « scroll:feuille:noter », « scroll:feuille:fermer », « scroll:feuille:muet » (un essai qui n'a pas pu partir)
@@ -185,8 +194,10 @@ struct StampSheet: View {
         }
     }
 
+    /// Le jour civil de la ville du café, comme sur le site.
+    private func key(_ date: Date) -> String { Heure.key(date, in: cafe.calendar) }
     /// Une autre date qu'aujourd'hui : elle se note, elle ne se confirme pas (Stamp.fields).
-    private var past: Bool { day.map { Heure.key($0) != Heure.key(Date()) } ?? false }
+    private var past: Bool { day.map { key($0) != key(Date()) } ?? false }
 
     @ViewBuilder private var choose: some View {
         VStack(alignment: .leading, spacing: T.s1) {
@@ -221,7 +232,7 @@ struct StampSheet: View {
 
     /// Le jour, en un mot : aujourd'hui, ou celui d'une visite passée.
     private var when: some View {
-        let said = past ? Jour.full(day.map { Heure.key($0) }) : "Aujourd’hui"
+        let said = past ? Jour.full(day.map(key)) : "Aujourd’hui"
         return Button { Haptic.choice(); picking = true } label: {
             HStack(spacing: T.s2) { KitIcon(.calendar, size: 20); Text(said).font(.subheadline.bold()).multilineTextAlignment(.leading) }
                 .foregroundStyle(T.crema).frame(minHeight: T.tap).contentShape(Rectangle())
@@ -261,8 +272,8 @@ struct StampSheet: View {
 
     private func send(_ mode: Stamp.Mode, by who: String?, _ position: (lat: Double, lon: Double, accuracy: Double)?) async {
         say("Enregistrement de ta visite…")
-        let on = before.confirmed == true ? opened : Stamp.visitedOn(chosen: day, openedOn: opened) // un retour ne vaut que pour le jour du premier tampon
-        sentOn = Heure.key(Date())
+        let on = before.confirmed == true ? opened : Stamp.visitedOn(chosen: day, openedOn: opened, in: cafe.calendar) // un retour ne vaut que pour le jour du premier tampon
+        sentOn = key(Date())
         let life = router.passport.life
         let sent = await router.sendVisit(by: who, Stamp.fields(cafeId: cafe.id, next: cafe.url.path + "/", mode: mode, visitedOn: on, position: position))
         if case .answer(status: 200, body: let body) = sent, let got = Stamp.Ticket(body) {
@@ -276,7 +287,8 @@ struct StampSheet: View {
             router.map.visited.insert(cafe.id) // son rond passe en Tomate sur la Carte
             if !got.back { router.visitRecorded(confirmed: got.status == .confirmed) }
             router.passport.won(got.won, given: Passport.gains(body))
-            router.passport.keep(Stamp.Trace(got, now: Date()), cafe.id)
+            router.passport.keep(Stamp.Trace(got, now: Clock.now(), in: cafe.calendar), cafe.id)
+            router.accueil.stamped()
             ticket = got // la suite est à StampMoment : le cachet, les stickers, les woffees
             UIAccessibility.post(notification: .screenChanged, argument: "\(got.title) \(got.text)") // un nouvel écran : VoiceOver s'y pose
             return
@@ -308,11 +320,11 @@ struct StampSheet: View {
     }
     private func reread(otherDate: Bool) async {
         let life = router.passport.life, day = otherDate ? nil : await router.visitDay(cafeId: cafe.id)
-        let later = Heure.key(Date()) != sentOn
+        let later = key(Date()) != sentOn
         if AppRouter.isV3, !otherDate, !later, day?.signedIn == false { flow.failed(); dismiss(); return router.signIn(for: cafe, stamp: true) } // au retour, la feuille se rouvre sur ce que le site sait
         let found = Stamp.afterLost(day: day, otherDate: otherDate, dayChanged: later)
         flow.checked(found)
-        if case .recorded = found, life == router.passport.life { router.store.visited([cafe.id]); router.webStale = true; router.passport.keep(Stamp.Trace(day, now: Date()), cafe.id) }
+        if case .recorded = found, life == router.passport.life { router.store.visited([cafe.id]); router.webStale = true; router.passport.keep(Stamp.Trace(day, now: Clock.now(), in: cafe.calendar), cafe.id); router.accueil.stamped() }
         switch found {
         case .site: lostOtherDay = otherDate || later; say(lostOtherDay ? Stamp.Failure.otherDay : Stamp.Failure.unknown)
         case .retry: say(Stamp.Failure.nothing)
@@ -335,10 +347,10 @@ struct StampSheet: View {
     // MARK: Rebonjour
 
     /// Déjà confirmé aujourd'hui : quand repasser, puis « Tamponner à nouveau ». L'heure tourne pendant que la feuille est ouverte.
-    private func state(_ now: Date) -> Stamp.Back { Stamp.Back(first: before.confirmedAt, held: router.passport.stickers.contains { $0.id == "rebonjour" }, now: now) }
+    private func state(_ now: Date) -> Stamp.Back { Stamp.Back(first: before.confirmedAt, held: router.passport.stickers.contains { $0.id == "rebonjour" }, now: now, in: cafe.calendar) }
     private var back: some View {
         TimelineView(.everyMinute) { tick in
-            let copy = state(tick.date).copy(first: before.confirmedAt)
+            let copy = state(tick.date).copy(first: before.confirmedAt, in: cafe.calendar)
             VStack(alignment: .leading, spacing: T.s2) {
                 PosterText(text: copy.title, font: .section).foregroundStyle(T.crema).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                 if !copy.text.isEmpty { say(it: copy.text) }
@@ -404,9 +416,10 @@ struct StampTrouble: View {
     }
 }
 
-/// La date d'une visite passée, sur son propre papier. Le jour est celui de Bruxelles, comme au serveur, où que soit le téléphone.
+/// La date d'une visite passée, sur son propre papier. Le jour est celui de la ville du café, comme au serveur, où que soit le téléphone.
 private struct DayPage: View {
     @Binding var day: Date?
+    let zone: Calendar
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var size
     private static let first = Heure.date("2000-01-01") ?? .distantPast
@@ -430,7 +443,7 @@ private struct DayPage: View {
         let picked = Binding { day ?? Date() } set: { day = $0 }
         return DatePicker("Date de ta visite", selection: picked, in: Self.first...Date(), displayedComponents: .date)
             .datePickerStyle(.graphical).labelsHidden().environment(\.colorScheme, .light)
-            .environment(\.locale, Locale(identifier: "fr_BE")).environment(\.calendar, Cafe.calendar).environment(\.timeZone, Cafe.calendar.timeZone)
+            .environment(\.locale, Locale(identifier: "fr_BE")).environment(\.calendar, zone).environment(\.timeZone, zone.timeZone)
     }
 }
 
@@ -506,7 +519,7 @@ struct NearbySheet: View {
             VStack(alignment: .leading, spacing: 0) {
                 Affiche(tone: .miel, title: "Où es-tu\u{00A0}?", lines: 1...1, pose: .orient, place: .beside, top: 64, side: 108, cap: 48)
                 VStack(alignment: .leading, spacing: T.s4) {
-                    VStack(spacing: 0) { ForEach(near, id: \.cafe.id) { row($0.cafe, $0.meters) } }
+                    VStack(spacing: 0) { ForEach(near, id: \.cafe.id) { one in row(one.cafe, one.meters).nearest(one.cafe.id == near.first?.cafe.id) } }.padding(.horizontal, -T.s4)
                     Button("Un autre café") { if !AppRouter.isV3 { dismiss() }; router.stampPicker() }.buttonStyle(ActStyle())
                 }
                 .padding(.horizontal, T.s4).padding(.top, T.s3).padding(.bottom, T.s4)
@@ -563,6 +576,7 @@ extension AppRouter {
             let here = await readPosition()
             guard answered(mine), at == place else { return } // autre demande, ou l'écran a changé pendant la lecture : rien ne s'ouvre par-dessus
             guard let here else { return stampPicker() }
+            store.found(here) // « Où es-tu ? » range sa liste avec, sans relire
             let near = Stamp.nearby(store.cafes, meters: { $0.meters(from: here) }, accuracy: here.horizontalAccuracy)
             if let only = Stamp.direct(near) { stamp(only) } else if near.isEmpty { stampPicker() } else { show(.nearby(near)) }
         }
@@ -585,6 +599,7 @@ extension AppRouter {
             var day: Stamp.Day?
             if (Self.nativeStamp || Self.isV3) && !closed { day = cut ? await reachDay(cafeId: cafe.id, within: 2.5) : await visitDay(cafeId: cafe.id) }
             guard answered(mine), at == place else { return }
+            passport.keep(Stamp.Trace(day, now: Clock.now(), in: cafe.calendar), cafe.id) // tamponné ailleurs : la fiche le sait aussi
             switch Self.isV3 ? Stamp.shell(closed: closed, day: day) : Stamp.path(native: Self.nativeStamp, closed: closed, day: day) {
             case .back: if let day { show(.stamp(cafe, day, mine)) }
             case .closed: sheet = nil; say("Ce café est fermé pour de bon\u{00A0}: il ne se tamponne plus.")
@@ -654,10 +669,13 @@ extension AppRouter {
                 if day == nil { try? await Task.sleep(nanoseconds: 400_000_000) }
             }
             guard mine == stampAsk, sheet == nil, login.opened == nil, at == place else { return }
-            guard let day else { return say(dock.online ? "\(Trouble.silent.title) encore. Touche «\u{00A0}Tamponner\u{00A0}» pour reprendre." : StampTrouble.notice) } // l'intention n'est pas perdue en silence
+            guard let day else { if Self.isV3 { nav.path = Stack.onTop(.cafe(cafe.route), in: nav.path) }; return say(dock.online ? "\(Trouble.silent.title) encore. Touche «\u{00A0}Tamponner\u{00A0}» pour reprendre." : StampTrouble.notice) } // l'intention n'est pas perdue en silence
             switch Self.isV3 ? Stamp.shell(closed: cafe.status == "closed", day: day) : Stamp.path(native: Self.nativeStamp, closed: cafe.status == "closed", day: day) {
             case .sheet, .back: show(.stamp(cafe, day, mine))
-            default: break
+            case let path:
+                guard Self.isV3 else { return }
+                nav.path = Stack.onTop(.cafe(cafe.route), in: nav.path)
+                say(path == .closed ? "Ce café est fermé pour de bon\u{00A0}: il ne se tamponne plus." : "Ta connexion n’est pas encore reconnue. Touche «\u{00A0}Tamponner\u{00A0}» pour reprendre.")
             }
         }
     }

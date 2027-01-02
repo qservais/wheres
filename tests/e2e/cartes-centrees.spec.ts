@@ -124,29 +124,20 @@ test.describe('membre', () => {
     await expect(pop).toBeHidden();
   });
 
-  // La bande Miel pleine largeur barrait l'écran : une carte de papier centrée, plus étroite que l'écran, la remplace. Le mode app est couvert par app-mode.spec.ts.
-  for (const [width, height] of [[390, 844], [320, 568]] as const) test(`« Tamponné ! » à ${width} px : une carte centrée, le cachet dedans, puis retirée`, async ({ page }) => {
+  // Le grand tampon : une page de passeport qui couvre l'écran, l'empreinte entière et au large des bords. Mesurée posée (mouvement réduit) ; le mouvement : grand-tampon.spec.ts.
+  for (const [width, height] of [[390, 844], [320, 568], [1280, 800]] as const) test(`grand tampon à ${width} px : la page entière, l’empreinte dedans, puis retirée`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width, height });
     await page.goto('/fr/belgique/liege/8grams-store/?visite=confirmed&ticket=5000-5000', { waitUntil: 'commit' });
-    const moment = page.locator('[data-moment]'), img = moment.locator('img');
-    await img.waitFor();
-    // Mesure à un instant fixe de l'animation (carte posée, cachet abattu), quelle que soit la vitesse de la machine ; sous mouvement réduit il n'y en a pas.
-    const hold = (on: boolean) => moment.evaluate((el, on) => { for (const a of document.getAnimations()) { if (!el.contains((a.effect as KeyframeEffect).target)) continue; if (on) { a.pause(); a.currentTime = 1200; } else a.play(); } }, on);
-    await hold(true);
-    const card = await moment.evaluate((el) => { const c = getComputedStyle(el, '::before'); return { w: parseFloat(c.width), h: parseFloat(c.height), bg: c.backgroundColor, border: c.borderTopWidth }; });
-    const art = (await img.boundingBox())!;
-    expect(card.bg).not.toBe('rgb(245, 194, 50)'); // plus d'aplat Miel
-    expect(card.border).toBe('2px');
-    expect(card.w).toBeLessThanOrEqual(width - 32);
-    expect(card.h).toBeLessThanOrEqual(height - 32);
-    expect(art.width).toBeGreaterThanOrEqual(200); // le cachet reste grand
-    expect(art.width).toBeLessThan(card.w);
-    expect(Math.abs(art.x + art.width / 2 - width / 2)).toBeLessThanOrEqual(2);
-    expect(Math.abs(art.y + art.height / 2 - height / 2)).toBeLessThanOrEqual(2);
-    expect(await overflow(page)).toBeLessThanOrEqual(0);
-    await page.screenshot({ path: `test-results/tamponne-${width}-${test.info().project.name}.png` });
-    await hold(false);
-    await expect(moment).toHaveCount(0);
+    const scene = page.locator('.grand-tampon'), feuille = scene.locator('svg');
+    await scene.locator('[data-gt="nom"]').first().waitFor();
+    const [f, textes, debord] = await Promise.all([feuille.boundingBox(), scene.locator('[data-gt="encre"] text').evaluateAll((l) => l.map((t) => { const r = t.getBoundingClientRect(); return [r.left, r.right, r.top, r.bottom]; })), overflow(page)]);
+    expect(Math.abs(f!.x + f!.width / 2 - width / 2)).toBeLessThanOrEqual(2);
+    expect([Math.round(f!.width), Math.round(f!.height)]).toEqual([width, height]); // la page remplit l'écran, ordinateur compris
+    expect(textes.length).toBeGreaterThanOrEqual(5);
+    for (const [g, d, h, b] of textes) { expect(g).toBeGreaterThan(f!.x + 8); expect(d).toBeLessThan(f!.x + f!.width - 8); expect(h).toBeGreaterThan(0); expect(b).toBeLessThan(height); }
+    expect(debord).toBeLessThanOrEqual(0);
+    await expect(scene).toHaveCount(0);
   });
 
   for (const [width, height] of [[390, 844], [320, 568]] as const) test(`départ d’un tour à ${width} px : une carte au centre de l’écran, « Compris » la range`, async ({ page }) => {

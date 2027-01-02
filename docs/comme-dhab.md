@@ -2,6 +2,8 @@
 
 État au 27 décembre 2026. Phase 1 sur 6 (issue 189) : le moteur, `src/lib/habitudes.ts`. Phase 2 (issue 190) : une suggestion compacte dans Explorer. Phase 3 (issue 191) : trois envies depuis cette suggestion. Phase 4 (issue 192) : le réglage durable et l'espacement, sans notification. Phase 5 (issue 193) : « Mes petites manies », le mois dans Moi. Phase 6 (issue 194) : « À deux pas », dans Explorer après « Autour de moi », sans notification. Toutes sont décrites plus bas.
 
+Depuis le 30/12/2026, la suggestion fait aussi la une de l'Accueil, sur le site et dans l'app, avec « Un peu différent » et « Surprends-moi ». Même moteur, mêmes réglages, même mise en silence : l'ordre des unes est dans `src/lib/une.ts`. Le bloc d'Explorer reste.
+
 ## Ce qu'il fait
 
 À partir du journal du membre, de la liste des cafés et de l'heure qu'il est, il répond à trois questions :

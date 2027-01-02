@@ -2,6 +2,7 @@ import SwiftUI
 
 // Le vrai PassportModel avec un faux routeur, sur le Mac (README.md) : quand il lit, ce qu'il redemande, ce qu'il n'oublie pas.
 typealias UIImage = NSImage
+enum Clock { static func now() -> Date { Date(timeIntervalSince1970: 1_798_450_000) } }
 
 @MainActor final class AppRouter: ObservableObject {
     var filter = ExploreFilter(), signedIn: Bool? = true
@@ -121,6 +122,29 @@ typealias UIImage = NSImage
         m.keep(mark, "cafe"); m.settle("cafe", before: mark, by: journal(line.replacingOccurrences(of: "declared", with: "confirmed")), now: today); precondition(m.trace("cafe", now: today) == nil, "confirmé depuis : le journal le dit")
         m.keep(mark, "cafe")
         m.forget(); precondition(m.trace("cafe", now: today) == nil, "la trace part avec le membre")
+
+        // L'app relancée, avec ou sans réseau : la visite du jour est encore là, pour ce compte seulement.
+        let file = PassportModel.file, there = { FileManager.default.fileExists(atPath: file.path) }
+        let done = Stamp.Trace(Stamp.Day(["signedIn": true, "today": ["id": "01K", "confirmation": "confirmed", "confirmedAt": today.timeIntervalSince1970 * 1000]]), now: today)!
+        m.keep(done, "cafe"); precondition(!there(), "compte pas encore dit : rien ne s'écrit")
+        m.heard("camille1"); precondition(there() && !String(decoding: try! Data(contentsOf: file), as: UTF8.self).contains("camille1"), "le compte est dit : elle se garde, sans son repère")
+        let back = PassportModel(router: r), kept = back.trace("cafe", now: today)
+        precondition(kept?.id == "01K" && kept?.text == done.text && Stamp.act(kept, held: false, now: today) == .review, "relancée sans réseau : la fiche propose de revoir la visite, pas de tamponner")
+        back.heard(nil); back.heard("camille1"); precondition(back.trace("cafe", now: today) != nil, "le même compte")
+        back.heard("autre123"); precondition(back.trace("cafe", now: today) == nil && !there(), "un autre compte")
+        func again() -> PassportModel { m.heard("camille1"); m.keep(done, "autre"); m.keep(done, "cafe"); m.moved(visit: "rien", to: nil); return PassportModel(router: r) }
+        m.forget(); let guest = again(); precondition(guest.trace("cafe", now: today) != nil); guest.heard(""); precondition(guest.trace("cafe", now: today) == nil && !there(), "un invité")
+        m.forget(); _ = again(); m.forget(); precondition(!there(), "déconnexion")
+        _ = again(); let text = String(decoding: try! Data(contentsOf: file), as: UTF8.self)
+        try! Data(text.replacingOccurrences(of: Heure.key(today), with: "2020-01-01").utf8).write(to: file)
+        precondition(PassportModel(router: r).trace("cafe", now: today) == nil && !there(), "celle d'hier s'efface")
+        // Illisible au lancement (téléphone verrouillé) : elle reste pour la fois d'après, sauf si le membre s'en va.
+        func lock(_ on: Bool) { try! FileManager.default.setAttributes([.posixPermissions: on ? 0o000 : 0o600], ofItemAtPath: file.path) }
+        m.forget(); _ = again(); lock(true); let locked = PassportModel(router: r); locked.heard("camille1"); precondition(there(), "illisible n'est pas vide"); lock(false)
+        precondition(PassportModel(router: r).trace("cafe", now: today) != nil, "lisible à nouveau")
+        lock(true); let gone = PassportModel(router: r); gone.forget(); precondition(!there(), "déconnexion, même illisible")
+        precondition(m.holds("rebonjour"), "collection pas encore lue : pas de second tampon promis")
+        m.forget()
         await settle()
         withExtendedLifetime((r, m)) {}
 

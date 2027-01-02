@@ -1,0 +1,41 @@
+---
+// La double page de la rédaction : un titre, deux adresses en photo. Automatique ou composée dans la Gestion (src/lib/selections.ts).
+import Icon from '../Icon.astro';
+import Scribble from '../Scribble.astro';
+import Pose from './Pose.astro';
+import Tirage from './Tirage.astro';
+import { lienSelection } from '../../domain/accueil-view';
+import { splitCafeName } from '../../lib/names';
+import { poseSelection } from '../../lib/selections';
+import { streetOf } from '../../lib/search-suggest';
+import type { Selection } from '../../lib/selections';
+import type { AccueilCafe, Ville } from '../../domain/accueil';
+interface Props { lang: string; ville: Ville; selection: Selection<AccueilCafe>; /** L'aperçu de la Gestion en montre trois. */ titreId?: string; /** Le café que la rubrique du quartier montre déjà. */ sauf?: string }
+const { lang, ville, selection: s, titreId = 'sel-t', sauf } = Astro.props;
+const lien = lienSelection(ville, s);
+// « À deux pas » est choisi dans le téléphone : si l'adresse est déjà ici, une autre du dossier prend sa place (scripts/accueil.ts).
+const autre = s.cafes.find((c) => c.photo && c.id !== sauf && !s.apercu.includes(c) && !s.apercu.some((a) => a.brand && a.brand === c.brand));
+const photos = [...s.apercu, ...(autre ? [autre] : [])];
+---
+<section class:list={['selection', { paire: !lien }]} aria-labelledby={titreId}>
+  <div class="s-tete">
+    <p class="sur filet"><span>La sélection</span></p>
+    <h2 id={titreId}>{lien ? <a href={lien}>{s.title}</a> : s.title}</h2>
+    <Scribble kind="underline" />
+    {s.intro && <p class="s-intro">{s.intro}</p>}
+    {lien && <a class="lien" href={lien}>Voir la sélection<Icon name="arrow-right" size={20} /></a>}
+    <Pose dessin={poseSelection(s.theme)} class="s-pose" />
+  </div>
+  <ul class="s-photos" role="list">
+    {photos.map((c, i) => (
+      <li data-sel={c.id} hidden={i > 1} data-autre={i > 1 ? '' : undefined}>
+        <a href={`/${lang}/${c.countrySlug}/${c.citySlug}/${c.slug}/`} aria-label={`${c.name}, ${streetOf(c.address)}`}>
+          <Tirage photo={c.photo} scotch={1} sizes="(min-width: 64rem) 260px, 48vw" />
+          <span class="s-nom"><strong>{splitCafeName(c.name).main}</strong><Icon name="arrow-up-right" size={22} /></span>
+          <span class="s-rue">{streetOf(c.address)}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+  {lien && <a class="lien s-suite" href={lien}>Voir les {s.n} adresses<Icon name="arrow-right" size={20} /></a>}
+</section>

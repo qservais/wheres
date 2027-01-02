@@ -27,7 +27,7 @@ export function covers(t: Times | null, day: string, start: number, dur: number)
   return !around[1] || nextMatters || eveMatters ? { ok: 'unsure' } : { ok: 'no' };
 }
 
-/** « de 14 h à 15 h », « de 23 h 30 à 0 h 30 » : l'intervalle complet, toujours. */
+/** « de 14h à 15h », « de 23h30 à 0h30 » : l'intervalle complet, toujours. */
 export const interval = (start: number, dur: number) => `de ${heure(start)} à ${heure(start + dur)}`;
 /** La raison concrète d'une suggestion. Aucune promesse de table libre ni de stock. */
 export const reason = (c: { from: number; to: number }) => `Ouvert de ${heure(c.from + 1440)} à ${heure(c.to)} · Pour toute ta pause`; // + 1440 : une plage commencée la veille garde son heure

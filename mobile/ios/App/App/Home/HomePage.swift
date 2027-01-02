@@ -1,47 +1,9 @@
 import SwiftUI
 
-// L'Accueil : la couverture illustrée de la ville, puis ce qu'on y trouve. Une page de magazine, pas une liste : les cafés, la recherche et les filtres
-// sont un geste plus loin (Screen.catalogue). Il n'attend ni la liste ni le Passeport pour s'imprimer. Un membre y voit d'abord une adresse où il
-// n'est pas encore passé : son compte tient en une ligne, le reste est au Passeport.
+// L'Accueil : la une du moment, puis le passeport, une sélection, les quartiers et tout le guide. Le site dit la situation (AccueilModel) ; sans lui, ou
+// avant ces routes, la une se tire de la liste des cafés.
 
-/// Ce que la page imprime, tiré de la liste une seule fois par rendu. Aucune règle neuve : celles de l'accueil du site (src/domain/cafes.ts).
-struct HomeEdition {
-    let city: String
-    let total: Int
-    let picks: [Cafe]
-    let names: [String]
-    let envies: [(envie: Envies.Home, count: Int)]
-    let quartiers: [Quartier]
-    /// Tout est fermé : qui ouvre en premier.
-    let closed: String?
-    /// Des filtres ou une recherche attendent dans le catalogue : combien de cafés ils montrent.
-    let waiting: Int?
-
-    struct Quartier: Identifiable { let name: String, count: Int, open: Int; var id: String { name } }
-
-    init(_ cafes: [Cafe], filter: ExploreFilter, saved: Bool, now: Date) {
-        city = cafes.first?.cityName ?? "Liège"
-        total = cafes.count
-        picks = FeedShape.picks(cafes)
-        names = cafes.map(\.shortName)
-        envies = Envies.home(in: cafes)
-        let homes = Dictionary(grouping: cafes) { $0.quartier ?? "" }
-        quartiers = ExploreFilter.quartiers(in: cafes).map { name in
-            let here = homes[name] ?? []
-            return Quartier(name: name, count: here.count, open: here.filter { $0.status(at: now).isOpen }.count)
-        }
-        closed = saved ? nil : Feed.closedNote(cafes, now: now)
-        waiting = filter.isEmpty || cafes.isEmpty ? nil : filter.apply(to: cafes, now: now).count
-    }
-
-    /// Le bouton principal : la ville, ou ce qu'on avait commencé.
-    func door(_ usual: String) -> String {
-        guard let waiting else { return usual }
-        return waiting == 0 ? "Reprendre ma recherche" : "Reprendre\u{00A0}: \(Self.cafes(waiting))"
-    }
-    var all: String { total < 2 ? "Voir tous les cafés" : "Voir les \(total) cafés" }
-    static func cafes(_ n: Int) -> String { n == 1 ? "1 café" : "\(n) cafés" }
-}
+enum HomeEdition { static func cafes(_ n: Int) -> String { n == 1 ? "1 café" : "\(n) cafés" } }
 
 /// Où mène l'Accueil.
 @MainActor enum HomeDoor {
@@ -55,75 +17,134 @@ struct HomeEdition {
     }
 }
 
-/// La scène d'ouverture ne se joue qu'une fois par lancement.
-@MainActor private enum HomeOpening { static var walked = false }
-
-struct HomePage: View {
-    @ObservedObject var store: ExploreStore
-    let filter: ExploreFilter
-    let member: Bool
-    /// L'intro est partie : le titre peut claquer.
-    @State private var lit = !LaunchIntro.shared.isUp
-    @State private var walks = false
+/// La panne se dit au-dessus de la page. Un seul rideau : la page descend et remonte collée au bas du bandeau, elle ne passe jamais sur ses mots.
+private struct Bandeau: View {
+    let text: String?
+    /// L'intro découvre la page : il attend qu'elle ait fini, sinon la page bougerait sous la photo.
+    let held: Bool
+    /// Ce qu'il disait : il part avec ses mots.
+    @State private var last = ""
+    @State private var tall: CGFloat = 0
+    @State private var open = false
     @Environment(\.accessibilityReduceMotion) private var still
-
-    /// Les ancres des sections, pour le pilote.
-    enum Part: String, CaseIterable { case selection, envies, quartiers, comment, fin }
-
+    @Environment(\.dynamicTypeSize) private var type
     var body: some View {
-        TimelineView(.everyMinute) { tick in // un écran resté ouvert : « Ouvert » devient « Fermé » à l'heure
-            let now = Clock.now(tick.date)
-            let edition = HomeEdition(store.cafes, filter: filter, saved: store.staleSince != nil, now: now)
-            VStack(alignment: .leading, spacing: 0) {
-                cover(edition, now).id(HomeView.topID).zIndex(1)
-                VStack(alignment: .leading, spacing: 0) { // cinq sections de hauteurs très inégales : paresseuse, la pile se trompait de longueur et le bas de page restait vide
-                    HomePicks(store: store, edition: edition, member: member, now: now).id(Part.selection)
-                    if member { MemberLast(passport: AppRouter.shared.passport, store: store, now: now) }
-                    // Le bandeau du site, après la sélection pour tous : sous le plan de l'invité, il tombait juste derrière la barre à 393 et 402 pt,
-                    // une bande Miel de bord à bord de part et d'autre de la capsule.
-                    Ticker(items: edition.names, tone: .miel).padding(.top, T.s6)
-                    if !edition.envies.isEmpty { HomeEnvies(envies: edition.envies).padding(.top, T.s6).id(Part.envies) }
-                    if !edition.quartiers.isEmpty { HomeQuartiers(quartiers: edition.quartiers, saved: store.staleSince != nil).id(Part.quartiers) }
-                    if !member { HomeSteps().id(Part.comment) }
-                    HomeEnd().id(Part.fin)
+        // Très grand texte : le motif seul. En trois lignes, il poussait « Voir le café » sous la barre.
+        OfflineBanner(text: type.isAccessibilitySize ? last.prefix { $0 != ":" && $0 != "." }.trimmingCharacters(in: .whitespaces) : last).accessibilityLabel(last).padding(.vertical, T.s2).fixedSize(horizontal: false, vertical: true)
+            .background(GeometryReader { g in Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { tall = $0 } })
+            .frame(height: open ? tall : 0, alignment: .bottom).clipped().accessibilityHidden(!open)
+            .onAppear { last = text ?? ""; open = text != nil }
+            .task(id: "\(held) \(text ?? "")") {
+                if held { return }
+                if open, text != nil, text != last { // le réseau revient : entre deux états, un autre motif passe un instant avant la relecture
+                    do { try await Task.sleep(nanoseconds: 500_000_000) } catch { return }
                 }
+                if let text { last = text }
+                withAnimation(still ? nil : Motion.change) { open = text != nil } // toute la page suit le même mouvement
             }
-            .background(GrainProbe())
-        }
-        .task { await open() }
-    }
-
-    @ViewBuilder private func cover(_ edition: HomeEdition, _ now: Date) -> some View {
-        let note = store.refreshing ? nil : store.staleSince.map(ExploreView.stale)
-        if member {
-            // Une ligne datée sous la recherche, pas quatre : la une reste au premier écran. « Tire vers le bas » se lit au catalogue.
-            MemberHero(passport: AppRouter.shared.passport, edition: edition, note: store.refreshing ? nil : store.staleSince.map(ExploreView.dated), lit: lit)
-        } else {
-            GuestHero(edition: edition, note: note, lit: lit, walks: walks)
-        }
-    }
-
-    private func open() async {
-        while LaunchIntro.shared.isUp { do { try await Task.sleep(nanoseconds: 100_000_000) } catch { return } }
-        lit = true
-        guard !still, !HomeOpening.walked, !member else { return }
-        do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { return } // après le titre et son trait
-        HomeOpening.walked = true
-        walks = true
     }
 }
 
-/// La liste vient du téléphone, ou le passeport manque : un papier net, le grain qui patiente, et la phrase entière.
-struct HomeNote: View {
-    let text: String
-    @Environment(\.dynamicTypeSize) private var type
+/// La dernière une affichée. Pas un état : elle se lit dans le même rendu, sinon la photo de l'intro et celle de la page diffèrent.
+@MainActor final class Montree {
+    private var une: Une?
+    func une(_ now: Une, held: Bool) -> Une { if held, let une { return une }; une = now; return now }
+}
+
+struct HomePage: View {
+    @ObservedObject var store: ExploreStore
+    @ObservedObject var model: AccueilModel
+    let member: Bool
+    let active: Bool
+    /// La une que l'intro découvre : une réponse arrivée entre-temps attend que le grain soit posé.
+    let last: Montree
+    let up: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var head: CGFloat = 0
+    /// L'en-tête sans le bandeau « Hors ligne ».
+    @State private var calm: CGFloat = 0
+    @ObservedObject private var intro = IntroMarks.shared
+    /// La page est découverte : le trait de feutre se trace avec l'étiquette.
+    private var lit: Bool { intro.tagged }
+    /// Lu seul : observer toute la barre recalculerait la page à chaque repli.
+    @State private var online = true
+
+    /// Les ancres des sections, pour le pilote.
+    enum Part: String, CaseIterable { case passeport, selection, quartiers, fin }
+
     var body: some View {
-        HStack(alignment: .center, spacing: T.s3) {
-            if !type.isAccessibilitySize { GrainView(.waiting).frame(width: 58) }
-            Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true)
+        TimelineView(.everyMinute) { tick in // un écran resté ouvert : « Ouvert » devient « Fermé » à l'heure
+            let now = Clock.now(max(tick.date, Date())), newest = Une.pick(model, store, now: now), front = last.une(newest, held: intro.opening), selection = selection(now, front), first = selection?.0.featured == true && !coupon
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Bandeau(text: note, held: intro.opening).background(front.tone.ground).zIndex(1)
+                    Rideau(tone: front.tone, wait: 0.2) { UneHeader(model: model, tone: $0).background($0.ground) }
+                        .background(GeometryReader { g in Color.clear.onAppear { calm = g.size.height }.onChange(of: g.size.height) { calm = $0 } })
+                }
+                .background { front.tone.ground.padding(.top, -900) }.id(HomeView.topID).zIndex(1)
+                .background(GeometryReader { g in let y = g.frame(in: .global).minY; Color.clear.onAppear { intro.top = y }.onChange(of: y) { intro.top = $0 } })
+                .background(GeometryReader { g in Color.clear.onAppear { head = g.size.height }.onChange(of: g.size.height) { tall in withAnimation(still ? nil : Motion.change) { head = tall } } })
+                UneView(model: model, store: store, front: front, now: now, lit: lit, active: active, from: head, calm: calm, tail: tail(front, first: first, selection: selection != nil), up: up)
+                    .background(alignment: .top) { front.tone.ground.frame(height: T.s6).offset(y: -T.s5) } // sous l'en-tête : pas de jour entre les deux quand le bandeau les pousse
+                    .enBloc()
+                Group {
+                    if first, let selection { SelectionBlock(selection: selection.0, cafes: selection.1, now: now).id(Part.selection).padding(.top, T.s6) }
+                    if told(front) {} else if fresh(front) { if coupon { panel } } else { panel } // une visite vient d'être confirmée : ni objectif ni progression par-dessus
+                    if !first, let selection { SelectionBlock(selection: selection.0, cafes: selection.1, now: now).id(Part.selection).padding(.top, T.s6) }
+                    quartiers(now).id(Part.quartiers)
+                    GuideEnd(model: model, store: store, up: up).padding(.top, T.s5).id(Part.fin)
+                }
+                .frame(maxWidth: 600, alignment: .leading).frame(maxWidth: .infinity)
+            }
+            .padding(.bottom, T.s5)
+            .background(GrainProbe())
         }
-        .padding(T.s3).frame(maxWidth: .infinity, alignment: .leading)
-        .background(T.paperHi).overlay { Rectangle().strokeBorder(T.cobalt, lineWidth: T.stroke).allowsHitTesting(false) }
-        .accessibilityElement(children: .combine)
+        .onReceive(AppRouter.shared.dock.$online.removeDuplicates()) { online = $0 }
+        .task(id: model.due(after: Clock.now())) { await model.wait() } // un tampon de deux heures, un bon qui finit : à l'instant, pas à la minute suivante
     }
+
+    /// Du bas de la une au premier mot de ce qui suit : l'écart du bloc, et sa marge.
+    private func tail(_ front: Une, first: Bool, selection: Bool) -> CGFloat {
+        !first && (fresh(front) ? coupon : !told(front)) ? T.s5 + T.s5 : selection ? T.s6 : T.s5 + T.s4
+    }
+    private var panel: some View { PassportPanel(model: model, store: store, member: member).padding(.top, T.s5).id(Part.passeport) }
+    /// Le bon que la une porte déjà ne se rappelle pas une deuxième fois dessous.
+    private func told(_ front: Une) -> Bool { if case .close(let cafe, let near) = front, near.bon, case .bon(_, _, let at, _) = model.mine(on: Clock.now())?.reminder { return at == cafe.name } else { return false } }
+    private func fresh(_ front: Une) -> Bool { if case .carnet = front { return true } else { return false } }
+    /// Hors ligne, ou le site se tait : de quand date ce qu'on lit.
+    private var note: String? {
+        if !online, !store.cafes.isEmpty { return "Hors ligne\u{00A0}: page gardée." }
+        if let since = model.since, !store.refreshing { return "\(Trouble.now.title). Édition du \(ExploreView.stamp(since))." }
+        return store.refreshing ? nil : store.staleSince.map(ExploreView.dated)
+    }
+    /// Un bon à utiliser passe avant une sélection mise en avant.
+    private var coupon: Bool { if case .bon = model.mine(on: Clock.now())?.reminder { return true } else { return false } }
+    /// Expirée, elle ne se montre plus : la relecture en apporte une autre. Il lui faut deux adresses de la liste.
+    /// L'adresse « À deux pas » ne s'y répète pas : une autre du dossier prend sa place, comme sur le site.
+    private func selection(_ now: Date, _ front: Une) -> (Accueil.Selection, [Cafe])? {
+        let mine = model.mine(on: now)
+        guard let s = mine != nil && model.sure ? mine?.selection : model.edition?.selection, s.holds(at: now) else { return nil }
+        let by = { (id: String) in store.cafes.first { $0.id == id } }
+        var cafes = s.cafes.compactMap(by)
+        if front.nearby, let near = model.near(store, now: now)?.cafe, let k = cafes.prefix(2).firstIndex(where: { $0.id == near.id }),
+           let other = (s.list ?? s.cafes).compactMap(by).first(where: { c in c.photo != nil && !cafes.prefix(2).contains { $0.id == c.id || $0.shortName == c.shortName } }) {
+            cafes.removeAll { $0.id == other.id }; cafes.remove(at: k); cafes.insert(other, at: min(1, cafes.count))
+        }
+        return cafes.count < 2 ? nil : (s, cafes)
+    }
+    @ViewBuilder private func quartiers(_ now: Date) -> some View {
+        let mine = model.mine(on: now), week = mine != nil && model.sure ? mine?.quartier : model.edition?.quartier
+        VStack(alignment: .leading, spacing: 0) {
+            Pointille()
+            UneLink(title: "Explorer les quartiers", spread: true) { AppRouter.shared.nav.push(.club(.city(model.city))) }.padding(.vertical, T.s4)
+            Pointille()
+        }
+        .padding(.horizontal, T.s4).padding(.top, T.s5)
+        if let week, let cafe = store.cafes.first(where: { $0.id == week.cafe }) { QuartierBlock(quartier: week, cafe: cafe, now: now).padding(.top, T.s6) }
+    }
+}
+
+extension View {
+    /// La page descend sous le bandeau d'une seule pièce : sans cela, la photo arrivait avant son titre. Avant iOS 17, un léger décalage reste.
+    @ViewBuilder func enBloc() -> some View { if #available(iOS 17, *) { geometryGroup() } else { self } }
 }

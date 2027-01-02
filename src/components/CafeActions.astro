@@ -20,19 +20,20 @@ import CityComplete from './CityComplete.astro';
 import VisitTicket from './VisitTicket.astro';
 import { and, eq } from 'drizzle-orm';
 import { cityReferenceCafeIds } from '../domain/collection';
-import { todayInBrussels } from '../domain/secret-stickers';
 import { cafeData } from '../lib/once';
 import { evaluateBadges, listUserBadges, type Progress as BadgeProgress } from '../domain/badges';
 import { cities, userBadges } from '../db/schema';
+import { local } from '../lib/open-status';
 import { backCopy, backState, REBONJOUR } from '../lib/rebonjour';
 import { nextGoal } from '../domain/passport';
 import { TICKET_WINDOW_MS, visitTicket } from '../domain/ticket';
 import { WOFFEE_RULES } from '../domain/woffees';
 import { cafeObjectiveIds, closestOf, stickerName } from '../lib/sticker-collection';
-import { CONFIRMED_VISIT_STICKER, stickerById, stickerSrc } from '../lib/stickers';
 
 interface Props {
   cafeId: string; cafeSlug: string; next: string; city: { slug: string; name: string; country: string };
+  /** Fuseau de la ville du café : le jour d'un tampon est le sien, pas celui du téléphone. */
+  timezone: string;
   /** « Y aller » : coordonnées et id du menu (partagé avec la ligne Itinéraire des infos pratiques). */
   go: { id: string; lat: number; lon: number; name: string };
   /** Quartier et tags du café : annotation « Ce café compte pour… » sur un café pas encore visité. */
@@ -40,7 +41,7 @@ interface Props {
   /** Retour de la barre du bas : page parente canonique (ville), remplacée par la vraie provenance si elle est sûre. */
   back: { path: string; name: string };
 }
-const { back, cafeId, cafeSlug, next, city, go, place } = Astro.props;
+const { back, cafeId, cafeSlug, next, timezone, city, go, place } = Astro.props;
 const user = Astro.locals.user;
 const db = getDb(env);
 const pre = cafeData(Astro.locals, cafeId);
@@ -50,7 +51,7 @@ const scan = Astro.url.searchParams.get('scan') === '1';
 // Arrivée depuis le tampon de la barre du bas (?tampon=1) : la même feuille s'ouvre, sans rien changer d'autre.
 const stamp = Astro.url.searchParams.get('tampon') === '1';
 const login = `/fr/connexion/?next=${encodeURIComponent(scan ? `${next}?scan=1` : stamp ? `${next}?tampon=1` : next)}`;
-const today = todayInBrussels();
+const today = local(new Date(), timezone).day;
 const flash = Astro.url.searchParams.get('visite');
 const earned = Number(Astro.url.searchParams.get('woffees')) || 0;
 const cityDone = (Astro.url.searchParams.get('timbres') ?? '').split(',').includes(`local-legend:${city.slug}`);
@@ -63,10 +64,9 @@ const pastId = `souvenir-${cafeSlug}`;
 const backId = `retour-${cafeSlug}`;
 const firstAt = todayVisit?.c === 'confirmed' && todayVisit.at ? +todayVisit.at : null;
 const heldBack = !!user && !!(await db.select({ id: userBadges.badgeId }).from(userBadges).where(and(eq(userBadges.userId, user.id), eq(userBadges.badgeId, REBONJOUR))).get());
-const backNow = backCopy(firstAt ? backState(firstAt, heldBack) : 'held', firstAt ?? 0);
+const backNow = backCopy(firstAt ? backState(firstAt, heldBack, undefined, timezone) : 'held', firstAt ?? 0, timezone);
 const thisMonth = today.slice(0, 7);
 const souvenir = Astro.url.searchParams.has('souvenirs') ? { added: Number(Astro.url.searchParams.get('souvenirs')) || 0, woffees: earned } : null;
-const momentSrc = stickerSrc(stickerById(CONFIRMED_VISIT_STICKER)); // « Tamponné ! » : moment de succès, pas un badge
 const barState = !user ? 'guest' : todayVisit ? (todayVisit.c === 'confirmed' ? 'done' : 'declared') : state && state.visits > 0 ? 'again' : 'new';
 const goLabel = scan ? 'Tamponner mon passeport' : barState === 'again' ? 'Encore un tampon' : 'Tamponner';
 const rowLabel = 'Tamponner'; // la case de la rangée est trop étroite pour un libellé long (« Encore un tampon » tronqué en 375 px)
@@ -91,8 +91,8 @@ const ticket = user && status && tTo >= tFrom && tTo - tFrom <= TICKET_WINDOW_MS
 // « Et maintenant ? » : dès que le café est au passeport, l'objectif suivant reste sous la rangée (dans le ticket tant qu'il est là).
 const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await nextGoal(db, 'fr', await evaluateBadges(db, user.id, new Date(), { award: false })) : null;
 ---
-<div class="cafe-actions" data-cafe-actions data-moment-src={momentSrc} data-lat={go.lat} data-lon={go.lon} data-scan={scan ? '' : undefined}>
-  {flash === 'confirmed' && <div class="moment" data-moment><img src={momentSrc} alt="" width="240" height="240" /></div>}
+<div class="cafe-actions" data-cafe-actions data-tz={timezone} data-cafe={go.name} data-lieu={[place?.quartier, city.name].filter(Boolean).join(' · ')} data-lat={go.lat} data-lon={go.lon} data-scan={scan ? '' : undefined}>
+  {flash === 'confirmed' && ticket && <div data-moment={tTo || Date.now()} hidden></div>}
 
   <!-- Deux actions en pilule (kit : .act). La seconde suit l'état ([data-bar], mis à jour par le script). -->
   <div class="trio act-duo" data-bar={barState} data-inline-cta>
@@ -263,11 +263,13 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
   import { haversineMeters, MAX_ACCURACY_M, VISIT_RADIUS_M } from '../lib/geo';
   import { locationAllowed } from '../lib/locate';
   import { shrinkPhoto } from '../scripts/photo';
+  import { frapper, preparer } from '../scripts/grand-tampon';
   import { revealBadges } from '../scripts/sticker-reveal';
+  import { local } from '../lib/open-status';
   import { backCopy, backState, REBONJOUR, REBONJOUR_FAIL } from '../lib/rebonjour';
   import '../scripts/drink'; // pastilles « Qu'as-tu pris ? » du ticket
   mount('main', (main, gone) => {
-  const actions = main.querySelector<HTMLElement>('[data-cafe-actions]');
+  const actions = main.querySelector<HTMLElement>('[data-cafe-actions]'), tz = actions?.dataset.tz; // le jour d'un tampon est celui de la ville du café
   actions && main.querySelector<HTMLElement>('[popover][data-open]')?.showPopover();
   // Lecture de la position : dite tant qu'elle n'est pas permise, plus après. Cachée d'origine (pas d'éclair si la réponse tarde),
   // relue à l'ouverture d'une feuille, après une réponse et au retour au premier plan. Ne lit pas la position, ne pose jamais la question.
@@ -277,6 +279,7 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
   if (notes.length) {
     syncNote();
     actions!.addEventListener('toggle', syncNote, { capture: true, signal: gone });
+    actions!.addEventListener('toggle', preparer, { capture: true, once: true, signal: gone });
     document.addEventListener('visibilitychange', syncNote, { signal: gone });
     document.addEventListener('astro:after-swap', syncNote, { signal: gone }); // fiche gardée en mémoire : la permission a pu changer sur un autre écran
   }
@@ -309,18 +312,17 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
     gone.addEventListener('abort', () => { sizes.disconnect(); seen?.disconnect(); });
   }
 
-  /** Sticker « Tamponné ! » après une visite confirmée par le serveur : une carte se pose au centre, il s'abat dessus, puis les deux repartent par le haut. */
-  const MOMENT_MS = 2400;
-  const dropMoment = (el: Element) => setTimeout(() => el.remove(), MOMENT_MS);
-  main.querySelectorAll('[data-moment]').forEach(dropMoment);
-  function showMoment() {
-    if (!actions?.dataset.momentSrc) return;
-    actions.querySelector('[data-moment]')?.remove();
-    const box = Object.assign(document.createElement('div'), { className: 'moment' });
-    box.dataset.moment = '';
-    box.appendChild(Object.assign(document.createElement('img'), { src: actions.dataset.momentSrc, alt: '', width: 240, height: 240 }));
-    actions.appendChild(box);
-    dropMoment(box);
+  /** Visite confirmée par le serveur : le grand tampon frappe la page du passeport (grand-tampon.ts) ; la vibration part au coup. */
+  const showMoment = (quand: number, suite: { onContact?: () => void; onLever?: () => void } = {}) => {
+    const { cafe = '', lieu = '' } = actions?.dataset ?? {};
+    return frapper({ cafe, lieu, quand, tz }, { onLever: suite.onLever, onContact: () => { document.dispatchEvent(new CustomEvent('wc:haptic', { detail: 'checkin' })); suite.onContact?.(); } }); // l'app y répond (native.ts)
+  };
+  const frappes = { lire: () => { try { return sessionStorage.getItem('wc:tampon'); } catch { return null; } }, noter: (t: string) => { try { sessionStorage.setItem('wc:tampon', t); } catch { /* il se rejouera */ } } };
+  const arrive = main.querySelector<HTMLElement>('[data-moment]'); // confirmée avec la page (formulaire classique) : une fois, pas à chaque rechargement
+  if (arrive) {
+    const t = new URLSearchParams(location.search).get('ticket')!, deja = frappes.lire() === t;
+    frappes.noter(t);
+    void (deja ? Promise.resolve() : showMoment(Number(arrive.dataset.moment))).then(() => { arrive.remove(); document.dispatchEvent(new Event('wc:tampon-fin')); }); // les stickers attendent (StickerReveal.astro)
   }
 
   /** Pulsation de confirmation (la règle globale la coupe sous mouvement réduit). */
@@ -375,13 +377,22 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
     }
     if (!back) document.dispatchEvent(new CustomEvent('wc:visit', { detail: { confirmed: r.confirmed } })); // un Coffee Tour en cours avance (coffee-tour.ts), la mesure le compte (analytics.ts)
     r.newBadges.forEach((item) => track('sticker_earned', { item }));
-    if (r.confirmed) { showMoment(); document.dispatchEvent(new CustomEvent('wc:haptic', { detail: 'checkin' })); } // l'app y répond (native.ts)
-    // D'abord « Tamponné ! », puis les stickers obtenus, puis le ticket (avec l'objectif suivant et le nombre de passages à jour).
-    setTimeout(async () => {
+    // D'abord le grand tampon, puis les stickers obtenus, puis le ticket (avec l'objectif suivant et le nombre de passages à jour).
+    frappes.noter(`${r.ticket.from}-${r.ticket.to}-${r.visit.id}`); // le repli recharge la page : pas un second coup
+    // Sans sticker à montrer, le ticket se pose sous la page du passeport dès le coup : quand elle se lève, tout est à sa place et rien ne défile.
+    let pose = false, frappe = () => {};
+    const coup = new Promise<void>((ok) => { frappe = ok; });
+    const tampon = r.confirmed ? showMoment(r.visit.confirmedAt ?? Date.now(), { onContact: frappe, onLever: () => { if (pose) countTotal(); } }) : Promise.resolve();
+    if (r.confirmed && !r.newBadges.length) void Promise.all([page, coup]).then(([html]) => { if (html && actions.isConnected && document.querySelector('.grand-tampon:not([data-leve])')) poser(html); });
+    void tampon.then(async () => {
       if (r.newBadges.length) await revealBadges(r.newBadges);
       const html = await page;
-      if (!actions.isConnected) return; // déjà sur un autre écran : celui-ci sera relu en revenant
+      if (pose || !actions.isConnected) return; // déjà sur un autre écran : celui-ci sera relu en revenant
       if (!html) return location.replace(`${url}#ticket`); // repli : la page entière, rendue par le serveur
+      poser(html); countTotal();
+    });
+    function poser(html: string) {
+      if (!actions) return;
       const doc = new DOMParser().parseFromString(html, 'text/html');
       for (const sel of ['[data-ticket-slot]', '[data-next]']) {
         const fresh = doc.querySelector(sel), old = actions.querySelector(sel);
@@ -396,13 +407,15 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
         const fresh = doc.querySelector(sel);
         if (fresh) main.querySelector(sel)?.replaceChildren(...document.adoptNode(fresh).childNodes);
       }
-      countTotal();
-      actions.querySelector('[data-ticket]')?.scrollIntoView({ block: 'nearest' });
-    }, r.confirmed ? MOMENT_MS : 0);
+      const ticket = actions.querySelector<HTMLElement>('[data-ticket]'), total = ticket?.querySelector<HTMLElement>('[data-ticket-total]');
+      if (document.querySelector('.grand-tampon')) { ticket?.setAttribute('data-dessous', ''); if (total) total.dataset.wait = '150'; } // déjà écrit en entier : la page qui se lève le découvre, seul le total se compte
+      ticket?.scrollIntoView({ block: 'nearest' });
+      pose = true;
+    }
     // Sticker secret : sa carte attend la fin de la révélation classique.
-    if (r.secrets) setTimeout(() => document.dispatchEvent(new Event('wc:secrets')), (r.confirmed ? MOMENT_MS : 0) + 100);
+    if (r.secrets) void tampon.then(() => setTimeout(() => document.dispatchEvent(new Event('wc:secrets')), 100));
     const done = main.querySelector<HTMLElement>('[data-city-complete]');
-    if (done && r.newBadges.some((b) => b === `local-legend:${done.dataset.citySlug}`)) done.hidden = false;
+    if (done && r.newBadges.some((b) => b === `local-legend:${done.dataset.citySlug}`)) void tampon.then(() => { done.hidden = false; });
   }
 
   // « Rebonjour ! » : la feuille du second passage écrit l'état du moment (trop tôt, demain, prêt, déjà gagné) et le renvoie.
@@ -413,9 +426,9 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
   function syncBack(reload = false) {
     if (!backSheet || !backGo) return null;
     const first = Number(backSheet.dataset.first);
-    const state = first ? backState(first, 'held' in backSheet.dataset, Date.now() + skew) : 'held';
+    const state = first ? backState(first, 'held' in backSheet.dataset, Date.now() + skew, tz) : 'held';
     if (state === 'stale') { if (reload) location.reload(); return state; } // minuit est passé : la fiche est à relire, à l'ouverture seulement (jamais en boucle au chargement)
-    const copy = backCopy(state, first);
+    const copy = backCopy(state, first, tz);
     backSheet.querySelector('[data-rb-title]')!.textContent = copy.title;
     const text = backSheet.querySelector<HTMLElement>('[data-rb-text]')!;
     text.textContent = copy.text;
@@ -476,7 +489,7 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
       for (const k of ['lat', 'lon', 'accuracy']) (form.elements.namedItem(k) as HTMLInputElement).value = '';
       // Page restée ouverte après minuit : la date proposée par défaut suit le jour réel, pour les deux parcours (repliée, elle ne se voit plus). Une date choisie ne bouge pas.
       const day = form.elements.namedItem('visitedOn') as HTMLInputElement;
-      const now = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' });
+      const now = local(new Date(), tz).day;
       if (!isBack && day.value === day.defaultValue && day.value < now) { day.max = now; day.value = day.defaultValue = now; } // un retour ne vaut que pour le jour du premier tampon
       if (onsite) {
         if (status) status.textContent = 'On cherche où tu es…';
@@ -582,33 +595,9 @@ const goal = ticket ? ticket.next : user && state && state.visits > 0 ? await ne
 
 <style>
   .cafe-actions { display: grid; gap: var(--s-3); }
-  /* Moment « Tamponné ! » (créé aussi en JS, d'où :global) : une carte de papier se pose au centre de l'écran, le cachet s'abat dessus,
-     puis les deux sont repris par le haut. Une carte, pas une bande pleine largeur : elle se lit sur n'importe quelle photo sans barrer l'écran.
-     Décoratif : le message d'état porte l'information. Sous mouvement réduit, posé d'emblée puis retiré par le script. */
-  .cafe-actions :global(.moment) { position: fixed; z-index: 60; inset: 0; display: grid; place-items: center; pointer-events: none; }
-  .cafe-actions :global(.moment)::before {
-    content: ''; grid-area: 1 / 1; width: min(20rem, calc(100vw - 2rem)); height: min(17rem, calc(100vw - 4rem), calc(100dvh - 2rem));
-    background: var(--paper-hi); border: 2px solid var(--ink); box-shadow: 0 6px 24px color-mix(in oklab, var(--ink) 18%, transparent);
-    animation: moment-card 2.4s var(--ease-out) both;
-  }
-  .cafe-actions :global(.moment > img) {
-    grid-area: 1 / 1; width: min(16rem, calc(100vw - 5rem)); height: auto; max-height: calc(100dvh - 5rem); object-fit: contain; rotate: -6deg;
-    animation: moment 2.4s var(--ease-out) both;
-  }
-  /* Marges négatives du masque : l'ombre de la carte n'est pas rognée tant qu'elle est posée. */
-  @keyframes moment-card {
-    0% { opacity: 0; translate: 0 -16px; rotate: -2.5deg; clip-path: inset(-40px); }
-    4% { opacity: 1; }
-    10% { translate: 0 0; rotate: .7deg; }
-    14%, 86% { opacity: 1; translate: 0 0; rotate: 0deg; clip-path: inset(-40px); }
-    100% { opacity: 1; translate: 0 -40px; rotate: 0deg; clip-path: inset(-40px -40px 100%); }
-  }
-  @keyframes moment {
-    0%, 8% { opacity: 0; scale: 1.6; rotate: -24deg; }
-    20% { opacity: 1; scale: .94; rotate: -6deg; }
-    26%, 84% { opacity: 1; scale: 1; rotate: -6deg; translate: 0; clip-path: inset(-10%); }
-    100% { opacity: 1; scale: 1; rotate: -6deg; translate: 0 -40px; clip-path: inset(-10% -10% 100%); }
-  }
+  /* Le grand tampon, posé par-dessus tout l'écran (créé par grand-tampon.ts dans <body>, d'où :global). */
+  :global(.grand-tampon) { position: fixed; z-index: 95; inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; display: grid; place-items: center; overflow: clip; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
+  :global(.grand-tampon svg) { display: block; max-width: none; overflow: visible; }
   /* Rangée « Y aller » | visite : l'allure et la place des deux pilules viennent du kit (.act-duo, .act, tokens.css). */
   .trio :global(.go-there) { display: contents; }
 

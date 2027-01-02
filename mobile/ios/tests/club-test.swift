@@ -5,7 +5,7 @@ import Foundation
 
 @main struct ClubTest {
     static func main() {
-        adresses(); reponses(); membre(); classement(); textes(); ouverts(); semaine(); gerant(); gestion(); essais(); latest(); faitDeVille(); avisRepondu()
+        adresses(); reponses(); membre(); couronnes(); classement(); textes(); ouverts(); semaine(); gerant(); gestion(); essais(); latest(); faitDeVille(); avisRepondu()
         print("club, textes, gérant et Gestion : ok")
     }
 
@@ -17,12 +17,16 @@ import Foundation
         for (path, screen) in [
             ("/fr/membres/lea-cafe/", ClubScreen.member("lea-cafe")), ("/fr/classement/", .ranking(RankingFilter())), ("/fr/classement/?periode=mois", .ranking(RankingFilter(month: true))),
             ("/fr/methode/", .text(.method, anchor: nil)), ("/fr/methode/horaires/", .text(.hours, anchor: nil)), ("/fr/confidentialite/", .text(.privacy, anchor: nil)),
-            ("/fr/belgique/liege/", .city("liege")), ("/fr/belgique/liege/quartier/carre/", .theme(city: "liege", path: "quartier/carre")),
+            ("/fr/belgique/liege/", .city("liege")), ("/fr/belgique/liege/quartier/carre/", .theme(city: "liege", path: "quartier/carre")), ("/fr/belgique/liege/cafes/brunch/?dabord=mapa,slow-now", .theme(city: "liege", path: "cafes/brunch", first: ["mapa", "slow-now"])),
             ("/fr/proprietaire/", .owner), ("/fr/proprietaire/01CAFE/", .managed("01CAFE")),
             ("/fr/profil/gestion/contributions/", .queue(QueueFilter())), ("/fr/profil/gestion/contributions/01X/", .proposal("01X")), ("/fr/profil/gestion/historique/", .decisions),
-            ("/fr/france/lille/", .city("lille")), ("/fr/france/lille/cafes/ouverts-aujourdhui/?jour=2026-12-29", .openDay(city: "lille", day: "2026-12-29")),
+            ("/fr/france/lille/", .city("lille")), ("/fr/belgique/liege/selections/01X/", .theme(city: "liege", path: "selections/01X")), ("/fr/france/lille/cafes/ouverts-aujourdhui/?jour=2026-12-29", .openDay(city: "lille", day: "2026-12-29")),
             ("/fr/membres/lea-cafe/?utm_source=x", .member("lea-cafe")), ("/fr/conditions/?fbclid=x#donnees", .text(.terms, anchor: "donnees")), ("/fr/proprietaire/01CAFE/?ok=1", .managed("01CAFE")), ("/fr/belgique/liege/?utm_source=x", .city("liege")),
         ] { precondition(ClubScreen(path) == screen, "\(path) : \(String(describing: ClubScreen(path)))") }
+        precondition(ClubScreen.lead(["a", "b", "c", "d"], with: ["d", "inconnu", "b"]) { $0 } == ["d", "b", "a", "c"], "les adresses de l'Accueil d'abord")
+        let before = Data(#"{"theme":{"city":"liege","path":"cafes/brunch"}}"#.utf8) // une pile gardée par la version d'avant
+        precondition(try! JSONDecoder().decode(ClubScreen.self, from: before) == .theme(city: "liege", path: "cafes/brunch"))
+        precondition(ClubScreen.theme(city: "l", path: "p", first: ["a"]).same(as: .theme(city: "l", path: "p")))
         precondition(ClubScreen("/fr/contribuer/") == nil && ClubScreen("/fr/belgique/liege/kawa/") == nil, "le reste n'est pas à nous")
         for path in ["/fr/suisse/geneve/", "/fr/passport/document/"] { precondition(ClubScreen(path) == nil, "pays inconnu, page sans écran ou filtre que l'app n'a pas : \(path)") }
         precondition(ClubScreen.ranking(RankingFilter(month: true)).same(as: .ranking(RankingFilter(city: "liege"))) && !ClubScreen.member("a").same(as: .member("b")), "un filtre garde l'écran, un autre membre en ouvre un autre")
@@ -51,6 +55,15 @@ import Foundation
         var guest = body; guest["friend"] = NSNull()
         precondition((decoded(guest) as ClubMember?)?.friend == nil, "invité : pas d'amitié à montrer")
         precondition((decoded(["handle": "x"]) as ClubMember?) == nil, "une réponse incomplète est une panne, pas une page vide")
+    }
+
+    static func couronnes() {
+        let m: MyCrowns? = decoded(["signedIn": true, "listed": true, "hasHandle": true, "crowns": [["name": "Kawa", "address": "Rue 1", "cityName": "Liège", "url": "/fr/belgique/liege/kawa/", "art": NSNull()]]])
+        precondition(m?.listed == true && m?.crowns.first?.name == "Kawa" && m?.crowns.first?.art == nil)
+        let out = { (handle: Bool) in (decoded(["signedIn": true, "listed": false, "hasHandle": handle, "crowns": []]) as MyCrowns?)?.missing }
+        precondition(out(false) == "Choisis un pseudo dans les réglages pour participer.", "sans pseudo, ni classement ni profil public à proposer")
+        precondition(out(true) == "Pour porter une couronne, participe au classement ou rends ton profil public.")
+        precondition((decoded(["signedIn": false]) as MyCrowns?) == nil, "un invité n'a pas de couronnes à lire")
     }
 
     static func classement() {
@@ -87,10 +100,15 @@ import Foundation
         let apres = Cafe.calendar.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 1))!
         precondition(OpenDay.row(nuit, on: apres, now: apres).group == .unsure, "le créneau de la veille court peut-être encore")
         let ete = Heure.date("2026-06-15")!, jours = OpenDay.days(from: ete)
-        precondition(jours.count == 8 && Heure.key(jours[7]) == "2026-07-21", "\(jours.map(Heure.key))")
+        precondition(jours.count == 8 && Heure.key(jours[7]) == "2026-07-21", "\(jours.map { Heure.key($0) })")
         precondition(OpenDay.row(ouvert, on: jours[7], now: ete).group == .unsure, "au-delà de trente jours, la liste du site ne dit rien du férié")
         precondition(OpenDay.row(cafe("o", "[\(tout)]", exceptions: #"[{"date":"2026-07-21","closed":false,"opens":"09:00","closes":"12:00"}]"#), on: jours[7], now: ete).group == .open, "une annonce du café l'emporte")
-        precondition(["2026-04-06", "2026-05-14", "2026-05-25", "2027-03-29", "2027-01-01"].allSatisfy { Feries.name(Heure.date($0)!) != nil } && Feries.name(Heure.date("2026-04-05")!) == nil)
+        precondition(["2026-04-06", "2026-05-14", "2026-05-25", "2027-03-29", "2027-01-01"].allSatisfy { Feries.name(Heure.date($0)!, country: "belgique") != nil } && Feries.name(Heure.date("2026-04-05")!, country: "belgique") == nil)
+        // Le calendrier du pays de la ville : ni 21 juillet à Maastricht, ni férié inventé à New York.
+        let ferie = { (day: String, country: String) in Feries.name(Heure.date(day)!, country: country) }
+        precondition(ferie("2026-07-21", "belgique") == "Fête nationale" && ferie("2026-07-21", "pays-bas") == nil && ferie("2026-04-27", "belgique") == nil)
+        precondition(ferie("2026-04-27", "pays-bas") == "Fête du Roi" && ferie("2025-04-26", "pays-bas") == "Fête du Roi" && ferie("2025-04-27", "pays-bas") == nil && ferie("2026-05-14", "pays-bas") == "Ascension")
+        precondition(["2026-12-25", "2026-07-21", "2026-05-14"].allSatisfy { ferie($0, "pays-exemple") == nil })
         precondition(TourStart.length(847) == "850\u{00A0}m" && TourStart.length(1234) == "1,2\u{00A0}km")
     }
 
@@ -181,6 +199,6 @@ import Foundation
         let close = Correction(proposal(#"{"kind":"closure","state":"temporary","from":"2026-12-20","to":"2026-12-10"}"#))
         precondition(close.problem != nil && close.fields.map(\.0) == ["etat", "du", "au"])
         precondition(Correction(proposal(#"{"kind":"attribute","attribute":"wifi","value":"no"}"#)).fields.map(\.1) == ["wifi", "no"])
-        precondition(Moment.said("2026-12-20T10:05:00.000Z", now: Heure.date("2026-12-28")!) == "20 décembre, 11\u{202F}h\u{202F}05", "à l'heure de Bruxelles")
+        precondition(Moment.said("2026-12-20T10:05:00.000Z", now: Heure.date("2026-12-28")!) == "20 décembre, 11h05", "à l'heure de Bruxelles")
     }
 }

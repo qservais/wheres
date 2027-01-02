@@ -10,9 +10,9 @@ struct KitGallery: View {
     @State private var busy = false
     @FocusState private var focused: Bool
     private let states: [OpenStatus] = [
-        OpenStatus(state: .open, lead: "Ouvert", rest: "jusqu’à 18 h"), OpenStatus(state: .soon, lead: "Ouvert", rest: "Ferme dans 12 min"),
-        OpenStatus(state: .closed, lead: "Fermé", rest: "Rouvre demain à 8 h 30"), .unsure, .tempClosed, .closedForGood,
-        OpenStatus(state: .open, lead: "Horaire enregistré", rest: "ouvert jusqu’à 18 h", saved: true),
+        OpenStatus(state: .open, lead: "Ouvert", rest: "jusqu’à 18h"), OpenStatus(state: .soon, lead: "Ouvert", rest: "Ferme dans 12 min"),
+        OpenStatus(state: .closed, lead: "Fermé", rest: "Rouvre demain à 8h30"), .unsure, .tempClosed, .closedForGood,
+        OpenStatus(state: .open, lead: "Horaire enregistré\u{00A0}:", rest: "jusqu’à 18h", saved: true),
     ]
 
     var body: some View {
@@ -58,7 +58,7 @@ struct KitGallery: View {
                     .frame(height: 120)
                 }
                 part("États") {
-                    Notice(text: "Impossible pour le moment. Réessaie."); OfflineBanner(text: "Hors ligne\u{00A0}: liste du 27 décembre à 14 h 05. Les horaires ont pu changer.")
+                    Notice(text: "Impossible pour le moment. Réessaie."); OfflineBanner(text: "Hors ligne\u{00A0}: liste du 27 décembre à 14h05. Les horaires ont pu changer.")
                     StateMessage(title: "Aucun café ne correspond", text: "Essaie un autre mot ou retire un filtre.", drawing: "Vide") { Button("Tout effacer") {}.buttonStyle(ActStyle()) }
                     Unavailable(cause: .offline, kept: "Tes bons sont toujours à toi.") { RetryButton {} }
                     Unavailable(cause: .silent) { RetryButton {} }

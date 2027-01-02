@@ -67,7 +67,7 @@ import ImageIO
     static func proposer() {
         let texts = ["day.closed": "Fermé", "day.none": "Aucun horaire", "day.unknown": "Je ne sais pas", "detail": "Un détail", "yes": "Oui", "no": "Non", "address.new": "La bonne adresse", "address.moved": "Le café a déménagé ?", "closure.why": "Comment le sais-tu ?", "kind.closure": "Fermeture", "closure.permanent": "Fermé pour de bon"]
         let f = ProposalForm(["kinds": [["kind": "hours", "label": "Horaires"]], "texts": texts, "cafe": ["id": "01A", "name": "X", "status": "published", "hours": [["weekday": 0, "opens": "13:30", "closes": "18:00"], ["weekday": 0, "opens": "08:30", "closes": "12:00"]]]])!
-        precondition(f.current(0) == "8\u{202F}h\u{202F}30 – 12\u{202F}h, 13\u{202F}h\u{202F}30 – 18\u{202F}h" && f.current(1) == "Fermé")
+        precondition(f.current(0) == "8h30 – 12h, 13h30 – 18h" && f.current(1) == "Fermé")
         precondition(Proposal.slots([("18:00", "02:00")]) && Proposal.slots([("18:00", "02:00"), ("08:00", "12:00")]) && Proposal.slots([("08:00", "12:00"), ("12:00", "14:00")]))
         precondition(!Proposal.slots([]) && !Proposal.slots([("08:00", "08:00")]) && !Proposal.slots([("08:00", "")]) && !Proposal.slots([("08:00", "13:00"), ("12:00", "14:00")]) && !Proposal.slots([("08:00", "02:00"), ("12:00", "14:00")]))
         var p = Proposal(kind: "hours", key: "CLE")

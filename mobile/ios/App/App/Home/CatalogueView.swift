@@ -4,6 +4,8 @@ import SwiftUI
 /// leur nombre en très grand, puis une ligne par café. La recherche et les filtres viennent du routeur : la Carte a les mêmes.
 struct CatalogueView: View {
     @ObservedObject var store: ExploreStore
+    /// La ville consultée : dite en tête, et changée d'ici.
+    @ObservedObject private var accueil = AppRouter.shared.accueil
     @Binding var filter: ExploreFilter
     /// Les rangées à l'écran, notées sans réévaluer la liste (RowTracker n'est pas observé).
     let rows: RowTracker
@@ -50,13 +52,14 @@ struct CatalogueView: View {
                     if restored || rows.restore == nil { proxy.scrollTo(Self.topID, anchor: .top) } // d'autres cafés : on les lit depuis le premier
                     else { DispatchQueue.main.async { restore(proxy) } } // le filtre rendu à la relance, avec sa position, une fois ses cafés en place
                 }
+                .onChange(of: accueil.city) { _ in rows.restore = nil; proxy.scrollTo(Self.topID, anchor: .top) } // une autre ville se lit depuis le haut
                 .onChange(of: anchor) { step in ask(step, proxy) }
             }
         }
         .onPreferenceChange(RailGone.self) { gone in if gone != railGone { set { railGone = gone } } }
         .screenTop(title: plate) { actions }
         .background(T.crema.ignoresSafeArea())
-        .task { await QuartierArts.shared.load() }
+        .task(id: accueil.city) { await QuartierArts.shared.load() } // la ville se change aussi depuis cette page
         .task { await store.refreshIfOld() }
         .onReceive(AppRouter.shared.dock.$online.dropFirst()) { _ in Task { await store.refreshIfOld(); await QuartierArts.shared.load() } }
         .onChange(of: phase) { now in
@@ -74,7 +77,7 @@ struct CatalogueView: View {
     private var title: String { store.cafes.isEmpty ? "Les cafés" : HomeEdition.cafes(store.cafes.count) }
     /// La plaque du haut, une fois le titre passé : ce qu'on lit, pas tout le guide.
     private var plate: String {
-        guard !store.cafes.isEmpty, !filter.isEmpty else { return title }
+        guard !store.cafes.isEmpty, !filter.isEmpty else { return store.cafes.isEmpty ? title : "\(accueil.name), \(title)" }
         let found = filter.apply(to: store.cafes, now: Clock.now()).count
         return found == 0 ? "Aucun café" : HomeEdition.cafes(found)
     }
@@ -92,12 +95,17 @@ struct CatalogueView: View {
     }
     /// La rangée où se trouve ce café, ou ce quartier. nil : la première (la tête reste alors visible), ou plus dans la liste.
     private func row(of id: String) -> String? {
-        let now = Clock.now(), laid = CafeFeed.lay(items(filter.apply(to: store.cafes, now: now), now), results: !filter.isEmpty)
+        let now = Clock.now(), laid = CafeFeed.lay(items(filter.apply(to: store.cafes, now: now), now), results: flat)
         guard let n = laid.firstIndex(where: { $0.id == id || $0.cafes.contains { $0.id == id } }), n > 0 else { return nil }
         return laid[n].id
     }
+    /// Une ligne par café : des résultats, ou un ordre demandé.
+    private var flat: Bool { !filter.isEmpty || tri != nil }
+    /// « Mes plus visités » sans passages connus (invité, compte quitté) : l'ordre habituel, et son nom.
+    private var tri: Tri? { filter.tri == .mine && store.passages.isEmpty ? nil : filter.tri }
     private func items(_ shown: [Cafe], _ now: Date) -> [Feed.Item] {
-        Feed.items(shown, grouped: filter.isEmpty, now: now, sortedAt: sortedAt, meters: store.meters(to:))
+        if let tri { return tri.sorted(shown, mine: store.passages, meters: store.meters(to:)).map { .row([$0]) } } // l'ordre demandé, tel quel
+        return Feed.items(shown, grouped: filter.isEmpty, now: now, sortedAt: sortedAt, meters: store.meters(to:))
     }
 
     /// « recherche » : la loupe de l'Accueil, clavier prêt. Le pilote (`-WCScript`) dit aussi « scroll:filtres » et « scroll:<slug> ».
@@ -138,6 +146,11 @@ struct CatalogueView: View {
     private func head(_ shown: [Cafe], _ now: Date) -> some View {
         let bare = !filter.isEmpty && shown.isEmpty && !store.cafes.isEmpty // le titre de la scène suffit : deux géants s'annulent
         return VStack(alignment: .leading, spacing: 0) {
+            SideBySide(alignment: .center, gap: T.s3) {
+                CityPick(model: accueil).foregroundStyle(T.cobalt)
+                if let more = accueil.whereabouts(now) { Text(more).font(.subheadline.weight(.semibold)).foregroundStyle(T.cobalt).fixedSize(horizontal: false, vertical: true) }
+            }
+            .padding(.horizontal, T.s4)
             Group {
                 if bare { Color.clear.frame(height: 0) }
                 else if filter.isEmpty || store.cafes.isEmpty { PosterFit(title, cap: size.isAccessibilitySize ? 76 : 52, slams: false).transition(arrives) } // très grand texte : le titre reste plus gros que « Chercher » et « Filtres »
@@ -156,6 +169,7 @@ struct CatalogueView: View {
             if !store.cafes.isEmpty {
                 Group { if size.isAccessibilitySize { stack(now) } else { rail(now) } }
                     .background { GeometryReader { g in Color.clear.preference(key: RailGone.self, value: g.frame(in: .named("haut")).maxY < 52) }.accessibilityHidden(true) }
+                SideBySide(alignment: .center, gap: T.s4) { order; RandomCafe(store: store, among: filter.apply(to: store.cafes, now: now)) }.padding(.horizontal, T.s4).padding(.top, -T.s2)
             }
         }
     }
@@ -237,6 +251,22 @@ struct CatalogueView: View {
         FilterChip(label: filtersLabel, on: false, icon: "IconSliders") { AppRouter.shared.show(.filters) }.accessibilityLabel(filtersSpoken).contentTransition(.numericText())
     }
 
+    /// L'ordre de la liste. « Les plus proches » demande la position au toucher ; sans elle, l'ordre ne change pas.
+    private var order: some View {
+        Menu {
+            MenuPick(title: "Par quartier", on: tri == nil) { set { filter.tri = nil } }
+            ForEach(Tri.allCases.filter { $0 != .mine || !store.passages.isEmpty }) { way in MenuPick(title: way.label, on: tri == way) { sort(by: way) } }
+        } label: { MenuChip(label: tri?.label ?? "Trier", on: tri != nil).dynamicTypeSize(...DynamicTypeSize.accessibility1) }
+            .accessibilityLabel("Trier").accessibilityValue(tri?.label ?? "Par quartier")
+    }
+    private func sort(by tri: Tri) {
+        guard tri == .near else { return set { filter.tri = tri } }
+        Task {
+            guard await store.askPosition() != nil else { return AppRouter.shared.say("Ta position n’est pas disponible. Tu peux l’autoriser dans les réglages de l’iPhone.") }
+            set { filter.tri = .near }
+        }
+    }
+
     // MARK: Les cafés
 
     @ViewBuilder private func page(_ shown: [Cafe], _ now: Date) -> some View {
@@ -244,12 +274,12 @@ struct CatalogueView: View {
         else if shown.isEmpty, VisitsNeeded.stops(filter, store) { VisitsNeeded(visits: store.visits, filter: $filter).padding(.top, T.s4).transition(arrives) }
         else if shown.isEmpty { nothing(now).padding(.top, T.s4).transition(.identity) } // la scène a son propre claquement
         else {
-            if filter.isEmpty { closedNote(shown, now).transition(arrives) }
+            if !flat { closedNote(shown, now).transition(arrives) }
             LazyVStack(alignment: .leading, spacing: 0) {
-                CafeFeed(items: items(shown, now), now: now, store: store, rows: rows, named: false, results: !filter.isEmpty)
+                CafeFeed(items: items(shown, now), now: now, store: store, rows: rows, named: false, results: flat)
             }
-            .overlay(alignment: .top) { if !filter.isEmpty { PaperEdge().padding(.horizontal, T.s4) } }
-            .padding(.top, filter.isEmpty ? T.s1 : T.s4)
+            .overlay(alignment: .top) { if flat { PaperEdge().padding(.horizontal, T.s4) } }
+            .padding(.top, !flat ? T.s1 : T.s4)
             .transition(.identity) // ses rangées ont leur propre entrée
             .onAppear { Perf.once("explore-ready") }
         }

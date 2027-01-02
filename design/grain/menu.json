@@ -1,0 +1,8 @@
+{
+ "lire": "Le grain de la barre repliée (site : TabBar.astro ; app iPhone : la même chose en natif). Il joue une fois, quand la barre vient vraiment de se replier, jamais au défilement, « apres » ms plus tard (le temps que le cercle se forme) ; le cercle et la zone tactile ne bougent pas. Repère 24 x 24, trait 1,8, bouts ronds. Clés : ms, rotation en degrés, largeur, hauteur, x, y (autour du centre 12, 12), puis la flexion du sillon : ses deux points de contrôle se décalent de 0,88 k et 0,48 k. Entre deux clés, la courbe des gestes (moteur.ts, lirePiste).",
+ "apres": 90,
+ "duree": 325,
+ "contour": "M17.9 3.4c3.5 2.7 3.3 8.1-.1 12.7s-8.3 6.7-11.7 4.1-3.3-8.1.1-12.7 8.3-6.7 11.7-4.1Z",
+ "sillon": [16.3, 4.2, 10.5, 8, 13.4, 14.7, 7.7, 20.1],
+ "cles": [[0, 0, 1, 1, 0, 0, 0], [58, -12, 1.1, 0.88, -0.4, 1, -2.4], [147, 14, 0.91, 1.1, 0.4, -1, 2.7], [233, -4, 1.02, 0.98, 0, 0.2, -0.6], [325, 0, 1, 1, 0, 0, 0]]
+}

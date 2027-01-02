@@ -1,0 +1,52 @@
+---
+// Un seul rappel sous la une : un bon qui finit bientôt, sinon l'objectif le plus proche, sinon le premier tampon. Rien de plus.
+import Icon from '../Icon.astro';
+import Pose from './Pose.astro';
+import { reachHref } from '../../lib/sticker-collection';
+import { leQuartier } from '../../lib/quartier-nom';
+import { longDate } from '../../lib/open-status';
+import { lastCivilDay } from '../../lib/offers';
+import type { Rappel, Ville } from '../../domain/accueil';
+interface Props { lang: string; ville: Ville; rappel: Rappel; membre: boolean; prenom?: string | null }
+const { lang, ville, rappel: r, membre, prenom } = Astro.props;
+const reach = r.kind === 'objectif' ? reachHref(r.id, r.info, lang, new Map([[ville.slug, ville.countrySlug]])).href : null;
+const fini = r.kind === 'objectif' && (r.info.family === 'quartier' ? `Pour finir ${leQuartier(r.info.name)}.` : `Pour le sticker «\u00A0${r.name.replace(' · ', '\u00A0·\u00A0')}\u00A0».`);
+---
+{r.kind === 'premier' ? (
+  <section class="rappel premier" aria-labelledby="rappel-t">
+    <div class="r-txt">
+      {/* Le nouveau membre est attendu : c'est ici que son passeport commence. */}
+      <p class="sur">{membre ? (prenom ? `Bienvenue, ${prenom}` : 'Bienvenue') : 'Le passeport'}</p>
+      <h2 id="rappel-t">Ton premier tampon</h2>
+      <p class="mob">Au comptoir, tamponne ta visite&nbsp;: ton passeport garde la trace du café.</p>
+      <p class="ordi">Au comptoir, ouvre le site sur ton téléphone pour tamponner ta visite.</p>
+    </div>
+    {/* Aucune visite encore : le tampon est levé, la page est vierge. Son encre ne vient qu’après une visite confirmée. */}
+    <img class="pose r-img" src="/motion/grain/stamp-depart.svg" alt="" width="256" height="256" loading="lazy" decoding="async" />
+    <div class="r-gestes">
+      {/* La même feuille que le tampon de la barre (StampSheet), sans passer par elle : repliée, la barre n'est qu'un grain. Sur ordinateur, ni barre ni feuille. */}
+      <button type="button" class="act mob" popovertarget="tampon" data-tamponner><Icon name="nav-checkin" size={22} />Tamponner sur place</button>
+      <a class="lien" href={`/${lang}/passport/`}>{membre ? 'Ouvrir mon passeport' : 'Découvrir le passeport'}<Icon name="arrow-right" size={20} /></a>
+    </div>
+  </section>
+) : r.kind === 'bon' ? (
+  <section class="rappel" data-bon={r.cafe} aria-labelledby="rappel-t">
+    <div class="r-txt">
+      <p class="sur">Ton passeport</p>
+      <h2 id="rappel-t">Un bon t’attend</h2>
+      <p>{r.title}, chez {r.cafe}. Jusqu’au {longDate(lastCivilDay(r.endsAt)!)}.</p>
+      <a class="lien" href={`/${lang}/passport/portefeuille/`}>Voir mes bons<Icon name="arrow-right" size={20} /></a>
+    </div>
+    <Pose geste="sip" class="r-img" />
+  </section>
+) : (
+  <section class="rappel" aria-labelledby="rappel-t">
+    <div class="r-txt">
+      <p class="sur">Ton passeport</p>
+      <h2 id="rappel-t">{r.reste === 1 ? 'Encore un café !' : `Encore ${r.reste} cafés`}</h2>
+      <p>{fini}</p>
+      <a class="lien" href={r.cafe ? `/${lang}/${r.cafe.countrySlug}/${r.cafe.citySlug}/${r.cafe.slug}/` : reach!}>{r.cafe ? 'Voir le café manquant' : 'Voir où aller'}<Icon name="arrow-right" size={20} /></a>
+    </div>
+    {r.sticker ? <img class="r-img" src={r.sticker} alt="" width="512" height="512" loading="lazy" decoding="async" /> : <Pose geste="lookout" class="r-img" />}
+  </section>
+)}

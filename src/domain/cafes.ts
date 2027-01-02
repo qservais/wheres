@@ -1,10 +1,10 @@
 // Requêtes publiques : villes et cafés visibles. Aucune donnée Google ici.
-import { isOpen, opensOn, plus, statusAt, TEMP_CLOSED, TOMORROW_TAG, type Times } from '../lib/open-status';
+import { tight } from '../lib/hours';
+import { isOpen, lieuDe, local, opensOn, plus, statusAt, TEMP_CLOSED, TOMORROW_TAG, type Times } from '../lib/open-status';
 import { and, asc, eq, gte, inArray } from 'drizzle-orm';
 import { chunks, type Db } from '../db/client';
 import { cafeBadges, popularCafeIds, type CafeBadge } from './cafe-badges';
 import { feries } from '../lib/jours-feries';
-import { todayInBrussels } from './secret-stickers';
 import { type CafeMenu, cafeMedia, cafes, cities, countries, fieldSources, openingExceptions, openingHours, placeLinks, visits } from '../db/schema';
 
 /** Statuts listés (guide, explore, API). Une fiche `closed` reste consultable par URL mais sort des listes. */
@@ -21,6 +21,8 @@ export interface CafeSummary {
   /** Fiche publiée sans date de vérification : bandeau « Informations à confirmer ». */
   toConfirm: boolean;
   citySlug: string; cityName: string; countrySlug: string;
+  /** Fuseau IANA de sa ville : ses horaires et ses jours s'y lisent. */
+  timezone: string;
   photo: Photo | null;
   /** Badges éditoriaux vrais, par priorité (une carte n'affiche que le premier). Absent sur un résumé reconstruit hors guide. */
   badges?: CafeBadge[];
@@ -44,11 +46,11 @@ export interface CafeDetail extends CafeSummary {
 export interface City {
   id: string; slug: string; nameFr: string; lat: number; lon: number;
   introFr: string | null; methodFr: string | null; updatedAt: Date;
-  countrySlug: string; countryName: string;
+  countrySlug: string; countryName: string; timezone: string;
 }
 
 /** Typographie française : espace fine insécable avant ; : ! ? (évite « ; » en début de ligne). */
-export const frTypo = (s: string) => s.replace(/ ([;:!?»])/g, '\u202F$1').replace(/« /g, '«\u202F').replace(/(\d) (?=\p{L}|%|€)/gu, '$1\u00A0') // et « 38 adresses », « 3 km » insécables
+export const frTypo = (s: string) => tight(s).replace(/ ([;:!?»])/g, '\u202F$1').replace(/« /g, '«\u202F').replace(/(\d) (?=\p{L}|%|€)/gu, '$1\u00A0') // et « 38 adresses », « 3 km » insécables
   .replace(/([cdjlmnst]|qu)'(?=[aeiouyhàâéèêîôûœ])/giu, '$1’'); // apostrophe de l'élision, comme dans l'interface ; « Sam's » et « Where's » gardent la leur
 
 /** Téléphone belge lisible : « +32 496 71 44 98 » (mobile), « +32 4 223 02 32 » (Liège). Une autre forme reste telle quelle. */
@@ -67,7 +69,7 @@ const summaryCols = {
   id: cafes.id, slug: cafes.slug, name: cafes.name, address: cafes.address, postalCode: cafes.postalCode,
   lat: cafes.lat, lon: cafes.lon, quartier: cafes.quartier, tags: cafes.tags, specialties: cafes.specialties, status: cafes.status,
   verifiedAt: cafes.verifiedAt, guidePublishedAt: cafes.guidePublishedAt, institutionAt: cafes.institutionAt,
-  citySlug: cities.slug, cityName: cities.nameFr, countrySlug: countries.slug,
+  citySlug: cities.slug, cityName: cities.nameFr, countrySlug: countries.slug, timezone: cities.timezone,
 };
 
 export async function photosFor(db: Db, ids: string[]): Promise<Map<string, Photo[]>> {
@@ -140,11 +142,11 @@ export async function openingTimes(db: Db, now = new Date()) {
 }
 
 /** Ce que l'app reçoit (/api/cafes.json). Un férié proche, sans annonce du café un jour où il ouvre d'habitude, y devient une date sans ouverture
- *  établie : Cafes.swift retomberait sinon sur les horaires habituels, et un correctif natif attendrait un build. Le web, lui, lit `openings` et dit « à confirmer ». */
-export function appTimes<H extends { weekday: number }, X extends { date: string }>(t: { hours: H[]; exceptions: X[] }, now = new Date()) {
+ *  établie : Cafes.swift retomberait sinon sur les horaires habituels, et un correctif natif attendrait un build. Le web, lui, lit `openings` et dit « à confirmer ». `pays` : celui du café, chacun ses fériés. */
+export function appTimes<H extends { weekday: number }, X extends { date: string }>(t: { hours: H[]; exceptions: X[] }, now = new Date(), pays?: string) {
   // Mêmes bornes basses qu'openingTimes (la nuit qui suit un férié en dépend) ; 30 jours devant, pour la liste gardée hors ligne.
   const day = (n: number) => new Date(now.getTime() + n * 864e5).toISOString().slice(0, 10), since = day(-2), until = day(30), year = +since.slice(0, 4);
-  const unsure = [...feries(year), ...feries(year + 1)].map(([d]) => d).filter((d) => d >= since && d <= until
+  const unsure = [...feries(year, pays), ...feries(year + 1, pays)].map(([d]) => d).filter((d) => d >= since && d <= until
     && !t.exceptions.some((e) => e.date === d) && t.hours.some((h) => h.weekday === (new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7));
   return { hours: t.hours, exceptions: [...t.exceptions, ...unsure.map((date) => ({ date, closed: true, opens: null, closes: null, unconfirmed: true }))] };
 }
@@ -160,26 +162,28 @@ export async function announcedOn(db: Db, day: string) {
 }
 
 /** Ouverture de tous les cafés, lue en une fois. `times` : ce que le téléphone reçoit pour recalculer seul ; null si le café est fermé pour un temps.
- *  `tags` : les attributs du café, plus « ouvert » (il ouvre ce jour), « maintenant » et « demain ». Ceux-là se filtrent mais ne s'affichent jamais parmi ses pictos. */
+ *  `tags` : les attributs du café, plus « ouvert » (il ouvre ce jour), « maintenant » et « demain ». Ceux-là se filtrent mais ne s'affichent jamais parmi ses pictos.
+ *  Tout se lit au jour et à l'heure de la ville du café. */
+type Lieu = Pick<CafeSummary, 'timezone' | 'countrySlug'>;
 export async function openings(db: Db, now = new Date()) {
-  const read = await openingTimes(db, now), day = todayInBrussels(now), memo = new Map<string, Times>();
-  const all = (id: string) => memo.get(id) ?? memo.set(id, packTimes(read(id))).get(id)!;
-  const times = (c: Pick<CafeSummary, 'id' | 'status'>) => (c.status === 'published' ? all(c.id) : null);
-  const status = (c: Pick<CafeSummary, 'id' | 'status'>) => { const t = times(c); return t ? statusAt(t, now) : TEMP_CLOSED; };
+  const read = await openingTimes(db, now), memo = new Map<string, Times>();
+  const all = (c: Pick<CafeSummary, 'id'> & Lieu) => memo.get(c.id) ?? memo.set(c.id, packTimes(read(c.id), c)).get(c.id)!;
+  const times = (c: Pick<CafeSummary, 'id' | 'status'> & Lieu) => (c.status === 'published' ? all(c) : null);
+  const status = (c: Pick<CafeSummary, 'id' | 'status'> & Lieu) => { const t = times(c); return t ? statusAt(t, now) : TEMP_CLOSED; };
   return {
     times, status,
-    tags: (c: Pick<CafeSummary, 'id' | 'status' | 'tags'>) => { const t = times(c); return t ? [...c.tags, ...(opensOn(t, day) ? [OPEN_TAG] : []), ...(isOpen(statusAt(t, now)) ? [NOW_TAG] : []), ...(opensOn(t, plus(day, 1)) ? [TOMORROW_TAG] : [])] : c.tags; },
+    tags: (c: Pick<CafeSummary, 'id' | 'status' | 'tags'> & Lieu) => { const t = times(c), { day } = local(now, c.timezone); return t ? [...c.tags, ...(opensOn(t, day) ? [OPEN_TAG] : []), ...(isOpen(statusAt(t, now)) ? [NOW_TAG] : []), ...(opensOn(t, plus(day, 1)) ? [TOMORROW_TAG] : [])] : c.tags; },
   };
 }
-/** Horaires d'un café dans la forme que lit lib/open-status, au rendu comme sur le téléphone. */
-export const packTimes = (t: { hours: { weekday: number; opens: string; closes: string }[]; exceptions: { date: string; closed: boolean; opens: string | null; closes: string | null }[] }): Times => ({ h: t.hours.map((h) => [h.weekday, h.opens, h.closes]), x: t.exceptions.map((e) => (e.closed ? [e.date, '', ''] : [e.date, e.opens, e.closes])) });
+/** Horaires d'un café dans la forme que lit lib/open-status, au rendu comme sur le téléphone. `lieu` : la ville du café, qui donne le fuseau et les fériés. */
+export const packTimes = (t: { hours: { weekday: number; opens: string; closes: string }[]; exceptions: { date: string; closed: boolean; opens: string | null; closes: string | null }[] }, lieu: Lieu): Times => ({ h: t.hours.map((h) => [h.weekday, h.opens, h.closes]), x: t.exceptions.map((e) => (e.closed ? [e.date, '', ''] : [e.date, e.opens, e.closes])), ...lieuDe(lieu) });
 export const OPEN_TAG = 'ouvert', NOW_TAG = 'maintenant';
 
 export async function getCity(db: Db, countrySlug: string, citySlug: string): Promise<City | null> {
   const r = await db.select({
     id: cities.id, slug: cities.slug, nameFr: cities.nameFr, lat: cities.lat, lon: cities.lon,
     introFr: cities.introFr, methodFr: cities.methodFr, updatedAt: cities.updatedAt,
-    countrySlug: countries.slug, countryName: countries.nameFr,
+    countrySlug: countries.slug, countryName: countries.nameFr, timezone: cities.timezone,
   }).from(cities).innerJoin(countries, eq(countries.id, cities.countryId))
     .where(and(eq(countries.slug, countrySlug), eq(cities.slug, citySlug), eq(cities.status, 'published'), eq(countries.status, 'published')))
     .get();
@@ -195,6 +199,12 @@ export async function cityFacts(db: Db, cityId: string) {
       .from(openingHours).innerJoin(cafes, eq(cafes.id, openingHours.cafeId)).where(listed),
   ]);
   return { rows, hours };
+}
+
+/** Le jour qu'il est dans la ville d'un café (AAAA-MM-JJ). Café inconnu : celui de Bruxelles, la suite de la requête le refuse. */
+export async function jourDuCafe(db: Db, cafeId: string, now = new Date()) {
+  const r = await db.select({ timezone: cities.timezone }).from(cafes).innerJoin(cities, eq(cities.id, cafes.cityId)).where(eq(cafes.id, cafeId)).get();
+  return local(now, r?.timezone).day;
 }
 
 /** Villes publiées (accueil). */
@@ -219,7 +229,7 @@ export async function getCafe(db: Db, citySlug: string, cafeSlug: string): Promi
   if (!r) return null;
 
   const now = new Date();
-  const today = todayInBrussels(now);
+  const today = local(now, r.timezone).day;
   const [photos, hours, sources, exceptions, link, popular] = await Promise.all([
     photosFor(db, [r.id]),
     db.select().from(openingHours).where(eq(openingHours.cafeId, r.id)).orderBy(asc(openingHours.weekday), asc(openingHours.opens)),

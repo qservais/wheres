@@ -13,7 +13,7 @@ const week = [0, 1, 2, 3, 4].map((weekday) => ({ weekday, opens: '08:30', closes
 const cafe = (over: Partial<CafeDetail> = {}): CafeDetail => ({
   id: '01TEST', slug: 'balio-hors-chateau', name: 'Baliô Café (rue Hors-Château)', address: 'Rue Hors-Château 5', postalCode: '4000',
   lat: 50.647, lon: 5.578, quartier: 'Hors-Château', tags: ['specialty', 'inconnu'], specialties: ['specialty coffee', 'Wi-Fi', 'cookies'],
-  status: 'published', toConfirm: false, citySlug: 'liege', cityName: 'Liège', countrySlug: 'belgique',
+  status: 'published', toConfirm: false, citySlug: 'liege', cityName: 'Liège', countrySlug: 'belgique', timezone: 'Europe/Brussels',
   photo, photos: [photo], badges: ['new'] as CafeDetail['badges'],
   website: 'https://balio.example', instagram: 'https://instagram.com/balio', facebook: null, phone: '+3242230232',
   priceNote: 'Espresso à 2,80 €', editorialFr: 'Un comptoir : du bon café !', editorialAuthor: 'La rédaction',
@@ -47,7 +47,7 @@ describe('contrat du détail d’un café (v1)', () => {
       v: 'number', generatedAt: 'string', timezone: 'string',
       cafe: {
         id: 'string', slug: 'string', name: 'string', shortName: 'string', branch: 'string',
-        address: 'string', postalCode: 'string', cityName: 'string', citySlug: 'string', countrySlug: 'string', quartier: 'string', lat: 'number', lon: 'number',
+        address: 'string', postalCode: 'string', cityName: 'string', citySlug: 'string', countrySlug: 'string', timezone: 'string', quartier: 'string', lat: 'number', lon: 'number',
         status: 'string', toConfirm: 'boolean',
         tags: [{ tag: 'string', label: 'string' }], specialties: ['string'],
         description: 'string', priceNote: 'string',
@@ -80,7 +80,7 @@ describe('contrat du détail d’un café (v1)', () => {
     expect(c.specialties).toEqual(['café de spécialité', 'cookies']); // comme « On y trouve » : ni service ni anglais
     expect(c.description).toBe('Un comptoir\u202F: du bon café\u202F!');
     expect(c.hoursVerifiedAt).toBe('2026-05-02T00:00:00.000Z');
-    expect(c.menu).toEqual({ priced: true, delivery: false, sections: [{ name: 'Le matin', detail: '8\u00a0h\u00a030 à 11\u00a0h\u00a030', items: [{ name: 'Espresso', price: 2.8, note: 'origine du mois' }, { name: 'Filtre', price: null, note: null }] }] });
+    expect(c.menu).toEqual({ priced: true, delivery: false, sections: [{ name: 'Le matin', detail: '8h30 à 11h30', items: [{ name: 'Espresso', price: 2.8, note: 'origine du mois' }, { name: 'Filtre', price: null, note: null }] }] });
   });
 
   it('libellé d’un attribut : celui de la pastille de la fiche (AttrChip), pas celui du filtre', () => {
@@ -93,12 +93,12 @@ describe('contrat du détail d’un café (v1)', () => {
   });
 
   describe('open : les cinq états, mots de la fiche web', () => {
-    it('open', () => expect(build().cafe.open).toEqual({ state: 'open', lead: 'Ouvert', rest: 'jusqu’à 18\u202Fh' }));
+    it('open', () => expect(build().cafe.open).toEqual({ state: 'open', lead: 'Ouvert', rest: 'jusqu’à 18h' }));
     it('open, bientôt fermé', () => expect(build({}, at('17:48')).cafe.open).toEqual({ state: 'open', lead: 'Ouvert', rest: 'Ferme dans 12 min' }));
-    it('closed, avec la reprise', () => expect(build({}, at('20:00')).cafe.open).toEqual({ state: 'closed', lead: 'Fermé', rest: 'Rouvre demain à 8\u202Fh\u202F30' }));
+    it('closed, avec la reprise', () => expect(build({}, at('20:00')).cafe.open).toEqual({ state: 'closed', lead: 'Fermé', rest: 'Rouvre demain à 8h30' }));
     it('closed par une annonce du jour, qui passe avant les horaires', () => {
       const x = [{ date: '2026-06-10', closed: true, opens: null, closes: null, note: null, source: null }];
-      expect(build({ exceptions: x }).cafe.open).toEqual({ state: 'closed', lead: 'Fermé', rest: 'Rouvre demain à 8\u202Fh\u202F30' });
+      expect(build({ exceptions: x }).cafe.open).toEqual({ state: 'closed', lead: 'Fermé', rest: 'Rouvre demain à 8h30' });
     });
     it('le fuseau de Bruxelles décide, pas l’heure UTC', () => {
       expect(build({}, new Date('2026-06-10T06:15:00Z')).cafe.open.state).toBe('closed'); // 8 h 15 à Bruxelles

@@ -71,7 +71,7 @@ struct HeroHeight: Equatable {
 
     /// Les intercalaires au premier écran : entiers au-dessus du tampon de la barre, ou pas du tout. `block` : la photo, le nom et ce qui se décide ;
     /// `strip` : les intercalaires ; `room` : la place entre les commandes du haut et la réserve de la barre ; `below` : cette réserve, jusqu'au bord.
-    /// Rend la hauteur que le bloc doit prendre pour que les intercalaires commencent sous l'écran ; nil : ils tiennent, rien ne bouge.
+    /// Rend où les intercalaires doivent commencer pour être sous l'écran ; nil : ils tiennent, rien ne bouge.
     static func fold(block: CGFloat, strip: CGFloat, room: CGFloat, below: CGFloat) -> CGFloat? {
         guard block > 0, strip > 0, block + strip > room + air else { return nil }
         return room + below
@@ -82,8 +82,47 @@ struct HeroHeight: Equatable {
     static func push(top: CGFloat, height: CGFloat, room: CGFloat, below: CGFloat, clear: Bool = false) -> CGFloat {
         let limit = clear ? room : room + below - dock + 1 // sur la fiche : la même ligne que celle où `visible` pose le bas du bon
         // Hors de la fiche, une pièce qui commence dans la bande de la barre descend aussi : son haut dépasserait de la capsule.
-        guard height > 0, room > 0, top < (clear ? room + below : limit), top + height > limit else { return 0 }
+        guard height > 0, room > 0, top < (clear ? room + below : limit), top + height > limit + 0.01 else { return 0 } // le même bas, additionné dans un autre ordre, dépasse d’un arrondi
         return room + below - top
+    }
+    /// Ce qui attend sous l'écran à l'ouverture (`rest`, rendu par `fold` ou `push`) revient à sa place d'autant que l'on défile (`y`) : aucun vide ne reste
+    /// dans la page. Un décalage à l'image, jamais de la hauteur en plus.
+    static func risen(_ rest: CGFloat, y: CGFloat) -> CGFloat { max(0, rest - max(0, y)) }
+    /// Une pièce de la une de l'Accueil. `least` : la photo, et ce qu'elle garde au moins. `command` : ce qui se touche ; `minor` : pour elle, la photo ne cède rien.
+    struct Row: Equatable { var height: CGFloat, least: CGFloat? = nil, command = false, minor = false }
+    /// La une posée sous l'en-tête (`from`, sa hauteur) : la photo rend d'abord de la place à autant de commandes qu'elle peut ; celle qui ne tient
+    /// toujours pas entière au-dessus de la barre commence sous l'écran (`push`). `room` nul : pas de barre par-dessus la page, rien ne bouge.
+    /// `calm` : l'en-tête sans le bandeau « Hors ligne ». Quand il arrive, la photo peut céder, jamais grandir : la page ne se recompose pas sous les yeux.
+    static func column(_ rows: [Row], from: CGFloat, calm: CGFloat? = nil, room: CGFloat, below: CGFloat) -> [(top: CGFloat, height: CGFloat)] {
+        var heights = rows.map(\.height)
+        if room > 0, let photo = rows.firstIndex(where: { $0.least != nil }), let least = rows[photo].least {
+            let whole = heights
+            func gives(_ from: CGFloat) -> CGFloat {
+                // Aucune commande ne tient : elle cède encore pour ce qu'elle porte (le nom, l'horaire).
+                for k in rows.indices.reversed() where k == photo || k > photo && rows[k].command && !rows[k].minor {
+                    let over = from + whole[0...k].reduce(0, +) - room
+                    if over <= max(0, whole[photo] - least) { return max(0, over) }
+                }
+                return 0
+            }
+            heights[photo] -= max(gives(from), calm.map(gives) ?? 0)
+        }
+        var top: CGFloat = 0
+        return rows.indices.map { i in
+            let behind = room + capsule - heights[i] / 2
+            if rows[i].minor, room > 0, heights[i] <= 48.5, top + from + heights[i] > room, top + from <= behind { top = behind - from } // tout entière derrière la capsule : la page ne se troue pas
+            else if rows[i].command { top += push(top: from + top, height: heights[i], room: room, below: below, clear: true) }
+            defer { top += heights[i] }
+            return (top, heights[i])
+        }
+    }
+    /// Du bas de la zone sûre au milieu de la capsule.
+    static let capsule: CGFloat = 42
+    /// Le bas de la une, pour que la barre ne coupe jamais le premier mot du bloc suivant : sa tête (`head`) se lit entière au-dessus, ou elle commence
+    /// sous l'écran, et l'on ne voit que sa couleur. `end` : où finit la une ; `tail` : de là au premier mot.
+    static func foot(end: CGFloat, from: CGFloat, room: CGFloat, below: CGFloat, tail: CGFloat, head: CGFloat = 64) -> CGFloat {
+        let word = from + end + tail
+        return room > 0 && word + head > room && word < room + below ? room + below - from - tail : end
     }
     /// Ce dont les intercalaires peuvent mordre sur la réserve de la barre sans toucher le sommet du tampon.
     static let air: CGFloat = 6

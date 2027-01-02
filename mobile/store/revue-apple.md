@@ -8,32 +8,31 @@
 Where's Coffee? is an independent guide to specialty coffee shops, city by city (first city: Liège, Belgium), with a "coffee passport": users log their visits, collect stamps and stickers, and can join a leaderboard. Interface in French.
 
 HOW IT IS BUILT
-A Capacitor shell that loads our own site, https://wheres.coffee. The web view stays within wheres.coffee; external links open outside the app.
+A native SwiftUI app: every screen is native. It reads JSON from our server, https://wheres.coffee. A hidden web view only keeps the session and the analytics choice. External links open outside the app.
 
 SIGN-IN
 Browsing the guide and the map needs no account. An account is only needed for the passport.
 Sign-in is passwordless: Sign in with Apple, Google, or a 6-digit code sent by email (valid 10 minutes).
-Demo account: DEMO_EMAIL, code DEMO_CODE. Open the "Moi" tab, tap "Se connecter", enter the address, then the code. This account already has visits, stickers and woffees.
+Demo account: DEMO_EMAIL, code DEMO_CODE. Tap the profile picture (top right), sign in with "ou par e-mail": enter the address, then the code. This account already has visits, stickers and woffees.
 Any other address creates a new account.
 
 ACCOUNT DELETION
-"Moi" tab > gear icon "Paramètres" > "Données & compte" > "Supprimer mon compte" > tick the box > "Supprimer définitivement". The account and its data are deleted immediately. If the last sign-in is over 24 hours old, a new code is asked.
+Profile picture (top right) > "Réglages" > "Supprimer mon compte" > tick the box > "Supprimer définitivement". The account and its data are deleted immediately. If the last sign-in is over 24 hours old, a new code is asked.
 
 NATIVE FEATURES
-- Haptics on stamps, stickers, likes and tabs.
 - Home screen quick actions: Je suis sur place, Passeport, Carte.
-- Optional local reminders (weekend, daily coffee line), off by default, in Moi > Paramètres. No push.
+- Optional local reminders (weekend, daily coffee line), off by default, in Réglages > "Rappels et alertes". No push.
 - "Arrête-toi pour un café" (same screen, off by default): local notification within 200 m of a listed café the member has not visited yet; the same café never notifies twice in a week. iOS monitors the regions (UNLocationNotificationTrigger, "While Using"); no background location mode.
-- Live Activity: progress of a neighbourhood "Coffee Tour", only after the member taps "Commencer" on a neighbourhood page; no push.
+- Live Activity: progress of a neighbourhood "Coffee Tour", only after the member taps "Commencer le tour" on a neighbourhood page; no push.
 - Widget (home and lock screen): nearest café open right now, computed on the device; a tap opens it.
 - "Mes stickers" widget and iMessage stickers: only the stickers the member earned.
-- Offline screen with retry, share sheet.
+- Offline use of saved content, share sheet.
 
 PERMISSIONS
 - Camera: to attach an optional photo to a visit (or pick one from the library).
 - Location (when in use): asked once at first launch, for the cafés around you and the widget. The app works without it. "Autour de moi", "Me recentrer", "Arrête-toi pour un café" and the widget work on the device. "Je suis sur place" and visit confirmation send the position once to our server, which compares it with the cafés (150 m) and discards it. Only "confirmed" or "declared" is stored.
 - Notifications: only the optional ones above.
-To test without being in Liège: open any café page and tap "J'y suis allé". The visit is saved as "notée" (unconfirmed) and appears in the passport.
+To test without being in Liège: open any café page, tap "Tamponner", then "Noter ma visite". The visit is saved unconfirmed and appears in the passport.
 
 WOFFEES (POINTS) AND THE "BOUTIQUE" SCREEN
 Woffees are loyalty points with no monetary value. They cannot be bought, sold, transferred or cashed out: there is no payment of any kind. They are earned only through activity. In "Boutique" they are exchanged for cosmetic passport stickers, or for partner café offers redeemed in person at the counter with a one-time code. Nothing is sold, so there is no in-app purchase.

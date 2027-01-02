@@ -1,13 +1,11 @@
 ---
-// Mascotte animée du kit motion (styles : src/styles/motion.css ; lecture : src/scripts/page-motion.ts, monté par Base).
-// name : geste du kit V8.1 (walk, sip, hat-tip, stamp, lookout, celebrate, orient, waiting, wave) ; pose fixe d'abord, sprite chargé à la lecture.
+// Le grain animé (styles : src/styles/motion.css ; lecture : src/scripts/page-motion.ts, monté par Base ; dessin : src/scripts/grain).
+// name : son geste ; la pose fixe d'abord, le moteur n'est chargé qu'à la première lecture. papier : découpé, pour une photo ou un aplat.
 // trigger : « enter » joue une fois à l'apparition, « idle » de temps en temps (~15 s, une seule à la fois),
 // « manual » seulement après un vrai succès (playMascot). Décorative : aria-hidden, aucun clic, taille réservée.
-import { MOTIONS, type MotionName } from '../scripts/page-motion';
+import { pose, type MotionName } from '../scripts/page-motion';
 
-interface Props { name: MotionName; trigger?: 'enter' | 'idle' | 'manual'; class?: string; [attr: `data-${string}`]: unknown }
-const { name, trigger = 'enter', class: cls, ...rest } = Astro.props;
-const m = MOTIONS[name];
+interface Props { name: MotionName; trigger?: 'enter' | 'idle' | 'manual'; class?: string; papier?: boolean; [attr: `data-${string}`]: unknown }
+const { name, trigger = 'enter', class: cls, papier, ...rest } = Astro.props;
 ---
-<span class:list={['wc-mascot', cls]} data-wc-mascot={name} data-wc-trigger={trigger} aria-hidden="true"
-  style={m.still ? `--wc-sprite:url(${m.still})` : `--wc-sprite:url(${m.sprite});--wc-strip:${m.frames * 100}%`} {...rest}></span>
+<span class:list={['wc-mascot', cls]} data-wc-mascot={name} data-wc-trigger={trigger} data-wc-fond={papier ? '' : undefined} aria-hidden="true" style={`--wc-pose:url(${pose(name, papier)})`} {...rest}></span>

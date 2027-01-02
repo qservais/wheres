@@ -42,6 +42,7 @@ extension AppRouter {
         if let login = LoginLink(path) { return openLogin(login, follow: true) }
         if let what = Writing(path) { return write(what) }
         if let route = SitePath.cafe(path) { origin[route] = url; asked = CafeAsk(path).map { Asked(route: route, what: $0) } }
+        accueil.follow(URLComponents(url: url, resolvingAgainstBaseURL: true)?.queryItems?.first { $0.name == "ville" }?.value)
         if case .explore(let wanted?) = SiteLink(url) { filter = wanted }
         if SitePath.root(path) == .home || SitePath.root(path) == .map, let note = SiteLink.unserved(url) { say(note) }
         if case .map(let wanted?) = SiteLink(url) { filter = wanted; map.refit = true } // le même contexte que sur le site : ses filtres, et ce qu'ils donnent à l'écran
@@ -75,10 +76,10 @@ extension AppRouter {
     // MARK: Connexion
 
     /// La connexion, posée sur l'écran d'où l'on vient ; l'action reprend dessus (signedInAgain).
-    /// Tampon demandé hors d'une fiche (Accueil, Carte) : la fiche se pose d'abord, dans l'onglet d'où l'on vient ; la reprise se fait sur elle.
+    /// Tampon demandé hors d'une fiche (Accueil, Carte) : la feuille monte seule, son café gardé dans l'intention ; celle du tampon la remplace.
+    /// L'app fermée pendant qu'il lit son code dans Mail : `keep` a posé la fiche de ce café, elle revient.
     func shellSignIn(_ wanted: Wish) {
         learned(signedIn: false) // session expirée : le départ du membre se règle avant l'intention, qu'il effacerait sinon à l'arrivée de la page
-        if case .stamp(let cafe) = wanted { nav.path = Stack.onTop(.cafe(cafe.route), in: nav.path) }
         openLogin(.sheet(next: nil), follow: false)
         wish = wanted
     }
@@ -102,7 +103,8 @@ extension AppRouter {
         learned(signedIn: me["signedIn"] as? Bool)
         guard signedIn == true else { return }
         if let n = me["woffees"] as? Int, n != woffees, woffees == before { woffees = n } // un solde plus récent est arrivé entre-temps : il reste
-        if let s = me["initial"] as? String, let first = s.first.map(String.init), first != initial { initial = first }
+        // Celle du nom public, comme sur le site ; `null` : pas de nom, la casquette. Un site d'avant ce champ ne donne que `initial`.
+        if let s = me["headerInitial"] is NSNull ? "" : me["headerInitial"] as? String ?? me["initial"] as? String, String(s.prefix(1)) != initial { initial = String(s.prefix(1)) }
     }
 
     /// Le Passeport et la Boutique se lisent d'avance, une fois par membre : ouverts, ils ont déjà leur page. Une lecture seulement : ni demande de
@@ -130,6 +132,8 @@ extension AppRouter {
     private static let key = "wc.v3.resume"
     func keep(top: String?) {
         if let page = nav.page, page == stage.owner, let y = web.webView?.scrollView.contentOffset.y { stage.ys[page.id] = Double(y) }
+        var nav = nav
+        if case .stamp(let cafe) = wish { nav.path = Stack.onTop(.cafe(cafe.route), in: nav.path) } // l'intention ne s'écrit pas, son café si
         let saved = Resume(nav: nav, filter: filter, top: top, ys: stage.ys, savedAt: Date(), map: map.context).clean // ni jeton ni membre sur le disque
         UserDefaults.standard.set(try? JSONEncoder().encode(saved), forKey: Self.key)
     }

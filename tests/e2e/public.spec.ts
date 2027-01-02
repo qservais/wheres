@@ -5,99 +5,6 @@ import { test, expect } from '@playwright/test';
 const d1 = (sql: string) => execFileSync('npx', ['wrangler', 'd1', 'execute', 'DB', '--local', '--command', sql], { stdio: 'pipe' });
 
 test.describe('pages publiques', () => {
-  test('accueil : recherche ville, « Autour de moi » ne demande la position qu’au clic', async ({ page, context }) => {
-    await context.grantPermissions(['geolocation']);
-    await context.setGeolocation({ latitude: 50.6455, longitude: 5.5734 });
-    await page.addInitScript(() => {
-      (window as any).__geo = 0;
-      const orig = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
-      navigator.geolocation.getCurrentPosition = (...a: Parameters<typeof orig>) => { (window as any).__geo++; return orig(...a); };
-    });
-    await page.goto('/fr/');
-    await expect(page.getByRole('combobox', { name: /Chercher un café/ })).toBeVisible();
-    const nearby = page.getByRole('link', { name: 'Autour de moi' });
-    await expect(nearby).toBeVisible();
-    await page.waitForTimeout(500);
-    expect(await page.evaluate(() => (window as any).__geo)).toBe(0);
-    await nearby.click();
-    await page.waitForURL('**/fr/explore/');
-    // La position ne passe jamais par l'URL ; la liste est triée par distance.
-    expect(page.url()).not.toMatch(/50\.64|5\.57/);
-    await expect(page.getByText('Trié par distance')).toBeVisible();
-  });
-
-  test('accueil invité : guide de spécialité, Liège et son vrai nombre de cafés, une seule action Miel, cache public', async ({ page }) => {
-    const res = await page.goto('/fr/');
-    expect(res?.headers()['cache-control']).toBe('public, s-maxage=300');
-    await expect(page).toHaveTitle("Where's Coffee? Les meilleurs cafés et coffee shops, ville par ville");
-    const hero = page.locator('.hero');
-    await expect(hero.locator('.eyebrow')).toHaveText('Le guide indépendant des cafés de spécialité');
-    await expect(hero.locator('.lede')).toContainText('À Liège pour commencer : 37 cafés');
-    await expect(hero.locator('.art-count')).toHaveText('37 cafés');
-    await expect(hero.getByRole('link', { name: 'Aucun établissement ne paie pour figurer dans le guide.' })).toHaveAttribute('href', '/fr/methode/');
-    await expect(page.locator('main .act-main')).toHaveText(['Explorer Liège']);
-    await expect(page.locator('[data-resume]')).toHaveCount(0); // bandeau de reprise : membres seulement
-    // Premier écran (390 × 844) : l'action et l'image du kit sont là sans défiler.
-    for (const sel of ['.act-main', '.hero-art img']) await expect(hero.locator(sel).first()).toBeInViewport({ ratio: 1 });
-  });
-
-  test('accueil : « À découvrir à Liège » ne montre que des cafés de Liège, « Tout voir » mène à la ville', async ({ page }) => {
-    await page.goto('/fr/');
-    const picks = page.locator('section.picks');
-    await expect(picks.locator('#picks-title')).toHaveText('À découvrir à Liège');
-    await expect(picks.getByRole('link', { name: 'Tout voir' })).toHaveAttribute('href', '/fr/belgique/liege/');
-    const hrefs = await picks.locator('.grid a').evaluateAll((l) => l.map((a) => a.getAttribute('href') ?? ''));
-    expect(hrefs.length).toBeGreaterThan(0);
-    expect(hrefs.length % 2).toBe(0);
-    for (const h of hrefs) expect(h).toMatch(/^\/fr\/belgique\/liege\/[^/]+\/$/);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  });
-
-  test('accueil : titre, envies et noms de café gardent l’interligne commun (1.12), l’accent d’une deuxième ligne ne touche plus la première', async ({ page }) => {
-    await page.goto('/fr/');
-    for (const sel of ['.hero h1', '.envies a > span:first-child', '.card .name']) {
-      expect(await page.locator(sel).first().evaluate((el) => { const c = getComputedStyle(el); return parseFloat(c.lineHeight) / parseFloat(c.fontSize); }), sel).toBeCloseTo(1.12, 2);
-    }
-    // « CAFÉ PRÉFÉRÉ. » sous « PROCHAIN » : le haut de l'accent (mesuré au canevas) reste à plus de 5 px du pied de la ligne du dessus.
-    const gap = await page.locator('.hero h1').evaluate(async (h) => {
-      await document.fonts.ready;
-      const c = getComputedStyle(h), cv = document.createElement('canvas').getContext('2d')!;
-      cv.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
-      return parseFloat(c.lineHeight) - cv.measureText('CAFÉ PRÉFÉRÉ.').actualBoundingBoxAscent;
-    });
-    expect(gap).toBeGreaterThan(5);
-  });
-
-  test('accueil : « Comment ça marche », trois étapes aux stickers du kit et le gain du premier tampon', async ({ page }) => {
-    await page.goto('/fr/');
-    const how = page.locator('.how');
-    await expect(how.getByRole('heading', { level: 3 })).toHaveText(['Trouve un café', 'Passe au comptoir', 'Gagne des stickers']);
-    await expect(how.locator('.steps img[src^="/brand/stickers/"]')).toHaveCount(3);
-    await expect(how).toContainText('woffees, les points de la maison');
-    // Le chiffre vient des règles (FIRST_STAMP_WOFFEES, éprouvé dans tests/integration/gamification.test.ts), pas du texte.
-    const gain = await how.locator('[data-first-stamp]').getAttribute('data-first-stamp');
-    expect(Number(gain)).toBeGreaterThan(0);
-    await expect(how.locator('.gain')).toContainText(`Ton premier tampon confirmé sur place rapporte ${gain}\u00a0woffees.`);
-    await expect(how.getByRole('link', { name: 'Découvrir le passeport' })).toHaveAttribute('href', '/fr/passport/');
-  });
-
-  test('accueil : stockage bloqué, « Autour de moi » mène quand même à Explorer', async ({ page, context }) => {
-    await context.grantPermissions(['geolocation']);
-    await context.setGeolocation({ latitude: 50.6455, longitude: 5.5734 });
-    await page.addInitScript(() => Object.defineProperty(window, 'sessionStorage', { get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } }));
-    await page.goto('/fr/');
-    await page.getByRole('link', { name: 'Autour de moi' }).click();
-    await page.waitForURL('**/fr/explore/');
-  });
-
-  test('accueil : chercher « Liège » mène au guide', async ({ page }) => {
-    await page.goto('/fr/');
-    await page.getByRole('combobox', { name: /Chercher un café/ }).fill('liege');
-    await page.keyboard.press('Enter');
-    await page.waitForURL('**/fr/belgique/liege/');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Liège');
-  });
-
   test('passeport invité : une présentation, pas un mur de connexion', async ({ page }) => {
     const res = await page.goto('/fr/passport/');
     expect(res?.status()).toBe(200);
@@ -244,7 +151,7 @@ test.describe('pages publiques', () => {
     expect(await items.count()).toBeGreaterThanOrEqual(3);
     await expect(items.locator('.when')).toHaveCount(await items.count());
     await expect(items.locator('.when dt').first()).toHaveText('Dimanche');
-    await expect(items.locator('.when .slot').first()).toHaveText(/^\d\d\sh\s\d\d–\d\d\sh\s\d\d$/);
+    await expect(items.locator('.when .slot').first()).toHaveText(/^\d\d?h(\d\d)?–\d\d?h(\d\d)?$/);
     await expect(page.locator('.lede')).toHaveText(/Horaires vérifiés pour \d+\sdes \d+\scafés du guide, en \S+ \d{4}\./);
     await expect(page.getByRole('heading', { name: 'Questions fréquentes' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Les meilleurs cafés de Liège' })).toHaveAttribute('href', '/fr/belgique/liege/');

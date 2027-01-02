@@ -256,11 +256,15 @@ private struct RouteStop: View {
             }
             .accessibilityHidden(true)
         } else { // hors de la liste du guide : ce que le site en sait encore
-            VStack(alignment: .leading, spacing: T.s1) {
-                PosterFit(row.item.name, cap: big ? 48 : 34, slams: false)
-                Text(row.item.address).font(.subheadline).foregroundStyle(T.muted)
+            let away = !row.closed && row.item.citySlug != API.city // d'une autre ville du guide : sa fiche s'ouvre
+            Button { AppRouter.shared.nav.push(.cafe(row.item.route)) } label: {
+                VStack(alignment: .leading, spacing: T.s1) {
+                    PosterFit(row.item.name, cap: big ? 48 : 34, slams: false)
+                    Text(away ? "\(row.item.address), \(row.item.cityName)" : row.item.address).font(.subheadline).foregroundStyle(T.muted).multilineTextAlignment(.leading)
+                }
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
+            .buttonStyle(PressStyle()).allowsHitTesting(away).accessibilityElement(children: .combine).accessibilityRemoveTraits(away ? [] : .isButton)
         }
     }
     /// Le lieu et la distance sur une ligne ; s'ils n'y tiennent pas, une ligne chacun, sans point qui pend au bout.

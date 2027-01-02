@@ -7,6 +7,7 @@ import '../styles/img-load.css';
 import { ClientRouter } from 'astro:transitions';
 import { env } from 'cloudflare:workers';
 import TabBar from '../components/TabBar.astro';
+import Avatar from '../components/Avatar.astro';
 import AppFooter from '../components/AppFooter.astro';
 import StickerReveal from '../components/StickerReveal.astro';
 import SecretReveal from '../components/SecretReveal.astro';
@@ -75,7 +76,7 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     {/* Listes filtrées (Explorer, carte) : hors index, mais leurs liens vers les fiches restent suivis. nofollow : pages privées seulement. */}
-    {noindex && <meta name="robots" content={/^\/[a-z]{2}\/(explore|carte)\/|\/cafes\/ouverts-aujourdhui\/$/.test(path) ? 'noindex, follow' : 'noindex, nofollow'} />}
+    {noindex && <meta name="robots" content={/^\/[a-z]{2}\/(explore|carte)\/|\/cafes\/ouverts-aujourdhui\/$|\/selections\/[^/]+\/$/.test(path) ? 'noindex, follow' : 'noindex, nofollow'} />}
     <meta name="theme-color" content="#F5EDDA" />
     <link rel="icon" href="/brand/logos/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/brand/favicon-32.png" sizes="32x32" type="image/png" />
@@ -111,9 +112,13 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
         {ranking && <a class="icon-link" href={`/${lang}/classement/`} aria-label="Classement" title="Classement" aria-current={path.startsWith(`/${lang}/classement/`) ? 'page' : undefined}><Icon name="nav-trophy" size={24} /></a>}
         {!user && <a class="shop" href={`/${lang}/boutique/`} aria-current={path.startsWith(`/${lang}/boutique/`) ? 'page' : undefined}>Boutique</a>}
       </nav>
+      <div class="tools">
       {SCANNER && user && (
         <button type="button" class="scan-open" data-scan-open aria-label="Scanner un tampon" title="Scanner un tampon"><Icon name="qr" size={22} /></button>
       )}
+      {/* Ordinateur : la loupe et Moi, à droite. Au téléphone, la barre du bas porte Moi et l'Accueil sa propre loupe. */}
+      <a class="outil large" href={`/${lang}/explore/#chercher`} data-chercher aria-label="Chercher un café" title="Chercher un café"><Icon name="search" size={24} /></a>
+      {!user && <a class="outil large" href={`/${lang}/favorites/`} aria-label="À visiter" title="À visiter" aria-current={path.startsWith(`/${lang}/favorites/`) ? 'page' : undefined}><Icon name="bookmark" size={24} /></a>}
       {user && <a class="saved" href={`/${lang}/favorites/`} aria-label="À visiter" title="À visiter" aria-current={path.startsWith(`/${lang}/favorites/`) ? 'page' : undefined}><Icon name="bookmark" size={22} /></a>}
       {user && (
         <span class="woffees" data-woffee-slot>
@@ -122,8 +127,12 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
           </a>
         </span>
       )}
+      <span class="large moi"><Avatar lang={lang} initiale={user ? ((user.publicName || user.name || '').trim()[0]?.toUpperCase() ?? null) : null} current={path.startsWith(`/${lang}/profil/`)} /></span>
+      </div>
       </div>
     </header>
+    {/* Hors ligne : un bandeau dans la page, au-dessus de tout écran gardé, tant que ça dure. L'avis d'une action refusée, lui, repart seul. */}
+    <div class="hors" data-hors role="status"><p></p></div>
     <p class="net" data-net role="status"></p>
     <main id="contenu">
       <slot />
@@ -229,10 +238,10 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
   body:has(> :global(.app-footer)) { padding-bottom: 0; }
   :global(html) { scroll-padding-bottom: calc(var(--tabbar-h) + 24px + var(--safe-bottom)); }
   .skip {
-    position: absolute; left: var(--s-4); top: -100px; z-index: 100;
+    position: absolute; left: var(--s-4); top: 0; translate: 0 -110%; z-index: 100;
     background: var(--ink); color: var(--paper); padding: var(--s-3) var(--s-4); font-weight: 600;
   }
-  .skip:focus { top: var(--s-4); }
+  .skip:focus { top: var(--s-4); translate: none; }
   .site-header { border-bottom: var(--rule); }
   /* Contenu de l'en-tête aligné sur le conteneur des pages (mêmes gouttières, même largeur max). */
   .hdr { display: flex; align-items: center; gap: var(--s-3); width: min(100% - 2 * var(--gutter), var(--page-max)); margin-inline: auto; }
@@ -251,8 +260,20 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
   /* Écran qui se fait attendre (réseau lent) : un trait Tomate avance sous l'en-tête, posé par le routeur après 350 ms. */
   :global(html[data-loading]) .site-header::after { content: ''; position: absolute; inset: auto 0 -2px 0; height: 3px; background: var(--tomate); transform-origin: 0 50%; animation: load-line 8s cubic-bezier(.1, .7, .2, 1) both; }
   @keyframes load-line { from { transform: scaleX(.08); } to { transform: scaleX(.94); } }
-  .net { position: fixed; z-index: 60; left: 12px; right: 12px; bottom: calc(var(--tabbar-h) + 28px + var(--safe-bottom)); margin: 0 auto; width: fit-content; max-width: 26rem; padding: var(--s-3) var(--s-4); border: var(--rule); background: var(--miel); color: var(--ink); font: 700 var(--fs-sm)/1.3 var(--font-ui); }
-  .net:empty { padding: 0; border: 0; }
+  /* En haut, en Cobalt : il ne se pose ni sur le bouton qu'on vient de toucher, ni dans sa couleur. */
+  .net { position: fixed; z-index: 60; left: 12px; right: 12px; top: calc(72px + env(safe-area-inset-top)); margin: 0 auto; width: fit-content; max-width: 26rem; padding: var(--s-3) var(--s-4); background: var(--ink); color: var(--paper); box-shadow: 0 0 0 3px var(--paper); font: 700 var(--fs-sm)/1.3 var(--font-ui); transition: clip-path .28s var(--ease-out); }
+  .net:empty { padding: 0; box-shadow: none; }
+  @media (max-width: 63.99rem) { .net { top: calc(8px + env(safe-area-inset-top)); } } /* sur la barre de la ville, jamais sur le titre */
+  .hors { display: grid; grid-template-rows: 0fr; background: var(--miel); color: var(--ink); transition: grid-template-rows .28s var(--ease-out); }
+  .hors[data-on] { grid-template-rows: 1fr; }
+  .hors p { overflow: hidden; min-height: 0; margin: 0; text-align: center; font: 700 var(--fs-sm)/1.3 var(--font-ui); }
+  .hors[data-on] p { padding: var(--s-2) var(--s-4); }
+  .hors[data-refus] { background: var(--espresso); color: var(--paper); } /* jamais Cobalt : il se fondrait dans un haut de page Cobalt */
+  /* L'Accueil au téléphone n'a pas d'en-tête : le bandeau prend la zone sûre, la ville la rend. */
+  @media (max-width: 63.99rem) { :global(html:not([data-app])) body:has(:global([data-accueil])) .hors[data-on] p { padding-top: calc(var(--s-2) + env(safe-area-inset-top)); } .hors[data-on] ~ main :global(.ville-bar) { padding-top: 0; } }
+  .net[data-part] { clip-path: inset(-4px -4px calc(100% + 4px)); }
+  @media (prefers-reduced-motion: no-preference) { .net:not(:empty) { animation: net-in .28s var(--ease-out); } }
+  @keyframes net-in { from { clip-path: inset(-4px -4px calc(100% + 4px)); } }
   @keyframes hdr-shift { to { translate: 0 6px; } }
   @keyframes hdr-logo { to { scale: .8; } }
   .home { position: relative; display: inline-flex; align-items: center; min-width: var(--tap); min-height: 52px; margin-right: auto; }
@@ -279,14 +300,14 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
   .top-nav a.icon-link { justify-content: center; min-width: var(--tap); padding: 0; color: var(--ink); transition: scale .15s var(--ease-out); }
   .top-nav a.icon-link:active, .saved:active { scale: .96; }
   /* À visiter : la liste gardée, à un toucher de partout. */
-  .saved { display: grid; place-items: center; min-width: var(--tap); min-height: var(--tap); margin-right: calc(-1 * var(--s-2)); color: var(--ink); transition: scale .15s var(--ease-out); }
+  :is(.saved, .outil) { display: grid; place-items: center; min-width: var(--tap); min-height: var(--tap); margin-right: calc(-1 * var(--s-2)); color: var(--ink); transition: scale .15s var(--ease-out); }
   .top-nav a:last-child { padding-right: 0; }
   .top-nav a[aria-current='page'] { background: var(--ink); color: var(--paper); text-decoration: none; }
   /* Dernier lien actif : l'aplat déborde de 8 px dans la gouttière, le libellé ne colle plus à son bord droit. */
   .top-nav a[aria-current='page']:last-child:not(.icon-link) { padding-right: var(--s-2); margin-right: calc(-1 * var(--s-2)); }
   /* Actif : disque de 34 px dessiné au centre de la cible : 3 px d'air dans les 40 px de l'en-tête au défilement. */
-  .saved[aria-current='page'] { color: var(--paper); }
-  :is(.top-nav a.icon-link, .saved)[aria-current='page'] { background: radial-gradient(circle 17px at center, var(--ink) 16.5px, transparent 17px); }
+  :is(.saved, .outil)[aria-current='page'] { color: var(--paper); }
+  :is(.top-nav a.icon-link, .saved, .outil)[aria-current='page'] { background: radial-gradient(circle 17px at center, var(--ink) 16.5px, transparent 17px); }
   /* Raccourci scanner : un seul pour tout le site, à côté du solde. */
   .scan-open {
     display: grid; place-items: center; min-width: var(--tap); min-height: var(--tap); padding: 0;
@@ -295,6 +316,7 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
   .scan-open:active { scale: .96; }
   .scan-open:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; }
   .scan-open + .woffees a { margin-left: 0; }
+  .woffees a :global(.icon) { flex: none; }
   .woffees a {
     display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 12px; margin-left: var(--s-1);
     /* Cible de 44 px, pastille dessinée sur 28 px : 6 px d'air de chaque côté dans les 40 px de l'en-tête au défilement. */
@@ -340,14 +362,21 @@ const og = ogImage ?? { src: '/brand/og-default.png', alt: OG_ALT.default, width
     100% { opacity: 0; transform: rotate(var(--a)) translateX(30px) scale(1); }
   }
   @media (max-width: 22.4rem) { .top-nav a { font-size: var(--fs-xs); } }
+  .tools { display: contents; }
+  @media (max-width: 63.99rem) { .large { display: none; } }
   @media (min-width: 64rem) {
     /* Plus de barre en bas : tout ce qui se calait au-dessus d'elle (pied de page, CTA collants) retombe à sa place. */
     :global(:root) { --tabbar-h: 0px; }
     body { padding-bottom: var(--s-8); }
-    .hdr { gap: var(--s-2); min-height: 72px; }
-    .home { margin-right: var(--s-4); }
-    .home .logo-full { height: 30px; }
-    .top-nav { margin-left: auto; }
-    .top-nav a { padding-inline: var(--s-3); }
+    /* Le filet s'arrête au texte, comme sur la couverture : l'en-tête et la page partagent la même feuille. */
+    .site-header { border-bottom: 0; }
+    .hdr { gap: var(--s-1); min-height: 84px; border-bottom: 1.5px solid var(--ink); }
+    .home { flex: 1; margin-right: 0; }
+    .home .logo-full { height: 34px; }
+    /* La Boutique est dans la navigation, le classement au pied de page et dans Moi. */
+    .top-nav { display: none; }
+    .tools { flex: 1; display: flex; align-items: center; justify-content: flex-end; gap: var(--s-1); }
+    :is(.saved, .outil) { margin-right: 0; }
+    .moi { margin-left: var(--s-2); }
   }
 </style>

@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { requireUser } from '../../../auth/guards';
 import { getDb } from '../../../db/client';
+import { jourDuCafe } from '../../../domain/cafes';
 import { ContributionError, isKind, readPayload, reencodeWith, submitContribution } from '../../../domain/contributions';
 import { alertClosure } from '../../../domain/contribution-mails';
 import { ECLAIREURS } from '../../../lib/features';
@@ -29,10 +30,10 @@ export const POST: APIRoute = async (ctx) => {
   try {
     if (!isKind(type)) throw new ContributionError(422, 'contrib.err.generic');
     const photo = form.get('photo');
-    const res = await submitContribution(getDb(env), user.id,
-      { cafeId, clientKey: String(form.get('cle') ?? ''), payload: readPayload(type, form), photo: photo instanceof File && photo.size ? photo : null, distinct: form.get('autre') === 'oui' },
+    const db = getDb(env), res = await submitContribution(db, user.id,
+      { cafeId, clientKey: String(form.get('cle') ?? ''), payload: readPayload(type, form, cafeId ? await jourDuCafe(db, cafeId) : undefined), photo: photo instanceof File && photo.size ? photo : null, distinct: form.get('autre') === 'oui' },
       { bucket: env.MEDIA, reencode: reencodeWith(env.IMAGES), lang });
-    if (res.created && type === 'closure') await alertClosure(getDb(env), res.id);
+    if (res.created && type === 'closure') await alertClosure(db, res.id);
     return json ? Response.json({ id: res.id }, { status: res.created ? 201 : 200 }) : page({ envoi: 'ok' });
   } catch (e) {
     if (!(e instanceof ContributionError)) throw e;

@@ -162,6 +162,13 @@
       "when": 1798200405778,
       "tag": "0022_regles-des-bons",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1798623340904,
+      "tag": "0023_accueil-selections",
+      "breakpoints": true
     }
   ]
 }

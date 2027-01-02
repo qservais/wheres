@@ -31,6 +31,10 @@ Aucune couleur ni police hors de cette liste. Contraste : 4,5:1 pour le texte, 3
 - Une liste par ville ou quartier est bornée et prévoit des milliers d'entrées.
 - **Barre du bas** : le grain flottant et sa transformation avec la pilule sont l'identité du produit. Ne jamais les retirer ni les remplacer par une barre fixe.
 - **Mouvement** : le langage de l'intro, aplat qui monte, bord net, papier qui se pose, à l'ouverture comme à la fermeture. Jamais un simple fondu. Le mode « mouvement réduit » est respecté. Preuve dans WebKit (`AGENTS.md`).
+- **Introduction** : le grain guette la une, la prend par le bord (le pouce devant, les doigts cachés derrière), ploie sous son poids, la presse à plat, les doigts écartés, la lisse jusqu'au coin qui rebiquait, la lâche, s'accroupit et saute derrière. Il est toujours d'un bloc et à la même taille tant qu'on le voit : devant la feuille avant le saut, derrière ensuite ; l'échelle change quand elle le cache en entier. Deux jeux : 2 s à la première ouverture ; 1 s ensuite, d'un seul balayage. Le logo part avec son papier, jamais de vide. Sur un ordinateur, il se tient à gauche de la photo, sous le logo, et le papier découvre d'abord les titres. Après une visite, la feuille est le vrai ticket, imprimé en deux encres aux mêmes places, quelle que soit la ville. Rien n'attend l'animation : feuille absente au moment d'entrer, la page paraît. Une seule partition pour le site et l'iPhone : `public/motion/intro/poses.json`. Site : `Intro.astro`, `src/scripts/intro.ts`, `intro-scene.ts` ; revoir : `/fr/?intro=premiere` ou `?intro=quotidienne`. Contrôle : `scripts/intro-controle.mjs`.
+- **Grand tampon** : le noir et Miel « W? » ne frappe que pour une visite confirmée, et laisse un vrai cachet : cadre de travers, encre inégale qui ne se répare pas, petit texte toujours lisible (`src/scripts/grand-tampon.ts`). Le même cachet se retrouve dans « Dans ton carnet » (`.f-cachet`, `public/brand/encre.svg`). La page de passeport remplit l'écran, ordinateur compris. Jamais pour décorer autre chose.
+- **Changement d'idée** : à la une, textes, titre, grain et boutons changent à la même image ; seule la photo se découpe, en moins de 0,3 s : l'ancienne se déchire vers le haut (fibre claire, ombre courte) et découvre la neuve. Aucun bouton ne bouge.
+- **Un seul grain par écran d'ouverture** : sans photo, ou si elle ne charge pas, la une montre la tasse (`public/brand/fallback/tasse.svg`), pas une deuxième mascotte. Cadrage : le point de chaque photo (`focal`), jamais une règle commune.
 
 ## Kit d'interface
 
@@ -51,6 +55,14 @@ Les commandes ont un air de famille : mêmes hauteurs, mêmes rayons, mêmes fil
 - **Où modifier** : les valeurs communes sont des rôles dans `src/styles/tokens.css` (`--action-h`, `--radius-control`, `--radius-seg`, `--icon-row`, `--hairline`, `--row-h`, `--paper-lo`). Une valeur se change là, une fois. `tests/e2e/kit.spec.ts` échoue si une action ne suit plus `--action-h`.
 - **Exceptions** : seuls les commandes et les sélecteurs s'arrondissent. Photos, panneaux, feuilles et tickets gardent leurs bords nets. Le grain flottant ne fait pas partie du kit et ne change pas. L'ancien bouton rectangulaire (`.btn` et ses variantes) n'existe plus : `tests/unit/kit-seul.test.ts` échoue s'il revient dans `src/`. La liste « Que veux-tu signaler ? » reprend la ligne d'`ActionRow` en CSS global (`contrib.css`), parce que son formulaire est injecté dans d'autres pages.
 - **Nouvel écran** : on prend ces composants. S'il manque un état, on l'ajoute au composant et à la galerie, pas à la page.
+
+## Accueil
+
+- Styles : `src/styles/accueil.css`, composants : `src/components/accueil/`. Même ordre et mêmes textes sur iPhone (`mobile/ios/App/App/Home/`).
+- **Changement d'idée** : la ville, le cadre et la barre ne bougent pas. La photo, le motif, le titre et la pose du grain changent ensemble, sans fondu (Mouvement, plus haut). « Réduire les animations » : on remplace, sans mouvement.
+- Un titre de une tient sur la colonne : un nom de ville long rétrécit, il ne se coupe pas.
+- Le sticker visé est en couleurs, comme sur la maquette.
+- Une ville sans plan dessiné montre son timbre, jamais un plan générique. Le timbre d'une nouvelle ville se dessine avant son ouverture.
 
 ## App iPhone
 
@@ -116,7 +128,13 @@ Le même kit, en SwiftUI, dans `mobile/ios/App/App/` : `Design/` (couleurs, comm
 
 ## Mascotte
 
-Un grain de café bleu avec bras et jambes. On utilise les 30 poses du kit telles quelles. On ne change ni ses proportions, ni son trait, ni ses couleurs, et on n'invente pas de pose : une pose manquante se demande. Décorative, elle est ignorée des lecteurs d'écran et ne s'anime « en réussite » qu'après un vrai succès.
+Un grain de café explorateur : trait Espresso sur papier Crema, casque, sac, bras et jambes. On utilise les 30 poses du kit telles quelles. On ne change ni ses proportions, ni son trait, ni ses couleurs, et on n'invente pas de pose : une pose manquante se demande. Décorative, elle est ignorée des lecteurs d'écran et ne s'anime « en réussite » qu'après un vrai succès.
+
+**Le faire bouger** : un personnage redessiné à chaque image, jamais des morceaux d'illustration déplacés. Le moteur est dans `src/scripts/grain/` (`gestes.ts` : onze gestes ; `traits.ts` : les tracés repris des dessins d'origine ; `lecteur.ts` : la lecture).
+- Chaque geste finit exactement sur l'illustration d'origine. Il se joue une fois, à l'arrivée ou sur un changement d'état ; rien ne tourne au repos.
+- Un vrai poids : il se tasse, s'étire, amortit. Les pieds posés ne glissent pas, une main ne quitte pas le corps sans bras, le regard part avant la tête.
+- L'encre du tampon n'apparaît qu'au contact, après la confirmation du serveur.
+- L'app lit les mêmes tracés : `design/grain/`, produits par `npx tsx scripts/grain-export.ts`, jamais édités à la main. À relancer après toute retouche d'un geste.
 
 ## Un mot, un objet
 
@@ -148,6 +166,8 @@ Tout est sous `public/brand/`, sauf mention contraire. La correspondance entre u
 - Café partenaire : un seul SVG signature, tiré d'un élément réel du lieu, pour l'offre, le bon et la planche. Le déposer tel quel dans `public/brand/stickers/partenaires/` et ajouter une ligne à `PARTNER_STICKERS` (`src/lib/stickers.ts`) ; sans ligne, l'offre ne promet pas de sticker. Le sticker s'acquiert au premier échange et ne se perd jamais. Pourcentages affichés via `offerText` : « −5% », sans espace.
 ## Recevoir un asset de ChatGPT
 
+**Demander et répondre** : sur GitHub, `docs/DESIGN-HANDOFF.md`.
+
 **Livrer** : une branche `assets/<nom>` avec une PR, ou le fichier donné à Quentin, qui le dépose dans une conversation avec Claude. Un lien de téléchargement ChatGPT expire : il ne compte pas comme livraison.
 
 **Format** : SVG autonome (ni script, ni image ou police externe), sticker sur 512 × 512, fond transparent, couleurs de la palette, texte vectorisé. PNG seulement si le SVG est impossible.
@@ -159,4 +179,4 @@ Tout est sous `public/brand/`, sauf mention contraire. La correspondance entre u
 5. **Relier** l'identifiant dans le fichier de correspondance. Dessin remplacé : augmenter son `?v=`, sinon l'ancien reste 24 h.
 6. **Vérifier** la planche, le ticket, le partage et, si concernés, iMessage et les widgets. Ces deux derniers demandent un nouveau build de l'app.
 
-Un dessin déjà validé par Quentin s'intègre sans redemander. Un nouveau style, une nouvelle pose ou un changement du logo demande son accord. On ne redessine jamais sans demande.
+Un dessin que ChatGPT livre comme prêt, ou déjà validé par Quentin, s'intègre sans redemander, pose de la mascotte comprise. Un nouveau style ou un changement du logo demande l'accord de Quentin. On ne redessine jamais sans demande.

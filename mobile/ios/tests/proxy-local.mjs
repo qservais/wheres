@@ -1,6 +1,7 @@
 // Proxy HTTPS local devant le serveur de dev du dépôt, pour exercer le relais WebView de l'app contre le vrai code serveur.
 //   node proxy.mjs <port https> <port du serveur de dev> <dossier des certificats> <fichier e2e.env> [NOM_DU_COOKIE]
 // La session de test (scripts/e2e-prepare.ts) est ajoutée ICI aux requêtes : elle n'entre ni dans l'app ni dans un journal.
+// WC_MAINTENANT=2026-12-22T10:00:00Z : l'instant commun de scripts/demo-accueil.ts, ajouté à chaque requête (l'app prend -WCNow).
 // Le fichier `mode` à côté de ce script change le comportement en cours de route : membre (défaut), invite (aucune session),
 // page (la page garde ses vrais cookies : déconnexion et changement de compte réels ; ouvrir /__session/NOM_DU_COOKIE pose cette session,
 // puis rend Paramètres, où l'app relit tout), coupe (membre ; POST /api/visits/ ou /api/shop/… est transmis et traité, puis la connexion est coupée sans réponse : une réponse perdue).
@@ -17,6 +18,7 @@ const headers = (h) => {
   if (mode() === 'page') return out;
   const kept = (out.cookie ?? '').split(/;\s*/).filter((c) => c && !c.includes('better-auth.session_token'));
   if (mode() !== 'invite' && session) kept.push(`__Secure-better-auth.session_token=${session}`);
+  if (process.env.WC_MAINTENANT) kept.push(`wc_maintenant=${process.env.WC_MAINTENANT}`);
   if (kept.length) out.cookie = kept.join('; '); else delete out.cookie;
   return out;
 };

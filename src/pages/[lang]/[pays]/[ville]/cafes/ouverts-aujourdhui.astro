@@ -1,5 +1,5 @@
 ---
-// « Où boire un café maintenant, dimanche ou un jour férié ? » : une seule URL indexable par ville, calculée à l'heure de Bruxelles avec la règle
+// « Où boire un café maintenant, dimanche ou un jour férié ? » : une seule URL indexable par ville, calculée à l'heure de la ville avec la règle
 // de la fiche et d'Explorer (src/lib/open-status.ts). Les autres jours (`?jour=`) sont des vues de la même page : noindex, hors sitemap.
 // Tout est dans le HTML. Rien ne dépend du visiteur. Horaires et annonces du jour sont lus pour toute la ville, jamais une requête par café.
 import { env } from 'cloudflare:workers';
@@ -9,6 +9,7 @@ import SectionLabel from '../../../../../components/SectionLabel.astro';
 import ThemeLinks from '../../../../../components/ThemeLinks.astro';
 import { getDb } from '../../../../../db/client';
 import { announcedOn, openings } from '../../../../../domain/cafes';
+import { BRUXELLES } from '../../../../../lib/heure-ville';
 import { slot } from '../../../../../lib/hours';
 import { isPublishedLang } from '../../../../../lib/i18n';
 import { loadCityPages } from '../../../../../lib/linking';
@@ -23,7 +24,8 @@ if (!isPublishedLang(lang) || !data || !data.cafes.length) return new Response(n
 const { city, cafes, pages } = data;
 const cityPath = `/${lang}/${city.countrySlug}/${city.slug}/`, path = `${cityPath}${OPEN_DAY.path}`;
 
-const now = new Date(), today = local(now).day, choices = dayChoices(today);
+const now = new Date(), today = local(now, city.timezone).day, choices = dayChoices(today, undefined, city.countrySlug);
+const heureDe = `heure de ${city.timezone === BRUXELLES ? 'Bruxelles' : city.nameFr}`;
 const asked = Astro.url.searchParams.get('jour');
 // Un jour passé, inconnu ou aujourd'hui : la page du jour, jamais une annonce périmée.
 if (asked !== null && (asked === today || !choices.some((c) => c.day === asked))) return new Response(null, { status: 302, headers: { location: path, 'cache-control': 'no-store' } });
@@ -45,12 +47,12 @@ const over = isToday && rows.some((r) => r.group === 'closed' && r.slots.length 
 
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { timeZone: 'UTC', ...o });
 const full = fmt(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const clock = now.toLocaleTimeString('fr-BE', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' }).replace(':', '\u202Fh\u202F');
+const clock = now.toLocaleTimeString('fr-BE', { timeZone: city.timezone, hour: '2-digit', minute: '2-digit' }).replace(/^0(?=\d)/, '').replace(/:(00)?/, 'h');
 const pill = (d: string, i: number) => (i === 0 ? 'Aujourd’hui' : i === 1 ? 'Demain' : fmt(d, { weekday: 'short', day: 'numeric', ...(i > 6 ? { month: 'short' } : {}) }));
 const cityTitle = `Les meilleurs cafés de ${city.nameFr}`;
 const h1 = isToday ? `Les cafés ouverts aujourd’hui à ${city.nameFr}` : `Les cafés ouverts le ${fmt(day, { weekday: 'long', day: 'numeric', month: 'long' })} à ${city.nameFr}`;
-const description = `Les cafés du guide ouverts à ${city.nameFr} maintenant, plus tard dans la journée, les jours suivants et les jours fériés. Heure de Bruxelles, horaires annoncés par les cafés.`;
-const note = holidayNote(day);
+const description = `Les cafés du guide ouverts à ${city.nameFr} maintenant, plus tard dans la journée, les jours suivants et les jours fériés. H${heureDe.slice(1)}, horaires annoncés par les cafés.`;
+const note = holidayNote(day, city.countrySlug);
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 const sunday = pages.find((p) => p.kind === 'cafes' && p.slug === 'ouvert-dimanche');
 ---
@@ -70,7 +72,7 @@ const sunday = pages.find((p) => p.kind === 'cafes' && p.slug === 'ouvert-dimanc
     <a class="where" href={cityPath}><Icon name="arrow-left" size={16} />{cityTitle}</a>
     <h1>{h1}</h1>
     <p class="lede">
-      <time datetime={day}>{full.charAt(0).toUpperCase() + full.slice(1)}</time>{isToday && `, à ${clock}`}, heure de Bruxelles.
+      <time datetime={day}>{full.charAt(0).toUpperCase() + full.slice(1)}</time>{isToday && `, à ${clock}`}, {heureDe}.
       {confirmed.length > 0 && (isToday
         ? ` ${plural(confirmed.length, 'café du guide est ouvert ou ouvre encore', 'cafés du guide sont ouverts ou ouvrent encore')} aujourd’hui, sur ${cafes.length}.`
         : ` ${plural(confirmed.length, 'café du guide ouvre', 'cafés du guide ouvrent')} ce jour-là, sur ${cafes.length}.`)}

@@ -5,6 +5,8 @@ import { env } from 'cloudflare:workers';
 import { and, eq } from 'drizzle-orm';
 import { getDb } from '../db/client';
 import { visits } from '../db/schema';
+import { villes, type Ville } from '../domain/accueil';
+import { avecVille } from './ville';
 import { isClaimed } from '../domain/claims';
 import { friendsAt } from '../domain/friends';
 import { cafeRegulars, hasRanked } from '../domain/leaderboard';
@@ -42,6 +44,18 @@ export async function showRanking(): Promise<boolean> {
   if (Date.now() - ranked.at > 300_000) ranked = { at: Date.now(), on: await hasRanked(getDb(env)).catch(() => false) };
   return ranked.on;
 }
+
+/** Les villes publiées, pour les liens du pied de page et des fiches : mêmes règles que le trophée. En dev, toujours relues. */
+let guide: { at: number; villes: Ville[] } = { at: 0, villes: [] };
+export async function villesDuGuide(): Promise<Ville[]> {
+  if (!import.meta.env.DEV && Date.now() - guide.at <= 300_000) return guide.villes;
+  // Une lecture en panne ne se garde pas : la dernière liste connue sert, et la page suivante relit.
+  const lues = await villes(getDb(env)).catch(() => null);
+  if (lues) guide = { at: Date.now(), villes: lues };
+  return guide.villes;
+}
+/** L'adresse d'un écran du guide, ouvert sur une ville : nue tant qu'il n'y en a qu'une. */
+export const versVille = async (path: string, slug: string) => avecVille(path, slug, (await villesDuGuide()).length > 1);
 
 /** Fiche café : ce que lisent CafeActions, Regulars et Reviews. */
 export const cafeData = (locals: App.Locals, cafeId: string) => {

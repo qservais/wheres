@@ -9,6 +9,8 @@ import SwiftUI
 struct CafeDoor<Label: View>: View {
     let cafe: Cafe
     let status: OpenStatus
+    /// Au moment d'ouvrir la fiche.
+    var opened: () -> Void = {}
     @ViewBuilder let label: Label
     @Environment(\.photoFlight) private var flight
 
@@ -21,9 +23,9 @@ struct CafeDoor<Label: View>: View {
     /// Sans vol à préparer (feuille, ancienne app), le lien du système.
     @ViewBuilder private var door: some View {
         if let flight {
-            Button { flight.open(cafe.route) { AppRouter.shared.nav.push(.cafe(cafe.route)) } } label: { label }
+            Button { opened(); flight.open(cafe.route) { AppRouter.shared.nav.push(.cafe(cafe.route)) } } label: { label }
         } else {
-            NavigationLink(value: Screen.cafe(cafe.route)) { label }
+            NavigationLink(value: Screen.cafe(cafe.route)) { label }.simultaneousGesture(TapGesture().onEnded(opened))
         }
     }
     private var phrase: String {
@@ -338,8 +340,10 @@ private struct StuckOnce: ViewModifier {
         }
         .removeDuplicates().assign(to: &$art)
     }
-    /// Une fois par lancement ; de nouveau si le site n'a pas répondu.
+    private var city = ""
+    /// Une fois par lancement et par ville ; de nouveau si le site n'a pas répondu. Deux villes ont chacune leur « Centre » : rien ne passe de l'une à l'autre.
     func load() async {
+        if city != API.city { city = API.city; shelf.clear(); art = [:] }
         guard shelf.state != .ready || shelf.old else { return }
         await shelf.load("api/cities/\(API.city).json")
     }

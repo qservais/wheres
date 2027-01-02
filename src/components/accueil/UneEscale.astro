@@ -1,0 +1,41 @@
+---
+// L'arrivée dans une ville, une fois : son plan illustré, sinon son timbre, et une première adresse.
+import Icon from '../Icon.astro';
+import { keepHyphens } from '../../lib/names';
+import Scribble from '../Scribble.astro';
+import LigneCafe from './LigneCafe.astro';
+import Pose from './Pose.astro';
+import { planDe, timbreDe, type Couverture, type Ville } from '../../domain/accueil';
+import type { OpenStatus } from '../../lib/open-status';
+interface Props { ville: Ville; visites: number | null; couverture: Couverture | null; href?: string; open?: OpenStatus; explorer: string; plusieurs: boolean }
+const { ville, visites, couverture, href, open, explorer, plusieurs } = Astro.props;
+const plan = planDe(ville.slug), timbre = timbreDe(ville.slug);
+const compte = visites ? `${visites} café${visites > 1 ? 's' : ''} sur ${ville.cafes}` : `${ville.cafes} café${ville.cafes > 1 ? 's' : ''}`;
+---
+<section class:list={['une', 'escale', plan ? 'a-plan' : 'a-timbre']} data-une="escale" aria-labelledby="une-titre">
+  <div class="esc-tete">
+    {!plan && <p class="pays">{ville.countryName}</p>}
+    <h1 id="une-titre" style={`--n:${ville.name.length}`}><span>Escale à</span> <span class="grand">{ville.name}</span></h1>
+    <Scribble kind="underline" delay={0.5} />
+    {plan ? <img class="esc-timbre" src={timbre.file} alt="" width={timbre.width} height={timbre.height} /> : <Pose geste="walk" class="esc-pose" />}
+  </div>
+  {plan ? (
+    <a class="esc-plan" href={explorer} aria-label={`Explorer ${ville.name}, ${compte}`}>
+      <span class="tirage"><span class="cadre" data-cede="0.38"><img src={plan} alt="" width="1000" height="810" fetchpriority="high" /></span><span class="etiq praline">{compte}</span></span>
+      <Pose geste="orient" class="esc-orient" />
+    </a>
+  ) : (
+    <a class="esc-poste" href={explorer} aria-label={`Explorer ${ville.name}, ${compte}`}><span class="poste" data-cede="0.42" data-fixe style={`--r:${(timbre.width / timbre.height).toFixed(2)}`}><img src={timbre.file} alt="" width={timbre.width} height={timbre.height} fetchpriority="high" /><i class="scotch milieu"></i></span></a>
+  )}
+  <div class="esc-bas">
+    {!plan && !couverture && <div class="arret"><h2>Premier arrêt</h2><p>Une première adresse pour ton carnet.</p></div>}
+    <a class="act act-main fleche" href={explorer} data-pousse><span>Explorer {keepHyphens(ville.name)}</span><Icon name="arrow-right" size={24} /></a>
+    {couverture && href && open && (
+      <div class="esc-ligne" data-deux-pas-ligne data-pousse>
+        <h2 class="filet"><span data-ligne-titre>Premier arrêt</span></h2>
+        <LigneCafe cafe={couverture.cafe} href={href} open={open} motif={couverture.angle} />
+      </div>
+    )}
+    {plusieurs && <button type="button" class="lien-centre" data-pousse popovertarget="villes" aria-haspopup="dialog">Mes villes</button>}
+  </div>
+</section>

@@ -6,27 +6,22 @@ import SwiftUI
 
 /// Les temps de la scène, en secondes ou en part du coup.
 enum InkTime {
-    /// Le coup entier ; la semelle touche à `hit`, quitte le papier à `lift`.
-    static let strike = 0.9, hit = 0.3, lift = 0.44
-    /// La feuille prend sa taille, puis le tampon tombe. L'encre met `dry` à sécher.
-    static let settle = 0.32, dry = 1.4
+    /// Douze poses par seconde, comme le grand tampon du site (`src/scripts/grand-tampon.ts`) : le coup à la septième, l'outil parti après la quatorzième.
+    static let poses = 14.0, strike = poses / 12, hit = 7 / poses, dry = 1.4
+    static func pose(_ share: Double) -> Int { Int((share * poses + 0.001).rounded(.down)) }
     /// Du choc au ticket.
     static let ticket = 0.6
 
-    /// La hauteur de la semelle au-dessus du papier, en côtés du cachet.
-    static func height(_ share: Double) -> Double {
-        if share < hit { let t = share / hit; return 2.3 * (1 - t * t * t) }
-        if share < lift { return 0 }
-        let t = (share - lift) / (1 - lift)
-        return 2.6 * t * t * (3 - 2 * t)
+    /// La page descend d'un cran au choc, et revient en trois poses.
+    static func dent(_ share: Double) -> CGSize {
+        let n = pose(share) - 7, steps = [CGSize(width: 2, height: 7), CGSize(width: -2, height: -3), CGSize(width: 1, height: 1)]
+        return steps.indices.contains(n) ? steps[n] : .zero
     }
-    /// L'enfoncement du papier : tout de suite, puis il revient.
-    static func depth(_ share: Double) -> Double { let t = (share - hit) / 0.22; return t < 0 || t > 1 ? 0 : t < 0.15 ? t / 0.15 : pow(1 - (t - 0.15) / 0.85, 2) }
 
     static func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(max(0, seconds) * slow * 1_000_000_000)) }
     static func pace(_ a: Animation) -> Animation { a.speed(1 / slow) }
     /// `-WCLent 12` : la même scène douze fois plus lente, lue ici seule. Absent d'une app publiée.
-    private static var slow: Double {
+    static var slow: Double {
         #if DEBUG
         max(1, UserDefaults.standard.double(forKey: "WCLent"))
         #else
@@ -39,6 +34,7 @@ enum InkTime {
 
 /// Une page, et le cachet qu'elle reçoit : le tampon tombe, frappe, la page s'enfonce, l'encre se découvre sous la semelle, puis sèche.
 /// Le tampon vient de plus haut que la page : la poser hors de tout conteneur qui coupe, ou composer soi-même avec InkStampView, InkTool et PageDent.
+/// La page qui l'entoure prend le choc (`PageDent`) : l'outil, lui, ne descend pas avec elle.
 struct InkImpact<Page: View>: View {
     /// Le passage et son jour : le même cachet qu'au Passeport.
     let visit: String
@@ -51,7 +47,6 @@ struct InkImpact<Page: View>: View {
     /// Le serveur a répondu.
     let struck: Bool
     var rushed = false
-    var delay = InkTime.settle
     /// Au contact, une seule fois : c'est lui qui appelle le mot et la suite.
     var onHit: () -> Void = {}
     @ViewBuilder let page: Page
@@ -77,7 +72,6 @@ struct InkImpact<Page: View>: View {
                 }
                 .allowsHitTesting(false)
             }
-            .modifier(PageDent(share: share, settled: laid || calm))
             .overlay {
                 if !laid, !calm {
                     GeometryReader { g in InkTool(share: share, side: side).position(x: g.size.width * at.x, y: g.size.height * at.y) }
@@ -93,8 +87,6 @@ struct InkImpact<Page: View>: View {
         guard !laid else { return }
         guard !calm, !rushed, share == 0 else { return settle() } // ou la feuille reparaît : le geste est fait
         StampShock.ready()
-        await InkTime.pause(delay)
-        guard !Task.isCancelled, !laid else { return }
         withAnimation(InkTime.pace(Motion.scene(InkTime.strike))) { share = 1 }
         await InkTime.pause(InkTime.strike * 0.9)
         guard !Task.isCancelled, !laid else { return }
@@ -140,44 +132,98 @@ private struct InkUnderSole: ViewModifier, Animatable {
     let onHit: () -> Void
     var animatableData: Double { get { share } set { share = newValue } }
     func body(content: Content) -> some View {
-        let up = settled ? 1 : share < InkTime.hit ? 0 : min(1, InkTime.height(share)), tall = side * CachetView.ratio
+        let n = InkTime.pose(share)
         content
-            .mask(alignment: .bottom) { Rectangle().padding(.horizontal, -side * 0.2).frame(height: tall * 1.4 * up).offset(y: side * 0.1 * min(1, up * 4)) }
-            .onChange(of: share >= InkTime.hit) { if $0, !settled { onHit() } }
+            .mask { if settled { Rectangle().padding(-side) } else { Lifted(pose: n).padding(-side * 0.2) } }
+            .onChange(of: n >= 7) { if $0, !settled { onHit() } }
+    }
+    /// Ce que la tranche déjà soulevée découvre : rien avant le coup, rien au travers du bloc. Le tracé dépasse l'empreinte d'un cinquième de sa largeur.
+    private struct Lifted: Shape {
+        let pose: Int
+        func path(in r: CGRect) -> Path {
+            guard pose >= 10 else { return Path() }
+            guard let p = InkTool.pose(pose) else { return Path(r) }
+            let side = r.width / 1.4, u = InkTool.unit(side), foot = r.minY + side * (0.2 + CachetView.ratio), lean = tan(p.turn * .pi / 180)
+            let edge = { (x: CGFloat) in foot + (p.y + InkTool.low - 22) * u + lean * (x - r.midX - p.x * u) }
+            return Path { q in
+                q.move(to: CGPoint(x: r.minX, y: edge(r.minX))); q.addLine(to: CGPoint(x: r.maxX, y: edge(r.maxX)))
+                q.addLine(to: CGPoint(x: r.maxX, y: max(r.maxY, edge(r.maxX)))); q.addLine(to: CGPoint(x: r.minX, y: max(r.maxY, edge(r.minX)))); q.closeSubpath()
+            }
+        }
     }
 }
 
-/// L'outil, au même temps que l'encre : il s'écrase un rien au choc, son ombre à plat se resserre en approchant. Il n'existe que pendant le geste.
+/// Le grand tampon « W? » du site, gomme Praline, au même temps que l'encre : l'ombre grandit, deux poses d'élan, la chute, l'écrasé, une pose tenue,
+/// puis il se décolle par un bord et s'en va par le haut. Il n'existe que pendant le geste.
 struct InkTool: View, Animatable {
     var share: Double
     /// La largeur du cachet qu'il frappe.
     let side: CGFloat
     var animatableData: Double { get { share } set { share = newValue } }
-    /// La semelle, un peu plus étroite que l'empreinte ; les hauteurs du geste se comptent en semelles.
-    private var sole: CGFloat { side * 0.75 }
+
+    struct Pose { let x: CGFloat, y: CGFloat, turn: Double, sx: CGFloat, sy: CGFloat; init(_ x: CGFloat, _ y: CGFloat, _ turn: Double, _ sx: CGFloat = 1, _ sy: CGFloat = 1) { self.x = x; self.y = y; self.turn = turn; self.sx = sx; self.sy = sy } }
+    /// Les poses du site, comptées du milieu du pied de l'empreinte. L'encre lit la même.
+    static func pose(_ n: Int) -> Pose? { poses.indices.contains(n) ? poses[n] : nil }
+    private static let poses: [Pose?] = [nil, nil, Pose(-17, -118, -8.8), Pose(-9, -106, -7), Pose(-5, -124, -9), Pose(-2, -142, -11), Pose(-1, -52, -5, 0.98, 1.06),
+                                         Pose(0, 1, 0, 1.06, 0.88), Pose(0, 1, 0, 1.03, 0.94), Pose(0, 0, -0.7, 1, 1.01), Pose(2, -11, 3.1, 0.985, 1.045), Pose(5, -84, 4.4, 1, 1.03), Pose(10, -262, 5.8, 1, 1.03), Pose(15, -520, 7.2, 1, 1.03)]
+    /// L'ombre : sa place, sa taille. Remontée d'un rien : le billet est moins haut que la page du site, elle doit y tomber.
+    private static let shades: [(x: CGFloat, y: CGFloat, size: CGFloat)?] = [nil, (-45, -6, 0.42), (5, -8, 0.86), (17, -10, 1), (11, -12, 0.94), (9, -14, 0.86), (4, -18, 0.97), (2, -25, 1.04), (1, -26, 1.01), (1, -26, 1.01), (3, -27, 0.98)]
+    /// La gomme touche un peu plus bas que le pied de l'empreinte : elle la couvre toute.
+    static let low: CGFloat = 16
+    /// La gomme, large de 364, couvre l'empreinte et déborde à peine.
+    static func unit(_ side: CGFloat) -> CGFloat { side * 1.04 / 364 }
+
     var body: some View {
-        Color.clear.frame(width: side, height: side * CachetView.ratio)
-            .overlay(alignment: .bottom) { if share > 0, share < 1 { tool } }
+        let n = InkTime.pose(share), pose = Self.pose(n), shade = share > 0 && Self.shades.indices.contains(n) ? Self.shades[n] : nil, dent = InkTime.dent(share), u = Self.unit(side)
+        return Color.clear.frame(width: side, height: side * CachetView.ratio)
+            .overlay(alignment: .bottom) {
+                if pose != nil || shade != nil {
+                    Canvas { ctx, size in
+                        ctx.translateBy(x: size.width / 2 - dent.width, y: size.height + (Self.low - 60) * u - dent.height); ctx.scaleBy(x: u, y: u)
+                        if let shade { var c = ctx; c.translateBy(x: shade.x, y: shade.y); c.scaleBy(x: shade.size, y: shade.size); c.fill(Art.shadow, with: .color(T.espresso.opacity(0.17))) }
+                        if let pose {
+                            ctx.translateBy(x: pose.x, y: pose.y); ctx.rotate(by: .degrees(pose.turn)); ctx.scaleBy(x: pose.sx, y: pose.sy)
+                            for piece in Art.pieces { ctx.fill(piece.path, with: .color(piece.ink)) }
+                        }
+                    }
+                    .frame(width: 480 * u, height: 960 * u).offset(y: 60 * u) // la place de l'élan et du départ
+                }
+            }
             .allowsHitTesting(false).accessibilityHidden(true)
     }
-    private var tool: some View {
-        let height = InkTime.height(share), near = min(1, height), dent = InkTime.depth(share)
-        let lean = (share < InkTime.hit ? -7 : 4) * near
-        return StampTool(side: sole).scaleEffect(x: 1 + 0.05 * dent, y: 1 - 0.1 * dent, anchor: .bottom)
-            .rotationEffect(.degrees(lean), anchor: .bottom).offset(y: -sole * height)
-            .background(alignment: .bottom) {
-                Ellipse().fill(T.espresso.opacity(0.16 * max(0, 1 - height) + 0.1 * dent))
-                    .frame(width: sole * (1.06 + 0.14 * near), height: 14 + 10 * near).offset(y: 7)
-            }
+
+    /// Les tracés du sticker « Tamponné ! », redressés, et leur gomme : ceux du site.
+    private enum Art {
+        static let shadow = Path(IntroScore.path("M-188 -30C-120 -37 110 -35 186 -31C196 -14 194 20 187 31C100 37 -110 36 -186 32C-196 14 -195 -16 -188 -30Z"))
+        static let pieces: [(path: Path, ink: Color)] = {
+            let base = CGAffineTransform(translationX: 0, y: -27).scaledBy(x: 3.8, y: 3.8 * 1.3).translatedBy(x: -285.6, y: -251.6).turned
+            let handle = CGAffineTransform(translationX: 0, y: -27 - 122 * 1.3).scaledBy(x: 3.8 * 0.56, y: 3.8 * 0.45).translatedBy(x: -285.6, y: -251.6 + 32).turned.translatedBy(x: -1.9, y: 5.2)
+            let letters = CGAffineTransform(translationX: -60.5, y: -158).scaledBy(x: 0.66, y: 0.66)
+            func drawn(_ d: String, _ t: CGAffineTransform = .identity) -> Path { Path(IntroScore.path(d)).applying(t) }
+            return [
+                (drawn("M-181 -52C-184 -34 -184 -20 -181 -9C-150 -5.5 -60 -7.5 20 -6.5C90 -6 150 -5 182 -8.5C185 -22 185 -36 181 -52Z"), T.espresso),
+                (drawn("M-172 -46C-174 -34 -174 -24 -172 -16.5C-120 -14 -40 -15.5 30 -15C90 -14.2 140 -14 173 -16C175 -26 175 -36 173 -46Z"), T.praline),
+                (drawn(manche, handle), T.espresso), (drawn(reflet, handle), T.crema), (drawn(bloc, base), T.espresso), (drawn(creux, base), T.miel), (drawn(w, letters), T.cobalt),
+            ]
+        }()
+        private static let bloc = "M 306 257.3 C 294 253.1 246.2 235.7 236.5 232 C 222.7 226.8 221 225.7 221 222.2 C 221 219 230.9 195.8 233.5 192.9 C 237.4 188.6 244 190.3 291.5 208.2 C 324.7 220.7 327.4 222 328.8 226 C 329.8 228.9 329.4 230.4 324.3 242.8 C 321.2 250.3 318.4 256.8 318 257.1 C 316.7 258.7 310.2 258.8 306 257.3 Z"
+        private static let creux = "M 313.7 249.7 C 314.2 249 316.4 244.3 318.4 239.2 C 321.6 231.6 322 229.7 321 228.5 C 320.3 227.6 319.2 227 318.6 227 C 318 227 308.7 223.6 298 219.5 C 263.5 206.4 239.6 197.9 238.4 198.3 C 237.8 198.6 235.4 203.4 233 209 C 229.2 218.3 228.9 219.4 230.4 220.5 C 231.2 221.2 239.7 224.5 249.2 228 C 258.7 231.5 276.6 238 289 242.6 C 314.5 251.9 312.4 251.3 313.7 249.7 Z"
+        private static let manche = "M 293.2 203.5 C 288.7 201.6 282.8 199.4 280.1 198.5 C 272.6 196 272.2 194.9 277.4 191.2 C 285.4 185.6 289.1 174.4 287 162 C 284.1 145.2 290.8 135.9 305.7 136 C 323.7 136.1 334.9 150.7 327 163.7 C 325.9 165.4 321.7 169.3 317.5 172.4 C 305.2 181.5 299.5 192.1 301.8 201.3 C 302.4 203.6 302.5 205.7 302.2 206.1 C 301.8 206.5 297.8 205.3 293.2 203.5 Z"
+        private static let reflet = "M 298.6 148 C 300.5 146.3 302.9 145 304 145 C 306.3 145 306.6 142.2 304.4 141.3 C 300.8 139.9 294 145.1 294 149.2 C 294 151.6 294.6 151.4 298.6 148 Z"
+        private static let w = "M 25 96 C 20.2 94.8 18.3 91.7 16.5 82 C 15.6 77.3 14 69 12.9 63.5 C 11.9 58 9.2 43.9 7 32.2 C 1.6 3.7 1.5 4 21.1 4 C 35.6 4 35.7 4 39.3 21.9 C 41.9 34.9 43.3 38.9 44.4 35.9 C 44.6 35.1 46.9 28 49.5 20.2 C 54.5 4.5 55 4 62.8 4 C 70 4 71.1 5.4 76.5 21.8 C 79.3 30.5 81.5 35.8 82.1 35.2 C 82.6 34.7 83.9 28.6 85 21.6 C 87.7 3.7 87.1 4.4 100.9 3.6 C 117.4 2.7 117.9 3.6 114.5 29.8 C 107.1 86.5 106 92.2 102.5 94.5 C 99.3 96.6 85.8 97.5 80.2 96 C 75.1 94.6 74.6 93.9 69.1 76.5 C 63.6 59.5 62.2 57.6 60.5 64.7 C 57.6 77.3 51.6 93.1 49.4 94.6 C 46.5 96.5 30.6 97.4 25 96 Z M 136 96 C 123 92.7 124.4 67.4 137.6 66.8 C 155.6 66 159.3 68.5 159.2 81.1 C 159.1 88.5 157.5 92.6 153.8 94.5 C 150.3 96.3 140.6 97.2 136 96 Z M 131.1 61.3 C 129 59.9 128.8 59.1 129.2 54.3 C 129.8 47.1 132.1 44.3 140.7 40 C 150 35.4 152 33.5 152 29.3 C 152 26.6 151.4 25.7 149.4 24.7 C 145.8 23.1 143.7 24.7 142.2 30.3 C 140.6 35.8 136.3 37.6 127.8 36.4 C 120.5 35.4 118.6 32.5 119.3 23.3 C 120.5 6.5 127.3 2.3 151.5 3.2 C 168.9 3.8 175.6 8.4 178 21.5 C 180.5 34.7 176.4 44.7 165.8 51.5 C 161.2 54.5 158.8 56.7 158.4 58.5 C 157.5 62.1 154.4 63 143.1 63 C 135.7 63 132.8 62.6 131.1 61.3 Z"
     }
 }
+private extension CGAffineTransform {
+    /// `rotate(-20.4 300 200)` : le sticker penche, l'outil est droit.
+    var turned: CGAffineTransform { translatedBy(x: 300, y: 200).rotated(by: -20.4 * .pi / 180).translatedBy(x: -300, y: -200) }
+}
 
-/// Le papier accuse le coup : toute la page s'enfonce de 2,2 % et de 5 pt, puis revient.
+/// Le papier accuse le coup : toute la page descend d'un cran, puis revient en trois poses.
 struct PageDent: ViewModifier, Animatable {
     var share: Double
     var settled = false
     var animatableData: Double { get { share } set { share = newValue } }
-    func body(content: Content) -> some View { let d = settled ? 0 : InkTime.depth(share); content.scaleEffect(1 - 0.022 * d).offset(y: 5 * d) }
+    func body(content: Content) -> some View { content.offset(settled ? .zero : InkTime.dent(share)) }
 }
 
 #if DEBUG
@@ -600,7 +646,7 @@ struct AmeEncreDemo: View {
                 Button("Rejouer") { round += 1 }.buttonStyle(ActStyle(main: true))
                 Hairline()
                 SectionTitle(text: "Le coup, arrêté")
-                HStack(spacing: T.s4) { ForEach([0.29, 0.36, 0.6], id: \.self) { s in ZStack { InkStampView(visit: "demoB", day: "2026-12-28", side: 88, wet: 1, share: s); InkTool(share: s, side: 88) }.frame(maxWidth: .infinity) } }
+                HStack(spacing: T.s4) { ForEach([0.3, 0.51, 0.73], id: \.self) { s in ZStack { InkStampView(visit: "demoB", day: "2026-12-28", side: 88, wet: 1, share: s); InkTool(share: s, side: 88) }.frame(maxWidth: .infinity) } }
                     .padding(.top, 150)
                 SectionTitle(text: "Visite notée")
                 InkImpact(visit: "demoC", day: "2026-12-28", side: 120, pale: true, struck: true) { T.paperHi.frame(height: 160) }

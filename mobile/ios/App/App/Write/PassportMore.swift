@@ -63,9 +63,9 @@ struct DocumentScreen: View {
             else { MemberGate(heard: model.heard, waiting: "Chargement de ton document", retry: { passport.retry() }) { d in
                 VStack(alignment: .leading, spacing: T.s5) {
                     if size.isAccessibilitySize {
-                        VStack(spacing: T.s4) { DocumentCover(document: d); DocumentPage(document: d) }.background(alignment: .top) { bandeau } // très grand texte : les pages se suivent
+                        VStack(spacing: T.s4) { DocumentCover(document: d, passport: passport); DocumentPage(document: d) }.background(alignment: .top) { bandeau } // très grand texte : les pages se suivent
                     } else {
-                        BookView(pages: [Self.leaf], selection: $at, label: "Document", ratio: 0.6, single: "Feuillet d’identité") { DocumentCover(document: d) } page: { _ in DocumentPage(document: d) }
+                        BookView(pages: [Self.leaf], selection: $at, label: "Document", ratio: 0.6, single: "Feuillet d’identité") { DocumentCover(document: d, passport: passport) } page: { _ in DocumentPage(document: d) }
                             .background(alignment: .top) { bandeau }
                             .task { await unfold() }
                     }
@@ -103,22 +103,10 @@ private extension PassportDocument {
 
 private struct DocumentCover: View {
     let document: PassportDocument
-    @Environment(\.dynamicTypeSize) private var size
+    @ObservedObject var passport: PassportModel
     var body: some View {
-        let big = size.isAccessibilitySize
-        BookCover {
-            VStack(spacing: T.s4) {
-                Text("Passeport café").font(.subheadline.bold())
-                Spacer(minLength: T.s2)
-                AmeArt.wQuestion.image.resizable().scaledToFit().frame(maxWidth: 148, maxHeight: 148)
-                PosterFit("Mon passeport", tone: .cobalt, cap: 40, lines: 1...2, slams: false)
-                if let h = document.handle { Text("@\(h)").font(.body.bold()).lineLimit(big ? 1 : nil).minimumScaleFactor(big ? 0.5 : 1) } // un pseudo ne se coupe pas
-                Spacer(minLength: T.s2)
-                if let month = document.month { Text("Membre depuis \(month)").font(.subheadline) }
-            }
-            .padding(.vertical, T.s3).dynamicTypeSize(...DynamicTypeSize.accessibility3) // au-delà, les mots touchent le filet du cadre
-        }
-        .accessibilityElement(children: .combine)
+        LivretCover(passport: passport.heard.value, stickers: Array(passport.stickers.prefix(3)), side: 92, who: [document.handle.map { "@\($0)" }, document.month.map { "Membre depuis \($0)" }].compactMap { $0 }, room: 280)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility3).accessibilityElement(children: .combine) // au-delà, les mots touchent le filet du cadre
     }
 }
 
@@ -440,7 +428,7 @@ struct FillScreen: View {
     }
     /// « Quand ? » : l'année, puis le mois. « Je ne sais plus » tant qu'on ne dit rien.
     private func when(_ c: Cafe) -> some View {
-        let today = Heure.key(Clock.now()), year = Int(today.prefix(4)) ?? 2026, picked = draft.picks[c.id] ?? ""
+        let today = Heure.key(Clock.now(), in: c.calendar), year = Int(today.prefix(4)) ?? 2026, picked = draft.picks[c.id] ?? ""
         return Menu {
             Button("Je ne sais plus") { model.drafts.past[city]?.picks[c.id] = "" }
             ForEach((0..<15).map { year - $0 }, id: \.self) { y in

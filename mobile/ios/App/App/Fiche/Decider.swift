@@ -7,7 +7,7 @@ struct StatusLine: View {
     /// nil : on ne le sait pas encore ; la ligne garde sa place.
     let status: OpenStatus?
     let closed: Bool
-    /// Ce qui se dit après l'état : un férié qui vient, d'où sortent les horaires.
+    /// Ce qui se dit après l'état : un férié qui vient, la date d'une copie.
     let notes: [String]
     let open: () -> Void
     @Environment(\.dynamicTypeSize) private var size
@@ -20,7 +20,7 @@ struct StatusLine: View {
         }
         .buttonStyle(PressStyle()).allowsHitTesting(!closed) // fermé pour de bon : une ligne à lire, sans la griser
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(([status?.spoken ?? "Horaires"] + notes).joined(separator: ". ")).accessibilityHint(closed ? "" : "Affiche les horaires")
+        .accessibilityLabel(([status?.spoken ?? "Horaires"] + notes.map(Heure.spoken)).joined(separator: ". ")).accessibilityHint(closed ? "" : "Affiche les horaires")
         .accessibilityAddTraits(closed ? [] : .isButton)
     }
     /// Très grand texte : le signe et la flèche tiennent au mot de l'état, l'heure prend toute la ligne d'après.
@@ -90,7 +90,7 @@ private struct StatusSign: View {
     }
 }
 
-/// Ce qui vient bientôt contredire l'état, puis d'où il sort et de quand. Déjà dit par la ligne de l'état.
+/// Ce qui vient bientôt contredire l'état. Déjà dit par la ligne de l'état.
 struct StatusNotes: View {
     let notes: [String]
     @Environment(\.dynamicTypeSize) private var size
@@ -116,19 +116,53 @@ struct AddressLine: View {
             if let far { Text(far).font(.body.monospacedDigit()).foregroundStyle(T.muted) }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .accessibilityElement(children: .ignore).accessibilityLabel(["Adresse : \(cafe.address), \(town)", far.map { "à \($0)" }].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityElement(children: .ignore).accessibilityLabel(["Adresse : \(cafe.address), \(town)", far.map { $0.first?.isNumber == true ? "à \($0)" : $0 }].compactMap { $0 }.joined(separator: ", "))
+    }
+}
+
+/// « Y aller avec… » : l'app d'itinéraire de son choix, la dernière choisie en tête.
+struct GoSheet: View {
+    let cafe: Cafe
+    @AppStorage("wc.directions") private var last = ""
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var open
+    @Environment(\.dynamicTypeSize) private var size
+    /// L'ordre se fixe à l'ouverture : rien ne bouge sous le doigt.
+    @State private var apps: [Directions] = []
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Affiche(tone: .miel, title: "Y aller avec…", lines: 1...2, pose: .orient, place: .beside, top: 64, side: 108, cap: 40)
+                VStack(spacing: 0) {
+                    ForEach(apps, id: \.self) { app in
+                        Button { last = app.rawValue; open(app.url(cafe)); dismiss() } label: { NavRow(title: app.label) }
+                            .buttonStyle(PressStyle()).accessibilityHint("Ouvre l’itinéraire vers \(cafe.shortName)")
+                    }
+                }
+                .padding(.horizontal, T.s4).padding(.vertical, T.s3)
+            }
+        }
+        .onAppear { if apps.isEmpty { apps = Directions.ordered(last: last) } }
+        .overlay(alignment: .topTrailing) { CloseDisc { dismiss() }.padding(.top, T.s4).padding(.trailing, T.s4) }
+        .background(T.crema.ignoresSafeArea())
+        .overlay(alignment: .top) { SheetHandle().padding(.top, T.s2) }
+        .presentationDetents(size.isAccessibilitySize ? [.large] : [.height(500)]).presentationDragIndicator(.hidden).squareSheet()
+        .tint(T.cobalt)
     }
 }
 
 /// Y aller, et tamponner : la seule action Miel de l'écran. Sans réseau, tamponner est impossible : « Réessayer » prend sa place, à sa taille, sans le
-/// Miel. Le service seul répond mal : l'essai reste permis, l'avertissement est juste au-dessus (FicheTrouble).
+/// Miel. Le service seul répond mal : l'essai reste permis, l'avertissement est juste au-dessus (FicheTrouble). Visite du jour déjà confirmée : « Voir ma
+/// visite » à la place, avec ou sans réseau, jusqu'à ce qu'un autre tampon soit possible (Stamp.act).
 struct FicheActions: View {
+    var act = Stamp.Act.stamp
     /// On lit d'abord le passage du jour.
     let opening: Bool
     /// La fiche n'a pas pu être relue.
     var failed = false
     let go: () -> Void
     let stamp: () -> Void
+    var review: () -> Void = {}
     var retry: () async -> Void = {}
     @ObservedObject private var dock = AppRouter.shared.dock
     @State private var trying = false
@@ -146,25 +180,31 @@ struct FicheActions: View {
                 }
             }
         }
-        .animation(still ? nil : Motion.change, value: cut)
+        .animation(still ? nil : Motion.change, value: cut).animation(still ? nil : Motion.change, value: act)
     }
     private var pile: some View { VStack(spacing: T.s3) { main; going(drawn: true) } }
     private func going(drawn: Bool) -> some View {
         Button { Haptic.action(); go() } label: {
             Group { if drawn { Label("Y aller", kit: .route) } else { Text("Y aller") } }.fixedSize(horizontal: !size.isAccessibilitySize, vertical: false)
         }
-        .buttonStyle(ActStyle()).accessibilityHint("Ouvre l’itinéraire dans Plans")
+        .buttonStyle(ActStyle()).accessibilityHint("Choisis ton app d’itinéraire")
     }
     @ViewBuilder private var main: some View {
-        if cut { again.transition(.unveil(.bottom)) } else { stamping.transition(.unveil(.bottom)) }
+        if act == .review { reviewing.transition(.unveil(.bottom)) } else if cut { again.transition(.unveil(.bottom)) } else { stamping.transition(.unveil(.bottom)) }
     }
     private var stamping: some View {
         Button(action: stamp) {
             if opening { HStack(spacing: T.s2) { GrainTurn(); Text("Un instant…") } } else {
-                Label { Text("Tamponner") } icon: { NavPicto(.stamp, size: 22) }.fixedSize(horizontal: !size.isAccessibilitySize, vertical: false)
+                Label { Text(act == .again ? "Tamponner à nouveau" : "Tamponner") } icon: { NavPicto(.stamp, size: 22) }.fixedSize(horizontal: !size.isAccessibilitySize, vertical: false)
             }
         }
         .buttonStyle(ActStyle(main: true)).accessibilityHint("Ouvre le tampon de ce café")
+    }
+    private var reviewing: some View {
+        Button { Haptic.action(); review() } label: {
+            Label { Text("Voir ma visite") } icon: { NavPicto(.passport, size: 22) }.fixedSize(horizontal: !size.isAccessibilitySize, vertical: false)
+        }
+        .buttonStyle(ActStyle()).accessibilityHint("Ouvre ton journal de ce café")
     }
     private var again: some View {
         Button { Haptic.action(); trying = true; Task { await Retry.seen(retry); trying = false } } label: {
@@ -188,6 +228,8 @@ struct FicheActions: View {
 /// papiers. Sans réseau : le panneau Miel du hors-ligne, et « Réessayer » a pris la place de « Tamponner » (FicheActions). Du réseau mais pas de
 /// réponse : un papier clair barré de Tomate, l'essai reste permis, « Réessayer » est à côté de l'avertissement.
 struct FicheTrouble: View {
+    /// Il reste un tampon à prendre : sinon la panne ne le menace pas.
+    var stamps = true
     let retry: () async -> Void
     @ObservedObject private var dock = AppRouter.shared.dock
     @State private var trying = false
@@ -199,13 +241,13 @@ struct FicheTrouble: View {
     }
 
     private var offline: some View {
-        words(.offline, sign: .offline, ink: T.cobalt, then: "Ouverture à confirmer. Tamponner demande du réseau.")
+        words(.offline, sign: .offline, ink: T.cobalt, then: "Ouverture à confirmer." + (stamps ? " Tamponner demande du réseau." : ""))
             .padding(T.s3).frame(maxWidth: .infinity, alignment: .leading).background(T.miel)
     }
     /// Deux lignes au plus : la cause et « Réessayer » sur la première, ce qu'elle change sur la seconde. À trois lignes et un bouton à côté, le
     /// panneau poussait « Y aller » et « Tamponner » sous la barre. « Ouverture à confirmer » est déjà dit par l'état, « Horaire enregistré ».
     private var silent: some View {
-        let risk = "Ton tampon risque de ne pas s’enregistrer."
+        let risk = stamps ? "Ton tampon risque de ne pas s’enregistrer." : "Ta visite du jour est déjà enregistrée."
         return Group {
             if size.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: T.s2) {
@@ -251,17 +293,30 @@ struct FicheTrouble: View {
     }
 }
 
-/// Tamponné aujourd'hui : l'empreinte est sur la fiche, et mène à son journal. Sa propre vue : la fiche n'observe pas le passeport.
-struct TodayStamp: View {
+/// Ce qu'on sait du passage d'aujourd'hui, à chaque minute : dit par le tampon, gardé par le téléphone, ou lu dans le journal. Sa propre vue : la fiche
+/// n'observe pas le passeport.
+struct FicheToday<Content: View>: View {
     @ObservedObject var passport: PassportModel
-    let cafe: String, journal: Journal?
+    let cafe: String, journal: Journal?, zone: Calendar
+    @ViewBuilder let content: (Stamp.Trace?, Date) -> Content
+    var body: some View {
+        TimelineView(.everyMinute) { tick in // elle ne passe pas minuit
+            let now = Clock.now(tick.date)
+            VStack(alignment: .leading, spacing: 0) { content(passport.trace(cafe, now: now) ?? Stamp.Trace(journal, now: now, in: zone), now) }
+        }
+    }
+}
+
+/// Tamponné aujourd'hui : l'empreinte est sur la fiche, et mène à son journal.
+struct TodayStamp: View {
+    let passport: PassportModel
+    let cafe: String, journal: Journal?, zone: Calendar
     /// L'écart au-dessus, seulement s'il y a une empreinte.
     var above: CGFloat = 0
     let open: () -> Void
     var body: some View {
-        TimelineView(.everyMinute) { tick in // elle ne passe pas minuit
-            let now = Clock.now(tick.date)
-            if let trace = passport.trace(cafe, now: now) ?? Stamp.Trace(journal, now: now) { face(trace).padding(.top, above).transition(.unveil(.top)) }
+        FicheToday(passport: passport, cafe: cafe, journal: journal, zone: zone) { trace, _ in
+            if let trace { face(trace).padding(.top, above).transition(.unveil(.top)) }
         }
     }
     private func face(_ trace: Stamp.Trace) -> some View {

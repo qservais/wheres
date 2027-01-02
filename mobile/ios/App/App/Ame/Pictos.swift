@@ -225,7 +225,7 @@ struct KitIcon: View {
         // Joindre un café, le tenir.
         case phone = "KitPhone", email = "KitEmail", website = "KitWebsite", instagram = "KitInstagram", facebook = "KitFacebook", store = "KitStore", claim = "KitClaim", review = "KitReview", star = "KitStar"
         // Le passeport et ses gains.
-        case passport = "KitPassport", stamp = "KitStamp", profile = "KitProfile", flag = "KitFlag", trophy = "KitTrophy", crown = "KitCrown", medal = "KitMedal", package = "KitPackage", shoppingBag = "KitShoppingBag"
+        case passport = "KitPassport", stamp = "KitStamp", profile = "KitProfile", guest = "NavProfile", flag = "KitFlag", trophy = "KitTrophy", crown = "KitCrown", medal = "KitMedal", package = "KitPackage", shoppingBag = "KitShoppingBag"
         case visitOnsite = "KitVisitOnsite", visitDeclared = "KitVisitDeclared", visitMemory = "KitVisitMemory", visibilityRanking = "KitVisibilityRanking"
         // Ce qu'on trouve au café.
         case bean = "NavBean", coffee = "KitCoffee", filterCoffee = "KitFilterCoffee", matcha = "KitMatcha", mug = "KitMug", brunch = "KitBrunch", pastry = "KitPastry", roaster = "KitRoaster", takeaway = "KitTakeaway"

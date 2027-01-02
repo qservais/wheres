@@ -1,0 +1,17 @@
+---
+// La loupe de l'Accueil : le champ du guide, posé en haut de l'écran, clavier ouvert. Sans JavaScript, la loupe mène à Explorer.
+import Icon from '../Icon.astro';
+import SearchBox from '../SearchBox.astro';
+import '../../styles/feuilles.css';
+import type { SuggestData } from '../../lib/search-suggest';
+interface Props { lang: string; ville: string; villeParam: string | null; data: SuggestData }
+const { lang, ville, villeParam, data } = Astro.props;
+---
+<div id="recherche" popover class="sheet haut ac-feuille" role="dialog" aria-labelledby="recherche-t" data-recherche>
+  <div class="f-tete"><h2 id="recherche-t">Chercher à {ville}</h2><button type="button" popovertarget="recherche" popovertargetaction="hide" aria-label="Fermer"><Icon name="close" size={22} /></button></div>
+  <form class="search" action={`/${lang}/explore/`} method="get" role="search" aria-label="Chercher un café">
+    {villeParam && <input type="hidden" name="ville" value={villeParam} />}
+    <SearchBox id="q" placeholder="Café, rue, quartier…" data={data} class="hero-box" />
+    <button type="submit" class="search-go">Chercher</button>
+  </form>
+</div>

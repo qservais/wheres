@@ -223,7 +223,8 @@ import Foundation
         let files = (FileManager.default.enumerator(atPath: root.path)?.compactMap { $0 as? String } ?? []).filter { $0.hasSuffix(".astro") && !$0.hasPrefix("dev/") }
         precondition(files.count > 30, "les pages du site sont introuvables : \(root.path)")
         // Un fragment que la page d'accueil du Passeport charge, et un lien de courriel qui porte un jeton : décision attendue.
-        let left: Set<String> = ["/fr/passport/apercu/invite/", "/fr/desabonnement/"]
+        // La Gestion des sélections (30/12/2026) : l'app montre la page du site, comme avant.
+        let left: Set<String> = ["/fr/passport/apercu/invite/", "/fr/desabonnement/", "/fr/profil/gestion/selections/"]
         var web: Set<String> = []
         for file in files {
             var path = "/fr/" + file.dropLast(6)
@@ -300,7 +301,7 @@ import Foundation
         precondition(Feed.items(all, grouped: false, now: noon, meters: { _ in nil }).count == 3 && Feed.items([], grouped: true, now: noon, meters: { _ in nil }).isEmpty)
         precondition(Feed.closedNote(all, now: noon) == nil, "un café ouvert : la pastille porte le compte")
         let sure = Array(all.dropFirst())
-        precondition(Feed.closedNote(sure, now: night) == "Tout est fermé. tot ouvre en premier, demain à\u{00A0}7\u{202F}h.", "\(Feed.closedNote(sure, now: night) ?? "")")
+        precondition(Feed.closedNote(sure, now: night) == "Tout est fermé. tot ouvre en premier, demain à\u{00A0}7h.", "\(Feed.closedNote(sure, now: night) ?? "")")
         precondition(Feed.closedNote(all, now: night) == nil, "un seul horaire à confirmer : « Tout est fermé » serait peut-être faux")
         precondition(Feed.noneOpen(sure, now: night).text.hasPrefix("Aucun n’est ouvert") && Feed.noneOpen(all, now: night).text.hasPrefix("Un café correspond"), "un jour férié sans annonce n'est pas une fermeture")
         let k = [cafe("k", "Centre")], avant = ISO8601DateFormatter().date(from: "2026-12-28T16:50:00Z")!, apres = avant.addingTimeInterval(900)
