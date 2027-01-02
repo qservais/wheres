@@ -90,12 +90,12 @@ struct FicheHero: View {
     /// Il est là avec le bandeau : on l'a lu sur la une, il ne se découvre pas une seconde fois. Découvert, il manquait le temps que la fiche se compose.
     @ViewBuilder private var name: some View {
         let said = detail?.cafe.shortName ?? cafe.shortName
-        let title = PosterFit(said, tone: .cobalt, budget: budget, slams: false)
+        let title = PosterFit(said, tone: .cobalt, budget: written.isEmpty || huge ? budget : max(46, budget - 28), slams: false) // la ligne des distinctions prend sa part
         if huge, !said.contains(" ") { title.dynamicTypeSize(.large) } else { title }
     }
     /// Les distinctions que l'étiquette ne dit pas.
+    private var written: [String] { tag == nil ? labels : Array(labels.dropFirst()) }
     @ViewBuilder private var extras: some View {
-        let written = tag == nil ? labels : Array(labels.dropFirst())
         if !written.isEmpty {
             DistinctionLine(labels: written, ink: T.miel, spoken: tag == nil ? spoken : nil).padding(.bottom, T.s2).accessibilitySortPriority(1.5)
         }

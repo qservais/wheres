@@ -90,6 +90,7 @@ struct CafeView: View {
     /// L'état, l'adresse, les actions, l'empreinte du jour et le bon, à leur place dans la page (HeroHeight.rests).
     @State private var stateAt = CGRect.zero
     @State private var placeAt = CGRect.zero
+    @State private var noteAt = CGRect.zero // la panne, ou « fermé pour de bon »
     @State private var actAt = CGRect.zero
     @State private var stampAt = CGRect.zero
     @State private var bonAt = CGRect.zero
@@ -270,11 +271,11 @@ struct CafeView: View {
         return FirstScreen(room: space.room, below: space.below)
     }
     /// Ce dont les intercalaires descendent à l'ouverture, quand la barre les couperait.
-    private func folded(_ screen: GeometryProxy) -> CGFloat { rests(screen)[5] }
+    private func folded(_ screen: GeometryProxy) -> CGFloat { rests(screen)[6] }
     /// L'état, l'adresse, les actions, l'empreinte du jour, le bon, les intercalaires : ce que la barre couperait descend, et remonte avec eux au premier geste.
     private func rests(_ screen: GeometryProxy) -> [CGFloat] {
         let space = first(screen)
-        let told = size.isAccessibilitySize ? [.zero, .zero, .zero] : [stateAt, placeAt, actAt] // très grand texte : ils sont plus hauts que l'écran, la page défile
+        let told = size.isAccessibilitySize ? [.zero, .zero, .zero, .zero] : [stateAt, placeAt, noteAt, actAt] // très grand texte : ils sont plus hauts que l'écran, la page défile
         return HeroHeight.rests((told + [stampAt, bonAt]).map { ($0.minY, $0.height) }, block: natural, strip: segRoom, room: space.room, below: space.below).map { $0 > 0 ? $0 + T.s2 : 0 } // un peu d'air : posé au ras du bord, le haut des lettres dépassait
     }
     /// Une pièce du premier écran : mesurée hors du décalage, à sa place.
@@ -352,7 +353,7 @@ struct CafeView: View {
                 }
                 if !huge { piece(rest[1], at: $placeAt) { place(cafe) } }
             }
-            if closed { ClosedNote(kept: member.journal?.passages.isEmpty == false).padding(.top, Self.gap).modifier(RisesWithScroll(start: scroll.start, rest: rest[1])) } else { act(cafe, screen) } // fermé pour de bon : ni itinéraire, ni tampon, ni bon
+            if closed { piece(rest[2], at: $noteAt) { ClosedNote(kept: member.journal?.passages.isEmpty == false).padding(.top, Self.gap) } } else { act(cafe, screen) } // fermé pour de bon : ni itinéraire, ni tampon, ni bon
             if huge {
                 VStack(alignment: .leading, spacing: Self.gap) {
                     place(cafe)
@@ -361,7 +362,7 @@ struct CafeView: View {
                     if !marks.isEmpty { DistinctionLine(labels: marks, ink: T.cobalt, spoken: "Distinctions : \(marks.joined(separator: ", "))") }
                 }
                 .padding(.top, Self.gap)
-                .modifier(RisesWithScroll(start: scroll.start, rest: rests(screen)[4])) // sous l'empreinte ou le bon descendus : il les suit
+                .modifier(RisesWithScroll(start: scroll.start, rest: rests(screen)[5])) // sous l'empreinte ou le bon descendus : il les suit
             }
         }
         .animation(still ? nil : Motion.change, value: member.bon)
@@ -374,16 +375,16 @@ struct CafeView: View {
         FicheToday(passport: router.passport, cafe: cafe.id, journal: member.journal, zone: cafe.calendar) { trace, now in
             let act = Stamp.act(trace, held: router.passport.holds("rebonjour"), now: now)
             // La panne se dit au-dessus des actions, avec l'état qu'elle met en doute : on la lit avant de toucher « Tamponner », pas après.
-            if failed { FicheTrouble(stamps: act != .review) { await reload(force: true) }.padding(.top, Self.gap).modifier(RisesWithScroll(start: scroll.start, rest: rest[1])).transition(.unveil(.top)) }
-            piece(rest[2], at: $actAt) { FicheActions(act: act, opening: router.opening == cafe.id, failed: failed, go: { going = true }, stamp: { router.stamp(cafe) }, review: { pick(.journal) }, retry: { await reload(force: true) }).padding(.top, Self.gap) }
+            if failed { piece(rest[2], at: $noteAt) { FicheTrouble(stamps: act != .review) { await reload(force: true) }.padding(.top, Self.gap) }.transition(.unveil(.top)) }
+            piece(rest[3], at: $actAt) { FicheActions(act: act, opening: router.opening == cafe.id, failed: failed, go: { going = true }, stamp: { router.stamp(cafe) }, review: { pick(.journal) }, retry: { await reload(force: true) }).padding(.top, Self.gap) }
         }
         Color.clear.frame(height: 0).sheet(isPresented: $going) { GoSheet(cafe: cafe) }
             #if DEBUG
             .onAppear { if UserDefaults.standard.bool(forKey: "WCGo") { going = true } } // les captures, sans toucher l'écran
             #endif
-        piece(rest[3], at: $stampAt) { TodayStamp(passport: router.passport, cafe: cafe.id, journal: member.journal, zone: cafe.calendar, above: Self.gap) { pick(.journal) } }
+        piece(rest[4], at: $stampAt) { TodayStamp(passport: router.passport, cafe: cafe.id, journal: member.journal, zone: cafe.calendar, above: Self.gap) { pick(.journal) } }
         TimelineView(.everyMinute) { tick in // passé minuit, un bon expiré s'en va
-            if let bon = member.bon, bon.valid(on: Heure.key(Clock.now(tick.date))) { piece(rest[4], at: $bonAt) { ticket(bon).padding(.top, Self.gap) }.transition(.unveil(.top)) }
+            if let bon = member.bon, bon.valid(on: Heure.key(Clock.now(tick.date))) { piece(rest[5], at: $bonAt) { ticket(bon).padding(.top, Self.gap) }.transition(.unveil(.top)) }
         }
     }
     /// Les notes précisent l'état : elles se lisent avant l'adresse.
