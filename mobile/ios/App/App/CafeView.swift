@@ -226,7 +226,6 @@ struct CafeView: View {
                             if tabs.count > 1 { strip(tabs, on, priced: d.map { Self.priced($0) } ?? !SansPrix.has(cafe.id)).modifier(RisesWithScroll(start: scroll.start, rest: folded(screen))) }
                         }
                     }
-                    .animation(still || !scroll.start.settled ? nil : Motion.change, value: member.bon) // un bon tardif pousse les intercalaires sous les yeux : ils glissent
                     .coordinateSpace(name: FirstScreen.page).environment(\.firstScreen, first(screen))
                     .background(GrainProbe()).background(ScrollProbe(handle: scroll))
                 }
