@@ -84,7 +84,7 @@ struct HomePage: View {
                 .background { front.tone.ground.padding(.top, -900) }.id(HomeView.topID).zIndex(1)
                 .background(GeometryReader { g in let y = g.frame(in: .global).minY; Color.clear.onAppear { intro.top = y }.onChange(of: y) { intro.top = $0 } })
                 .background(GeometryReader { g in Color.clear.onAppear { head = g.size.height }.onChange(of: g.size.height) { tall in withAnimation(still ? nil : Motion.change) { head = tall } } })
-                UneView(model: model, store: store, front: front, now: now, lit: lit, active: active, from: head, calm: calm, tail: tail(front, first: first, selection: selection != nil), up: up)
+                UneView(model: model, store: store, front: front, now: now, lit: lit, active: active, from: head, calm: calm, up: up)
                     .background(alignment: .top) { front.tone.ground.frame(height: T.s6).offset(y: -T.s5) } // sous l'en-tête : pas de jour entre les deux quand le bandeau les pousse
                     .enBloc()
                 Group {
@@ -103,10 +103,6 @@ struct HomePage: View {
         .task(id: model.due(after: Clock.now())) { await model.wait() } // un tampon de deux heures, un bon qui finit : à l'instant, pas à la minute suivante
     }
 
-    /// Du bas de la une au premier mot de ce qui suit : l'écart du bloc, et sa marge.
-    private func tail(_ front: Une, first: Bool, selection: Bool) -> CGFloat {
-        !first && (fresh(front) ? coupon : !told(front)) ? T.s5 + T.s5 : selection ? T.s6 : T.s5 + T.s4
-    }
     private var panel: some View { PassportPanel(model: model, store: store, member: member).padding(.top, T.s5).id(Part.passeport) }
     /// Le bon que la une porte déjà ne se rappelle pas une deuxième fois dessous.
     private func told(_ front: Une) -> Bool { if case .close(let cafe, let near) = front, near.bon, case .bon(_, _, let at, _) = model.mine(on: Clock.now())?.reminder { return at == cafe.name } else { return false } }

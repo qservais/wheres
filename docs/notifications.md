@@ -16,7 +16,7 @@ Contrepartie, qui explique toutes les limites ci-dessous : **aucun code à nous 
 | Refus d'iOS ignorés | Comptés, affichés dans Paramètres |
 | Réarmement une fois par jour, et seulement au chargement complet : une app gardée en mémoire ne se réactualisait plus | À l'ouverture et au retour dans l'app (une fois par heure au plus), après une visite confirmée, au changement de compte |
 | Le même café pouvait sonner chaque jour | Un café qui a sonné se tait 7 jours, et les autres à moins de 1 km aussi, dès la réouverture de l'app |
-| Cafés déjà visités, ou fermés ce jour-là, signalés | Écartés. Horaires inconnus : écartés aussi |
+| Cafés déjà visités, ou fermés, signalés | Écartés : il faut qu'ils soient ouverts au moment d'armer, et encore une heure après (02/01/2027, RT-42-02 ; avant, « ouvre dans les 24 heures » suffisait). Horaires inconnus : écartés aussi |
 | Autorisation retirée : interrupteur éteint sans explication | Le choix est gardé, Paramètres dit ce qui bloque, la surveillance reprend seule |
 
 **Pourquoi pas 31 cafés sur 32 ?** Un écart de 300 m y arrive, mais fait sonner 3 à 4 fois sur 2 km de marche. À 400 m, c'est 1 à 3. La règle « pas de spam » passe avant la couverture, et la sélection tourne : visités et déjà signalés laissent leur place.
@@ -29,15 +29,16 @@ Contrepartie, qui explique toutes les limites ci-dessous : **aucun code à nous 
 Les stickers secrets n'apparaissent jamais.
 
 ### Jours fériés
-Un férié belge des 30 jours à venir, sans annonce du café un jour où il ouvre d'habitude : `/api/cafes.json` l'envoie à l'app comme une date sans ouverture (`appTimes`, `src/domain/cafes.ts`, champ `unconfirmed`). Sans nouveau build, l'app n'y compte aucune ouverture ce jour-là ni la nuit qui suit : le widget ne le montre pas « ouvert » (après 11 h, sans autre café ouvert, il dit « On se retrouve demain ? »), le Coffee Tour passe au café suivant, et une alerte n'est armée que s'il ouvre dans les 24 heures (un café ouvert le lendemain matin reste donc surveillé). Le web continue d'afficher « Horaires à confirmer ». Une date annoncée par le café fait foi, ouverture comme fermeture.
+Un férié belge des 30 jours à venir, sans annonce du café un jour où il ouvre d'habitude : `/api/cafes.json` l'envoie à l'app comme une date sans ouverture (`appTimes`, `src/domain/cafes.ts`, champ `unconfirmed`). Sans nouveau build, l'app n'y compte aucune ouverture ce jour-là ni la nuit qui suit : le widget ne le montre pas « ouvert » (après 11 h, sans autre café ouvert, il dit « On se retrouve demain ? »), le Coffee Tour passe au café suivant, et aucune alerte n'est armée pour lui ce jour-là. Le web continue d'afficher « Horaires à confirmer ». Une date annoncée par le café fait foi, ouverture comme fermeture.
 
 ### Limites qui restent
 - Une zone armée la veille d'un férié reste armée tant que l'app n'est pas rouverte : le texte reste neutre (« Touche pour voir ses horaires »).
-- Un café ouvert le matin peut être signalé le soir, une fois fermé.
+- Un café ouvert au moment d'armer peut être signalé plus tard, une fois fermé. Sur les horaires des cafés de test, pour un passage en moyenne trois heures après l'ouverture de l'app : 16 % d'alertes vers un café fermé, contre 38 % avec l'ancienne règle, et une alerte utile sur huit perdue.
+- App ouverte tard le soir : rien n'est ouvert, donc rien n'est armé jusqu'à la prochaine ouverture de l'app.
 - Tant que l'app n'est pas rouverte, chaque zone peut sonner une fois : 20 au plus en tout, jamais deux fois la même.
 - iOS prévient en 3 à 5 minutes en moyenne, avec du réseau (documentation Apple). Un passage rapide peut être manqué.
 
-Lever les deux premières demande l'autorisation « Toujours » : iOS réveillerait l'app, qui vérifierait l'heure et la fréquence avant de sonner. **Avis : pas maintenant.** La demande fait peur, Apple la questionne à la validation, et le gain ne se justifie que si les essais réels montrent trop de cafés fermés.
+Lever les trois premières demande l'autorisation « Toujours » : iOS réveillerait l'app, qui vérifierait l'heure et la fréquence avant de sonner. **Avis : pas maintenant.** La demande fait peur, Apple la questionne à la validation, et le gain ne se justifie que si les essais réels montrent trop de cafés fermés.
 
 ### Batterie
 iOS surveille les zones lui-même. L'app ne garde pas le GPS allumé : une position à 100 m près, une fois par heure au plus, seulement quand on l'ouvre. Consommation attendue faible, **pas mesurée** : voir l'essai réel.

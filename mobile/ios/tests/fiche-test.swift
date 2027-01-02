@@ -103,8 +103,8 @@ import Foundation
         precondition(HeroHeight(bare: true, focal: 0.9).focus(width: 393, visible: 231) == 0.5 && HeroHeight(ratio: 0.75, focal: .nan).focus(width: 393, visible: window) == cut)
         // Les intercalaires : entiers au-dessus du tampon, ou sous le premier écran. 627 de place et 102 de réserve : un iPhone de 852.
         precondition(HeroHeight.fold(block: 560, strip: 56, room: 627, below: 102) == nil, "sans bon : ils tiennent, rien ne bouge")
-        precondition(HeroHeight.fold(block: 577, strip: 56, room: 627, below: 102) == nil, "ils mordent de 6 sur la réserve, loin du tampon")
-        precondition(HeroHeight.fold(block: 578, strip: 56, room: 627, below: 102) == 729, "un point de plus : ils commencent au bord de l'écran")
+        precondition(HeroHeight.fold(block: 587, strip: 56, room: 627, below: 102) == nil, "ils mordent de 16 sur la réserve : leur pied s'arrête à un point de la capsule")
+        precondition(HeroHeight.fold(block: 588, strip: 56, room: 627, below: 102) == 729, "un point de plus : ils commencent au bord de l'écran")
         precondition(HeroHeight.fold(block: 643, strip: 56, room: 627, below: 102) == 729, "avec un bon : sous le premier écran")
         precondition(HeroHeight.push(top: 594, height: 83, room: 627, below: 102) == 135, "un bon que la barre couperait : il descend au bord de l'écran")
         precondition(HeroHeight.push(top: 540, height: 83, room: 627, below: 102) == 0 && HeroHeight.push(top: 700, height: 83, room: 627, below: 102) == 0, "entier au-dessus, ou déjà dessous : il ne bouge pas")
@@ -117,8 +117,11 @@ import Foundation
         // Instagram en tête d'Infos (RT-41-09) : 24 d'écart, 44 de pastille, 8 d'air.
         let contact = { (top: CGFloat) in HeroHeight.push(top: top, height: 24 + 44 + 8, room: 627, below: 102, clear: true) }
         precondition(contact(551) == 0 && contact(552) == 177 && contact(740) == 0, "entière au-dessus de la barre, ou tout commence au bord de l'écran ; déjà dessous, rien ne bouge")
-        precondition(HeroHeight.risen(129, y: 0) == 129 && HeroHeight.risen(129, y: 40) == 89 && HeroHeight.risen(129, y: 129) == 0 && HeroHeight.risen(129, y: 900) == 0, "ce qu'on défile la ramène à sa place : aucun vide ne reste")
-        precondition(HeroHeight.risen(129, y: -50) == 129 && HeroHeight.risen(0, y: 0) == 0, "tirée vers le bas, elle attend ; à sa place, elle y reste")
+        // RT-43-01 : un iPhone de 430 x 932 après un tampon, l'empreinte du jour finit un point trop bas pour l'ancienne limite.
+        precondition(HeroHeight.fold(block: 658, strip: 56, room: 707, below: 102) == nil, "l'empreinte du jour à 430 de large : les intercalaires restent sous elle")
+        for block in stride(from: CGFloat(500), through: 809, by: 1) where HeroHeight.fold(block: block, strip: 56, room: 707, below: 102) != nil {
+            precondition(707 + 102 - HeroHeight.dock - block <= 56, "\(block) : plus d'un intercalaire de vide au-dessus de la barre")
+        }
         precondition(HeroHeight.push(top: 594, height: 0, room: 627, below: 102) == 0 && HeroHeight.push(top: 594, height: 83, room: 0, below: 0) == 0, "pas de pièce, ou pas encore de mesure")
         // La une de l'Accueil : la photo cède d'abord, puis la ligne passe entière sous l'écran. Titre, photo, action, liens.
         let une = { (photo: CGFloat, from: CGFloat, room: CGFloat) in HeroHeight.column([.init(height: 80), .init(height: photo, least: 150), .init(height: 60, command: true), .init(height: 56, command: true)], from: from, room: room, below: 92) }
@@ -136,11 +139,6 @@ import Foundation
         precondition(une(240, 300, 0).map(\.top) == [0, 80, 320, 380], "très grand texte : la barre a sa bande")
         let minor = HeroHeight.column([.init(height: 80), .init(height: 300, least: 150), .init(height: 60, command: true), .init(height: 44, command: true, minor: true)], from: 100, room: 520, below: 92)
         precondition(minor.map(\.height) == [80, 280, 60, 44] && minor[3].top + 100 + 22 == 520 + HeroHeight.capsule, "« Masquer » ne prend rien à la photo : elle attend, entière, derrière la capsule")
-        for from in stride(from: CGFloat(60), through: 900, by: 7) { // le premier mot du bloc d'après : entier au-dessus de la barre, ou sous l'écran
-            let word = from + HeroHeight.foot(end: 400, from: from, room: 575, below: 92, tail: 48) + 48
-            precondition(word + 64 <= 575 || word >= 667, "\(from) : la barre coupe le titre suivant")
-        }
-        precondition(HeroHeight.foot(end: 400, from: 100, room: 0, below: 0, tail: 48) == 400, "très grand texte : la barre a sa bande")
         precondition(HeroHeight.fold(block: 0, strip: 56, room: 627, below: 102) == nil && HeroHeight.fold(block: 900, strip: 0, room: 627, below: 102) == nil, "pas encore mesuré, ou pas d'intercalaires")
     }
 

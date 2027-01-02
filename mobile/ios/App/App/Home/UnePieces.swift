@@ -109,8 +109,6 @@ struct UneColumn: Layout {
     /// La même, sans le bandeau « Hors ligne ».
     let calm: CGFloat
     let screen: FirstScreen
-    /// Du bas de la une au premier mot du bloc suivant.
-    var tail: CGFloat = 0
 
     private func rows(_ width: CGFloat, _ subviews: Subviews) -> [(top: CGFloat, height: CGFloat)] {
         let rows = subviews.map { v -> HeroHeight.Row in
@@ -121,7 +119,7 @@ struct UneColumn: Layout {
     }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.replacingUnspecifiedDimensions().width, last = rows(width, subviews).last
-        return CGSize(width: width, height: last.map { HeroHeight.foot(end: $0.top + $0.height, from: from, room: from > 0 ? screen.room : 0, below: screen.below, tail: tail) } ?? 0)
+        return CGSize(width: width, height: last.map { $0.top + $0.height } ?? 0)
     }
     func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         for (v, row) in zip(subviews, rows(b.width, subviews)) { v.place(at: CGPoint(x: b.minX, y: b.minY + row.top), proposal: ProposedViewSize(width: b.width, height: row.height)) }

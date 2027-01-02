@@ -11,7 +11,7 @@ import UIKit
     /// Le bas du bandeau : passé sous la barre, le nom du café y prend sa place. Lu sur la vue qui défile : un saut d'un bout à l'autre ne le manque pas.
     var edge = 0.0 { didSet { look() } }
     var passed: (Bool) -> Void = { _ in }
-    /// Le début du défilement, pour `RisesWithScroll`.
+    /// La page a-t-elle bougé, pour `RisesWithScroll`.
     let start = ScrollStart()
     private var past = false
     private var watch: [NSKeyValueObservation] = []
@@ -39,25 +39,24 @@ import UIKit
     }
 }
 
-/// Les premiers points du défilement, et rien au-delà : une fois passés, plus aucune vue ne se recalcule.
+/// Le premier geste sur la page, une fois pour toutes : revenir en haut ne rouvre aucun vide, et plus aucune vue ne se recalcule.
 @MainActor final class ScrollStart: ObservableObject {
-    /// Plus que la barre et les intercalaires en très grand texte : la plus longue course de `RisesWithScroll`.
-    static let reach: CGFloat = 400
-    @Published private(set) var y: CGFloat = 0
-    private var last: CGFloat = 0
-    fileprivate func follow(_ now: CGFloat) {
-        let next = min(Self.reach, max(0, now))
-        guard next != last else { return }
-        last = next
-        DispatchQueue.main.async { if self.y != self.last { self.y = self.last } } // jamais pendant une mise en page
+    @Published private(set) var moved = false
+    private var seen = false
+    fileprivate func follow(_ y: CGFloat) {
+        guard !seen, y > 2 else { return } // tirer vers le bas n'est pas avancer
+        seen = true
+        DispatchQueue.main.async { self.moved = true } // jamais pendant une mise en page
     }
 }
 
-/// Une pièce de la fiche que la barre couperait à l'ouverture : posée sous l'écran (`rest`), elle rejoint sa place sous le doigt (HeroHeight.risen).
+/// Une pièce de la fiche que la barre couperait à l'ouverture : posée sous l'écran (`rest`), elle monte d'un trait à sa place dès que la page bouge.
+/// Un décalage à l'image, jamais de la hauteur en plus. Ramenée point par point avec le doigt, elle laissait voir un grand vide à mi-course (RT-43-01).
 struct RisesWithScroll: ViewModifier {
     @ObservedObject var start: ScrollStart
     let rest: CGFloat
-    func body(content: Content) -> some View { content.offset(y: HeroHeight.risen(rest, y: start.y)) }
+    @Environment(\.accessibilityReduceMotion) private var still
+    func body(content: Content) -> some View { content.offset(y: start.moved ? 0 : rest).animation(still ? nil : Motion.change, value: start.moved) }
 }
 
 /// À poser en fond du contenu : trouve la vue qui défile autour.

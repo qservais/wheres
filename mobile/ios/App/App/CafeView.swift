@@ -213,7 +213,7 @@ struct CafeView: View {
                         }
                         .background(GeometryReader { g in Color.clear.onAppear { natural = g.size.height }.onChange(of: g.size.height) { natural = $0 } })
                         // Un bon, une empreinte du jour, une panne : ce qui se décide s'allonge, et la barre tomberait au milieu des intercalaires. Ils
-                        // tiennent entiers au-dessus du tampon, ou ils commencent sous le premier écran : décalés à l'image, et ramenés par le défilement.
+                        // tiennent entiers au-dessus de la barre, ou ils commencent sous le premier écran : décalés à l'image, et remontés au premier geste.
                         .background(GeometryReader { g in Color.clear.onAppear { scroll.pin = g.size.height }.onChange(of: g.size.height) { scroll.pin = $0 } })
                         Section {
                             view(on, cafe, d, photos, proxy).id(on).modifier(Unrolled(plays: picked))

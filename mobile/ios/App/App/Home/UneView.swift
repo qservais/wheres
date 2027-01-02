@@ -62,8 +62,6 @@ struct UneView: View {
     /// La hauteur de l'en-tête et de son bandeau : la photo se règle sur ce qui reste jusqu'à la barre.
     let from: CGFloat
     let calm: CGFloat
-    /// Du bas de la une au premier mot du bloc suivant.
-    let tail: CGFloat
     /// Une envie choisie page descendue : la une revient en haut.
     let up: () -> Void
     @Environment(\.accessibilityReduceMotion) private var still
@@ -81,7 +79,7 @@ struct UneView: View {
     private var big: Bool { type.isAccessibilitySize }
     private var short: Bool { ShellView.short }
     /// Très grand texte : la barre a sa bande, rien ne passe dessous.
-    private func column<C: View>(@ViewBuilder _ rows: () -> C) -> some View { UneColumn(from: from, calm: calm, screen: apart ? FirstScreen() : screen, tail: tail) { rows() } }
+    private func column<C: View>(@ViewBuilder _ rows: () -> C) -> some View { UneColumn(from: from, calm: calm, screen: apart ? FirstScreen() : screen) { rows() } }
 
     var body: some View {
         ZStack(alignment: .topLeading) { // d'une une à l'autre, l'ancienne se déchire vers le haut : jamais deux textes l'un dans l'autre
