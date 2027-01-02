@@ -1,9 +1,11 @@
 ---
 name: wc-photos
-description: Gère les photos des fiches de Where's Coffee?. À utiliser quand Quentin envoie une photo d'un café, ou demande d'en ajouter, changer la couverture, l'ordre, le cadrage ou le crédit, masquer ou supprimer une photo.
+description: Gère les photos des fiches de Where's Coffee?. À utiliser quand Quentin envoie une photo d'un café, ou demande d'en ajouter, changer la couverture, l'ordre, le cadrage ou le crédit, masquer ou supprimer une photo, et pour tout lot de photos validées envoyé par ChatGPT.
 ---
 
 # Photos d'une fiche
+
+Un lot de ChatGPT (branche `depot/photos/…`, registre des lots) : suivre `docs/photos.md` de bout en bout.
 
 Commandes et règles : `docs/gestion.md`. Toujours avec `--env prod` pour le vrai site, après une simulation.
 

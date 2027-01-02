@@ -28,7 +28,7 @@ export async function avant(db: Db, bucket: Bucket, name: string, args: Args, ou
     if (!out.inchange || !await bucket.head(originalKey(key))) await bucket.put(originalKey(key), file!.original, { httpMetadata: { contentType: file!.type } });
     if (!out.inchange || !await bucket.head(key)) await bucket.put(key, file!.publique, { httpMetadata: { contentType: 'image/webp' } });
     const now = await db.select({ x: cafeMedia.focalX, y: cafeMedia.focalY }).from(cafeMedia).where(eq(cafeMedia.r2Key, key)).get();
-    await complet(fabriquer(bucket, [{ key, name: cafe.name, quartier: cafe.quartier, city, ...(now?.x == null || now.y == null ? {} : { focal: { x: now.x, y: now.y } }) }]));
+    await complet(fabriquer(bucket, [{ key, name: cafe.name, quartier: cafe.quartier, city, source: file!.original, ...(now?.x == null || now.y == null ? {} : { focal: { x: now.x, y: now.y } }) }]));
     return;
   }
   if (out.inchange) return;

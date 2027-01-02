@@ -8,7 +8,8 @@ import { PHOTO_WIDTHS, ogKey, variantKey, type Photo } from '../../src/domain/ca
 import { keepHyphens, splitCafeName } from '../../src/lib/names';
 import { openCards } from '../og-card';
 
-export type Row = { key: string; name: string; quartier: string | null; city: string; focal?: Photo['focal'] };
+/** `source` : l'original d'une photo qu'on vient d'ajouter. Ses copies partent de lui, pas de la version publique déjà compressée. */
+export type Row = { key: string; name: string; quartier: string | null; city: string; focal?: Photo['focal']; source?: Buffer };
 type Cards = Awaited<ReturnType<typeof openCards>>;
 
 // .rotate() : applique l'orientation EXIF (les photos de propriétaires sont des JPEG/PNG sous un nom .webp).
@@ -39,7 +40,7 @@ export async function fabriquer(bucket: Env['MEDIA'], rows: Row[], o: { force?: 
     if (!todo.length) return;
     const obj = await bucket.get(r.key);
     if (!obj) { missing += 1; console.warn(`✗ original absent de R2 : ${r.key}`); return; }
-    const buf = Buffer.from(await obj.arrayBuffer());
+    const buf = r.source ?? Buffer.from(await obj.arrayBuffer());
     before += buf.length;
     await Promise.all(todo.map(async (v) => {
       const out = await v.make(buf, r, cards);
