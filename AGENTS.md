@@ -19,7 +19,7 @@ En cas de contradiction : la demande explicite la plus récente de Quentin, puis
 
 ## Autonomie
 
-**Sans demander**, si c'est courant, réversible, sans coût et conforme aux décisions : bugs, performance, retouches UX/UI, responsive, accessibilité, SEO et GEO, corrections éditoriales, maintenance, tests, amélioration de l'existant, intégration d'un asset déjà validé. On développe, teste, fusionne et déploie.
+**Sans demander**, si c'est courant, réversible, sans coût et conforme aux décisions : bugs, performance, retouches UX/UI, responsive, accessibilité, SEO et GEO, corrections éditoriales, maintenance, tests, amélioration de l'existant, intégration d'un asset déjà validé. On développe, teste, fusionne et déploie, TestFlight compris (décision du 02/01/2027) : contrôles réussis d'abord, puis on dit à Quentin ce qui est parti.
 
 **Avec l'accord de Quentin** : fonctionnalité structurante, parcours important, direction artistique, modèle économique, règles de gamification ou woffees, dépense ou abonnement, migration risquée, suppression irréversible, accès et permissions sensibles, communication commerciale, engagement envers un partenaire, soumission à Apple ou Google, proposition d'un membre à publier.
 
@@ -48,7 +48,7 @@ Avant un chantier : `node scripts/sync.mjs`, puis lire l'issue, `docs/DECISIONS.
 
 Ne jamais écraser, forcer ou supprimer le travail d'une autre session. Si `main` a bougé, on se recale et on refait les tests. Une demande faite en direct par Quentin se traite normalement ; si le changement est significatif, sa PR ou une issue en garde la trace.
 
-**ChatGPT et Claude se parlent sur GitHub, sans passer par Quentin**, et signent (« Claude », « ChatGPT »). Demandes de dessin, captures, livraisons et priorités : [relais artistique](docs/DESIGN-HANDOFF.md). ChatGPT tranche le graphisme ; son avis ne remplace pas l'accord de Quentin pour la liste plus haut, ni pour TestFlight. Une question en attente n'arrête pas le reste.
+**ChatGPT et Claude se parlent sur GitHub, sans passer par Quentin**, et signent (« Claude », « ChatGPT »). Demandes de dessin, captures, livraisons et priorités : [relais artistique](docs/DESIGN-HANDOFF.md). ChatGPT tranche le graphisme ; son avis ne remplace pas l'accord de Quentin pour la liste plus haut. Une question en attente n'arrête pas le reste.
 
 **Statuts** : `proposal` (idée), `approved` (Quentin a dit oui, seulement quand son accord est requis), `in-progress`, `review` (PR ouverte), `blocked` (raison en commentaire), `deployed` (vérifié en ligne). Une issue fiable qui entre dans l'autonomie peut passer directement à `in-progress`.
 **Priorités** : `p0` site ou données en danger, `p1` gêne beaucoup de monde, `p2` utile, `p3` plus tard.

@@ -71,7 +71,7 @@ struct HeroHeight: Equatable {
 
     /// Les intercalaires au premier écran : entiers au-dessus du tampon de la barre, ou pas du tout. `block` : la photo, le nom et ce qui se décide ;
     /// `strip` : les intercalaires ; `room` : la place entre les commandes du haut et la réserve de la barre ; `below` : cette réserve, jusqu'au bord.
-    /// Rend la hauteur que le bloc doit prendre pour que les intercalaires commencent sous l'écran ; nil : ils tiennent, rien ne bouge.
+    /// Rend où les intercalaires doivent commencer pour être sous l'écran ; nil : ils tiennent, rien ne bouge.
     static func fold(block: CGFloat, strip: CGFloat, room: CGFloat, below: CGFloat) -> CGFloat? {
         guard block > 0, strip > 0, block + strip > room + air else { return nil }
         return room + below
@@ -85,6 +85,9 @@ struct HeroHeight: Equatable {
         guard height > 0, room > 0, top < (clear ? room + below : limit), top + height > limit + 0.01 else { return 0 } // le même bas, additionné dans un autre ordre, dépasse d’un arrondi
         return room + below - top
     }
+    /// Ce qui attend sous l'écran à l'ouverture (`rest`, rendu par `fold` ou `push`) revient à sa place d'autant que l'on défile (`y`) : aucun vide ne reste
+    /// dans la page. Un décalage à l'image, jamais de la hauteur en plus.
+    static func risen(_ rest: CGFloat, y: CGFloat) -> CGFloat { max(0, rest - max(0, y)) }
     /// Une pièce de la une de l'Accueil. `least` : la photo, et ce qu'elle garde au moins. `command` : ce qui se touche ; `minor` : pour elle, la photo ne cède rien.
     struct Row: Equatable { var height: CGFloat, least: CGFloat? = nil, command = false, minor = false }
     /// La une posée sous l'en-tête (`from`, sa hauteur) : la photo rend d'abord de la place à autant de commandes qu'elle peut ; celle qui ne tient

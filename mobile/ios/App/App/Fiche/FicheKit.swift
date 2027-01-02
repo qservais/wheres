@@ -11,6 +11,8 @@ import UIKit
     /// Le bas du bandeau : passé sous la barre, le nom du café y prend sa place. Lu sur la vue qui défile : un saut d'un bout à l'autre ne le manque pas.
     var edge = 0.0 { didSet { look() } }
     var passed: (Bool) -> Void = { _ in }
+    /// Le début du défilement, pour `RisesWithScroll`.
+    let start = ScrollStart()
     private var past = false
     private var watch: [NSKeyValueObservation] = []
     fileprivate func follow(_ found: UIScrollView?) {
@@ -23,6 +25,7 @@ import UIKit
     }
     /// À relire après un déplacement demandé par le code : rien ne change si l'état est déjà le bon.
     func look() {
+        start.follow(CGFloat(y))
         let now = edge > 0 && y > edge - 4
         guard now != past else { return }
         past = now
@@ -34,6 +37,27 @@ import UIKit
         view.layoutIfNeeded()
         view.setContentOffset(CGPoint(x: 0, y: y - view.adjustedContentInset.top), animated: animated)
     }
+}
+
+/// Les premiers points du défilement, et rien au-delà : une fois passés, plus aucune vue ne se recalcule.
+@MainActor final class ScrollStart: ObservableObject {
+    /// Plus que la barre et les intercalaires en très grand texte : la plus longue course de `RisesWithScroll`.
+    static let reach: CGFloat = 400
+    @Published private(set) var y: CGFloat = 0
+    private var last: CGFloat = 0
+    fileprivate func follow(_ now: CGFloat) {
+        let next = min(Self.reach, max(0, now))
+        guard next != last else { return }
+        last = next
+        DispatchQueue.main.async { if self.y != self.last { self.y = self.last } } // jamais pendant une mise en page
+    }
+}
+
+/// Une pièce de la fiche que la barre couperait à l'ouverture : posée sous l'écran (`rest`), elle rejoint sa place sous le doigt (HeroHeight.risen).
+struct RisesWithScroll: ViewModifier {
+    @ObservedObject var start: ScrollStart
+    let rest: CGFloat
+    func body(content: Content) -> some View { content.offset(y: HeroHeight.risen(rest, y: start.y)) }
 }
 
 /// À poser en fond du contenu : trouve la vue qui défile autour.

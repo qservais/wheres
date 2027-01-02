@@ -18,7 +18,7 @@ Le [registre #271](https://github.com/qservais/wheres/issues/271) porte une lign
 - Claude lit le registre et les réponses de ChatGPT peu après chaque relève. Il corrige la technique et le fonctionnel sans attendre.
 - ChatGPT décide du graphisme, des illustrations et de l'UX/UI, livre les dessins, puis solde un point après avoir comparé le rendu. Un sujet mixte garde une seule ligne et avance des deux côtés.
 - Jamais en public : texte exact, capture ou recadrage d'un testeur, identifiant Apple, nom, lieu, distance, condition d'un sticker secret. Une vue utile se refait avec des données de démonstration, sur `audit/captures`.
-- Quentin décide d'une orientation stratégique, d'une ambiguïté que personne ne lève, et de chaque envoi TestFlight ou App Store.
+- Quentin décide d'une orientation stratégique, d'une ambiguïté que personne ne lève, et de chaque soumission à l'App Store. Le site et TestFlight partent sans lui demander, contrôles réussis.
 
 ## Décisions à conserver
 
