@@ -18,6 +18,7 @@ import UIKit
     fileprivate func follow(_ found: UIScrollView?) {
         guard found !== view else { return }
         view = found
+        if found != nil { start.open() }
         // Le doigt et `go(to:)` passent par `contentOffset` ; un `scrollTo` de SwiftUI déplace parfois le cadre sans le dire : on écoute les deux, sinon
         // le bandeau compact attendait le geste suivant et la page défilait à nu sous la pastille de retour.
         watch = [found?.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.look() } },
@@ -43,6 +44,9 @@ import UIKit
 /// La page est-elle quittée par le haut ? Elle ne le dit qu'en partant et en revenant : entre les deux, aucune vue ne se recalcule.
 @MainActor final class ScrollStart: ObservableObject {
     @Published private(set) var moved = false
+    /// La fiche est posée. Avant, les premières mesures placent les pièces sans bruit ; après, ce qui arrive en retard (un bon) se voit bouger.
+    private(set) var settled = false
+    fileprivate func open() { Task { try? await Task.sleep(nanoseconds: 400_000_000); settled = true } }
     /// Partir demande deux points, revenir le haut exact : rien ne bat entre les deux, et tirer vers le bas n'est pas avancer.
     fileprivate func turns(at y: Double) -> Bool { moved ? y <= 0.5 : y > 2 }
     fileprivate func turn() { moved.toggle() }
@@ -55,7 +59,9 @@ struct RisesWithScroll: ViewModifier {
     @ObservedObject var start: ScrollStart
     let rest: CGFloat
     @Environment(\.accessibilityReduceMotion) private var still
-    func body(content: Content) -> some View { content.offset(y: start.moved ? 0 : rest).animation(still ? nil : Motion.change, value: start.moved) }
+    func body(content: Content) -> some View {
+        content.offset(y: start.moved ? 0 : rest).animation(still ? nil : Motion.change, value: start.moved).animation(still || !start.settled ? nil : Motion.change, value: rest)
+    }
 }
 
 /// À poser en fond du contenu : trouve la vue qui défile autour.
