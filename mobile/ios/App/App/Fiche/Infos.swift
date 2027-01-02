@@ -126,8 +126,8 @@ struct FicheInfos: View {
         let text = d?.description ?? "", some = speaks
         if !text.isEmpty || some {
             VStack(alignment: .leading, spacing: 0) {
-                if !text.isEmpty { editorial(text) }
-                if some { VStack(alignment: .leading, spacing: T.s6) { people }.padding(.top, text.isEmpty ? 0 : crowned ? -12 : T.s6) }
+                if !text.isEmpty { editorial(text, under: some && crowned ? Self.lap : 0) }
+                if some { VStack(alignment: .leading, spacing: T.s6) { people }.padding(.top, text.isEmpty ? 0 : crowned ? -Self.lap : T.s6) }
             }
         }
     }
@@ -137,9 +137,11 @@ struct FicheInfos: View {
     private var speaks: Bool { detail != nil && (hasPeople || !closed) }
     /// L'aplat de la Couronne ouvre cette partie : portée, ou à prendre.
     private var crowned: Bool { hasCrown || !hasPeople }
+    /// Ce que la déchirure de la Couronne recouvre du Praline : rendu sous le texte, qui garde le même air en haut et en bas (RT-43-03).
+    private static let lap: CGFloat = 12
 
     /// Le mot de la rédaction, sur son aplat Praline. Une troisième photo, s'il y en a une, s'y scotche.
-    private func editorial(_ text: String) -> some View {
+    private func editorial(_ text: String, under lap: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: T.s4) {
             HStack(alignment: .center, spacing: T.s4) {
                 TapedTitle("Le mot de la\nrédaction", tone: .praline, tilt: -2).frame(maxWidth: .infinity, alignment: .leading)
@@ -150,7 +152,7 @@ struct FicheInfos: View {
             }
             Text(text).font(.system(size: prose)).lineSpacing(prose * 0.2).foregroundStyle(T.espresso).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
         }
-        .padding(.horizontal, T.s4).padding(.vertical, T.s5).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, T.s4).padding(.vertical, T.s5).padding(.bottom, lap).frame(maxWidth: .infinity, alignment: .leading)
         .background(T.praline)
     }
 
